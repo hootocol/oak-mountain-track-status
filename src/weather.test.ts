@@ -1,0 +1,152 @@
+// Replies with gaps, as Open-Meteo sends them.
+/* oxlint-disable typescript/no-explicit-any */
+import { describe, expect, it } from 'vitest'
+import { readWeather, weatherLabel, weatherUrl } from './weather'
+
+/** An Open-Meteo reply in track time, 2:15 pm on Saturday, December 19. */
+function reply() {
+  const hours = Array.from({ length: 48 }, (_, i) => {
+    const day = i < 24 ? '2026-12-18' : '2026-12-19'
+    return `${day}T${String(i % 24).padStart(2, '0')}:00`
+  })
+  // 0.1 in every hour of the 18th until noon, then 0.05 in at 1 and 2 pm on the 19th.
+  const rain: number[] = hours.map((h, i) =>
+    i < 12
+      ? 0.1
+      : h === '2026-12-19T13:00' || h === '2026-12-19T14:00'
+        ? 0.05
+        : 0,
+  )
+  return {
+    current: {
+      time: '2026-12-19T14:15',
+      temperature_2m: 54.4,
+      weather_code: 61,
+      wind_speed_10m: 7.6,
+    },
+    hourly: { time: hours, precipitation: rain },
+    daily: {
+      time: [
+        '2026-12-18',
+        '2026-12-19',
+        '2026-12-20',
+        '2026-12-21',
+        '2026-12-22',
+        '2026-12-23',
+        '2026-12-24',
+      ],
+      weather_code: [63, 61, 3, 0, 1, 80, 95],
+      temperature_2m_max: [50, 56.2, 60, 62, 58, 55, 52],
+      temperature_2m_min: [40, 41.6, 45, 44, 39, 38, 36],
+      precipitation_probability_max: [90, 70, 20, 0, 5, 60, 80],
+    },
+  }
+}
+
+describe('the weather at the track', () => {
+  it('asks Open-Meteo for the track, in track time and US units', () => {
+    const url = new URL(weatherUrl())
+    expect(url.origin + url.pathname).toBe(
+      'https://api.open-meteo.com/v1/forecast',
+    )
+    expect(url.searchParams.get('latitude')).toBe('33.350202')
+    expect(url.searchParams.get('longitude')).toBe('-86.726911')
+    expect(url.searchParams.get('timezone')).toBe('America/Chicago')
+    expect(url.searchParams.get('temperature_unit')).toBe('fahrenheit')
+    expect(url.searchParams.get('precipitation_unit')).toBe('inch')
+    expect(url.searchParams.get('wind_speed_unit')).toBe('mph')
+    expect(url.searchParams.get('past_days')).toBe('1')
+  })
+
+  it('reads the conditions now, rounded', () => {
+    expect(readWeather(reply())?.now).toEqual({
+      temperature: 54,
+      label: 'Light rain',
+      windMph: 8,
+    })
+  })
+
+  it('adds up the rain in the 24 hours to now', () => {
+    // From 3 pm on the 18th through 2 pm on the 19th: only the 19th's rain.
+    expect(readWeather(reply())?.rainLast24h).toBe(0.1)
+    const wetter = reply()
+    wetter.hourly.precipitation[15] = 0.25 // 3 pm on the 18th counts
+    wetter.hourly.precipitation[14] = 9 // 2 pm on the 18th doesn't
+    expect(readWeather(wetter)?.rainLast24h).toBe(0.35)
+  })
+
+  it('has the next five days, starting today', () => {
+    const days = readWeather(reply())?.days
+    expect(days?.map((d) => d.date)).toEqual([
+      '2026-12-19',
+      '2026-12-20',
+      '2026-12-21',
+      '2026-12-22',
+      '2026-12-23',
+    ])
+    expect(days?.[0]).toEqual({
+      date: '2026-12-19',
+      label: 'Light rain',
+      high: 56,
+      low: 42,
+      rainChance: 70,
+    })
+  })
+
+  it('leaves the rain total out when the hours are missing', () => {
+    const short = reply()
+    short.hourly.time = short.hourly.time.slice(0, 20)
+    expect(readWeather(short)?.rainLast24h).toBeNull()
+  })
+
+  it('leaves the rain total out with under 24 hours of readings', () => {
+    const today = reply()
+    today.hourly.time = today.hourly.time.slice(24)
+    today.hourly.precipitation = today.hourly.precipitation.slice(24)
+    expect(readWeather(today)?.rainLast24h).toBeNull()
+  })
+
+  it('drops a day with a missing reading, and keeps the rest', () => {
+    const gappy: Record<string, any> = reply()
+    gappy.daily.temperature_2m_max[2] = null
+    expect(readWeather(gappy)?.days.map((d) => d.date)).toEqual([
+      '2026-12-19',
+      '2026-12-21',
+      '2026-12-22',
+      '2026-12-23',
+      '2026-12-24',
+    ])
+  })
+
+  it('adds up the rain when an hour outside the last 24 is missing', () => {
+    const gappy: Record<string, any> = reply()
+    gappy.hourly.precipitation[47] = null
+    expect(readWeather(gappy)?.rainLast24h).toBe(
+      readWeather(reply())?.rainLast24h,
+    )
+    expect(readWeather(gappy)?.rainLast24h).not.toBeNull()
+  })
+
+  it('leaves the rain total out when an hour of it is missing', () => {
+    const gappy: Record<string, any> = reply()
+    gappy.hourly.precipitation[30] = null
+    expect(readWeather(gappy)?.rainLast24h).toBeNull()
+    expect(readWeather(gappy)?.days).toHaveLength(5)
+  })
+
+  it("gives up on a reply it can't read", () => {
+    expect(readWeather({})).toBeNull()
+    expect(readWeather(null)).toBeNull()
+    expect(readWeather({ ...reply(), current: { time: 3 } })).toBeNull()
+  })
+
+  it('names the weather codes', () => {
+    expect(weatherLabel(0)).toBe('Clear')
+    expect(weatherLabel(2)).toBe('Partly cloudy')
+    expect(weatherLabel(53)).toBe('Drizzle')
+    expect(weatherLabel(65)).toBe('Heavy rain')
+    expect(weatherLabel(81)).toBe('Showers')
+    expect(weatherLabel(95)).toBe('Thunderstorms')
+    expect(weatherLabel(42)).toBe('')
+  })
+})

@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addDays,
+  formatClock,
+  formatDuration,
+  formatInstant,
+  formatTrackDate,
+  formatUpdated,
+  isClockTime,
+  isTrackDate,
+  saturdaysIn,
+  trackDate,
+} from './trackTime'
+
+describe('the date at the track (America/Chicago)', () => {
+  it('is still the evening before when it is already tomorrow in UTC', () => {
+    // 11:30 pm CST on Dec 18 is 05:30 UTC on Dec 19.
+    expect(trackDate(new Date('2026-12-19T05:30:00Z'))).toBe('2026-12-18')
+  })
+
+  it('follows daylight saving time', () => {
+    // 11:30 pm CDT on Jul 4 is 04:30 UTC on Jul 5.
+    expect(trackDate(new Date('2026-07-05T04:30:00Z'))).toBe('2026-07-04')
+    expect(trackDate(new Date('2026-07-05T05:30:00Z'))).toBe('2026-07-05')
+  })
+})
+
+describe('checking dates and times sent to the track', () => {
+  it('takes real calendar dates only', () => {
+    expect(isTrackDate('2026-12-19')).toBe(true)
+    expect(isTrackDate('2028-02-29')).toBe(true)
+    expect(isTrackDate('2026-02-29')).toBe(false)
+    expect(isTrackDate('2026-13-01')).toBe(false)
+    expect(isTrackDate('2026-12-1')).toBe(false)
+    expect(isTrackDate('20261219')).toBe(false)
+    expect(isTrackDate(20261219)).toBe(false)
+  })
+
+  it('takes 24-hour clock times only', () => {
+    expect(isClockTime('00:00')).toBe(true)
+    expect(isClockTime('23:59')).toBe(true)
+    expect(isClockTime('24:00')).toBe(false)
+    expect(isClockTime('9:00')).toBe(false)
+    expect(isClockTime('09:60')).toBe(false)
+    expect(isClockTime(900)).toBe(false)
+  })
+})
+
+describe('writing dates and times for riders', () => {
+  it('writes clock times the way people say them', () => {
+    expect(formatClock('09:00')).toBe('9:00 am')
+    expect(formatClock('10:30')).toBe('10:30 am')
+    expect(formatClock('12:15')).toBe('12:15 pm')
+    expect(formatClock('00:05')).toBe('12:05 am')
+    expect(formatClock('18:45')).toBe('6:45 pm')
+  })
+
+  it('writes a race date with its weekday', () => {
+    expect(formatTrackDate('2026-12-19')).toBe('Saturday, December 19')
+  })
+
+  it('says when the status was set, in track time', () => {
+    const now = new Date('2026-12-19T18:00:00Z') // noon at the track
+    expect(formatUpdated('2026-12-19T13:42:00Z', now)).toBe('today at 7:42 am')
+    expect(formatUpdated('2026-12-18T23:05:00Z', now)).toBe(
+      'yesterday at 5:05 pm',
+    )
+    expect(formatUpdated('2026-12-03T15:10:00Z', now)).toBe('Dec 3 at 9:10 am')
+    expect(formatUpdated('2025-12-19T15:00:00Z', now)).toBe(
+      'Dec 19, 2025 at 9:00 am',
+    )
+  })
+})
+
+describe('the closure log', () => {
+  it('writes when a closure started or ended, in track time', () => {
+    expect(formatInstant('2026-12-03T15:10:00Z')).toBe(
+      'Thu, Dec 3, 2026, 9:10 am',
+    )
+  })
+
+  it('says how long a closure lasted', () => {
+    const from = '2026-12-01T12:00:00Z'
+    expect(formatDuration(from, '2026-12-01T12:40:00Z')).toBe('under an hour')
+    expect(formatDuration(from, '2026-12-01T13:30:00Z')).toBe('1 hour')
+    expect(formatDuration(from, '2026-12-01T17:00:00Z')).toBe('5 hours')
+    expect(formatDuration(from, '2026-12-02T12:59:00Z')).toBe('1 day')
+    expect(formatDuration(from, '2026-12-03T15:00:00Z')).toBe('2 days 3 hours')
+  })
+})
+
+describe('counting days', () => {
+  it('moves across months, years and daylight saving', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2026-03-08', 1)).toBe('2026-03-09')
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28')
+  })
+
+  it("lists a month's Saturdays", () => {
+    expect(saturdaysIn(2026, 12)).toEqual([
+      '2026-12-05',
+      '2026-12-12',
+      '2026-12-19',
+      '2026-12-26',
+    ])
+    expect(saturdaysIn(2027, 1)).toEqual([
+      '2027-01-02',
+      '2027-01-09',
+      '2027-01-16',
+      '2027-01-23',
+      '2027-01-30',
+    ])
+  })
+})

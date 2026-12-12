@@ -1,0 +1,153 @@
+/** The track's own clock: race dates, times and "today" are Pelham's (D12). */
+export const TRACK_TIME_ZONE = 'America/Chicago'
+
+const trackClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: TRACK_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** The track's date (`YYYY-MM-DD`) and time (`HH:MM`) at an instant. */
+function atTrack(instant: Date): { date: string; time: string } {
+  const part = Object.fromEntries(
+    trackClock.formatToParts(instant).map((p) => [p.type, p.value]),
+  )
+  return {
+    date: `${part.year}-${part.month}-${part.day}`,
+    time: `${part.hour}:${part.minute}`,
+  }
+}
+
+export function trackDate(now: Date): string {
+  return atTrack(now).date
+}
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** A date as midnight UTC, for calendar arithmetic free of time zones. */
+function calendarDay(date: string): Date {
+  const [, y, m, d] = DATE.exec(date) ?? []
+  return new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)))
+}
+
+function dateOf(day: Date): string {
+  return day.toISOString().slice(0, 10)
+}
+
+export function isTrackDate(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    DATE.test(value) &&
+    dateOf(calendarDay(value)) === value
+  )
+}
+
+export function isClockTime(value: unknown): value is string {
+  return typeof value === 'string' && TIME.test(value)
+}
+
+/** `'18:45'` as `'6:45 pm'`. */
+export function formatClock(time: string): string {
+  const [hour, minute] = time.split(':')
+  const h = Number(hour)
+  return `${h % 12 === 0 ? 12 : h % 12}:${minute} ${h < 12 ? 'am' : 'pm'}`
+}
+
+/** A race's practice & registration, as `'9:00 am to 10:30 am'`. */
+export function practiceWindow(race: {
+  practiceStart: string
+  practiceEnd: string
+}): string {
+  return `${formatClock(race.practiceStart)} to ${formatClock(race.practiceEnd)}`
+}
+
+const longDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+})
+const shortDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  month: 'short',
+  day: 'numeric',
+})
+const shortDateWithYear = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+})
+
+/** `'2026-12-19'` as `'Saturday, December 19'`. */
+export function formatTrackDate(date: string): string {
+  return longDate.format(calendarDay(date))
+}
+
+/** When something was set, as `'today at 7:42 am'`, in track time. */
+export function formatUpdated(instant: string, now: Date): string {
+  const { date, time } = atTrack(new Date(instant))
+  const today = trackDate(now)
+  const day =
+    date === today
+      ? 'today'
+      : date === addDays(today, -1)
+        ? 'yesterday'
+        : date.slice(0, 4) === today.slice(0, 4)
+          ? shortDate.format(calendarDay(date))
+          : shortDateWithYear.format(calendarDay(date))
+  return `${day} at ${formatClock(time)}`
+}
+
+export function addDays(date: string, days: number): string {
+  const day = calendarDay(date)
+  day.setUTCDate(day.getUTCDate() + days)
+  return dateOf(day)
+}
+
+const SATURDAY = 6
+
+/** Every Saturday of a month (`month` 1–12). */
+export function saturdaysIn(year: number, month: number): string[] {
+  const days: string[] = []
+  const day = new Date(Date.UTC(year, month - 1, 1))
+  while (day.getUTCMonth() === month - 1) {
+    if (day.getUTCDay() === SATURDAY) days.push(dateOf(day))
+    day.setUTCDate(day.getUTCDate() + 1)
+  }
+  return days
+}
+
+const instant = new Intl.DateTimeFormat('en-US', {
+  timeZone: TRACK_TIME_ZONE,
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+})
+
+/** An instant as `'Thu, Dec 3, 2026, 9:10 am'`, in track time. */
+export function formatInstant(at: string): string {
+  const when = new Date(at)
+  return `${instant.format(when)}, ${formatClock(atTrack(when).time)}`
+}
+
+const HOUR = 60 * 60 * 1000
+
+/** How long from one instant to another, in whole days and hours. */
+export function formatDuration(from: string, to: string): string {
+  const hours = Math.floor((Date.parse(to) - Date.parse(from)) / HOUR)
+  if (hours < 1) return 'under an hour'
+  const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
+  const days = Math.floor(hours / 24)
+  const rest = hours % 24
+  if (days === 0) return count(rest, 'hour')
+  return rest === 0
+    ? count(days, 'day')
+    : `${count(days, 'day')} ${count(rest, 'hour')}`
+}

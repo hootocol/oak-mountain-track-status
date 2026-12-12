@@ -1,0 +1,83 @@
+# Oak Mountain Track Status: plan
+
+The source of truth for what the site does and why. Change it in the same commit as
+any decision, and tick the checklist as items land.
+
+## 1. Purpose
+
+Riders and families check one page to see whether they can ride the Oak Mountain BMX
+track today, and what races are coming up. The track operator (Marshall Mooney) updates
+it from his phone.
+
+The track is open whenever Oak Mountain State Park is open, unless we close it. The park
+sets the hours, not us, so the site shows no opening hours.
+
+## 2. Decisions
+
+| #   | Decision                                                                  | Why / details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **Hosting: Cloudflare's free tier, no AWS** (user, 2026-12-12)            | One Cloudflare Worker serves the React site (static assets) and a small API; the data lives in Cloudflare D1 (SQLite). Deployed from this repo. Free at this size; a custom domain is the only cost.                                                                                                                                                                                                                                                                                                |
+| D2  | **Admin sign-in: Cloudflare Access, email one-time code**                 | No passwords to build or lose. Access guards `/admin` and `/admin/*` (pages and the admin API). The Worker also checks the Access token (`Cf-Access-Jwt-Assertion`, verified with `jose` against the team's certs, issuer and AUD tag) on every admin call, and refuses everyone while `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is unset. Only emails on the `ADMIN_EMAILS` secret count, even with a valid token, in case the Access policy is ever too loose. One admin for now: the operator (user). |
+| D3  | **Statuses: Open, Closed – wet track, Closed – track work** (user)        | Closed says "Check back later": no expected reopening time, because it usually isn't known. No "practice only". The status is the last one the operator set.                                                                                                                                                                                                                                                                                                                                        |
+| D4  | **Race day is shown from the schedule, not set by hand** (user)           | On a race date, an open track shows **Race day!**, made to feel exciting, with the practice & registration times; racing starts right after. A closure set by the operator still wins over race day (open question Q1).                                                                                                                                                                                                                                                                             |
+| D5  | **"Last updated" on every status** (user)                                 | When the operator last set the status. Setting the same status again refreshes the time, so "still closed this morning" shows as fresh. The closure log treats it as one closure. Race day shows the race times instead: an old "open" isn't news then.                                                                                                                                                                                                                                             |
+| D6  | **Races: a date plus practice & registration start and end times** (user) | Racing starts right after practice & registration ends, so no race start time is stored. At most one race a date. The admin sets the times once, then taps dates on a calendar to add or remove races; "every Saturday this month" adds them all at once, for removing a few after.                                                                                                                                                                                                                 |
+| D7  | **Weather for the track on the front page** (user)                        | Current conditions, rain in the last 24 hours, and a 5-day forecast from Open-Meteo (free, no key, non-commercial use; CC-BY 4.0, so "Weather data by Open-Meteo.com" is linked next to it). Fetched by the browser at the track's coordinates.                                                                                                                                                                                                                                                     |
+| D8  | **Finding the track page** (user)                                         | A Google map and a "Get directions" button to the track (33.350202, -86.726911, the point the track's USA BMX page uses), and how to find it in the park. No waiver (the park handles it) and no loaner bikes (only at our events).                                                                                                                                                                                                                                                                 |
+| D9  | **Closure log** (user)                                                    | Each closure, its reason, when it started and when it ended.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| D10 | **Copy for Facebook** (user)                                              | The admin page writes a ready-to-paste post for the current status and for the next race.                                                                                                                                                                                                                                                                                                                                                                                                           |
+| D11 | **Contact** (user)                                                        | Marshall Mooney, Track Operator, 205-586-2863. The Facebook page (Oak Mountain BMX Track) is linked once the user sends its address.                                                                                                                                                                                                                                                                                                                                                                |
+| D12 | **Track time: America/Chicago**                                           | Race dates and times are stored as the track's local date (`YYYY-MM-DD`) and times (`HH:MM`). "Today" is today in Pelham, whatever the visitor's own time zone.                                                                                                                                                                                                                                                                                                                                     |
+| D13 | **The logo, cleaned up** (user)                                           | `public/logo.svg`, traced from the club's logo with the letter holes (both O's, both A's, the B's bowls) cleared of the solid black inside walls. A white face with black ink, so it sits on any background.                                                                                                                                                                                                                                                                                        |
+| D14 | **Out, by the user's choice**                                             | Weekly hours, expected reopening time, "practice only", a QR code sign, a waiver link, other admins (for now).                                                                                                                                                                                                                                                                                                                                                                                      |
+| D15 | **`@cloudflare/vite-plugin` pinned to v1**                                | v2 (released 2026-12-08) reads a new `cloudflare.config.ts` instead of `wrangler.jsonc`; Cloudflare's guides still describe v1, which is maintained (`latest-1`). Move to v2 once the guides catch up.                                                                                                                                                                                                                                                                                              |
+
+## 3. Open questions
+
+- **Q1.** If the track is closed on a race day (say, rained out), the page shows the
+  closure and the race still lists under "Coming up". Should it say the race is off?
+
+## 4. Architecture
+
+```
+src/        React site: status, weather, races, finding the track, closure log, admin
+shared/     Rules both sides use: statuses, track dates and times, race checks,
+            the closure log, Facebook posts
+worker/     The Cloudflare Worker: /api/* (public, read-only) and /admin/api/* (admin)
+migrations/ D1 schema
+public/     logo.svg
+```
+
+**Data (D1):**
+
+- `status_change(id, status, changed_at, changed_by)`: every status the operator sets.
+  The latest row is the current status; the log is built from the rest.
+- `race(race_date PRIMARY KEY, practice_start, practice_end)`.
+
+**API:**
+
+| Route                            | Who    | What                                                 |
+| -------------------------------- | ------ | ---------------------------------------------------- |
+| `GET /api/track`                 | anyone | Current status and races from today on               |
+| `GET /api/closures`              | anyone | The closure log                                      |
+| `GET /admin/api/me`              | admin  | Who is signed in                                     |
+| `POST /admin/api/status`         | admin  | Set the status                                       |
+| `POST /admin/api/races`          | admin  | Add races (or change their times) on the given dates |
+| `DELETE /admin/api/races/{date}` | admin  | Remove a race                                        |
+
+Admin calls must send JSON, and a browser `Origin` must be the site itself, so another
+site can't make them on the operator's behalf.
+
+## 5. Checklist
+
+- [x] Logo cleaned up and traced (D13)
+- [x] Project scaffold: Vite + React + TS, Worker, D1 migration, tests, lint, format
+- [x] Shared rules, test-first: statuses and race day, track dates and times, race
+      checks, closure log, Facebook posts
+- [x] Worker API with Access check, test-first against a real SQLite
+- [x] Front page: status (race day!), weather, coming up, contact
+- [x] Finding the track page; closure log page
+- [x] Admin page: status, races calendar, copy for Facebook
+- [x] README: local dev and going live (Cloudflare account, D1, Access, custom domain)
+- [ ] Repo on GitHub (`hootocol/oak-mountain-track-status`)
+- [ ] Live on Cloudflare (user's account) and the custom domain

@@ -1,0 +1,195 @@
+import { closureLog } from '../shared/closures'
+import { raceTimesProblem } from '../shared/races'
+import type { Race, StatusChange } from '../shared/track'
+import { TrackStatus, isTrackStatus } from '../shared/track'
+import { isTrackDate, trackDate } from '../shared/trackTime'
+import { adminEmail, type AuthEnv, type KeysFor } from './auth'
+
+export interface Env extends AuthEnv {
+  DB: D1Database
+}
+
+export interface Deps {
+  now?: () => Date
+  keysFor?: KeysFor
+}
+
+export const ApiProblem = {
+  SIGN_IN: 'Sign in to the admin page first.',
+  ORIGIN: 'Changes can only come from this site.',
+  JSON: 'Send the change as JSON.',
+  STATUS: `The status has to be one of: ${Object.values(TrackStatus).join(', ')}.`,
+  DATES: 'Pick at least one date for the races.',
+  PAST: 'Races can only go on today or later.',
+  NO_RACE: 'There is no race on that date.',
+  NOT_FOUND: 'Nothing here.',
+  METHOD: 'That method is not allowed here.',
+} as const
+
+/** At most this many races in one go: a year of Saturdays, with room over. */
+const MAX_DATES = 60
+
+class Problem extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+const reply = (body: unknown, status = 200) => Response.json(body, { status })
+
+export async function handle(
+  request: Request,
+  env: Env,
+  { now = () => new Date(), keysFor }: Deps = {},
+): Promise<Response> {
+  try {
+    const { pathname } = new URL(request.url)
+    if (pathname.startsWith('/admin/api/')) {
+      const email = await adminEmail(request, env, keysFor)
+      if (email === null) throw new Problem(403, ApiProblem.SIGN_IN)
+      return await admin(request, env, email, now(), pathname.slice(10))
+    }
+    if (request.method !== 'GET') {
+      if (pathname === '/api/track' || pathname === '/api/closures') {
+        throw new Problem(405, ApiProblem.METHOD)
+      }
+      throw new Problem(404, ApiProblem.NOT_FOUND)
+    }
+    if (pathname === '/api/track') return reply(await track(env, now()))
+    if (pathname === '/api/closures') {
+      return reply({ closures: closureLog(await changes(env)) })
+    }
+    throw new Problem(404, ApiProblem.NOT_FOUND)
+  } catch (error) {
+    if (error instanceof Problem)
+      return reply({ error: error.message }, error.status)
+    throw error
+  }
+}
+
+async function admin(
+  request: Request,
+  env: Env,
+  email: string,
+  now: Date,
+  route: string,
+): Promise<Response> {
+  if (request.method !== 'GET') guardChange(request)
+  const raceRoute = /^\/races\/([^/]+)$/.exec(route)
+
+  if (route === '/me') {
+    if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
+    return reply({ email })
+  }
+  if (route === '/status') {
+    if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+    const { status } = await body(request)
+    if (!isTrackStatus(status)) throw new Problem(400, ApiProblem.STATUS)
+    const changedAt = now.toISOString()
+    await env.DB.prepare(
+      'INSERT INTO status_change (status, changed_at, changed_by) VALUES (?, ?, ?)',
+    )
+      .bind(status, changedAt, email)
+      .run()
+    return reply({ status, changedAt })
+  }
+  if (route === '/races') {
+    if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+    const { dates, practiceStart, practiceEnd } = await body(request)
+    if (
+      !Array.isArray(dates) ||
+      dates.length === 0 ||
+      dates.length > MAX_DATES ||
+      !dates.every(isTrackDate)
+    ) {
+      throw new Problem(400, ApiProblem.DATES)
+    }
+    const today = trackDate(now)
+    if (dates.some((date) => date < today))
+      throw new Problem(400, ApiProblem.PAST)
+    const problem = raceTimesProblem(practiceStart, practiceEnd)
+    if (problem) throw new Problem(400, problem)
+    const upsert = env.DB.prepare(
+      `INSERT INTO race (race_date, practice_start, practice_end) VALUES (?, ?, ?)
+       ON CONFLICT (race_date) DO UPDATE SET
+         practice_start = excluded.practice_start,
+         practice_end = excluded.practice_end`,
+    )
+    await env.DB.batch(
+      dates.map((date) => upsert.bind(date, practiceStart, practiceEnd)),
+    )
+    return reply({ races: await races(env, today) })
+  }
+  if (raceRoute) {
+    if (request.method !== 'DELETE') throw new Problem(405, ApiProblem.METHOD)
+    const result = await env.DB.prepare('DELETE FROM race WHERE race_date = ?')
+      .bind(raceRoute[1])
+      .run()
+    if (result.meta.changes === 0) throw new Problem(404, ApiProblem.NO_RACE)
+    return reply({ races: await races(env, trackDate(now)) })
+  }
+  throw new Problem(404, ApiProblem.NOT_FOUND)
+}
+
+/**
+ * Changes come only as JSON and, from a browser, only from this site, so
+ * another site can't send them while the operator is signed in.
+ */
+function guardChange(request: Request) {
+  const origin = request.headers.get('Origin')
+  if (origin !== null && origin !== new URL(request.url).origin) {
+    throw new Problem(403, ApiProblem.ORIGIN)
+  }
+  if (request.method === 'DELETE') return
+  const type = request.headers.get('Content-Type') ?? ''
+  if (!type.startsWith('application/json'))
+    throw new Problem(415, ApiProblem.JSON)
+}
+
+async function body(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const value: unknown = await request.json()
+    if (typeof value === 'object' && value !== null) {
+      return value as Record<string, unknown>
+    }
+  } catch {
+    // Falls through to the problem below.
+  }
+  throw new Problem(400, ApiProblem.JSON)
+}
+
+async function track(env: Env, now: Date) {
+  const latest = await env.DB.prepare(
+    'SELECT status, changed_at FROM status_change ORDER BY id DESC LIMIT 1',
+  ).first<{ status: TrackStatus; changed_at: string }>()
+  return {
+    status: latest
+      ? { status: latest.status, changedAt: latest.changed_at }
+      : null,
+    races: await races(env, trackDate(now)),
+  }
+}
+
+async function races(env: Env, from: string): Promise<Race[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT race_date, practice_start, practice_end FROM race
+     WHERE race_date >= ? ORDER BY race_date`,
+  )
+    .bind(from)
+    .all<{ race_date: string; practice_start: string; practice_end: string }>()
+  return results.map((r) => ({
+    date: r.race_date,
+    practiceStart: r.practice_start,
+    practiceEnd: r.practice_end,
+  }))
+}
+
+async function changes(env: Env): Promise<StatusChange[]> {
+  // All of them: a few hundred a year at most.
+  const { results } = await env.DB.prepare(
+    'SELECT status, changed_at FROM status_change ORDER BY id',
+  ).all<{ status: TrackStatus; changed_at: string }>()
+  return results.map((r) => ({ status: r.status, changedAt: r.changed_at }))
+}

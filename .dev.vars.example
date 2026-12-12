@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local dev: signs you in to the admin page on localhost.
+DEV_ADMIN_EMAIL=you@example.com

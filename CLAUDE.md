@@ -1,0 +1,41 @@
+# Oak Mountain Track Status
+
+Personal project for Oak Mountain BMX: **not a Clinekt project**. No Jira, no `CD-`
+ticket keys, no Clinekt conventions (casing rules, release notes, Fix Versions do not
+apply).
+
+**Read `docs/PLAN.md` first.** It is the source of truth for requirements, decisions,
+architecture and the checklist. Update it in the same commit as any decision change,
+and tick checklist items as they land.
+
+## Hard rules
+
+- **Never commit a secret.** This repo is public. Nothing in it is secret today: the
+  Access team domain and AUD tag in `wrangler.jsonc` aren't secrets. `.dev.vars` is
+  ignored and stays that way.
+- **The admin API fails closed.** Every `/admin/api/*` call checks the Cloudflare
+  Access token (`worker/auth.ts`). Don't add an admin route outside `/admin/api/`, and
+  don't loosen the localhost-only dev sign-in.
+- Track time is America/Chicago (`shared/trackTime.ts`); dates and times are stored as
+  the track's local `YYYY-MM-DD` and `HH:MM`.
+- TDD for `shared/`, the Worker and the weather reading.
+
+## Repo
+
+- `github.com/hootocol/oak-mountain-track-status` (public), branch `main` only.
+- Commit as the GitHub no-reply address (set in this repo's local git config).
+- `@cloudflare/vite-plugin` is pinned to v1: v2 (Dec 2026) moved the config out of
+  `wrangler.jsonc` into `cloudflare.config.ts`, ahead of Cloudflare's guides (PLAN D15).
+
+## Commands
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars   # first time: local admin sign-in
+npm run db:migrate:local         # first time, and after adding a migration
+npm run dev                      # site and API on localhost
+npm run build                    # typecheck + production build
+npm run lint
+npm test                         # Vitest watch mode; `npm run test:run` for one run
+npm run format                   # Prettier (no semicolons, single quotes)
+```

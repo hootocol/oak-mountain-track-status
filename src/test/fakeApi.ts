@@ -1,0 +1,95 @@
+import { vi } from 'vitest'
+import type { Closure } from '../../shared/closures'
+import type { Race, StatusChange } from '../../shared/track'
+import { trackDate } from '../../shared/trackTime'
+
+export interface FakeSite {
+  status: StatusChange | null
+  races: Race[]
+  closures: Closure[]
+  /** What Open-Meteo answers; null fails the request. */
+  weather: unknown
+  /** Every call the page made to the site's API, in order. */
+  calls: { method: string; path: string; body: unknown }[]
+  /** Make the next call to this path fail with this message. */
+  failNext: Map<string, string>
+  /** While set, track status replies wait for it, answering as of when asked. */
+  holdTrack: Promise<void> | null
+}
+
+/** Stands in for the Worker API and Open-Meteo in component tests. */
+export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
+  const site: FakeSite = {
+    status: null,
+    races: [],
+    closures: [],
+    weather: null,
+    calls: [],
+    failNext: new Map(),
+    holdTrack: null,
+    ...start,
+  }
+  const reply = (body: unknown, status = 200) =>
+    Promise.resolve(Response.json(body, { status }))
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL, init: RequestInit = {}) => {
+      const url = new URL(String(input), 'http://localhost')
+      if (url.hostname === 'api.open-meteo.com') {
+        return site.weather === null
+          ? reply({ error: true }, 500)
+          : reply(site.weather)
+      }
+      const method = init.method ?? 'GET'
+      const body = init.body ? JSON.parse(String(init.body)) : undefined
+      site.calls.push({ method, path: url.pathname, body })
+      const failure = site.failNext.get(url.pathname)
+      if (failure) {
+        site.failNext.delete(url.pathname)
+        return reply({ error: failure }, 400)
+      }
+      const byDate = () =>
+        [...site.races].sort((a, b) => a.date.localeCompare(b.date))
+      switch (`${method} ${url.pathname}`) {
+        case 'GET /api/track': {
+          // Like the API: races from today on.
+          const today = trackDate(new Date())
+          const body = {
+            status: site.status,
+            races: byDate().filter((r) => r.date >= today),
+          }
+          if (site.holdTrack) await site.holdTrack
+          return reply(body)
+        }
+        case 'GET /api/closures':
+          return reply({ closures: site.closures })
+        case 'GET /admin/api/me':
+          return reply({ email: 'operator@example.com' })
+        case 'POST /admin/api/status':
+          site.status = {
+            status: body.status,
+            changedAt: new Date().toISOString(),
+          }
+          return reply(site.status)
+        case 'POST /admin/api/races':
+          for (const date of body.dates) {
+            site.races = site.races.filter((r) => r.date !== date)
+            site.races.push({
+              date,
+              practiceStart: body.practiceStart,
+              practiceEnd: body.practiceEnd,
+            })
+          }
+          return reply({ races: byDate() })
+      }
+      const removal = /^\/admin\/api\/races\/(.+)$/.exec(url.pathname)
+      if (method === 'DELETE' && removal) {
+        site.races = site.races.filter((r) => r.date !== removal[1])
+        return reply({ races: byDate() })
+      }
+      return reply({ error: 'Nothing here.' }, 404)
+    }),
+  )
+  return site
+}

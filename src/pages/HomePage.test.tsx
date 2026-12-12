@@ -1,0 +1,253 @@
+// @vitest-environment jsdom
+import { render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TrackStatus } from '../../shared/track'
+import { fakeSite } from '../test/fakeApi'
+import { HomePage } from './HomePage'
+
+// 10:00 am at the track on Saturday, December 19, 2026.
+const NOW = new Date('2026-12-19T16:00:00Z')
+const RACE = { practiceStart: '09:00', practiceEnd: '10:30' }
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const status = () => screen.findByRole('region', { name: /track status/i })
+
+describe('the track status', () => {
+  it('says the track is open, and when that was set', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-19T13:42:00Z' },
+    })
+    render(<HomePage />)
+    const region = await status()
+    expect(
+      await within(region).findByRole('heading', {
+        name: /^Track status: ?Open$/,
+      }),
+    ).toBeInTheDocument()
+    expect(region).toHaveTextContent('Updated today at 7:42 am')
+  })
+
+  it('says why the track is closed, and to check back', async () => {
+    fakeSite({
+      status: {
+        status: TrackStatus.CLOSED_WET,
+        changedAt: '2026-12-18T23:05:00Z',
+      },
+    })
+    render(<HomePage />)
+    const region = await status()
+    expect(
+      await within(region).findByRole('heading', {
+        name: /^Track status: ?Closed$/,
+      }),
+    ).toBeInTheDocument()
+    expect(region).toHaveTextContent('Wet track')
+    expect(region).toHaveTextContent('Check back later.')
+    expect(region).toHaveTextContent('Updated yesterday at 5:05 pm')
+  })
+
+  it('says when it is closed for track work', async () => {
+    fakeSite({
+      status: {
+        status: TrackStatus.CLOSED_TRACK_WORK,
+        changedAt: '2026-12-19T13:42:00Z',
+      },
+    })
+    render(<HomePage />)
+    expect(await status()).toHaveTextContent('Track work')
+  })
+
+  it('makes a race day a race day', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-01T13:42:00Z' },
+      races: [{ date: '2026-12-19', ...RACE }],
+    })
+    render(<HomePage />)
+    const region = await status()
+    expect(
+      await within(region).findByRole('heading', {
+        name: /^Track status: ?Race day!$/,
+      }),
+    ).toBeInTheDocument()
+    expect(region).toHaveTextContent('Practice & registration')
+    expect(region).toHaveTextContent('9:00 am to 10:30 am')
+    expect(region).toHaveTextContent('Racing starts right after!')
+    // An old "open" isn't news on race day.
+    expect(region).not.toHaveTextContent('Updated')
+  })
+
+  it('keeps a closure on a race day', async () => {
+    fakeSite({
+      status: {
+        status: TrackStatus.CLOSED_WET,
+        changedAt: '2026-12-19T13:42:00Z',
+      },
+      races: [{ date: '2026-12-19', ...RACE }],
+    })
+    render(<HomePage />)
+    expect(
+      await within(await status()).findByRole('heading', {
+        name: /^Track status: ?Closed$/,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it("says so when the status can't load", async () => {
+    const site = fakeSite()
+    site.failNext.set('/api/track', 'Down for a moment.')
+    render(<HomePage />)
+    expect(await status()).toHaveTextContent(
+      "Can't load the track status right now",
+    )
+  })
+})
+
+describe('coming up', () => {
+  it('lists the races ahead, today first', async () => {
+    fakeSite({
+      races: [
+        { date: '2026-12-19', ...RACE },
+        { date: '2027-01-09', practiceStart: '08:30', practiceEnd: '10:00' },
+      ],
+    })
+    render(<HomePage />)
+    const list = within(
+      await screen.findByRole('list', { name: 'Races coming up' }),
+    )
+    const races = await list.findAllByRole('listitem')
+    expect(races.map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Today'),
+      expect.stringContaining('Saturday, January 9'),
+    ])
+    expect(races[1]).toHaveTextContent('8:30 am to 10:00 am')
+  })
+
+  it('says when no races are scheduled', async () => {
+    fakeSite()
+    render(<HomePage />)
+    expect(
+      await screen.findByText('No races on the schedule yet.'),
+    ).toBeInTheDocument()
+  })
+})
+
+const SAMPLE_WEATHER = {
+  current: {
+    time: '2026-12-19T10:00',
+    temperature_2m: 48.2,
+    weather_code: 3,
+    wind_speed_10m: 4,
+  },
+  hourly: {
+    time: Array.from(
+      { length: 48 },
+      (_, i) =>
+        `${i < 24 ? '2026-12-18' : '2026-12-19'}T${String(i % 24).padStart(2, '0')}:00`,
+    ),
+    precipitation: Array.from({ length: 48 }, (_, i) => (i === 30 ? 0.42 : 0)),
+  },
+  daily: {
+    time: ['2026-12-18', '2026-12-19', '2026-12-20'],
+    weather_code: [61, 3, 0],
+    temperature_2m_max: [50, 55, 60],
+    temperature_2m_min: [40, 41, 45],
+    precipitation_probability_max: [90, 10, 0],
+  },
+}
+
+describe('the weather', () => {
+  it('shows the weather at the track, with credit to Open-Meteo', async () => {
+    fakeSite({ weather: SAMPLE_WEATHER })
+    render(<HomePage />)
+    const weather = await screen.findByRole('region', {
+      name: 'Weather at the track',
+    })
+    expect(await within(weather).findByText('48°')).toBeInTheDocument()
+    expect(weather).toHaveTextContent('Cloudy')
+    expect(weather).toHaveTextContent('0.42 in of rain in the last 24 hours')
+    expect(
+      within(weather).getByRole('link', {
+        name: 'Weather data by Open-Meteo.com',
+      }),
+    ).toHaveAttribute('href', 'https://open-meteo.com/')
+  })
+
+  it('checks the weather again when the page comes back after a while', async () => {
+    fakeSite({ weather: null })
+    render(<HomePage />)
+    await screen.findByText("The weather isn't available right now.")
+    const weatherCalls = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url).includes('open-meteo')).length
+    expect(weatherCalls()).toBe(1)
+    Object.defineProperty(document, 'visibilityState', {
+      value: 'visible',
+      configurable: true,
+    })
+    vi.setSystemTime(new Date(NOW.getTime() + 10 * 60 * 1000))
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(weatherCalls()).toBe(1)
+    vi.setSystemTime(new Date(NOW.getTime() + 31 * 60 * 1000))
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(weatherCalls()).toBe(2)
+  })
+
+  it('keeps the weather it has when a later check fails', async () => {
+    const site = fakeSite({ weather: SAMPLE_WEATHER })
+    render(<HomePage />)
+    const weather = await screen.findByRole('region', {
+      name: 'Weather at the track',
+    })
+    await within(weather).findByText('48°')
+    Object.defineProperty(document, 'visibilityState', {
+      value: 'visible',
+      configurable: true,
+    })
+    site.weather = null
+    vi.setSystemTime(new Date(NOW.getTime() + 31 * 60 * 1000))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(weather).toHaveTextContent('48°')
+    // It failed, so the next look tries again rather than waiting half an hour.
+    const calls = vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => String(url).includes('open-meteo')).length
+    vi.setSystemTime(new Date(NOW.getTime() + 33 * 60 * 1000))
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url).includes('open-meteo'))
+        .length,
+    ).toBe(calls + 1)
+  })
+
+  it("says so when the weather can't load", async () => {
+    fakeSite({ weather: null })
+    render(<HomePage />)
+    expect(
+      await screen.findByText("The weather isn't available right now."),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('contact', () => {
+  it('gives the track operator and a phone number to tap', async () => {
+    fakeSite()
+    render(<HomePage />)
+    const contact = await screen.findByRole('region', { name: 'Contact' })
+    expect(contact).toHaveTextContent('Marshall Mooney, Track Operator')
+    expect(
+      within(contact).getByRole('link', { name: '205-586-2863' }),
+    ).toHaveAttribute('href', 'tel:+12055862863')
+  })
+})
