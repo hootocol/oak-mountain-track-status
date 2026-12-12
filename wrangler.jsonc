@@ -19,9 +19,7 @@
     {
       "binding": "DB",
       "database_name": "oak-mountain-track-status",
-      // Replace with the id `npx wrangler d1 create oak-mountain-track-status`
-      // prints (README, "Going live"). Local dev works without it.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "55f48e7c-7140-46db-adf5-d34652e5e211",
       "migrations_dir": "migrations",
     },
   ],
