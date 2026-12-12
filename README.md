@@ -26,7 +26,7 @@ You need a free Cloudflare account. These are one-time steps.
 2. **Create the database:** `npx wrangler d1 create oak-mountain-track-status`. Copy
    the `database_id` it prints into `wrangler.jsonc`, in place of the zeros.
 3. **Deploy:** `npm run build`, then `npm run deploy`. This sets up the database
-   tables and publishes the site at a `*.workers.dev` address. To deploy on every push
+   tables and publishes the site. To deploy on every push
    instead, connect this GitHub repo to the Worker in the Cloudflare dashboard
    (Workers & Pages, the Worker, Settings, Builds) with build command `npm run build`
    and deploy command `npm run deploy`.
@@ -45,8 +45,6 @@ You need a free Cloudflare account. These are one-time steps.
    - Run `npx wrangler secret put ADMIN_EMAILS` and enter your email (several are
      separated by commas). It's a secret so your email stays out of this public repo.
    - Deploy again.
-6. **Once the domain works:** add `"workers_dev": false` and `"preview_urls": false`
-   to `wrangler.jsonc` and deploy, so the site lives only at your domain.
 
 Until step 5 is done, the admin page refuses everyone on the live site.
 

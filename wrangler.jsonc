@@ -4,6 +4,9 @@
   "compatibility_date": "2026-12-12",
   "main": "./worker/index.ts",
   "upload_source_maps": true,
+  // Only at the domain: no *.workers.dev address or preview links.
+  "workers_dev": false,
+  "preview_urls": false,
   // The site's address (PLAN D17). The domain has to be on this Cloudflare
   // account; deploying then sets up its DNS and certificate.
   "routes": [
