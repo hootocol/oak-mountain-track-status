@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { PracticeProblem } from '../shared/practice'
 import { RaceProblem } from '../shared/races'
 import { TrackStatus } from '../shared/track'
 import { ApiProblem, handle, type Env } from './api'
@@ -42,6 +43,7 @@ describe('the public track status', () => {
     expect(await json(call('GET', '/api/track'))).toEqual({
       status: null,
       races: [],
+      practice: null,
     })
   })
 
@@ -64,18 +66,23 @@ describe('the public track status', () => {
   it('lists races from today on, in date order', async () => {
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO race VALUES ('2026-12-12', '09:00', '10:30')",
+        "INSERT INTO race (race_date, practice_start, practice_end) VALUES ('2026-12-12', '09:00', '10:30')",
       ),
       env.DB.prepare(
-        "INSERT INTO race VALUES ('2027-01-09', '09:00', '10:30')",
+        "INSERT INTO race (race_date, practice_start, practice_end) VALUES ('2027-01-09', '09:00', '10:30')",
       ),
       env.DB.prepare(
-        "INSERT INTO race VALUES ('2026-12-18', '17:00', '18:00')",
+        "INSERT INTO race (race_date, practice_start, practice_end) VALUES ('2026-12-18', '17:00', '18:00')",
       ),
     ])
     expect((await json(call('GET', '/api/track'))).races).toEqual([
-      { date: '2026-12-18', practiceStart: '17:00', practiceEnd: '18:00' },
-      { date: '2027-01-09', ...times },
+      {
+        date: '2026-12-18',
+        practiceStart: '17:00',
+        practiceEnd: '18:00',
+        clinic: null,
+      },
+      { date: '2027-01-09', ...times, clinic: null },
     ])
   })
 
@@ -106,7 +113,124 @@ describe('setting the status', () => {
   })
 })
 
+describe('announcing practice', () => {
+  const tonight = { start: '17:00', end: '19:00' }
+
+  it("announces today's practice, for the front page", async () => {
+    const response = await call('POST', '/admin/api/practice', {
+      isOn: true,
+      ...tonight,
+    })
+    const practice = { date: '2026-12-18', ...tonight, isOn: true }
+    expect(await response.json()).toEqual({ practice })
+    expect((await json(call('GET', '/api/track'))).practice).toEqual(practice)
+  })
+
+  it('cancels it, keeping who said so', async () => {
+    await call('POST', '/admin/api/practice', { isOn: true, ...tonight })
+    await call('POST', '/admin/api/practice', { isOn: false, ...tonight })
+    expect((await json(call('GET', '/api/track'))).practice.isOn).toBe(false)
+    expect(
+      await env.DB.prepare(
+        'SELECT is_on, announced_at, announced_by FROM practice',
+      ).first(),
+    ).toEqual({
+      is_on: 0,
+      announced_at: NOW.toISOString(),
+      announced_by: 'operator@example.com',
+    })
+  })
+
+  it("goes by the track's date late at night, not UTC's", async () => {
+    // 9 pm at the track on December 18 is already December 19 in UTC.
+    const lateNight = () => new Date('2026-12-19T03:00:00Z')
+    const send = (method: string, path: string, body?: unknown) =>
+      handle(
+        new Request(SITE + path, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        }),
+        env,
+        { now: lateNight },
+      )
+    const { practice } = await json(
+      send('POST', '/admin/api/practice', { isOn: false, ...tonight }),
+    )
+    expect(practice.date).toBe('2026-12-18')
+    expect((await json(send('GET', '/api/track'))).practice).toEqual(practice)
+  })
+
+  it("shows only today's practice", async () => {
+    await env.DB.prepare(
+      `INSERT INTO practice VALUES
+       ('2026-12-15', '17:00', '19:00', 1, '2026-12-15T15:00:00Z', 'x')`,
+    ).run()
+    expect((await json(call('GET', '/api/track'))).practice).toBeNull()
+  })
+
+  it('needs on or off, and real times', async () => {
+    const off = await call('POST', '/admin/api/practice', {
+      isOn: 'yes',
+      ...tonight,
+    })
+    expect(off.status).toBe(400)
+    expect(await off.json()).toEqual({ error: ApiProblem.PRACTICE })
+    const late = await call('POST', '/admin/api/practice', {
+      isOn: true,
+      start: '19:00',
+      end: '17:00',
+    })
+    expect(late.status).toBe(400)
+    expect(await late.json()).toEqual({ error: PracticeProblem.ORDER })
+    expect((await json(call('GET', '/api/track'))).practice).toBeNull()
+  })
+})
+
 describe('scheduling races', () => {
+  it('adds a clinic before practice & registration', async () => {
+    const clinic = { start: '08:00', end: '09:00' }
+    const { races } = await json(
+      call('POST', '/admin/api/races', {
+        dates: ['2026-12-19'],
+        ...times,
+        clinic,
+      }),
+    )
+    expect(races).toEqual([{ date: '2026-12-19', ...times, clinic }])
+    expect((await json(call('GET', '/api/track'))).races[0].clinic).toEqual(
+      clinic,
+    )
+  })
+
+  it('takes a race without a clinic again', async () => {
+    const clinic = { start: '08:00', end: '09:00' }
+    await call('POST', '/admin/api/races', {
+      dates: ['2026-12-19'],
+      ...times,
+      clinic,
+    })
+    const { races } = await json(
+      call('POST', '/admin/api/races', {
+        dates: ['2026-12-19'],
+        ...times,
+        clinic: null,
+      }),
+    )
+    expect(races[0].clinic).toBeNull()
+  })
+
+  it('says what is wrong with the clinic, and adds nothing', async () => {
+    const response = await call('POST', '/admin/api/races', {
+      dates: ['2026-12-19'],
+      ...times,
+      clinic: { start: '08:30', end: '09:30' },
+    })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: RaceProblem.CLINIC_BEFORE })
+    expect((await json(call('GET', '/api/track'))).races).toEqual([])
+  })
+
   it('adds a race on each date picked, with the same times', async () => {
     const response = await call('POST', '/admin/api/races', {
       dates: ['2026-12-19', '2027-01-02'],
@@ -115,8 +239,8 @@ describe('scheduling races', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
       races: [
-        { date: '2026-12-19', ...times },
-        { date: '2027-01-02', ...times },
+        { date: '2026-12-19', ...times, clinic: null },
+        { date: '2027-01-02', ...times, clinic: null },
       ],
     })
   })
@@ -131,7 +255,12 @@ describe('scheduling races', () => {
       }),
     )
     expect(races).toEqual([
-      { date: '2026-12-19', practiceStart: '08:30', practiceEnd: '10:00' },
+      {
+        date: '2026-12-19',
+        practiceStart: '08:30',
+        practiceEnd: '10:00',
+        clinic: null,
+      },
     ])
   })
 
@@ -174,7 +303,7 @@ describe('scheduling races', () => {
       ).status,
     ).toBe(200)
     expect((await json(send('GET', '/api/track'))).races).toEqual([
-      { date: '2026-12-18', ...times },
+      { date: '2026-12-18', ...times, clinic: null },
     ])
   })
 
@@ -207,7 +336,7 @@ describe('scheduling races', () => {
     })
     const response = await call('DELETE', '/admin/api/races/2026-12-19')
     expect(await response.json()).toEqual({
-      races: [{ date: '2026-12-26', ...times }],
+      races: [{ date: '2026-12-26', ...times, clinic: null }],
     })
   })
 
@@ -231,6 +360,11 @@ describe('the admin API', () => {
       ['GET', '/admin/api/me'],
       ['POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET }],
       ['POST', '/admin/api/races', { dates: ['2026-12-19'], ...times }],
+      [
+        'POST',
+        '/admin/api/practice',
+        { isOn: true, start: '17:00', end: '19:00' },
+      ],
       ['DELETE', '/admin/api/races/2026-12-19'],
     ] as const) {
       const response = await call(method, path, body)
@@ -240,6 +374,7 @@ describe('the admin API', () => {
     expect(await json(call('GET', '/api/track'))).toEqual({
       status: null,
       races: [],
+      practice: null,
     })
   })
 

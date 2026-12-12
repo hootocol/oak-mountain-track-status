@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { closureLog } from './closures'
 import { nextRacePost, statusPost } from './facebook'
+import { PracticeProblem, practiceTimesProblem } from './practice'
 import { RaceProblem, raceTimesProblem } from './races'
+import type { Practice, Race } from './track'
 import { TrackStatus, TrackView, isTrackStatus, trackView } from './track'
 
-const race = {
+const race: Race = {
   date: '2026-12-19',
   practiceStart: '09:00',
   practiceEnd: '10:30',
+  clinic: null,
 }
+const withClinic: Race = { ...race, clinic: { start: '08:00', end: '09:00' } }
+const practice: Practice = {
+  date: '2026-12-15',
+  start: '17:00',
+  end: '19:00',
+  isOn: true,
+}
+const cancelled: Practice = { ...practice, isOn: false }
 const URL = 'https://example.org'
 
 describe('what the front page shows', () => {
@@ -46,6 +57,49 @@ describe('what the front page shows', () => {
     )
   })
 
+  it("shows practice on the day it's announced", () => {
+    expect(trackView(TrackStatus.OPEN, [], '2026-12-15', practice)).toEqual({
+      kind: TrackView.PRACTICE,
+      practice,
+    })
+    expect(trackView(null, [], '2026-12-15', cancelled)).toEqual({
+      kind: TrackView.NO_PRACTICE,
+      practice: cancelled,
+    })
+  })
+
+  it('goes back to open once practice is over', () => {
+    expect(
+      trackView(TrackStatus.OPEN, [], '2026-12-15', practice, '18:59').kind,
+    ).toBe(TrackView.PRACTICE)
+    expect(
+      trackView(TrackStatus.OPEN, [], '2026-12-15', practice, '19:00').kind,
+    ).toBe(TrackView.OPEN)
+    expect(
+      trackView(TrackStatus.OPEN, [], '2026-12-15', cancelled, '19:30').kind,
+    ).toBe(TrackView.OPEN)
+  })
+
+  it('forgets a practice announced for another day', () => {
+    expect(trackView(TrackStatus.OPEN, [], '2026-12-16', practice).kind).toBe(
+      TrackView.OPEN,
+    )
+  })
+
+  it('keeps a closure, and race day, over practice', () => {
+    expect(
+      trackView(TrackStatus.CLOSED_WET, [], '2026-12-15', practice).kind,
+    ).toBe(TrackView.CLOSED)
+    expect(
+      trackView(
+        TrackStatus.OPEN,
+        [{ ...race, date: '2026-12-15' }],
+        '2026-12-15',
+        practice,
+      ).kind,
+    ).toBe(TrackView.RACE_DAY)
+  })
+
   it('knows the statuses', () => {
     expect(isTrackStatus('closed_wet')).toBe(true)
     expect(isTrackStatus('practice_only')).toBe(false)
@@ -63,6 +117,37 @@ describe('race times', () => {
   it('needs real times', () => {
     expect(raceTimesProblem('9', '10:30')).toBe(RaceProblem.TIME)
     expect(raceTimesProblem('09:00', undefined)).toBe(RaceProblem.TIME)
+  })
+
+  it('takes a clinic that ends by the time practice & registration starts', () => {
+    expect(
+      raceTimesProblem('09:00', '10:30', { start: '08:00', end: '09:00' }),
+    ).toBeNull()
+    expect(raceTimesProblem('09:00', '10:30', null)).toBeNull()
+    expect(raceTimesProblem('09:00', '10:30', undefined)).toBeNull()
+    expect(
+      raceTimesProblem('09:00', '10:30', { start: '08:00', end: '09:15' }),
+    ).toBe(RaceProblem.CLINIC_BEFORE)
+  })
+
+  it("needs a clinic's times, in order", () => {
+    expect(
+      raceTimesProblem('09:00', '10:30', { start: '', end: '08:30' }),
+    ).toBe(RaceProblem.CLINIC_TIME)
+    expect(raceTimesProblem('09:00', '10:30', '08:00')).toBe(
+      RaceProblem.CLINIC_TIME,
+    )
+    expect(
+      raceTimesProblem('09:00', '10:30', { start: '08:30', end: '08:30' }),
+    ).toBe(RaceProblem.CLINIC_ORDER)
+  })
+})
+
+describe('practice times', () => {
+  it('needs real times, starting before they end', () => {
+    expect(practiceTimesProblem('17:00', '19:00')).toBeNull()
+    expect(practiceTimesProblem('5pm', '19:00')).toBe(PracticeProblem.TIME)
+    expect(practiceTimesProblem('19:00', '17:00')).toBe(PracticeProblem.ORDER)
   })
 })
 
@@ -140,6 +225,40 @@ describe('posts for Facebook', () => {
     expect(statusPost({ kind: TrackView.RACE_DAY, race }, URL)).toBe(
       "It's RACE DAY at Oak Mountain BMX! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after!\n\nTrack status: https://example.org",
     )
+  })
+
+  it('puts the free clinic first, and invites new riders', () => {
+    expect(
+      statusPost({ kind: TrackView.RACE_DAY, race: withClinic }, URL),
+    ).toBe(
+      "It's RACE DAY at Oak Mountain BMX! 🏁\n\nFree clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after!\n\nNew riders: come to the free clinic, then race the same day. Your first race is free, and we have loaner bikes and helmets.\n\nTrack status: https://example.org",
+    )
+    expect(nextRacePost(withClinic, URL)).toBe(
+      'Next race at Oak Mountain BMX: Saturday, December 19! 🏁\n\nFree clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after.\n\nNew riders: come to the free clinic, then race the same day. Your first race is free, and we have loaner bikes and helmets.\n\nTrack status: https://example.org',
+    )
+  })
+
+  it("announces practice, and says when there's none", () => {
+    expect(statusPost({ kind: TrackView.PRACTICE, practice }, URL)).toBe(
+      'Practice is ON tonight at Oak Mountain BMX! 🚴\n\n5:00 pm to 7:00 pm. See you at the track!\n\nTrack status: https://example.org',
+    )
+    expect(
+      statusPost({ kind: TrackView.NO_PRACTICE, practice: cancelled }, URL),
+    ).toBe(
+      'No practice tonight at Oak Mountain BMX. The track is still open for riding.\n\nTrack status: https://example.org',
+    )
+  })
+
+  it('says today for a practice in the day', () => {
+    expect(
+      statusPost(
+        {
+          kind: TrackView.PRACTICE,
+          practice: { ...practice, start: '10:00', end: '12:00' },
+        },
+        URL,
+      ),
+    ).toMatch(/^Practice is ON today at/)
   })
 
   it('announces the next race', () => {

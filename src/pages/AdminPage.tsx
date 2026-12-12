@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react'
 import { nextRacePost, statusPost } from '../../shared/facebook'
+import {
+  USUAL_PRACTICE,
+  practiceTimesProblem,
+  practiceWhen,
+} from '../../shared/practice'
 import { raceTimesProblem } from '../../shared/races'
-import type { Race } from '../../shared/track'
+import type { Clinic, Practice, Race } from '../../shared/track'
 import { TrackStatus, trackView } from '../../shared/track'
 import {
+  clockWindow,
   formatTrackDate,
   formatUpdated,
+  trackTimeOfDay,
   trackDate,
 } from '../../shared/trackTime'
 import { api, messageOf } from '../api'
@@ -62,6 +69,9 @@ export function AdminPage() {
   // Until edited, the times follow the next race already on the schedule.
   const [start, setStart] = useState<string | null>(null)
   const [end, setEnd] = useState<string | null>(null)
+  // Until edited, today's practice times, or the usual ones.
+  const [practiceFrom, setPracticeFrom] = useState<string | null>(null)
+  const [practiceTo, setPracticeTo] = useState<string | null>(null)
 
   useEffect(() => {
     api.me().then(
@@ -91,7 +101,12 @@ export function AdminPage() {
   const races = reply.races
   const practiceStart = start ?? races[0]?.practiceStart ?? ''
   const practiceEnd = end ?? races[0]?.practiceEnd ?? ''
-  const view = trackView(reply.status?.status ?? null, races, today)
+  const practice = reply.practice?.date === today ? reply.practice : null
+  const practiceStartsAt =
+    practiceFrom ?? practice?.start ?? USUAL_PRACTICE.start
+  const practiceEndsAt = practiceTo ?? practice?.end ?? USUAL_PRACTICE.end
+  const status = reply.status?.status ?? null
+  const view = trackView(status, races, today, practice, trackTimeOfDay(now))
   const nextRace = races.find((r) => r.date > today)
 
   /** Runs one change, showing what it did or what went wrong. */
@@ -119,20 +134,47 @@ export function AdminPage() {
       }
     })
 
+  /** Shows a mistake the operator can fix on the page, sending nothing. */
+  const refuse = (text: string) => {
+    setNotice(null)
+    setProblem({ text, reload: false })
+  }
+
+  const announce = (isOn: boolean) => {
+    const timesProblem = practiceTimesProblem(practiceStartsAt, practiceEndsAt)
+    if (timesProblem) return refuse(timesProblem)
+    void change(async () => {
+      const announced = await api.announcePractice(
+        isOn,
+        practiceStartsAt,
+        practiceEndsAt,
+      )
+      update((r) => ({ ...r, practice: announced.practice }))
+      // The inputs follow what was saved again.
+      setPracticeFrom(null)
+      setPracticeTo(null)
+      const closed = status !== null && status !== TrackStatus.OPEN
+      return {
+        text:
+          `Saved. ${practiceSummary(announced.practice)}` +
+          (closed
+            ? ' The track is set to closed, so the front page shows that: set it to Open to show practice.'
+            : ''),
+      }
+    })
+  }
+
   const schedule = (
     dates: string[],
     done: string,
     from = practiceStart,
     to = practiceEnd,
+    clinic: Clinic | null = null,
   ) => {
-    const timesProblem = raceTimesProblem(from, to)
-    if (timesProblem) {
-      setNotice(null)
-      setProblem({ text: timesProblem, reload: false })
-      return
-    }
+    const timesProblem = raceTimesProblem(from, to, clinic)
+    if (timesProblem) return refuse(timesProblem)
     void change(async () => {
-      setRaces((await api.scheduleRaces(dates, from, to)).races)
+      setRaces((await api.scheduleRaces(dates, from, to, clinic)).races)
       return { text: done }
     })
   }
@@ -149,6 +191,7 @@ export function AdminPage() {
             `Put back the race on ${day}.`,
             race.practiceStart,
             race.practiceEnd,
+            race.clinic,
           ),
       }
     })
@@ -222,6 +265,52 @@ export function AdminPage() {
         </div>
       </section>
 
+      <section className="panel" aria-labelledby="practice">
+        <h2 id="practice">Practice</h2>
+        <p>
+          {practice ? practiceSummary(practice) : 'Not announced yet today.'}
+        </p>
+        <fieldset className="times">
+          <legend className="times__heading">Practice times</legend>
+          <label>
+            Starts
+            <input
+              type="time"
+              value={practiceStartsAt}
+              onChange={(e) => setPracticeFrom(e.target.value)}
+            />
+          </label>
+          <label>
+            Ends
+            <input
+              type="time"
+              value={practiceEndsAt}
+              onChange={(e) => setPracticeTo(e.target.value)}
+            />
+          </label>
+        </fieldset>
+        <div className="choices">
+          <button
+            type="button"
+            className="choice choice--open"
+            aria-pressed={practice?.isOn === true}
+            disabled={busy}
+            onClick={() => announce(true)}
+          >
+            <span className="choice__label">Practice is on</span>
+          </button>
+          <button
+            type="button"
+            className="choice choice--closed_wet"
+            aria-pressed={practice?.isOn === false}
+            disabled={busy}
+            onClick={() => announce(false)}
+          >
+            <span className="choice__label">No practice</span>
+          </button>
+        </div>
+      </section>
+
       <section className="panel" aria-labelledby="facebook">
         <h2 id="facebook">Posts for Facebook</h2>
         <FacebookPost
@@ -242,7 +331,8 @@ export function AdminPage() {
         <h2 id="schedule">Races</h2>
         <p className="muted">
           Set the times, then tap dates to add races. Tap a race's date again to
-          remove it.
+          remove it. To add a free clinic before a race, give it clinic times
+          below; leave them empty for none.
         </p>
         <fieldset className="times">
           <legend className="times__heading">Practice & registration</legend>
@@ -277,15 +367,16 @@ export function AdminPage() {
           <ul className="schedule">
             {races.map((race) => (
               <RaceRow
-                key={`${race.date} ${race.practiceStart} ${race.practiceEnd}`}
+                key={`${race.date} ${race.practiceStart} ${race.practiceEnd} ${race.clinic?.start} ${race.clinic?.end}`}
                 race={race}
                 busy={busy}
-                onSave={(from, to) =>
+                onSave={(from, to, clinic) =>
                   schedule(
                     [race.date],
                     `Saved the times for ${formatTrackDate(race.date)}.`,
                     from,
                     to,
+                    clinic,
                   )
                 }
                 onRemove={() => void remove(race)}
@@ -298,6 +389,14 @@ export function AdminPage() {
   )
 }
 
+/** `'Practice is on tonight, 5:00 pm to 7:00 pm.'`, or `'No practice tonight.'` */
+function practiceSummary(practice: Practice): string {
+  const when = practiceWhen(practice)
+  return practice.isOn
+    ? `Practice is on ${when}, ${clockWindow(practice.start, practice.end)}.`
+    : `No practice ${when}.`
+}
+
 function RaceRow({
   race,
   busy,
@@ -306,11 +405,18 @@ function RaceRow({
 }: {
   race: Race
   busy: boolean
-  onSave: (start: string, end: string) => void
+  onSave: (start: string, end: string, clinic: Clinic | null) => void
   onRemove: () => void
 }) {
   const [start, setStart] = useState(race.practiceStart)
   const [end, setEnd] = useState(race.practiceEnd)
+  const [clinicStart, setClinicStart] = useState(race.clinic?.start ?? '')
+  const [clinicEnd, setClinicEnd] = useState(race.clinic?.end ?? '')
+  // Both empty: no clinic.
+  const clinic =
+    clinicStart === '' && clinicEnd === ''
+      ? null
+      : { start: clinicStart, end: clinicEnd }
   const name = formatTrackDate(race.date)
   return (
     <li className="schedule__race" aria-label={name}>
@@ -331,11 +437,27 @@ function RaceRow({
           onChange={(e) => setEnd(e.target.value)}
         />
       </label>
+      <label>
+        Clinic starts
+        <input
+          type="time"
+          value={clinicStart}
+          onChange={(e) => setClinicStart(e.target.value)}
+        />
+      </label>
+      <label>
+        Clinic ends
+        <input
+          type="time"
+          value={clinicEnd}
+          onChange={(e) => setClinicEnd(e.target.value)}
+        />
+      </label>
       <button
         type="button"
         className="button"
         disabled={busy}
-        onClick={() => onSave(start, end)}
+        onClick={() => onSave(start, end, clinic)}
       >
         Save times
       </button>

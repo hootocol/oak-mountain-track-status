@@ -2,6 +2,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PracticeProblem } from '../../shared/practice'
 import { RaceProblem } from '../../shared/races'
 import { TrackStatus } from '../../shared/track'
 import { fakeSite, type FakeSite } from '../test/fakeApi'
@@ -9,7 +10,7 @@ import { AdminPage } from './AdminPage'
 
 // 8:00 am at the track on Friday, December 11, 2026.
 const NOW = new Date('2026-12-11T14:00:00Z')
-const RACE = { practiceStart: '09:00', practiceEnd: '10:30' }
+const RACE = { practiceStart: '09:00', practiceEnd: '10:30', clinic: null }
 
 let site: FakeSite
 
@@ -107,7 +108,12 @@ describe('scheduling races', () => {
   it('starts from the times of the races already scheduled', async () => {
     await open({
       races: [
-        { date: '2026-12-12', practiceStart: '08:30', practiceEnd: '10:00' },
+        {
+          date: '2026-12-12',
+          practiceStart: '08:30',
+          practiceEnd: '10:00',
+          clinic: null,
+        },
       ],
     })
     expect(newRaceTime('Starts')).toHaveValue('08:30')
@@ -135,7 +141,12 @@ describe('scheduling races', () => {
       // The first race sets the default times; the removed one has its own.
       races: [
         { date: '2026-12-12', ...RACE },
-        { date: '2026-12-19', practiceStart: '08:30', practiceEnd: '10:00' },
+        {
+          date: '2026-12-19',
+          practiceStart: '08:30',
+          practiceEnd: '10:00',
+          clinic: { start: '07:30', end: '08:30' },
+        },
       ],
     })
     await user.click(day(/^Saturday, December 19/))
@@ -147,6 +158,7 @@ describe('scheduling races', () => {
         dates: ['2026-12-19'],
         practiceStart: '08:30',
         practiceEnd: '10:00',
+        clinic: { start: '07:30', end: '08:30' },
       },
     })
     expect(
@@ -226,8 +238,146 @@ describe('scheduling races', () => {
         dates: ['2026-12-19'],
         practiceStart: '08:00',
         practiceEnd: '10:30',
+        clinic: null,
       },
     })
+  })
+
+  it('adds a clinic to a race', async () => {
+    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
+    const row = within(
+      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
+    )
+    await user.type(row.getByLabelText('Clinic starts'), '0800')
+    await user.type(row.getByLabelText('Clinic ends'), '0900')
+    await user.click(row.getByRole('button', { name: 'Save times' }))
+    expect(site.calls).toContainEqual({
+      method: 'POST',
+      path: '/admin/api/races',
+      body: {
+        dates: ['2026-12-19'],
+        ...RACE,
+        clinic: { start: '08:00', end: '09:00' },
+      },
+    })
+    expect(
+      await screen.findByText('Saved the times for Saturday, December 19.'),
+    ).toBeInTheDocument()
+  })
+
+  it('takes a clinic off a race when both its times are cleared', async () => {
+    const user = await open({
+      races: [
+        {
+          date: '2026-12-19',
+          ...RACE,
+          clinic: { start: '08:00', end: '09:00' },
+        },
+      ],
+    })
+    const row = within(
+      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
+    )
+    await user.clear(row.getByLabelText('Clinic starts'))
+    await user.clear(row.getByLabelText('Clinic ends'))
+    await user.click(row.getByRole('button', { name: 'Save times' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...RACE,
+      clinic: null,
+    })
+  })
+
+  it('needs both clinic times', async () => {
+    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
+    const row = within(
+      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
+    )
+    await user.type(row.getByLabelText('Clinic starts'), '0800')
+    await user.click(row.getByRole('button', { name: 'Save times' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.CLINIC_TIME)
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+})
+
+describe('practice', () => {
+  const practiceTime = (label: 'Starts' | 'Ends') =>
+    within(
+      screen.getByRole('group', { name: 'Practice times' }),
+    ).getByLabelText(label)
+
+  it("announces today's practice at the usual times", async () => {
+    const user = await open()
+    expect(screen.getByText('Not announced yet today.')).toBeInTheDocument()
+    expect(practiceTime('Starts')).toHaveValue('17:00')
+    expect(practiceTime('Ends')).toHaveValue('19:00')
+    await user.click(screen.getByRole('button', { name: 'Practice is on' }))
+    expect(site.calls).toContainEqual({
+      method: 'POST',
+      path: '/admin/api/practice',
+      body: { isOn: true, start: '17:00', end: '19:00' },
+    })
+    expect(
+      await screen.findByText(
+        'Saved. Practice is on tonight, 5:00 pm to 7:00 pm.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Practice is on tonight, 5:00 pm to 7:00 pm.'),
+    ).toBeInTheDocument()
+    expect(
+      (
+        screen.getByLabelText(
+          'Post about the track status',
+        ) as HTMLTextAreaElement
+      ).value,
+    ).toMatch(/^Practice is ON tonight/)
+  })
+
+  it('cancels it', async () => {
+    const user = await open({
+      practice: {
+        date: '2026-12-11',
+        start: '17:30',
+        end: '19:00',
+        isOn: true,
+      },
+    })
+    expect(practiceTime('Starts')).toHaveValue('17:30')
+    await user.click(screen.getByRole('button', { name: 'No practice' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      isOn: false,
+      start: '17:30',
+      end: '19:00',
+    })
+    expect(
+      await screen.findByText('Saved. No practice tonight.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('No practice tonight.')).toBeInTheDocument()
+  })
+
+  it('says the closure still shows when practice is on', async () => {
+    const user = await open({
+      status: {
+        status: TrackStatus.CLOSED_WET,
+        changedAt: '2026-12-11T13:00:00Z',
+      },
+    })
+    await user.click(screen.getByRole('button', { name: 'Practice is on' }))
+    expect(
+      await screen.findByText(
+        'Saved. Practice is on tonight, 5:00 pm to 7:00 pm. The track is set to closed, so the front page shows that: set it to Open to show practice.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('needs the practice times in order', async () => {
+    const user = await open()
+    await user.clear(practiceTime('Ends'))
+    await user.type(practiceTime('Ends'), '1600')
+    await user.click(screen.getByRole('button', { name: 'Practice is on' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(PracticeProblem.ORDER)
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
   })
 })
 

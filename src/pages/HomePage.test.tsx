@@ -7,7 +7,8 @@ import { HomePage } from './HomePage'
 
 // 10:00 am at the track on Saturday, December 19, 2026.
 const NOW = new Date('2026-12-19T16:00:00Z')
-const RACE = { practiceStart: '09:00', practiceEnd: '10:30' }
+const RACE = { practiceStart: '09:00', practiceEnd: '10:30', clinic: null }
+const CLINIC = { start: '08:00', end: '09:00' }
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -100,6 +101,55 @@ describe('the track status', () => {
     ).toBeInTheDocument()
   })
 
+  it('puts the free clinic on race day', async () => {
+    fakeSite({ races: [{ date: '2026-12-19', ...RACE, clinic: CLINIC }] })
+    render(<HomePage />)
+    expect(await status()).toHaveTextContent(
+      'Free clinic with Coach Donna 8:00 am to 9:00 am',
+    )
+  })
+
+  it('says practice is on, with the times', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-01T13:42:00Z' },
+      practice: {
+        date: '2026-12-19',
+        start: '17:00',
+        end: '19:00',
+        isOn: true,
+      },
+    })
+    render(<HomePage />)
+    const region = await status()
+    expect(
+      await within(region).findByRole('heading', {
+        name: /^Track status: ?Practice tonight!$/,
+      }),
+    ).toBeInTheDocument()
+    expect(region).toHaveTextContent('5:00 pm to 7:00 pm')
+  })
+
+  it("says when there's no practice, and that the track is still open", async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-19T13:42:00Z' },
+      practice: {
+        date: '2026-12-19',
+        start: '17:00',
+        end: '19:00',
+        isOn: false,
+      },
+    })
+    render(<HomePage />)
+    const region = await status()
+    expect(
+      await within(region).findByRole('heading', {
+        name: /^Track status: ?Open$/,
+      }),
+    ).toBeInTheDocument()
+    expect(region).toHaveTextContent('No practice tonight.')
+    expect(region).toHaveTextContent('Updated today at 7:42 am')
+  })
+
   it("says so when the status can't load", async () => {
     const site = fakeSite()
     site.failNext.set('/api/track', 'Down for a moment.')
@@ -115,7 +165,12 @@ describe('coming up', () => {
     fakeSite({
       races: [
         { date: '2026-12-19', ...RACE },
-        { date: '2027-01-09', practiceStart: '08:30', practiceEnd: '10:00' },
+        {
+          date: '2027-01-09',
+          practiceStart: '08:30',
+          practiceEnd: '10:00',
+          clinic: null,
+        },
       ],
     })
     render(<HomePage />)
@@ -128,6 +183,39 @@ describe('coming up', () => {
       expect.stringContaining('Saturday, January 9'),
     ])
     expect(races[1]).toHaveTextContent('8:30 am to 10:00 am')
+  })
+
+  it('lists a free clinic before a race, and invites new riders', async () => {
+    fakeSite({
+      races: [
+        { date: '2026-12-26', ...RACE, clinic: CLINIC },
+        { date: '2027-01-09', ...RACE },
+      ],
+    })
+    render(<HomePage />)
+    const races = await within(
+      await screen.findByRole('list', { name: 'Races coming up' }),
+    ).findAllByRole('listitem')
+    expect(races[0]).toHaveTextContent(
+      'Free clinic with Coach Donna 8:00 am to 9:00 am, then practice & registration 9:00 am to 10:30 am',
+    )
+    expect(races[1]).not.toHaveTextContent('clinic')
+    expect(
+      screen.getByText(/New to BMX\? Come to a free clinic/),
+    ).toHaveTextContent('Your first race is free')
+  })
+
+  it('says when practice usually is', async () => {
+    fakeSite({ races: [{ date: '2027-01-09', ...RACE }] })
+    render(<HomePage />)
+    expect(
+      await screen.findByText(
+        'Practice is most Tuesdays, 5:00 pm to 7:00 pm, announced here on the day.',
+      ),
+    ).toBeInTheDocument()
+    // Races, but no clinic: no invitation to one.
+    await screen.findByRole('list', { name: 'Races coming up' })
+    expect(screen.queryByText(/New to BMX/)).toBeNull()
   })
 
   it('says when no races are scheduled', async () => {

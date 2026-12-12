@@ -1,11 +1,13 @@
 import { vi } from 'vitest'
 import type { Closure } from '../../shared/closures'
-import type { Race, StatusChange } from '../../shared/track'
+import type { Practice, Race, StatusChange } from '../../shared/track'
 import { trackDate } from '../../shared/trackTime'
 
 export interface FakeSite {
   status: StatusChange | null
   races: Race[]
+  /** Today's practice, if announced. */
+  practice: Practice | null
   closures: Closure[]
   /** What Open-Meteo answers; null fails the request. */
   weather: unknown
@@ -22,6 +24,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
   const site: FakeSite = {
     status: null,
     races: [],
+    practice: null,
     closures: [],
     weather: null,
     calls: [],
@@ -58,6 +61,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           const body = {
             status: site.status,
             races: byDate().filter((r) => r.date >= today),
+            practice: site.practice,
           }
           if (site.holdTrack) await site.holdTrack
           return reply(body)
@@ -72,6 +76,14 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             changedAt: new Date().toISOString(),
           }
           return reply(site.status)
+        case 'POST /admin/api/practice':
+          site.practice = {
+            date: trackDate(new Date()),
+            start: body.start,
+            end: body.end,
+            isOn: body.isOn,
+          }
+          return reply({ practice: site.practice })
         case 'POST /admin/api/races':
           for (const date of body.dates) {
             site.races = site.races.filter((r) => r.date !== date)
@@ -79,6 +91,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
               date,
               practiceStart: body.practiceStart,
               practiceEnd: body.practiceEnd,
+              clinic: body.clinic ?? null,
             })
           }
           return reply({ races: byDate() })

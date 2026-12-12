@@ -1,9 +1,17 @@
 import type { Closure } from '../shared/closures'
-import type { Race, StatusChange, TrackStatus } from '../shared/track'
+import type {
+  Clinic,
+  Practice,
+  Race,
+  StatusChange,
+  TrackStatus,
+} from '../shared/track'
 
 export interface TrackReply {
   status: StatusChange | null
   races: Race[]
+  /** Today's practice, if announced. */
+  practice: Practice | null
 }
 
 export class ApiError extends Error {}
@@ -45,10 +53,16 @@ export const api = {
     dates: string[],
     practiceStart: string,
     practiceEnd: string,
+    clinic: Clinic | null,
   ) =>
     call<{ races: Race[] }>(
       '/admin/api/races',
-      send('POST', { dates, practiceStart, practiceEnd }),
+      send('POST', { dates, practiceStart, practiceEnd, clinic }),
+    ),
+  announcePractice: (isOn: boolean, start: string, end: string) =>
+    call<{ practice: Practice }>(
+      '/admin/api/practice',
+      send('POST', { isOn, start, end }),
     ),
   removeRace: (date: string) =>
     call<{ races: Race[] }>(`/admin/api/races/${date}`, send('DELETE')),

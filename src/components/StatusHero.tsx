@@ -1,6 +1,12 @@
 import type { StatusChange, TrackViewState } from '../../shared/track'
+import { practiceWhen } from '../../shared/practice'
+import { CLINIC_COACH } from '../../shared/races'
 import { CLOSURE_REASON, TrackView } from '../../shared/track'
-import { formatUpdated, practiceWindow } from '../../shared/trackTime'
+import {
+  clockWindow,
+  formatUpdated,
+  practiceWindow,
+} from '../../shared/trackTime'
 
 interface Props {
   /** Null until the status has loaded. */
@@ -42,6 +48,12 @@ export function StatusHero({ view, status, error, now }: Props) {
           <h1 id="status-word" className="status__word status__word--race">
             <span className="sr-only">Track status: </span>Race day!
           </h1>
+          {race.clinic && (
+            <p className="status__line status__line--race">
+              Free clinic with {CLINIC_COACH}{' '}
+              {clockWindow(race.clinic.start, race.clinic.end)}
+            </p>
+          )}
           <div className="race-times">
             <p className="race-times__label">Practice & registration</p>
             <p className="race-times__clock">{practiceWindow(race)}</p>
@@ -49,6 +61,25 @@ export function StatusHero({ view, status, error, now }: Props) {
           <p className="status__line status__line--race">
             Racing starts right after!
           </p>
+        </div>
+      </section>
+    )
+  }
+
+  if (view.kind === TrackView.PRACTICE) {
+    const { practice } = view
+    return (
+      <section className="status status--race" aria-labelledby="status-word">
+        <div className="status__inner">
+          <h1 id="status-word" className="status__word status__word--race">
+            <span className="sr-only">Track status: </span>Practice{' '}
+            {practiceWhen(practice)}!
+          </h1>
+          <div className="race-times">
+            <p className="race-times__clock">
+              {clockWindow(practice.start, practice.end)}
+            </p>
+          </div>
         </div>
       </section>
     )
@@ -79,9 +110,16 @@ export function StatusHero({ view, status, error, now }: Props) {
         <h1 id="status-word" className="status__word">
           <span className="sr-only">Track status: </span>Open
         </h1>
-        <p className="status__line">
-          Come ride! The track is open whenever Oak Mountain State Park is.
-        </p>
+        {view.kind === TrackView.NO_PRACTICE ? (
+          <p className="status__line">
+            <strong>No practice {practiceWhen(view.practice)}.</strong> The
+            track is still open for riding whenever Oak Mountain State Park is.
+          </p>
+        ) : (
+          <p className="status__line">
+            Come ride! The track is open whenever Oak Mountain State Park is.
+          </p>
+        )}
         {updated}
       </div>
     </section>

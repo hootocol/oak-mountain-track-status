@@ -26,6 +26,11 @@ export function trackDate(now: Date): string {
   return atTrack(now).date
 }
 
+/** The track's time of day, `HH:MM`. */
+export function trackTimeOfDay(now: Date): string {
+  return atTrack(now).time
+}
+
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
@@ -58,12 +63,17 @@ export function formatClock(time: string): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${minute} ${h < 12 ? 'am' : 'pm'}`
 }
 
+/** `'09:00'`, `'10:30'` as `'9:00 am to 10:30 am'`. */
+export function clockWindow(start: string, end: string): string {
+  return `${formatClock(start)} to ${formatClock(end)}`
+}
+
 /** A race's practice & registration, as `'9:00 am to 10:30 am'`. */
 export function practiceWindow(race: {
   practiceStart: string
   practiceEnd: string
 }): string {
-  return `${formatClock(race.practiceStart)} to ${formatClock(race.practiceEnd)}`
+  return clockWindow(race.practiceStart, race.practiceEnd)
 }
 
 const longDate = new Intl.DateTimeFormat('en-US', {

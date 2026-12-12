@@ -1,5 +1,5 @@
 import { trackView } from '../../shared/track'
-import { trackDate } from '../../shared/trackTime'
+import { trackDate, trackTimeOfDay } from '../../shared/trackTime'
 import { Contact } from '../components/Contact'
 import { StatusHero } from '../components/StatusHero'
 import { UpcomingRaces } from '../components/UpcomingRaces'
@@ -14,7 +14,14 @@ export function HomePage() {
   const now = useNow()
   const today = trackDate(now)
   const view =
-    reply && trackView(reply.status?.status ?? null, reply.races, today)
+    reply &&
+    trackView(
+      reply.status?.status ?? null,
+      reply.races,
+      today,
+      reply.practice,
+      trackTimeOfDay(now),
+    )
 
   return (
     <>

@@ -1,6 +1,7 @@
 import { closureLog } from '../shared/closures'
+import { practiceTimesProblem } from '../shared/practice'
 import { raceTimesProblem } from '../shared/races'
-import type { Race, StatusChange } from '../shared/track'
+import type { Clinic, Practice, Race, StatusChange } from '../shared/track'
 import { TrackStatus, isTrackStatus } from '../shared/track'
 import { isTrackDate, trackDate } from '../shared/trackTime'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
@@ -22,6 +23,7 @@ export const ApiProblem = {
   DATES: 'Pick at least one date for the races.',
   PAST: 'Races can only go on today or later.',
   NO_RACE: 'There is no race on that date.',
+  PRACTICE: 'Say whether practice is on.',
   NOT_FOUND: 'Nothing here.',
   METHOD: 'That method is not allowed here.',
 } as const
@@ -95,9 +97,41 @@ async function admin(
       .run()
     return reply({ status, changedAt })
   }
+  if (route === '/practice') {
+    if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+    const { isOn, start, end } = await body(request)
+    if (typeof isOn !== 'boolean') throw new Problem(400, ApiProblem.PRACTICE)
+    const problem = practiceTimesProblem(start, end)
+    if (problem) throw new Problem(400, problem)
+    const practice: Practice = {
+      date: trackDate(now),
+      start: start as string,
+      end: end as string,
+      isOn,
+    }
+    await env.DB.prepare(
+      `INSERT INTO practice VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (practice_date) DO UPDATE SET
+         practice_start = excluded.practice_start,
+         practice_end = excluded.practice_end,
+         is_on = excluded.is_on,
+         announced_at = excluded.announced_at,
+         announced_by = excluded.announced_by`,
+    )
+      .bind(
+        practice.date,
+        practice.start,
+        practice.end,
+        isOn ? 1 : 0,
+        now.toISOString(),
+        email,
+      )
+      .run()
+    return reply({ practice })
+  }
   if (route === '/races') {
     if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
-    const { dates, practiceStart, practiceEnd } = await body(request)
+    const { dates, practiceStart, practiceEnd, clinic } = await body(request)
     if (
       !Array.isArray(dates) ||
       dates.length === 0 ||
@@ -109,16 +143,22 @@ async function admin(
     const today = trackDate(now)
     if (dates.some((date) => date < today))
       throw new Problem(400, ApiProblem.PAST)
-    const problem = raceTimesProblem(practiceStart, practiceEnd)
+    const problem = raceTimesProblem(practiceStart, practiceEnd, clinic)
     if (problem) throw new Problem(400, problem)
+    const { start = null, end = null } = (clinic ?? {}) as Partial<Clinic>
     const upsert = env.DB.prepare(
-      `INSERT INTO race (race_date, practice_start, practice_end) VALUES (?, ?, ?)
+      `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end)
+       VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (race_date) DO UPDATE SET
          practice_start = excluded.practice_start,
-         practice_end = excluded.practice_end`,
+         practice_end = excluded.practice_end,
+         clinic_start = excluded.clinic_start,
+         clinic_end = excluded.clinic_end`,
     )
     await env.DB.batch(
-      dates.map((date) => upsert.bind(date, practiceStart, practiceEnd)),
+      dates.map((date) =>
+        upsert.bind(date, practiceStart, practiceEnd, start, end),
+      ),
     )
     return reply({ races: await races(env, today) })
   }
@@ -161,28 +201,60 @@ async function body(request: Request): Promise<Record<string, unknown>> {
 }
 
 async function track(env: Env, now: Date) {
-  const latest = await env.DB.prepare(
-    'SELECT status, changed_at FROM status_change ORDER BY id DESC LIMIT 1',
-  ).first<{ status: TrackStatus; changed_at: string }>()
+  const today = trackDate(now)
+  const [latest, practice] = await Promise.all([
+    env.DB.prepare(
+      'SELECT status, changed_at FROM status_change ORDER BY id DESC LIMIT 1',
+    ).first<{ status: TrackStatus; changed_at: string }>(),
+    env.DB.prepare(
+      `SELECT practice_date, practice_start, practice_end, is_on FROM practice
+       WHERE practice_date = ?`,
+    )
+      .bind(today)
+      .first<{
+        practice_date: string
+        practice_start: string
+        practice_end: string
+        is_on: number
+      }>(),
+  ])
   return {
     status: latest
       ? { status: latest.status, changedAt: latest.changed_at }
       : null,
-    races: await races(env, trackDate(now)),
+    races: await races(env, today),
+    practice: practice
+      ? {
+          date: practice.practice_date,
+          start: practice.practice_start,
+          end: practice.practice_end,
+          isOn: practice.is_on === 1,
+        }
+      : null,
   }
 }
 
 async function races(env: Env, from: string): Promise<Race[]> {
   const { results } = await env.DB.prepare(
-    `SELECT race_date, practice_start, practice_end FROM race
-     WHERE race_date >= ? ORDER BY race_date`,
+    `SELECT race_date, practice_start, practice_end, clinic_start, clinic_end
+     FROM race WHERE race_date >= ? ORDER BY race_date`,
   )
     .bind(from)
-    .all<{ race_date: string; practice_start: string; practice_end: string }>()
+    .all<{
+      race_date: string
+      practice_start: string
+      practice_end: string
+      clinic_start: string | null
+      clinic_end: string | null
+    }>()
   return results.map((r) => ({
     date: r.race_date,
     practiceStart: r.practice_start,
     practiceEnd: r.practice_end,
+    clinic:
+      r.clinic_start !== null && r.clinic_end !== null
+        ? { start: r.clinic_start, end: r.clinic_end }
+        : null,
   }))
 }
 
