@@ -31,6 +31,7 @@ sets the hours, not us, so the site shows no opening hours.
 | D13 | **The logo, cleaned up** (user)                                           | `public/logo.svg`, traced from the club's logo with the letter holes (both O's, both A's, the B's bowls) cleared of the solid black inside walls. A white face with black ink, so it sits on any background.                                                                                                                                                                                                                                                                                        |
 | D14 | **Out, by the user's choice**                                             | Weekly hours, expected reopening time, "practice only", a QR code sign, a waiver link, other admins (for now).                                                                                                                                                                                                                                                                                                                                                                                      |
 | D15 | **`@cloudflare/vite-plugin` pinned to v1**                                | v2 (released 2026-12-08) reads a new `cloudflare.config.ts` instead of `wrangler.jsonc`; Cloudflare's guides still describe v1, which is maintained (`latest-1`). Move to v2 once the guides catch up.                                                                                                                                                                                                                                                                                              |
+| D16 | **Phone first** (user: "very mobile friendly")                            | Checked at 320–430 px wide: nothing scrolls sideways, every tap target is at least 44 px, inputs are at least 16 px so iPhones don't zoom. On phones the pages are a tab bar along the bottom and the logo shrinks so the status is on the first screen. Add to Home Screen gives an app icon (`manifest.webmanifest`, standalone) that opens to the status. No offline copy: an old "Open" would be worse than no answer. The operator uses /admin in the browser, not the home-screen app.        |
 
 ## 3. Open questions
 
@@ -79,5 +80,6 @@ site can't make them on the operator's behalf.
 - [x] Finding the track page; closure log page
 - [x] Admin page: status, races calendar, copy for Facebook
 - [x] README: local dev and going live (Cloudflare account, D1, Access, custom domain)
+- [x] Phone first (D16): tab bar, fingertip-sized targets, home-screen icon
 - [x] Repo on GitHub (`hootocol/oak-mountain-track-status`)
 - [ ] Live on Cloudflare (user's account) and the custom domain

@@ -22,6 +22,12 @@
   font-size: 1.0625rem;
   line-height: 1.55;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  /* What the tab bar takes from the bottom of the screen; on desktop, just
+     the iPhone home bar's space. */
+  --tabs: env(safe-area-inset-bottom);
+  /* Scrolling to a focused field leaves it clear of the tab bar. */
+  scroll-padding-bottom: var(--tabs);
 }
 
 *,
@@ -30,13 +36,23 @@
   box-sizing: border-box;
 }
 
+/* No double-tap zoom: quick taps on the calendar or buttons stay taps. */
+html {
+  touch-action: manipulation;
+}
+
+/* viewport-fit=cover: the page reaches the screen edges, so it keeps clear of
+   the notch and the home bar itself. */
 body {
   margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--tabs)
+    env(safe-area-inset-left);
 }
 
 h1,
 h2,
 h3 {
+  text-wrap: balance;
   font-family: var(--display);
   font-weight: 400;
   line-height: 1.1;
@@ -59,6 +75,7 @@ h3 {
 
 p {
   margin: 0 0 0.5rem;
+  text-wrap: pretty;
 }
 
 a {
@@ -114,8 +131,10 @@ a {
 }
 
 .site-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
   text-decoration: none;
-  padding: 0.25rem 0;
 }
 
 .site-nav a[aria-current='page'] {
@@ -163,7 +182,8 @@ a {
 }
 
 .status__word {
-  font-size: clamp(5rem, 24vw, 10.5rem);
+  /* vh too: on a phone turned sideways the word still fits the screen. */
+  font-size: clamp(4rem, min(24vw, 30vh), 10.5rem);
   line-height: 0.95;
   margin: 0 0 1rem;
   color: var(--face);
@@ -256,7 +276,7 @@ a {
 }
 
 .status__word--race {
-  font-size: clamp(5.5rem, 27vw, 12rem);
+  font-size: clamp(4.5rem, min(27vw, 32vh), 12rem);
   transform: rotate(-4deg);
   /* Drops in like the start gate. No fill mode: if the animation never runs,
      the word still shows where it belongs. */
@@ -291,6 +311,8 @@ a {
 }
 
 .race-times__clock {
+  /* Breaks as '9:00 am to / 10:30 am', never inside a time. */
+  text-wrap: balance;
   font-family: var(--display);
   font-size: clamp(2rem, 9vw, 3.25rem);
   line-height: 1.1;
@@ -298,6 +320,7 @@ a {
 }
 
 .status__line--race {
+  text-wrap: balance;
   font-family: var(--display);
   font-size: clamp(1.75rem, 7vw, 2.5rem);
 }
@@ -385,8 +408,40 @@ a {
   font-weight: 700;
 }
 
+.forecast__temps {
+  white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .forecast__day {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'name temps'
+      'label rain';
+    gap: 0 1rem;
+  }
+
+  .forecast__name {
+    grid-area: name;
+  }
+
+  .forecast__label {
+    grid-area: label;
+  }
+
+  .forecast__temps {
+    grid-area: temps;
+    text-align: right;
+  }
+
+  .forecast__rain {
+    grid-area: rain;
+  }
+}
+
 .forecast__rain {
   text-align: right;
+  white-space: nowrap;
   color: var(--wet);
   font-weight: 700;
 }
@@ -433,10 +488,11 @@ a {
   margin-bottom: 0.5rem;
 }
 
-.phone {
-  font-family: var(--display);
-  font-size: 2rem;
-  text-decoration: none;
+.contact__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
 }
 
 /* Finding the track */
@@ -502,7 +558,8 @@ a {
 
 .admin__messages .button {
   margin-left: 0.5rem;
-  padding: 0.2rem 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.9rem;
 }
 
 .message {
@@ -609,11 +666,32 @@ a {
   margin: 0;
 }
 
+/* Start and end side by side, even on a small phone. */
+.times,
+.schedule__race {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 12rem));
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+
 .times {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 1.5rem;
   margin: 1rem 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.times__heading {
+  grid-column: 1 / -1;
+  padding: 0;
+  font-weight: 700;
+}
+
+.schedule__race .button {
+  width: 100%;
+  padding-inline: 0.5rem;
+  white-space: nowrap;
 }
 
 .times label,
@@ -624,6 +702,9 @@ a {
 }
 
 input[type='time'] {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
   font: inherit;
   font-size: 1.1rem;
   padding: 0.4rem 0.5rem;
@@ -679,6 +760,7 @@ input[type='time'] {
 .calendar__day {
   font: inherit;
   aspect-ratio: 1;
+  min-height: 2.75rem;
   padding: 0;
   background: var(--paper);
   border: 1px solid var(--rule);
@@ -702,6 +784,27 @@ input[type='time'] {
   cursor: default;
 }
 
+/*
+ * Small phones: the calendar takes the full width, for bigger days, and the
+ * time boxes tighten up so a whole time fits. 16px keeps iPhones from zooming.
+ */
+@media (max-width: 24rem) {
+  .calendar__grid {
+    margin-inline: -0.5rem;
+    gap: 0.2rem;
+  }
+
+  .times,
+  .schedule__race {
+    column-gap: 0.75rem;
+  }
+
+  input[type='time'] {
+    font-size: 1rem;
+    padding-inline: 0.35rem;
+  }
+}
+
 .schedule {
   list-style: none;
   padding: 0;
@@ -709,17 +812,124 @@ input[type='time'] {
 }
 
 .schedule__race {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem 1rem;
   padding: 0.75rem 0;
   border-top: 1px solid var(--rule);
 }
 
 .schedule__date {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   font-family: var(--display);
   font-size: 1.3rem;
   margin: 0;
+}
+
+/* Phone and short-screen overrides come last, so they win over the rules above. */
+
+/*
+ * Phones: the logo shrinks so the answer is on the first screen, and the
+ * pages move to a tab bar along the bottom, where a thumb reaches.
+ */
+@media (max-width: 40rem) {
+  :root {
+    --tabs: calc(3.75rem + env(safe-area-inset-bottom));
+  }
+
+  .site-header {
+    padding: 0.75rem 1rem 0.5rem;
+  }
+
+  .site-header__logo img {
+    width: min(240px, 62vw);
+  }
+
+  .site-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--ink);
+    font-size: 0.9rem;
+    line-height: 1.2;
+  }
+
+  .site-nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.75rem;
+    padding: 0.4rem 0.25rem;
+    color: var(--paper);
+    border-top: 4px solid var(--ink);
+  }
+
+  /* Yellow shows on the dark bar; inside the edge so it isn't cut off. */
+  .site-nav a:focus-visible {
+    outline-color: var(--plate);
+    outline-offset: -6px;
+  }
+
+  .site-nav a[aria-current='page'] {
+    color: var(--plate);
+    border-top-color: var(--plate);
+    text-decoration: none;
+  }
+
+  .page {
+    padding-inline: 1rem;
+  }
+
+  .panel {
+    margin-top: 1.75rem;
+  }
+
+  /* Buttons run the full width: easy to hit with a thumb, either hand. */
+  .button {
+    display: block;
+    width: 100%;
+    text-align: center;
+  }
+
+  .admin__messages .button {
+    display: inline-block;
+    width: auto;
+  }
+
+  .contact__actions,
+  .post__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .map {
+    aspect-ratio: 1;
+  }
+
+  /* Out of the way of the keyboard while typing. */
+  body:has(input:focus, textarea:not([readonly]):focus) .site-nav {
+    display: none;
+  }
+}
+
+/* A phone turned sideways: a short screen, so a small logo and a tight header. */
+@media (max-height: 30rem) {
+  .site-header {
+    padding: 0.5rem 1rem 0.25rem;
+  }
+
+  .site-header__logo img {
+    width: auto;
+    height: 22vh;
+  }
+
+  .site-nav {
+    margin-top: 0.25rem;
+  }
+
+  .status {
+    padding-block: 1.5rem;
+  }
 }

@@ -244,9 +244,10 @@ export function AdminPage() {
           Set the times, then tap dates to add races. Tap a race's date again to
           remove it.
         </p>
-        <div className="times">
+        <fieldset className="times">
+          <legend className="times__heading">Practice & registration</legend>
           <label>
-            Practice & registration starts
+            Starts
             <input
               type="time"
               value={practiceStart}
@@ -254,14 +255,14 @@ export function AdminPage() {
             />
           </label>
           <label>
-            Practice & registration ends
+            Ends
             <input
               type="time"
               value={practiceEnd}
               onChange={(e) => setEnd(e.target.value)}
             />
           </label>
-        </div>
+        </fieldset>
         <RaceCalendar
           races={races}
           today={today}

@@ -247,7 +247,7 @@ describe('contact', () => {
     const contact = await screen.findByRole('region', { name: 'Contact' })
     expect(contact).toHaveTextContent('Marshall Mooney, Track Operator')
     expect(
-      within(contact).getByRole('link', { name: '205-586-2863' }),
+      within(contact).getByRole('link', { name: 'Call 205-586-2863' }),
     ).toHaveAttribute('href', 'tel:+12055862863')
   })
 })

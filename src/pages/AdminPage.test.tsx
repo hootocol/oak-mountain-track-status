@@ -13,6 +13,12 @@ const RACE = { practiceStart: '09:00', practiceEnd: '10:30' }
 
 let site: FakeSite
 
+/** A time field in the "Practice & registration" group for new races. */
+const newRaceTime = (label: 'Starts' | 'Ends') =>
+  within(
+    screen.getByRole('group', { name: 'Practice & registration' }),
+  ).getByLabelText(label)
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
@@ -82,14 +88,8 @@ describe('setting the status', () => {
 describe('scheduling races', () => {
   it('adds a race on a tapped date, with the times set above', async () => {
     const user = await open()
-    await user.type(
-      screen.getByLabelText('Practice & registration starts'),
-      '0900',
-    )
-    await user.type(
-      screen.getByLabelText('Practice & registration ends'),
-      '1030',
-    )
+    await user.type(newRaceTime('Starts'), '0900')
+    await user.type(newRaceTime('Ends'), '1030')
     await user.click(day(/^Saturday, December 19/))
     expect(site.calls).toContainEqual({
       method: 'POST',
@@ -110,12 +110,8 @@ describe('scheduling races', () => {
         { date: '2026-12-12', practiceStart: '08:30', practiceEnd: '10:00' },
       ],
     })
-    expect(screen.getByLabelText('Practice & registration starts')).toHaveValue(
-      '08:30',
-    )
-    expect(screen.getByLabelText('Practice & registration ends')).toHaveValue(
-      '10:00',
-    )
+    expect(newRaceTime('Starts')).toHaveValue('08:30')
+    expect(newRaceTime('Ends')).toHaveValue('10:00')
   })
 
   it('removes a race by tapping its date again', async () => {

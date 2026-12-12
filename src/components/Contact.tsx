@@ -7,16 +7,16 @@ export function Contact() {
       <p>
         {CONTACT.name}, {CONTACT.role}
       </p>
-      <p>
-        <a className="phone" href={CONTACT.phoneLink}>
-          {CONTACT.phone}
+      <div className="contact__actions">
+        <a className="button button--big" href={CONTACT.phoneLink}>
+          Call {CONTACT.phone}
         </a>
-      </p>
-      {CONTACT.facebook && (
-        <p>
-          <a href={CONTACT.facebook}>Oak Mountain BMX Track on Facebook</a>
-        </p>
-      )}
+        {CONTACT.facebook && (
+          <a className="button" href={CONTACT.facebook}>
+            Oak Mountain BMX Track on Facebook
+          </a>
+        )}
+      </div>
     </section>
   )
 }
