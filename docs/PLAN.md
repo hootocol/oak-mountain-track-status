@@ -79,5 +79,5 @@ site can't make them on the operator's behalf.
 - [x] Finding the track page; closure log page
 - [x] Admin page: status, races calendar, copy for Facebook
 - [x] README: local dev and going live (Cloudflare account, D1, Access, custom domain)
-- [ ] Repo on GitHub (`hootocol/oak-mountain-track-status`)
+- [x] Repo on GitHub (`hootocol/oak-mountain-track-status`)
 - [ ] Live on Cloudflare (user's account) and the custom domain
