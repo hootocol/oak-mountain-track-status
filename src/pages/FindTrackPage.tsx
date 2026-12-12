@@ -1,8 +1,8 @@
-import { TRACK_LOCATION } from '../../shared/place'
+import { TRACK_PLACE } from '../../shared/place'
 
-const POINT = `${TRACK_LOCATION.latitude},${TRACK_LOCATION.longitude}`
-const DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(POINT)}`
-const MAP = `https://maps.google.com/maps?q=${POINT}&z=14&output=embed`
+const PLACE = encodeURIComponent(TRACK_PLACE)
+const DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${PLACE}`
+const MAP = `https://maps.google.com/maps?q=${PLACE}&z=14&output=embed`
 
 /** How to get to the track (D8). */
 export function FindTrackPage() {

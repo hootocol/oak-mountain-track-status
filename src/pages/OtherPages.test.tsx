@@ -10,17 +10,20 @@ import { FindTrackPage } from './FindTrackPage'
 afterEach(() => vi.unstubAllGlobals())
 
 describe('finding the track', () => {
-  it('gives directions to the track itself, and a map', () => {
+  it('gives directions to the BMX track by name, not the pump track', () => {
     render(<FindTrackPage />)
     expect(
       screen.getByRole('link', { name: 'Get directions' }),
     ).toHaveAttribute(
       'href',
-      'https://www.google.com/maps/dir/?api=1&destination=33.350202%2C-86.726911',
+      'https://www.google.com/maps/dir/?api=1&destination=Oak%20Mountain%20BMX%20Track%2C%20Pelham%2C%20AL',
     )
     expect(
       screen.getByTitle('Map of the track in Oak Mountain State Park'),
-    ).toBeInTheDocument()
+    ).toHaveAttribute(
+      'src',
+      'https://maps.google.com/maps?q=Oak%20Mountain%20BMX%20Track%2C%20Pelham%2C%20AL&z=14&output=embed',
+    )
     expect(screen.getByRole('list', { name: 'Directions' })).toHaveTextContent(
       'Tranquility Road',
     )
