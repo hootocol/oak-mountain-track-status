@@ -30,10 +30,14 @@ You need a free Cloudflare account. These are one-time steps.
    instead, connect this GitHub repo to the Worker in the Cloudflare dashboard
    (Workers & Pages, the Worker, Settings, Builds) with build command `npm run build`
    and deploy command `npm run deploy`.
-4. **Your domain:** add the domain to Cloudflare (registering it through Cloudflare is
-   simplest), then on the Worker go to Settings, Domains & Routes, Add, Custom Domain.
+4. **The domain, `bmxtrackstatus.com`:** it has to be on your Cloudflare account. If
+   it was registered somewhere else, add it in the Cloudflare dashboard (Add a domain)
+   and change its nameservers at the registrar to the two Cloudflare gives you.
+   Deploying connects it: `wrangler.jsonc` lists `bmxtrackstatus.com` and
+   `www.bmxtrackstatus.com` under `routes`.
 5. **Admin sign-in (Cloudflare Access):** in Zero Trust, add a self-hosted application
-   for your domain with two paths, `admin` and `admin/*`. Give it a policy that allows
+   for `bmxtrackstatus.com` and `www.bmxtrackstatus.com`, each with two paths,
+   `admin` and `admin/*`. Give it a policy that allows
    only your email, signing in with a one-time code. Then:
    - Put the team domain (`https://<team>.cloudflareaccess.com`) and the
      application's AUD tag into `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in

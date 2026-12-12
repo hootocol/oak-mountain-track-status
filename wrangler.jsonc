@@ -4,6 +4,12 @@
   "compatibility_date": "2026-12-12",
   "main": "./worker/index.ts",
   "upload_source_maps": true,
+  // The site's address (PLAN D17). The domain has to be on this Cloudflare
+  // account; deploying then sets up its DNS and certificate.
+  "routes": [
+    { "pattern": "bmxtrackstatus.com", "custom_domain": true },
+    { "pattern": "www.bmxtrackstatus.com", "custom_domain": true },
+  ],
   "assets": {
     "not_found_handling": "single-page-application",
     // The API answers these; everything else is the site.
