@@ -1,4 +1,9 @@
-import { CLINIC_COACH, LOANERS, RIDER_GEAR } from '../../shared/races'
+import {
+  CLINIC_COACH,
+  FIRST_RACE_FREE,
+  LOANERS,
+  RIDER_GEAR,
+} from '../../shared/races'
 import { Path } from '../navigation'
 import { Link } from '../router'
 import { BikeIcon, FlagIcon } from './icons'
@@ -12,7 +17,7 @@ export function NewRiders() {
       <ul className="perks">
         <li>
           <FlagIcon />
-          Your first race is free
+          {FIRST_RACE_FREE}
         </li>
         <li>
           <BikeIcon />

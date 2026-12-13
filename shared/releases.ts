@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.16',
+    date: '2026-12-13',
+    title: 'Your first single point race is free',
+    fixed: [
+      {
+        what: "The site now says exactly what's free for new riders: your first single point race, so nobody expects a free multi-point race.",
+      },
+    ],
+  },
+  {
     version: '1.6.15',
     date: '2026-12-13',
     title: "Moto's lines, tidied",

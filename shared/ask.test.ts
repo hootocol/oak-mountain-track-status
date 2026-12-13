@@ -63,6 +63,13 @@ describe('a question', () => {
 })
 
 describe('what the track guide says', () => {
+  it('says only the first single point race is free (user, 2026-12-13)', () => {
+    expect(TRACK_GUIDE).not.toMatch(/first race/i)
+    expect(MEMBERSHIP_NOTE).toBe(
+      'Your first single point race is free. After that, a USA BMX membership is required.',
+    )
+  })
+
   it('says what to wear, the first race note, the way in and who to call', () => {
     expect(TRACK_GUIDE).toContain(RIDER_GEAR)
     expect(TRACK_GUIDE).toContain(MEMBERSHIP_NOTE)
@@ -72,7 +79,7 @@ describe('what the track guide says', () => {
 
   it("says the free first race is on USA BMX's one-day membership", () => {
     expect(TRACK_GUIDE).toMatch(
-      /first race uses USA BMX's one-day trial membership/,
+      /first single point race uses USA BMX's one-day trial membership/,
     )
   })
 

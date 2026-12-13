@@ -113,7 +113,7 @@ describe('the race calendar riders subscribe to', () => {
       'SUMMARY:BMX race at Oak Mountain\\, free clinic first',
     )
     expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toBe(
-      `DESCRIPTION:Free clinic with Coach Donna 8:00 am to 9:00 am.\\nPractice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\n\\nNew riders: come to the free clinic\\, then race the same day. Your first race is free\\, and loaner bikes and helmets are free at practice\\, races and clinics. Long sleeves\\, long pants and closed-toed shoes are required to ride.\\n\\nTrack status and schedule: ${SITE}`,
+      `DESCRIPTION:Free clinic with Coach Donna 8:00 am to 9:00 am.\\nPractice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\n\\nNew riders: come to the free clinic\\, then race the same day. Your first single point race is free\\, and loaner bikes and helmets are free at practice\\, races and clinics. Long sleeves\\, long pants and closed-toed shoes are required to ride.\\n\\nTrack status and schedule: ${SITE}`,
     )
   })
 

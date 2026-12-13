@@ -15,7 +15,7 @@ const raceTimes = (race: Race) => raceDayPhrases(race).join('. ')
 
 /**
  * Clinics are how new riders start (D19): clinic, then race the same day, and
- * the first race is free.
+ * the first single point race is free.
  */
 const newRiders = (race: Race) =>
   race.clinic ? `\n\n${NEW_RIDERS_INVITE}` : ''

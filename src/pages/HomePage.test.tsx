@@ -351,7 +351,7 @@ describe('coming up', () => {
         MEMBERSHIP_NOTE,
       ).parentElement,
     ).toHaveTextContent(
-      '* Your first race is free. After that, a USA BMX membership is required.',
+      '* Your first single point race is free. After that, a USA BMX membership is required.',
     )
   })
 
@@ -388,7 +388,7 @@ describe('coming up', () => {
     expect(invite).toHaveTextContent(
       'Come to a free clinic with Coach Donna, then race the same day.',
     )
-    expect(invite).toHaveTextContent('Your first race is free')
+    expect(invite).toHaveTextContent('Your first single point race is free')
     // Loaners are at the track's events, not every open day.
     expect(invite).toHaveTextContent(
       'Free loaner bikes and helmets at practice, races and clinics',

@@ -158,7 +158,7 @@ Riding any time: when the track is open and there's no race, anybody can ride, f
 
 Practice: most ${USUAL_PRACTICE.day}s, ${clockWindow(USUAL_PRACTICE.start, USUAL_PRACTICE.end)}, announced on the day on the website. Practice is free beyond the park's entry fee.
 
-Races: most races cost $10 to enter; some multi-point races cost more, as the schedule shows. ${MEMBERSHIP_NOTE} A new rider's first race uses USA BMX's one-day trial membership, so there's nothing to buy before it; after that, the membership is an annual USA BMX fee. Racing starts right after practice & registration.
+Races: most races cost $10 to enter; some multi-point races cost more, as the schedule shows. ${MEMBERSHIP_NOTE} A new rider's first single point race uses USA BMX's one-day trial membership, so there's nothing to buy before it; after that, the membership is an annual USA BMX fee. Racing starts right after practice & registration.
 
 Clinics: free clinics with ${CLINIC_COACH} before some races, no sign-up, and every rider is welcome, not just new riders.
 

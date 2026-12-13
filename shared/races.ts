@@ -24,10 +24,16 @@ const LOANER_PLACES = 'practice, races and clinics'
 export const LOANERS = `Free loaner bikes and helmets at ${LOANER_PLACES}`
 
 /**
- * What a race with a clinic tells new riders. The first race is free; the
- * USA BMX one-day membership behind that isn't mentioned (D19).
+ * Only a new rider's first single point race is free (user, 2026-12-13), not
+ * any first race: said the same everywhere.
  */
-export const NEW_RIDERS_INVITE = `New riders: come to the free clinic, then race the same day. Your first race is free, and loaner bikes and helmets are free at ${LOANER_PLACES}. ${RIDER_GEAR}`
+export const FIRST_RACE_FREE = 'Your first single point race is free'
+
+/**
+ * What a race with a clinic tells new riders. The first single point race is
+ * free; the USA BMX one-day membership behind that isn't mentioned (D19).
+ */
+export const NEW_RIDERS_INVITE = `New riders: come to the free clinic, then race the same day. ${FIRST_RACE_FREE}, and loaner bikes and helmets are free at ${LOANER_PLACES}. ${RIDER_GEAR}`
 
 /** What each part of a race day is called, wherever it's written. */
 export const RaceWords = {
@@ -159,8 +165,7 @@ export function raceDetailsProblem(
 export const NOTE_MARK = '*'
 
 /** What a rider needs beyond the entry fee (user, 2026-12-12). */
-export const MEMBERSHIP_NOTE =
-  'Your first race is free. After that, a USA BMX membership is required.'
+export const MEMBERSHIP_NOTE = `${FIRST_RACE_FREE}. After that, a USA BMX membership is required.`
 
 /** `'Entry $35'`, or `'Free entry'`. */
 export function entryPhrase(fee: number): string {

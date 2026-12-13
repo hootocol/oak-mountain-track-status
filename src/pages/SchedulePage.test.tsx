@@ -97,7 +97,7 @@ describe('the race schedule', () => {
     expect(goldCup).toHaveTextContent('Entry $35*')
     expect(local).toHaveTextContent('Free entry*')
     expect(screen.getByText(MEMBERSHIP_NOTE).parentElement).toHaveTextContent(
-      '* Your first race is free. After that, a USA BMX membership is required.',
+      '* Your first single point race is free. After that, a USA BMX membership is required.',
     )
 
     const user = await showCalendar()
@@ -171,7 +171,7 @@ describe('the race schedule', () => {
     expect(details).toHaveTextContent(
       '8:00 amFree clinic with Coach DonnaUntil 9:00 am',
     )
-    expect(details).toHaveTextContent('Your first race is free')
+    expect(details).toHaveTextContent('Your first single point race is free')
     expect(
       within(details).getByRole('link', { name: 'Add to my calendar' }),
     ).toHaveAttribute('href', '/calendar/2026-12-19.ics')
