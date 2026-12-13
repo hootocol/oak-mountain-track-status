@@ -119,7 +119,7 @@ site can't make them on the operator's behalf.
 - [x] Postponed and cancelled races (D27)
 - [x] Alerts by web push, by topic (D28)
 - [x] What to wear and free loaners, wherever new riders are invited (D29)
-- [ ] The operator sets the `VAPID_KEY` secret (`node scripts/alert-key.mjs`), so alerts show on the live site
+- [x] The operator sets the `VAPID_KEY` secret (`node scripts/alert-key.mjs`), so alerts show on the live site
 - [ ] Photos & videos library in the admin page (Cloudflare R2; the user turns R2 on)
 - [ ] An image on every Facebook post: branded cards, or the operator's photos
 - [ ] Post to the track's Facebook Page and Instagram from the admin page (Meta app, Page token)
