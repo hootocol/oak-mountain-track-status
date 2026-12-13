@@ -2583,9 +2583,11 @@ body:has(.admin-app) {
     aspect-ratio: 1;
   }
 
-  /* The admin's three tabs share the bar. */
+  /* The admin's tabs share the bar in one row, however many there are. */
   .admin-nav {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
   }
 
   .admin-header .site-nav {
