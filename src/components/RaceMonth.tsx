@@ -19,6 +19,7 @@ export function RaceMonth({
   onOpen,
   onAdd,
   busy = false,
+  markNamed = false,
   Heading = 'h2',
 }: {
   month: Month
@@ -27,6 +28,8 @@ export function RaceMonth({
   onOpen: (race: Race) => void
   onAdd?: (date: string) => void
   busy?: boolean
+  /** Mark named races (Gold Cup, ...) apart from local ones. */
+  markNamed?: boolean
   Heading?: 'h2' | 'h3'
 }) {
   const { title, isThisMonth, cells, step } = month
@@ -56,7 +59,7 @@ export function RaceMonth({
               <button
                 key={date}
                 type="button"
-                className={`month__day month__day--race${race.clinic ? ' month__day--clinic' : ''}${isToday}`}
+                className={`month__day month__day--race${race.clinic ? ' month__day--clinic' : ''}${markNamed && race.name ? ' month__day--named' : ''}${isToday}`}
                 aria-label={raceDayLabel(race)}
                 disabled={busy}
                 onClick={() => onOpen(race)}
@@ -94,6 +97,7 @@ export function RaceMonth({
       </div>
       <p className="month__key" aria-hidden="true">
         <span className="month__key-race">Race</span>
+        {markNamed && <span className="month__key-named">Named race</span>}
         <span className="month__key-clinic">Free clinic first</span>
       </p>
     </div>

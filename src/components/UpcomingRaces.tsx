@@ -17,13 +17,22 @@ import { TimeSlots } from './TimeSlots'
 const SHOWN = 3
 
 /** A race date as a BMX number plate. */
-export function DatePlate({ date, big }: { date: string; big?: boolean }) {
+export function DatePlate({
+  date,
+  big,
+  month: withMonth,
+}: {
+  date: string
+  big?: boolean
+  /** Show the month on a small plate too; a big plate always has it. */
+  month?: boolean
+}) {
   const { weekday, day, month } = datePlate(date)
   return (
     <p className={big ? 'plate plate--big' : 'plate'} aria-hidden="true">
       <span className="plate__weekday">{weekday}</span>
       <span className="plate__day">{day}</span>
-      {big && <span className="plate__month">{month}</span>}
+      {(big || withMonth) && <span className="plate__month">{month}</span>}
     </p>
   )
 }

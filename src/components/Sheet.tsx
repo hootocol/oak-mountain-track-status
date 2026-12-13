@@ -9,12 +9,15 @@ import { createPortal } from 'react-dom'
 export function Sheet({
   heading,
   subheading,
+  badge,
   returnFocus,
   onClose,
   children,
 }: {
   heading: string
   subheading?: string
+  /** Shown beside the heading, such as a race's date plate. */
+  badge?: ReactNode
   /** Where the focus goes on closing if what opened the sheet is gone. */
   returnFocus?: RefObject<HTMLElement | null>
   onClose: () => void
@@ -67,7 +70,8 @@ export function Sheet({
         aria-labelledby={headingId}
       >
         <div className="sheet__head">
-          <div>
+          {badge}
+          <div className="sheet__title">
             <h2 id={headingId}>{heading}</h2>
             {subheading && <p className="sheet__date">{subheading}</p>}
           </div>

@@ -1,10 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   USUAL_PRACTICE,
   practiceTimesProblem,
   practiceWhen,
 } from '../../../shared/practice'
-import { entryPhrase } from '../../../shared/races'
 import type { Practice } from '../../../shared/track'
 import { TrackStatus } from '../../../shared/track'
 import {
@@ -13,15 +12,51 @@ import {
   formatUpdated,
 } from '../../../shared/trackTime'
 import { api } from '../../api'
+import {
+  CheckIcon,
+  DropIcon,
+  PostIcon,
+  WrenchIcon,
+} from '../../components/icons'
+import { DatePlate } from '../../components/UpcomingRaces'
 import { Path } from '../../navigation'
 import { Link } from '../../router'
+import { nextRaceWhen, raceLine } from './raceLine'
 import type { AdminTools } from './tools'
 
-const STATUS_CHOICES = [
-  { status: TrackStatus.OPEN, label: 'Open' },
-  { status: TrackStatus.CLOSED_WET, label: 'Closed – wet track' },
-  { status: TrackStatus.CLOSED_TRACK_WORK, label: 'Closed – track work' },
-] as const
+/** Each status: its button, the word on the card, and what's saved. */
+const STATUS_CHOICES: {
+  status: TrackStatus
+  short: string
+  word: string
+  detail?: string
+  label: string
+  icon: ReactNode
+}[] = [
+  {
+    status: TrackStatus.OPEN,
+    short: 'Open',
+    word: 'Open',
+    label: 'Open',
+    icon: <CheckIcon />,
+  },
+  {
+    status: TrackStatus.CLOSED_WET,
+    short: 'Closed: wet',
+    word: 'Closed',
+    detail: 'Wet track',
+    label: 'Closed – wet track',
+    icon: <DropIcon />,
+  },
+  {
+    status: TrackStatus.CLOSED_TRACK_WORK,
+    short: 'Closed: work',
+    word: 'Closed',
+    detail: 'Track work',
+    label: 'Closed – track work',
+    icon: <WrenchIcon />,
+  },
+]
 
 /** `'Practice is on tonight, 5:00 pm to 7:00 pm.'`, or `'No practice tonight.'` */
 function practiceSummary(practice: Practice): string {
@@ -38,22 +73,28 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
   const [practiceFrom, setPracticeFrom] = useState<string | null>(null)
   const [practiceTo, setPracticeTo] = useState<string | null>(null)
   const [showTimes, setShowTimes] = useState(false)
+  // After a change riders should hear about, a nudge to post it.
+  const [tellRiders, setTellRiders] = useState(false)
 
   const practice = reply.practice?.date === today ? reply.practice : null
   const practiceStartsAt =
     practiceFrom ?? practice?.start ?? USUAL_PRACTICE.start
   const practiceEndsAt = practiceTo ?? practice?.end ?? USUAL_PRACTICE.end
+  const practiceQuestion = `Practice ${practiceWhen({ start: practiceStartsAt })}?`
   const status = reply.status?.status ?? null
+  const shown = STATUS_CHOICES.find((c) => c.status === status)
   const nextRace = reply.races.find((r) => r.date >= today)
 
-  const setStatus = (status: TrackStatus, label: string) =>
-    change(async () => {
-      const changed = await api.setStatus(status)
+  const setStatus = async (choice: (typeof STATUS_CHOICES)[number]) => {
+    const done = await change(async () => {
+      const changed = await api.setStatus(choice.status)
       update((r) => ({ ...r, status: changed }))
       return {
-        text: `Saved: ${label}, ${formatUpdated(changed.changedAt, new Date())}.`,
+        text: `Saved: ${choice.label}, ${formatUpdated(changed.changedAt, new Date())}.`,
       }
     })
+    setTellRiders(done)
+  }
 
   /** The inputs follow what was saved again. */
   const resetTimes = () => {
@@ -61,10 +102,10 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
     setPracticeTo(null)
   }
 
-  const announce = (isOn: boolean) => {
+  const announce = async (isOn: boolean) => {
     const timesProblem = practiceTimesProblem(practiceStartsAt, practiceEndsAt)
     if (timesProblem) return refuse(timesProblem)
-    void change(async () => {
+    const done = await change(async () => {
       const announced = await api.announcePractice(
         isOn,
         practiceStartsAt,
@@ -81,10 +122,13 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
             : ''),
       }
     })
+    setTellRiders(done)
   }
 
-  const clearPractice = () =>
-    void change(async () => {
+  /** Takes back today's announcement, as if nothing was said. */
+  const sayNothing = async () => {
+    if (!practice) return
+    const done = await change(async () => {
       await api.clearPractice()
       update((r) => ({ ...r, practice: null }))
       resetTimes()
@@ -92,121 +136,139 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
         text: "Cleared. The front page doesn't mention practice today.",
       }
     })
+    if (done) setTellRiders(false)
+  }
 
   return (
     <>
-      <section className="panel" aria-labelledby="set-status">
-        <h2 id="set-status">Track status</h2>
-        <div className="choices">
-          {STATUS_CHOICES.map(({ status, label }) => {
-            const current = reply.status?.status === status
-            return (
-              <button
-                key={status}
-                type="button"
-                className={`choice choice--${status}`}
-                aria-pressed={current}
-                disabled={busy}
-                onClick={() => void setStatus(status, label)}
-              >
-                <span className="choice__label">{label}</span>
-                {current && reply.status && (
-                  <span className="choice__note">
-                    Set {formatUpdated(reply.status.changedAt, now)}. Tap to say
-                    it still is.
-                  </span>
-                )}
-              </button>
-            )
-          })}
+      <h1 className="sr-only">Today</h1>
+      <section
+        className={`now now--${status ?? 'unset'}`}
+        aria-labelledby="track-status"
+      >
+        <h2 id="track-status" className="sr-only">
+          Track status
+        </h2>
+        <p className="now__since">
+          {reply.status
+            ? `Set ${formatUpdated(reply.status.changedAt, now)}`
+            : 'Not set yet'}
+        </p>
+        <p className="now__word">{shown?.word ?? 'Not set'}</p>
+        {shown?.detail && <p className="now__detail">{shown.detail}</p>}
+        <div className="now__choices">
+          {STATUS_CHOICES.map((choice) => (
+            <button
+              key={choice.status}
+              type="button"
+              className={`now__choice now__choice--${choice.status}`}
+              aria-pressed={status === choice.status}
+              disabled={busy}
+              onClick={() => void setStatus(choice)}
+            >
+              {choice.icon}
+              {choice.short}
+            </button>
+          ))}
         </div>
       </section>
 
-      <section className="panel" aria-labelledby="practice">
-        <h2 id="practice">Practice</h2>
-        <p>
-          {practice ? practiceSummary(practice) : 'Not announced yet today.'}
-        </p>
-        <div className="choices choices--pair">
+      <section className="admin-card" aria-labelledby="practice">
+        <h2 id="practice" className="admin-card__title">
+          {practiceQuestion}{' '}
+          <span className="admin-card__aside">
+            {clockWindow(practiceStartsAt, practiceEndsAt)}
+          </span>
+        </h2>
+        <div className="pills" role="group" aria-label={practiceQuestion}>
           <button
             type="button"
-            className="choice choice--open"
+            className="pill"
             aria-pressed={practice?.isOn === true}
             disabled={busy}
-            onClick={() => announce(true)}
+            onClick={() => void announce(true)}
           >
-            <span className="choice__label">Practice is on</span>
-            <span className="choice__note">
-              {clockWindow(practiceStartsAt, practiceEndsAt)}
-            </span>
+            On
           </button>
           <button
             type="button"
-            className="choice choice--closed_wet"
+            className="pill"
             aria-pressed={practice?.isOn === false}
             disabled={busy}
-            onClick={() => announce(false)}
+            onClick={() => void announce(false)}
           >
-            <span className="choice__label">No practice</span>
+            Off
+          </button>
+          <button
+            type="button"
+            className="pill pill--quiet"
+            aria-pressed={practice === null}
+            disabled={busy}
+            onClick={() => void sayNothing()}
+          >
+            Say nothing
           </button>
         </div>
-        <div className="practice__more">
-          {showTimes ? (
-            <fieldset className="times">
-              <legend className="times__heading">Practice times</legend>
-              <label>
-                Starts
-                <input
-                  type="time"
-                  value={practiceStartsAt}
-                  onChange={(e) => setPracticeFrom(e.target.value)}
-                />
-              </label>
-              <label>
-                Ends
-                <input
-                  type="time"
-                  value={practiceEndsAt}
-                  onChange={(e) => setPracticeTo(e.target.value)}
-                />
-              </label>
-            </fieldset>
-          ) : (
-            <button
-              type="button"
-              className="button button--quiet"
-              onClick={() => setShowTimes(true)}
-            >
-              Change times
-            </button>
-          )}
-          {practice && (
-            <button
-              type="button"
-              className="button button--quiet"
-              disabled={busy}
-              onClick={clearPractice}
-            >
-              Say nothing today
-            </button>
-          )}
-        </div>
+        <p className="admin-card__note">
+          {practice ? practiceSummary(practice) : 'Not announced yet today.'}
+        </p>
+        {showTimes ? (
+          <fieldset className="times">
+            <legend className="times__heading">Practice times</legend>
+            <label>
+              Starts
+              <input
+                type="time"
+                value={practiceStartsAt}
+                onChange={(e) => setPracticeFrom(e.target.value)}
+              />
+            </label>
+            <label>
+              Ends
+              <input
+                type="time"
+                value={practiceEndsAt}
+                onChange={(e) => setPracticeTo(e.target.value)}
+              />
+            </label>
+          </fieldset>
+        ) : (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setShowTimes(true)}
+          >
+            Change times
+          </button>
+        )}
       </section>
 
+      {tellRiders && (
+        <div className="nudge">
+          <PostIcon />
+          <div>
+            <p className="nudge__title">Tell riders?</p>
+            <p className="nudge__text">A post about it is ready to share.</p>
+            <Link to={Path.ADMIN_POSTS} className="button button--plate">
+              See the post
+            </Link>
+          </div>
+        </div>
+      )}
+
       {nextRace && (
-        <Link to={Path.ADMIN_RACES} className="next-up">
-          <span className="next-up__label">
-            {nextRace.date === today ? 'Race today' : 'Next race'}
+        <Link to={Path.ADMIN_RACES} className="admin-card next-card">
+          <DatePlate date={nextRace.date} month />
+          <span className="next-card__what">
+            <span className="next-card__when">
+              {nextRaceWhen(today, nextRace.date)}
+            </span>
+            <span className="sr-only">{formatTrackDate(nextRace.date)}</span>
+            {nextRace.name && (
+              <span className="next-card__name">{nextRace.name}</span>
+            )}
+            <span className="next-card__line">{raceLine(nextRace)}</span>
           </span>
-          <span className="next-up__date">
-            {formatTrackDate(nextRace.date)}
-          </span>
-          {nextRace.name && (
-            <span className="next-up__name">{nextRace.name}</span>
-          )}
-          {nextRace.fee !== null && (
-            <span className="next-up__entry">{entryPhrase(nextRace.fee)}</span>
-          )}
         </Link>
       )}
     </>

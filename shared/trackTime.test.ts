@@ -7,6 +7,7 @@ import {
   datePlate,
   formatMonth,
   shiftClock,
+  daysUntil,
   formatShortDate,
   formatTrackDate,
   formatUpdated,
@@ -61,6 +62,12 @@ describe('writing dates and times for riders', () => {
 
   it('writes a race date with its weekday', () => {
     expect(formatTrackDate('2026-12-19')).toBe('Saturday, December 19')
+  })
+
+  it('counts the days from one date to another', () => {
+    expect(daysUntil('2026-12-11', '2026-12-11')).toBe(0)
+    expect(daysUntil('2026-12-11', '2026-12-19')).toBe(8)
+    expect(daysUntil('2026-12-31', '2027-03-06')).toBe(65)
   })
 
   it('moves a clock time, staying within the day', () => {

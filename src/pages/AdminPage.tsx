@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { trackDate } from '../../shared/trackTime'
 import { api, messageOf } from '../api'
-import { PostIcon, ScheduleIcon, StatusIcon } from '../components/icons'
+import { FlagIcon, PostIcon, TodayIcon } from '../components/icons'
 import { Path, usePath } from '../navigation'
 import { Link } from '../router'
 import { useNow } from '../useNow'
@@ -14,8 +14,8 @@ import type { AdminTools, Notice, Problem } from './admin/tools'
 
 /** The admin's own menu, in place of the site's (D23). */
 const TABS: { path: string; name: string; icon: ReactNode }[] = [
-  { path: Path.ADMIN, name: 'Today', icon: <StatusIcon /> },
-  { path: Path.ADMIN_RACES, name: 'Races', icon: <ScheduleIcon /> },
+  { path: Path.ADMIN, name: 'Today', icon: <TodayIcon /> },
+  { path: Path.ADMIN_RACES, name: 'Races', icon: <FlagIcon /> },
   { path: Path.ADMIN_POSTS, name: 'Posts', icon: <PostIcon /> },
 ]
 
@@ -23,12 +23,8 @@ function AdminHeader() {
   return (
     <header className="site-header admin-header">
       <Link to={Path.ADMIN} className="site-header__logo">
-        <img
-          src="/logo.svg"
-          alt="Oak Mountain BMX admin"
-          width="1474"
-          height="942"
-        />
+        <img src="/logo.svg" alt="Oak Mountain BMX" width="1474" height="942" />
+        <span className="admin-header__word">Admin</span>
       </Link>
       <nav className="site-nav admin-nav" aria-label="Admin">
         {TABS.map((tab) => (
@@ -75,12 +71,10 @@ export function AdminPage() {
   }, [])
 
   const shell = (body: ReactNode) => (
-    <>
+    <div className="admin-app">
       <AdminHeader />
-      <main>
-        <div className="page admin">{body}</div>
-      </main>
-    </>
+      <main className="admin">{body}</main>
+    </div>
   )
 
   if (signIn) return shell(<Trouble problem={{ text: signIn, reload: true }} />)

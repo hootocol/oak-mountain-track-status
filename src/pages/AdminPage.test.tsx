@@ -45,6 +45,13 @@ const openRaces = (start: Partial<FakeSite> = {}) =>
   open(start, Path.ADMIN_RACES)
 
 const day = (name: RegExp) => screen.getByRole('button', { name })
+
+/** On, Off or Say nothing, for today's practice. */
+const practiceChoice = (name: 'On' | 'Off' | 'Say nothing') =>
+  within(screen.getByRole('group', { name: 'Practice tonight?' })).getByRole(
+    'button',
+    { name },
+  )
 const sheet = () => screen.getByRole('dialog')
 const inSheet = () => within(sheet())
 
@@ -87,14 +94,14 @@ describe('the admin section', () => {
       'aria-current',
       'page',
     )
-    expect(screen.getByRole('button', { name: /^Open/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Coming up' })).toBeNull()
 
     await user.click(within(menu).getByRole('link', { name: 'Races' }))
     expect(
       await screen.findByRole('list', { name: 'Coming up' }),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Open/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull()
 
     await user.click(within(menu).getByRole('link', { name: 'Posts' }))
     expect(
@@ -128,7 +135,7 @@ describe('switching tabs', () => {
     ).getByLabelText('Ends')
     await user.clear(ends)
     await user.type(ends, '1600')
-    await user.click(screen.getByRole('button', { name: /^Practice is on/ }))
+    await user.click(practiceChoice('On'))
     expect(screen.getByRole('alert')).toHaveTextContent(PracticeProblem.ORDER)
     goTo(Path.ADMIN_RACES)
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -153,7 +160,7 @@ describe('today: setting the status', () => {
     const user = await open({
       status: { status: TrackStatus.OPEN, changedAt: '2026-12-10T14:00:00Z' },
     })
-    await user.click(screen.getByRole('button', { name: /Closed – wet track/ }))
+    await user.click(screen.getByRole('button', { name: 'Closed: wet' }))
     expect(site.calls).toContainEqual({
       method: 'POST',
       path: '/admin/api/status',
@@ -162,9 +169,10 @@ describe('today: setting the status', () => {
     expect(
       await screen.findByText('Saved: Closed – wet track, today at 8:00 am.'),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: /Closed – wet track/ }),
-    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Closed: wet' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   it('refreshes the time when the current status is set again', async () => {
@@ -174,21 +182,19 @@ describe('today: setting the status', () => {
         changedAt: '2026-12-10T14:00:00Z',
       },
     })
-    const wet = screen.getByRole('button', { name: /Closed – wet track/ })
-    expect(wet).toHaveTextContent(
-      'Set yesterday at 8:00 am. Tap to say it still is.',
-    )
-    await user.click(wet)
+    const status = screen.getByRole('region', { name: 'Track status' })
+    expect(status).toHaveTextContent('Set yesterday at 8:00 am')
+    await user.click(screen.getByRole('button', { name: 'Closed: wet' }))
     expect(
       await screen.findByText(/Saved: Closed – wet track/),
     ).toBeInTheDocument()
-    expect(wet).toHaveTextContent('Set today at 8:00 am.')
+    expect(status).toHaveTextContent('Set today at 8:00 am')
   })
 
   it("says what went wrong when it can't save", async () => {
     const user = await open()
     site.failNext.set('/admin/api/status', 'Sign in to the admin page first.')
-    await user.click(screen.getByRole('button', { name: /^Open/ }))
+    await user.click(screen.getByRole('button', { name: 'Open' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Sign in to the admin page first.',
     )
@@ -199,6 +205,7 @@ describe('today: setting the status', () => {
       races: [{ date: '2026-12-19', ...RACE, name: 'Gold Cup', fee: 35 }],
     })
     const next = screen.getByRole('link', { name: /Next race/ })
+    expect(next).toHaveTextContent('Next race in 8 days')
     expect(next).toHaveTextContent('Saturday, December 19')
     expect(next).toHaveTextContent('Gold Cup')
     expect(next).toHaveTextContent('Entry $35')
@@ -229,7 +236,7 @@ describe('today: practice', () => {
     expect(screen.queryByRole('group', { name: 'Practice times' })).toBeNull()
     expect(await practiceTime(user, 'Starts')).toHaveValue('17:00')
     expect(await practiceTime(user, 'Ends')).toHaveValue('19:00')
-    await user.click(screen.getByRole('button', { name: /^Practice is on/ }))
+    await user.click(practiceChoice('On'))
     expect(site.calls).toContainEqual({
       method: 'POST',
       path: '/admin/api/practice',
@@ -255,7 +262,7 @@ describe('today: practice', () => {
       },
     })
     expect(await practiceTime(user, 'Starts')).toHaveValue('17:30')
-    await user.click(screen.getByRole('button', { name: 'No practice' }))
+    await user.click(practiceChoice('Off'))
     expect(site.calls.at(-1)?.body).toEqual({
       isOn: false,
       start: '17:30',
@@ -276,7 +283,7 @@ describe('today: practice', () => {
         isOn: false,
       },
     })
-    await user.click(screen.getByRole('button', { name: 'Say nothing today' }))
+    await user.click(practiceChoice('Say nothing'))
     expect(site.calls.at(-1)).toEqual({
       method: 'DELETE',
       path: '/admin/api/practice',
@@ -287,20 +294,32 @@ describe('today: practice', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('Not announced yet today.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'No practice' })).toHaveAttribute(
+    expect(practiceChoice('Off')).toHaveAttribute('aria-pressed', 'false')
+    expect(practiceChoice('Say nothing')).toHaveAttribute(
       'aria-pressed',
-      'false',
+      'true',
     )
-    expect(
-      screen.queryByRole('button', { name: 'Say nothing today' }),
-    ).toBeNull()
   })
 
-  it('has nothing to take back before practice is announced', async () => {
-    await open()
-    expect(
-      screen.queryByRole('button', { name: 'Say nothing today' }),
-    ).toBeNull()
+  it('says nothing until practice is announced', async () => {
+    const user = await open()
+    expect(practiceChoice('Say nothing')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(practiceChoice('Say nothing'))
+    expect(site.calls.some((c) => c.method !== 'GET')).toBe(false)
+  })
+
+  it('offers a post to tell riders, after a change', async () => {
+    const user = await open()
+    expect(screen.queryByText('Tell riders?')).toBeNull()
+    await user.click(practiceChoice('On'))
+    expect(await screen.findByText('Tell riders?')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See the post' })).toHaveAttribute(
+      'href',
+      Path.ADMIN_POSTS,
+    )
   })
 
   it('says the closure still shows when practice is on', async () => {
@@ -310,7 +329,7 @@ describe('today: practice', () => {
         changedAt: '2026-12-11T13:00:00Z',
       },
     })
-    await user.click(screen.getByRole('button', { name: /^Practice is on/ }))
+    await user.click(practiceChoice('On'))
     expect(
       await screen.findByText(
         'Saved. Practice is on tonight, 5:00 pm to 7:00 pm. The track is set to closed, so the front page shows that: set it to Open to show practice.',
@@ -323,7 +342,7 @@ describe('today: practice', () => {
     const ends = await practiceTime(user, 'Ends')
     await user.clear(ends)
     await user.type(ends, '1600')
-    await user.click(screen.getByRole('button', { name: /^Practice is on/ }))
+    await user.click(practiceChoice('On'))
     expect(screen.getByRole('alert')).toHaveTextContent(PracticeProblem.ORDER)
     expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
   })
@@ -414,7 +433,7 @@ describe('races: adding', () => {
     expect(race.getByLabelText('Date')).toHaveValue('2026-12-19')
     await user.clear(race.getByLabelText('Date'))
     await user.type(race.getByLabelText('Date'), '2027-01-16')
-    await user.type(race.getByLabelText('Race name'), 'Race For Life')
+    await user.type(race.getByLabelText(/^Race name/), 'Race For Life')
     await user.click(race.getByRole('button', { name: 'Add the race' }))
     expect(site.calls.at(-1)?.body).toEqual({
       dates: ['2027-01-16'],
@@ -533,6 +552,9 @@ describe('races: changing one', () => {
     const race = await openRace(user, /December 19/)
     const clinic = race.getByRole('switch', { name: 'Free clinic first' })
     expect(clinic).toHaveAttribute('aria-checked', 'false')
+    expect(clinic).toHaveAccessibleDescription(
+      'Coach Donna, ends when practice starts',
+    )
     expect(race.queryByLabelText('Clinic starts')).toBeNull()
     await user.click(clinic)
     expect(race.getByLabelText('Clinic starts')).toHaveValue('08:00')
@@ -575,14 +597,15 @@ describe('races: changing one', () => {
   it('names a race, and sets the fee in one tap', async () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
-    await user.type(race.getByLabelText('Race name'), '  Gold Cup ')
+    await user.type(race.getByLabelText(/^Race name/), '  Gold Cup ')
     const fees = within(race.getByRole('group', { name: 'Entry fee' }))
     await user.click(fees.getByRole('button', { name: '$35' }))
     expect(fees.getByRole('button', { name: '$35' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(race.getByLabelText('Amount ($)')).toHaveValue('35')
+    // The amount is only typed for a fee that isn't a chip.
+    expect(race.queryByLabelText('Amount ($)')).toBeNull()
     await user.click(race.getByRole('button', { name: 'Save' }))
     expect(site.calls.at(-1)?.body).toEqual({
       dates: ['2026-12-19'],
@@ -597,14 +620,13 @@ describe('races: changing one', () => {
       races: [{ date: '2026-12-19', ...RACE, name: 'Gold Cup', fee: 0 }],
     })
     const race = await openRace(user, /Gold Cup/)
-    expect(race.getByLabelText('Race name')).toHaveValue('Gold Cup')
-    expect(race.getByLabelText('Amount ($)')).toHaveValue('0')
-    expect(race.getByRole('button', { name: 'Free' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await user.clear(race.getByLabelText('Race name'))
-    await user.clear(race.getByLabelText('Amount ($)'))
+    expect(race.getByLabelText(/^Race name/)).toHaveValue('Gold Cup')
+    const free = race.getByRole('button', { name: 'Free' })
+    expect(free).toHaveAttribute('aria-pressed', 'true')
+    await user.clear(race.getByLabelText(/^Race name/))
+    // Tapping the chosen fee again leaves the fee unset.
+    await user.click(free)
+    expect(free).toHaveAttribute('aria-pressed', 'false')
     await user.click(race.getByRole('button', { name: 'Save' }))
     expect(site.calls.at(-1)?.body).toEqual({ dates: ['2026-12-19'], ...RACE })
   })
@@ -612,6 +634,7 @@ describe('races: changing one', () => {
   it('needs the fee in whole dollars', async () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
+    await user.click(race.getByRole('button', { name: 'Other…' }))
     const fee = race.getByLabelText('Amount ($)')
     for (const typo of ['10.5', '$35', 'abc']) {
       await user.clear(fee)
@@ -623,6 +646,18 @@ describe('races: changing one', () => {
     expect(fee).toHaveAccessibleDescription(
       'Whole dollars; 0 for free entry. Leave empty if not set.',
     )
+  })
+
+  it('shows a fee that has no chip as Other', async () => {
+    const user = await openRaces({
+      races: [{ date: '2026-12-19', ...RACE, fee: 15 }],
+    })
+    const race = await openRace(user, /December 19/)
+    expect(race.getByRole('button', { name: 'Other…' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(race.getByLabelText('Amount ($)')).toHaveValue('15')
   })
 
   it('removes a race, and puts it back with Undo', async () => {
@@ -659,7 +694,7 @@ describe('races: changing one', () => {
   it('closes without saving', async () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
-    await user.type(race.getByLabelText('Race name'), 'Gold Cup')
+    await user.type(race.getByLabelText(/^Race name/), 'Gold Cup')
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
@@ -679,7 +714,7 @@ describe('staying in step', () => {
       configurable: true,
     })
     document.dispatchEvent(new Event('visibilitychange'))
-    const wet = screen.getByRole('button', { name: /Closed – wet track/ })
+    const wet = screen.getByRole('button', { name: 'Closed: wet' })
     site.holdTrack = null
     await user.click(wet)
     await waitFor(() => expect(wet).toHaveAttribute('aria-pressed', 'true'))
@@ -704,7 +739,7 @@ describe('staying in step', () => {
   it('offers to reload when a change fails on the way to the site', async () => {
     const user = await open()
     site.failNext.set('/admin/api/status', 'Sign in to the admin page first.')
-    await user.click(screen.getByRole('button', { name: /^Open/ }))
+    await user.click(screen.getByRole('button', { name: 'Open' }))
     expect(
       await screen.findByRole('button', { name: 'Reload the page' }),
     ).toBeInTheDocument()

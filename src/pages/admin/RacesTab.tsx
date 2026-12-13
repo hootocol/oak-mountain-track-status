@@ -1,8 +1,8 @@
-import { useId, useRef, useState, type RefObject } from 'react'
+import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import {
+  CLINIC_COACH,
   MAX_NAME,
   USUAL_RACE,
-  entryPhrase,
   raceDetailsProblem,
   raceTimesProblem,
 } from '../../../shared/races'
@@ -20,6 +20,7 @@ import { RaceMonth } from '../../components/RaceMonth'
 import { Sheet } from '../../components/Sheet'
 import { ClinicTag, DatePlate } from '../../components/UpcomingRaces'
 import { useMonth } from '../../useMonth'
+import { raceLine } from './raceLine'
 import { Trouble } from './Trouble'
 import { plural, type AdminTools, type Problem } from './tools'
 
@@ -33,6 +34,9 @@ const FEES = [
   { fee: 25, label: '$25' },
   { fee: 35, label: '$35' },
 ] as const
+
+/** A race with no event name: a regular local race. */
+const LOCAL_RACE = 'Local race'
 
 /** A clinic runs this long, ending as practice starts, unless changed. */
 const CLINIC_MINUTES = 60
@@ -149,38 +153,31 @@ export function RacesTab({
 
   return (
     <>
-      <div className="races__top">
-        <h2 className="races__title">Races</h2>
+      <h1 className="sr-only">Races</h1>
+      <div className="admin-card">
+        <RaceMonth
+          month={month}
+          races={races}
+          today={today}
+          busy={busy}
+          markNamed
+          onOpen={(race) => openSheet({ race })}
+          onAdd={(date) => openSheet({ newOn: date })}
+        />
         <button
-          ref={addButton}
           type="button"
-          className="button button--plate"
+          className="text-button"
           disabled={busy}
-          onClick={() => openSheet({ newOn: openSaturday(today, taken) })}
+          onClick={addSaturdays}
         >
-          Add a race
+          Add a race every Saturday left in {monthName}
         </button>
       </div>
 
-      <RaceMonth
-        month={month}
-        races={races}
-        today={today}
-        busy={busy}
-        onOpen={(race) => openSheet({ race })}
-        onAdd={(date) => openSheet({ newOn: date })}
-      />
-      <button
-        type="button"
-        className="button button--quiet races__saturdays"
-        disabled={busy}
-        onClick={addSaturdays}
-      >
-        Add a race every Saturday left in {monthName}
-      </button>
-
       <section className="coming-up" aria-labelledby="coming-up">
-        <h2 id="coming-up">Coming up</h2>
+        <h2 id="coming-up" className="admin-heading">
+          Coming up
+        </h2>
         {comingUp.length === 0 ? (
           <p className="muted">No races coming up.</p>
         ) : (
@@ -193,20 +190,21 @@ export function RacesTab({
                   disabled={busy}
                   onClick={() => openSheet({ race })}
                 >
-                  <DatePlate date={race.date} />
+                  <DatePlate date={race.date} month />
                   <span className="coming-up__what">
-                    <span className="coming-up__date">
-                      {formatTrackDate(race.date)}
+                    <span className="coming-up__title">
+                      {race.name ?? formatTrackDate(race.date)}
                       {race.clinic && <ClinicTag />}
                     </span>
                     {race.name && (
-                      <strong className="coming-up__name">{race.name}</strong>
-                    )}
-                    {race.fee !== null && (
-                      <span className="coming-up__entry">
-                        {entryPhrase(race.fee)}
+                      <span className="sr-only">
+                        {formatTrackDate(race.date)}
                       </span>
                     )}
+                    <span className="coming-up__line">{raceLine(race)}</span>
+                  </span>
+                  <span className="coming-up__open" aria-hidden="true">
+                    ›
                   </span>
                 </button>
               </li>
@@ -215,14 +213,23 @@ export function RacesTab({
         )}
       </section>
 
+      <button
+        ref={addButton}
+        type="button"
+        className="fab"
+        disabled={busy}
+        onClick={() => openSheet({ newOn: openSaturday(today, taken) })}
+      >
+        <span aria-hidden="true">+</span> Add a race
+      </button>
+
       {sheet &&
         ('race' in sheet ? (
           <RaceSheet
             key={sheet.race.date}
-            heading={sheet.race.name ?? formatTrackDate(sheet.race.date)}
-            subheading={
-              sheet.race.name ? formatTrackDate(sheet.race.date) : undefined
-            }
+            heading={sheet.race.name ?? LOCAL_RACE}
+            subheading={formatTrackDate(sheet.race.date)}
+            badge={<DatePlate date={sheet.race.date} month />}
             start={raceSetup(sheet.race)}
             busy={busy}
             problem={problem}
@@ -253,6 +260,7 @@ export function RacesTab({
 function RaceSheet({
   heading,
   subheading,
+  badge,
   newOn,
   today,
   start: setup,
@@ -265,6 +273,7 @@ function RaceSheet({
 }: {
   heading: string
   subheading?: string
+  badge?: ReactNode
   /** For a new race, the date it starts on; the operator can change it. */
   newOn?: string
   today?: string
@@ -285,6 +294,10 @@ function RaceSheet({
   const [clinicEnd, setClinicEnd] = useState(setup.clinic?.end ?? '')
   const [raceName, setRaceName] = useState(setup.name ?? '')
   const [fee, setFee] = useState(setup.fee === null ? '' : String(setup.fee))
+  // A fee none of the chips is: typed in.
+  const [other, setOther] = useState(
+    setup.fee !== null && !FEES.some((choice) => choice.fee === setup.fee),
+  )
 
   const toggleClinic = () => {
     if (!hasClinic && clinicStart === '' && clinicEnd === '' && start !== '') {
@@ -308,6 +321,7 @@ function RaceSheet({
     <Sheet
       heading={heading}
       subheading={subheading}
+      badge={badge}
       returnFocus={returnFocus}
       onClose={onClose}
     >
@@ -324,21 +338,18 @@ function RaceSheet({
             />
           </label>
         )}
-        <div className="race-form__wide">
-          <label>
-            Race name
-            <input
-              type="text"
-              value={raceName}
-              maxLength={MAX_NAME}
-              aria-describedby={`${id}-name-hint`}
-              onChange={(e) => setRaceName(e.target.value)}
-            />
-          </label>
-          <small id={`${id}-name-hint`} className="muted">
-            Such as Gold Cup. Leave empty for a local race.
-          </small>
-        </div>
+        <label className="race-form__wide">
+          <span>
+            Race name{' '}
+            <span className="race-form__hint">(empty for a local race)</span>
+          </span>
+          <input
+            type="text"
+            value={raceName}
+            maxLength={MAX_NAME}
+            onChange={(e) => setRaceName(e.target.value)}
+          />
+        </label>
 
         <fieldset className="times race-form__wide">
           <legend className="times__heading">Practice & registration</legend>
@@ -363,45 +374,76 @@ function RaceSheet({
         <fieldset className="fees race-form__wide">
           <legend className="times__heading">Entry fee</legend>
           <div className="fees__chips">
-            {FEES.map((choice) => (
-              <button
-                key={choice.fee}
-                type="button"
-                className="chip"
-                aria-pressed={fee.trim() === String(choice.fee)}
-                onClick={() => setFee(String(choice.fee))}
-              >
-                {choice.label}
-              </button>
-            ))}
+            {FEES.map((choice) => {
+              const chosen = !other && fee.trim() === String(choice.fee)
+              return (
+                <button
+                  key={choice.fee}
+                  type="button"
+                  className="fee-chip"
+                  aria-pressed={chosen}
+                  onClick={() => {
+                    setOther(false)
+                    // Tapping the chosen fee again leaves it unset.
+                    setFee(chosen ? '' : String(choice.fee))
+                  }}
+                >
+                  {choice.label}
+                </button>
+              )
+            })}
+            <button
+              type="button"
+              className="fee-chip"
+              aria-pressed={other}
+              onClick={() => {
+                if (other) setFee('')
+                setOther(!other)
+              }}
+            >
+              Other…
+            </button>
           </div>
-          <label className="fees__amount">
-            Amount ($)
-            {/* Text, not a number field: a typo there would read as empty and
-                quietly clear the fee; here the check refuses it. */}
-            <input
-              type="text"
-              inputMode="numeric"
-              value={fee}
-              aria-describedby={`${id}-fee-hint`}
-              onChange={(e) => setFee(e.target.value)}
-            />
-          </label>
-          <small id={`${id}-fee-hint`} className="muted">
-            Whole dollars; 0 for free entry. Leave empty if not set.
-          </small>
+          {other && (
+            <div className="fees__amount">
+              <label>
+                Amount ($)
+                {/* Text, not a number field: a typo there would read as empty
+                    and quietly clear the fee; here the check refuses it. */}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={fee}
+                  aria-describedby={`${id}-fee-hint`}
+                  onChange={(e) => setFee(e.target.value)}
+                />
+              </label>
+              <small id={`${id}-fee-hint`} className="race-form__hint">
+                Whole dollars; 0 for free entry. Leave empty if not set.
+              </small>
+            </div>
+          )}
         </fieldset>
 
-        <div className="race-form__wide clinic">
+        <div className="race-form__wide">
           <button
             type="button"
             role="switch"
-            className="switch"
+            className="switch-row"
             aria-checked={hasClinic}
+            aria-labelledby={`${id}-clinic`}
+            aria-describedby={`${id}-clinic-about`}
             onClick={toggleClinic}
           >
-            <span className="switch__track" aria-hidden="true" />
-            Free clinic first
+            <span className="switch-row__text">
+              <span id={`${id}-clinic`} className="switch-row__title">
+                Free clinic first
+              </span>
+              <span id={`${id}-clinic-about`} className="race-form__hint">
+                {CLINIC_COACH}, ends when practice starts
+              </span>
+            </span>
+            <span className="switch-row__track" aria-hidden="true" />
           </button>
           {hasClinic && (
             <div className="times">
@@ -428,7 +470,7 @@ function RaceSheet({
       <div className="race-form__actions">
         <button
           type="button"
-          className="button button--plate"
+          className="button button--dark"
           disabled={busy}
           onClick={() => onSave(date, changed)}
         >
@@ -437,7 +479,7 @@ function RaceSheet({
         {onRemove && (
           <button
             type="button"
-            className="button button--quiet"
+            className="button button--danger"
             disabled={busy}
             onClick={onRemove}
           >

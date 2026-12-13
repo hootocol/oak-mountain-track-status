@@ -105,6 +105,40 @@ export function LogIcon() {
   )
 }
 
+/** The admin's Today tab: the track, right now. */
+export function TodayIcon() {
+  return (
+    <Icon>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+    </Icon>
+  )
+}
+
+export function CheckIcon() {
+  return (
+    <Icon>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Icon>
+  )
+}
+
+export function DropIcon() {
+  return (
+    <Icon>
+      <path d="M12 3.5s-6 6.6-6 10.8a6 6 0 0 0 12 0c0-4.2-6-10.8-6-10.8z" />
+    </Icon>
+  )
+}
+
+export function WrenchIcon() {
+  return (
+    <Icon>
+      <path d="M14.5 4.2a4.8 4.8 0 0 0-5.9 6.2L3.8 15.2a2 2 0 0 0 2.9 2.9l4.8-4.8a4.8 4.8 0 0 0 6.2-5.9l-2.9 2.9-2.4-.6-.6-2.4z" />
+    </Icon>
+  )
+}
+
 export function PostIcon() {
   return (
     <Icon>

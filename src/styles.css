@@ -1400,19 +1400,41 @@ input[type='time'],
   }
 }
 
-/* Admin: its own header and menu, one tab at a time */
+/* Admin, after the approved mockup (D23): a compact header with its own
+   menu, white cards on mist, one tab at a time. */
 
-.admin-header__site {
-  display: inline-flex;
+.admin-app {
+  min-height: 100vh;
+  background: var(--mist);
+}
+
+body:has(.admin-app) {
+  background: var(--mist);
+}
+
+.admin-app .site-header {
+  padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem 0.75rem;
+}
+
+.admin-header .site-header__logo {
+  display: flex;
   align-items: center;
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 2px solid rgb(255 255 255 / 0.35);
-  border-radius: 999px;
-  color: var(--paper);
-  font-weight: 700;
+  gap: 0.6rem;
   text-decoration: none;
-  white-space: nowrap;
+}
+
+.admin-header .site-header__logo img {
+  width: auto;
+  height: 2.1rem;
+}
+
+.admin-header__word {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 1.45rem;
+  text-transform: uppercase;
+  color: var(--plate);
 }
 
 .admin-header .site-nav {
@@ -1420,81 +1442,366 @@ input[type='time'],
   margin-left: 1rem;
 }
 
+.admin-header__site {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1.5px solid rgb(255 255 255 / 0.25);
+  border-radius: 999px;
+  color: #cfe3da;
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin {
+  max-width: 34rem;
+  margin: 0 auto;
+  /* Room below for the tab bar and the add button. */
+  padding: 1rem 1rem calc(var(--tabs) + 6rem);
+}
+
 .admin__who {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
-.choices--pair {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.admin-app .admin__messages {
+  margin-top: 0;
+  background: var(--mist);
 }
 
-.practice__more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
-.practice__more .times {
-  margin: 0;
-}
-
-/* The next race, a tap from the Races tab. */
-.next-up {
-  display: grid;
-  gap: 0.15rem;
-  margin-top: 2.5rem;
-  padding: 1rem 1.25rem;
-  border-radius: var(--radius);
-  background: var(--pine);
-  color: var(--on-dark);
+.admin-card {
+  display: block;
+  margin-bottom: 0.9rem;
+  padding: 1rem;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow:
+    0 1px 0 rgb(15 46 36 / 0.06),
+    0 4px 14px rgb(15 46 36 / 0.06);
+  color: var(--text);
   text-decoration: none;
 }
 
-.next-up__label {
-  color: var(--plate);
+.admin-card__title,
+.admin-heading {
+  margin: 0 0 0.6rem;
+  font-family: var(--body);
+  font-style: normal;
   font-weight: 700;
+  font-size: 1.1rem;
+  line-height: 1.3;
+  text-transform: none;
+  color: var(--ink);
 }
 
-.next-up__date {
+.admin-heading {
+  margin-top: 1.25rem;
+}
+
+.admin-card__aside {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.admin-card__note {
+  margin: 0.6rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.admin-card .times {
+  margin: 0.5rem 0 0;
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.text-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Today: what the front page says, and three big buttons to change it. */
+.now {
+  margin-bottom: 0.9rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: linear-gradient(160deg, var(--pine), var(--pine-2));
+  color: var(--paper);
+}
+
+.now :focus-visible {
+  outline-color: var(--plate);
+}
+
+.now__since {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #bcd3c9;
+}
+
+.now__word {
+  margin: 0.15rem 0 0;
   font-family: var(--display);
-  font-size: 1.6rem;
-  line-height: 1.15;
-  color: var(--paper);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 3rem;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--open-bright);
 }
 
-.next-up__name {
+.now--closed_wet .now__word {
+  color: #8fc1ff;
+}
+
+.now--closed_track_work .now__word {
+  color: var(--work);
+}
+
+.now--unset .now__word {
+  color: #cfe3da;
+}
+
+.now__detail {
+  margin: 0.15rem 0 0;
   font-weight: 700;
+}
+
+.now__choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.now__choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 4.5rem;
+  padding: 0.6rem 0.3rem;
+  border: 1.5px solid rgb(255 255 255 / 0.18);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--paper);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.now__choice .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.now__choice[aria-pressed='true'] {
+  background: var(--open-bright);
+  border-color: var(--open-bright);
+  color: var(--pine-deep);
+}
+
+.now__choice--closed_wet[aria-pressed='true'] {
+  background: #8fc1ff;
+  border-color: #8fc1ff;
+}
+
+.now__choice--closed_track_work[aria-pressed='true'] {
+  background: var(--work);
+  border-color: var(--work);
+}
+
+.now__choice:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Practice: on, off, or say nothing. */
+.pills {
+  display: grid;
+  /* Say nothing is the longest; it gets the room to stay on one line. */
+  grid-template-columns: 1fr 1fr 1.35fr;
+  gap: 0.5rem;
+}
+
+.pill {
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  white-space: nowrap;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pill[aria-pressed='true'] {
+  background: var(--ink);
   color: var(--paper);
 }
 
-.races__top {
+.pill--quiet {
+  border-color: var(--rule);
+  color: var(--muted);
+}
+
+.pill--quiet[aria-pressed='true'] {
+  background: var(--mist);
+  border-color: var(--muted);
+  color: var(--text);
+}
+
+.pill:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* After a change riders should hear about. */
+.nudge {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+  padding: 0.9rem 1rem;
+  border: 1.5px solid #f3dc7a;
+  border-radius: 14px;
+  background: #fff7d6;
+}
+
+.nudge > .icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--clay);
+}
+
+.nudge__title {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.nudge__text {
+  margin: 0.1rem 0 0.6rem;
+  color: var(--muted);
+}
+
+.admin-app .nudge .button {
+  display: inline-block;
+  width: auto;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.95rem;
+}
+
+/* A race at a glance: its plate, what it is, when practice is, the fee. */
+.admin-app .plate,
+.sheet__head .plate {
+  align-self: center;
+  width: 3.4rem;
+  padding: 0.3rem 0.2rem;
+  border-radius: 10px;
+}
+
+.admin-app .plate__day,
+.sheet__head .plate__day {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.admin-app .plate__weekday,
+.admin-app .plate__month,
+.sheet__head .plate__weekday,
+.sheet__head .plate__month {
+  font-size: 0.62rem;
+}
+
+.next-card {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 1.5rem 0 1rem;
+  gap: 0.9rem;
 }
 
-.races__title {
+.next-card__what,
+.coming-up__what {
+  flex: 1;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.next-card__when,
+.coming-up__title {
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.next-card__name {
+  font-weight: 600;
+}
+
+.next-card__line,
+.coming-up__line {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+/* Races: the month in a card, race days as plates. */
+.admin-card .month {
   margin: 0;
 }
 
-.races__top .button {
-  width: auto;
+.admin-app .calendar__month {
+  font-size: 1.5rem;
 }
 
-/* A day without a race: a tap adds one. */
+.admin-app .month__day {
+  aspect-ratio: auto;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  font-size: 0.9rem;
+}
+
+.admin-app .month__day--past {
+  color: #b7c0bc;
+}
+
 .month__day--open {
-  border: 1.5px dashed var(--rule);
-  background: var(--paper);
+  background: var(--mist);
   cursor: pointer;
 }
 
 .month__day--open:hover {
-  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
 }
 
 .month__day:disabled {
@@ -1502,17 +1809,65 @@ input[type='time'],
   cursor: default;
 }
 
-.races__saturdays {
-  margin-top: 1rem;
+.admin-app .month__day--race {
+  font-weight: 800;
 }
 
-.coming-up {
-  margin-top: 2.5rem;
+/* The race mark becomes a dot under the date: clay for a named race. */
+.admin-app .month__race {
+  position: static;
+  width: 6px;
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--ink);
+  font-size: 0;
+}
+
+.admin-app .month__day--named .month__race {
+  background: var(--clay);
+}
+
+.admin-app .month__day--clinic {
+  box-shadow: inset 0 0 0 2px var(--open);
+}
+
+.admin-app .month__day--clinic::after {
+  display: none;
+}
+
+.admin-app .month__key {
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  font-size: 0.8rem;
+}
+
+.admin-app .month__key-race::before,
+.month__key-named::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.month__key-named::before {
+  background: var(--clay);
+}
+
+.admin-app .month__key-clinic::before {
+  width: 14px;
+  height: 12px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--open);
 }
 
 .coming-up__races {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1521,41 +1876,62 @@ input[type='time'],
 .coming-up__race {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.8rem;
   width: 100%;
-  padding: 0.75rem;
-  border: 2px solid var(--rule);
-  border-radius: var(--radius);
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  border-radius: 14px;
   background: var(--paper);
+  box-shadow:
+    0 1px 0 rgb(15 46 36 / 0.06),
+    0 4px 14px rgb(15 46 36 / 0.05);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.coming-up__race:hover {
-  border-color: var(--ink);
+.coming-up__race:disabled {
+  cursor: default;
 }
 
-.coming-up__race .plate {
-  margin: 0;
-}
-
-.coming-up__what {
-  display: grid;
-}
-
-.coming-up__date {
-  font-family: var(--display);
-  font-size: 1.25rem;
-  line-height: 1.2;
-}
-
-.coming-up__entry {
+.coming-up__open {
+  font-size: 1.5rem;
   color: var(--muted);
 }
 
-/* One race, everything about it in one place. */
+/* Add a race, always in reach above the tab bar. */
+.fab {
+  position: fixed;
+  right: max(1rem, calc(50% - 16rem));
+  bottom: calc(var(--tabs) + 1rem);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 3.1rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--plate);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  box-shadow: 0 8px 22px rgb(15 46 36 / 0.28);
+  cursor: pointer;
+}
+
+.fab:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* One race, everything about it in one place (in a sheet, outside .admin-app). */
+.sheet__title {
+  flex: 1;
+  min-width: 0;
+}
+
 .race-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1573,6 +1949,12 @@ input[type='time'],
   margin: 0;
 }
 
+.race-form__hint {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
 .fees {
   margin: 0;
   padding: 0;
@@ -1583,80 +1965,109 @@ input[type='time'],
 .fees__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
 }
 
-.chip {
-  min-width: 3.5rem;
+.fee-chip {
   min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 2px solid var(--ink);
+  padding: 0 0.95rem;
+  border: 1.5px solid var(--rule);
   border-radius: 999px;
   background: var(--paper);
-  color: var(--ink);
+  color: var(--text);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.chip[aria-pressed='true'] {
-  background: var(--plate);
+.fee-chip[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
 }
 
 .fees__amount {
-  max-width: 10rem;
-  margin-top: 0.5rem;
+  display: grid;
+  gap: 0.25rem;
+  max-width: 14rem;
+  margin-top: 0.6rem;
 }
 
-.switch {
-  display: inline-flex;
+.switch-row {
+  display: flex;
   align-items: center;
-  gap: 0.75rem;
-  min-height: 2.75rem;
-  padding: 0;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.75rem 0;
   border: 0;
+  border-top: 1px solid var(--rule);
   background: none;
   color: var(--text);
   font: inherit;
-  font-weight: 700;
+  text-align: left;
   cursor: pointer;
 }
 
-.switch__track {
-  position: relative;
-  width: 3rem;
-  height: 1.75rem;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--mist);
+.switch-row__text {
+  display: grid;
+  gap: 0.1rem;
 }
 
-.switch__track::after {
+.switch-row__title {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.switch-row__track {
+  position: relative;
+  flex: none;
+  width: 2.9rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: #cfd8d4;
+  transition: background 0.15s;
+}
+
+.switch-row__track::after {
   content: '';
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 1.2rem;
-  height: 1.2rem;
+  top: 3px;
+  left: 3px;
+  width: 1.4rem;
+  height: 1.4rem;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
   transition: transform 0.15s;
 }
 
-.switch[aria-checked='true'] .switch__track {
+.switch-row[aria-checked='true'] .switch-row__track {
   background: var(--open);
 }
 
-.switch[aria-checked='true'] .switch__track::after {
-  background: var(--paper);
-  transform: translateX(1.2rem);
+.switch-row[aria-checked='true'] .switch-row__track::after {
+  transform: translateX(1.15rem);
 }
 
 .race-form__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.button--dark {
+  flex: 2;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.button--danger {
+  flex: 1;
+  border-color: var(--rule);
+  color: var(--problem);
 }
 
 .sheet .race-form__actions .button {
@@ -1672,12 +2083,6 @@ input[type='time'],
   padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--rule);
   background: var(--paper);
-}
-
-/* Each tab starts right under the messages. */
-.admin__messages + .panel,
-.admin__messages + .races__top {
-  margin-top: 0.75rem;
 }
 
 .sheet .message--problem {
