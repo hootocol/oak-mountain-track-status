@@ -10,6 +10,7 @@ import {
   MAX_SPEAK,
   SPEAK_PATH,
   SpeakProblem,
+  VOICE_PATH,
 } from '../shared/ask'
 import { PracticeProblem } from '../shared/practice'
 import { RaceProblem } from '../shared/races'
@@ -1493,5 +1494,157 @@ describe('a conversation with Moto', () => {
       expect(await response.json()).toEqual({ error: AskProblem.HISTORY })
     }
     expect(asked).toHaveLength(before)
+  })
+})
+
+describe('saying whether Moto can be talked to', () => {
+  let deps: Deps
+
+  beforeEach(() => {
+    deps = {
+      now: () => NOW,
+      ask: async () => 'Saturday.',
+      weather: async () => null,
+      hear: async () => 'When is the next race?',
+      speak: async () => new Response('mp3 bytes').body!,
+    }
+  })
+
+  const IP = '203.0.113.7'
+  const USED_UP = new Error(
+    "4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage.",
+  )
+  const WAV = 'UklGR' + 'A'.repeat(100)
+
+  const status = ({ ip = IP, now = NOW, method = 'GET' } = {}) =>
+    handle(
+      new Request(SITE + VOICE_PATH, {
+        method,
+        headers: { 'CF-Connecting-IP': ip },
+      }),
+      env,
+      { ...deps, now: () => now },
+    )
+
+  const post = (path: string, body: unknown, ip = IP) =>
+    handle(
+      new Request(SITE + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+        body: JSON.stringify(body),
+      }),
+      env,
+      deps,
+    )
+
+  /** Uses today's own limit up, as a visitor or by everyone together. */
+  async function useUp(table: string, date: string, count: string, n: number) {
+    await env.DB.prepare(
+      `INSERT INTO ${table} (${date}, visitor, ${count}) VALUES (?, 'someone else', ?)`,
+    )
+      .bind('2026-12-18', n)
+      .run()
+  }
+
+  it('says both work when everything is on', async () => {
+    const response = await status()
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(await response.json()).toEqual({ hear: true, talk: true })
+  })
+
+  it("says neither works without Cloudflare's AI", async () => {
+    delete deps.hear
+    delete deps.speak
+    expect(await json(status())).toEqual({ hear: false, talk: false })
+  })
+
+  it('says neither works while questions are off', async () => {
+    delete deps.ask
+    expect(await json(status())).toEqual({ hear: false, talk: false })
+  })
+
+  it("says talking doesn't work without Moto's voice", async () => {
+    delete deps.speak
+    expect(await json(status())).toEqual({ hear: true, talk: false })
+  })
+
+  it("says neither works once Cloudflare's free allowance is used up, until it comes back", async () => {
+    deps.hear = async () => {
+      throw USED_UP
+    }
+    expect((await post(HEAR_PATH, { audio: WAV })).status).toBe(502)
+    expect(await json(status())).toEqual({ hear: false, talk: false })
+    // Still the same day at the track, but the allowance starts again at
+    // midnight UTC.
+    expect(
+      await json(status({ now: new Date('2026-12-19T00:30:00Z') })),
+    ).toEqual({ hear: true, talk: true })
+  })
+
+  it("notes the allowance used up when Moto's voice is refused too", async () => {
+    deps.speak = async () => {
+      throw USED_UP
+    }
+    const asked = await post(ASK_PATH, { question: 'Next race?' })
+    const { answer } = (await asked.json()) as { answer: string }
+    expect((await post(SPEAK_PATH, { text: answer })).status).toBe(502)
+    expect(await json(status())).toEqual({ hear: false, talk: false })
+  })
+
+  it("still says why when the used-up day can't be noted", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await env.DB.prepare('DROP TABLE ai_used_up').run()
+    deps.hear = async () => {
+      throw USED_UP
+    }
+    const response = await post(HEAR_PATH, { audio: WAV })
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ error: HearProblem.FAILED })
+  })
+
+  it('keeps saying it works after any other failure', async () => {
+    deps.hear = async () => {
+      throw new Error('Network connection lost.')
+    }
+    expect((await post(HEAR_PATH, { audio: WAV })).status).toBe(502)
+    expect(await json(status())).toEqual({ hear: true, talk: true })
+  })
+
+  it("says neither works once a visitor's talking for the day is used", async () => {
+    for (let i = 0; i < HEAR_LIMITS.visitor; i++) {
+      expect((await post(HEAR_PATH, { audio: WAV })).status).toBe(200)
+    }
+    expect(await json(status())).toEqual({ hear: false, talk: false })
+    expect(await json(status({ ip: '198.51.100.2' }))).toEqual({
+      hear: true,
+      talk: true,
+    })
+  })
+
+  it("says neither works once the site's talking for the day is used", async () => {
+    await useUp('hear_count', 'hear_date', 'hears', HEAR_LIMITS.site)
+    expect(await json(status())).toEqual({ hear: false, talk: false })
+  })
+
+  it("says neither works once the day's questions are used", async () => {
+    await useUp('ask_count', 'ask_date', 'asks', ASK_LIMITS.site)
+    expect(await json(status())).toEqual({ hear: false, talk: false })
+  })
+
+  it("says only talking doesn't work once the day's reading aloud is used", async () => {
+    await useUp('read_count', 'read_date', 'reads', SPEAK_LIMITS.site)
+    expect(await json(status())).toEqual({ hear: true, talk: false })
+  })
+
+  it("counts only today's use", async () => {
+    await useUp('hear_count', 'hear_date', 'hears', HEAR_LIMITS.site)
+    expect(
+      await json(status({ now: new Date('2026-12-19T18:00:00Z') })),
+    ).toEqual({ hear: true, talk: true })
+  })
+
+  it('is only read', async () => {
+    expect((await status({ method: 'POST' })).status).toBe(405)
   })
 })

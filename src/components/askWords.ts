@@ -8,6 +8,7 @@ export const AskWords = {
   HEADING: 'Ask Moto anything about BMX',
   LABEL: 'Your question',
   PLACEHOLDER: "When's the next clinic?",
+  TRY: 'Try asking',
   ASK: 'Ask',
   THINKING: 'Thinking…',
   MIC: 'Ask out loud',
@@ -27,6 +28,8 @@ export const AskWords = {
   TALK: 'Talk to Moto',
   VOICE_NOTE:
     "Asked out loud or talking, what you say is turned into text by Cloudflare's AI and the recording thrown away; the text goes to Moto as your question.",
+  MIC_NOTE:
+    "Asked out loud, what you say is turned into text by Cloudflare's AI and the recording thrown away; the text goes to Moto as your question.",
   TALK_NOTE:
     "Talking to Moto, what you say is turned into text by Cloudflare's AI and the recording thrown away; the text goes to Moto as your question.",
   TALK_LISTENING: 'Listening…',
@@ -42,3 +45,38 @@ export const AskWords = {
     "The phone held Moto's voice back. Tap Read it to me to hear it, or Talk to Moto to go on.",
   NOTE: "Answers are written by AI from this site, the track's own answers, USA BMX's track list and schedule, and the USA BMX rulebook. They can be wrong, so check anything important with the track.",
 } as const
+
+/**
+ * Questions the box suggests (D31), a few at a time, to show what Moto knows:
+ * the track today, races and clinics, costs, gear, ages, the weather, the
+ * rules and other tracks.
+ */
+export const EXAMPLES = [
+  'Is the track open today?',
+  "When's the next race?",
+  "When's the next free clinic?",
+  'What does a race cost?',
+  'What should my kid wear to ride?',
+  'Can we borrow a bike and helmet?',
+  'How young can kids start racing?',
+  "What's the Strider class?",
+  'Will it rain at practice this week?',
+  'How does a BMX moto work?',
+  'Can we just come ride when there is no race?',
+  "Where's the nearest other BMX track?",
+  'When are the BMX nationals?',
+  'How do I get to the track?',
+] as const
+
+/** How many examples show at once. */
+export const EXAMPLES_SHOWN = 4
+
+/** A few examples, picked afresh each time the box opens. */
+export function someExamples(): string[] {
+  const left: string[] = [...EXAMPLES]
+  const picked: string[] = []
+  while (picked.length < EXAMPLES_SHOWN) {
+    picked.push(left.splice(Math.floor(Math.random() * left.length), 1)[0])
+  }
+  return picked
+}

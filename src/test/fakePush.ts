@@ -24,9 +24,19 @@ export const FAKE_KEYS = { p256dh: 'BPhone', auth: 'secret' }
  * in Safari on an iPhone before the site is on the Home Screen.
  */
 export function fakePush(
-  start: Partial<FakePush> & { supported?: boolean; userAgent?: string } = {},
+  start: Partial<FakePush> & {
+    supported?: boolean
+    userAgent?: string
+    /** Opened from an iPhone's Home Screen. */
+    standalone?: boolean
+  } = {},
 ): FakePush {
-  const { supported = true, userAgent = navigator.userAgent, ...rest } = start
+  const {
+    supported = true,
+    userAgent = navigator.userAgent,
+    standalone,
+    ...rest
+  } = start
   const push: FakePush = {
     permission: 'default',
     answer: 'granted',
@@ -39,7 +49,11 @@ export function fakePush(
   if (!supported) {
     vi.stubGlobal('Notification', undefined)
     vi.stubGlobal('PushManager', undefined)
-    vi.stubGlobal('navigator', { userAgent, serviceWorker: undefined })
+    vi.stubGlobal('navigator', {
+      userAgent,
+      standalone,
+      serviceWorker: undefined,
+    })
     return push
   }
 
@@ -84,6 +98,7 @@ export function fakePush(
   vi.stubGlobal('PushManager', function PushManager() {})
   vi.stubGlobal('navigator', {
     userAgent,
+    standalone,
     serviceWorker: {
       register: async (file: string) => {
         push.registered = file

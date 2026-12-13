@@ -15,6 +15,13 @@ export interface AiRunner {
   run(model: string, inputs: Record<string, unknown>): Promise<unknown>
 }
 
+/**
+ * Whether Workers AI said the free daily allowance is used up (error 4006),
+ * which lasts until midnight UTC on the free plan.
+ */
+export const isAllowanceUsedUp = (error: unknown) =>
+  error instanceof Error && error.message.includes('4006:')
+
 export function aiSpeaker(ai: AiRunner): Speaker {
   return async (text) => {
     const audio = await ai.run(SPEAK_MODEL, {

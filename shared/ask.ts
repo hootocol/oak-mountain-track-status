@@ -60,6 +60,15 @@ export const HearProblem = {
   FAILED: "Couldn't hear that just now. Try again, or type your question.",
 } as const
 
+/** Whether asking out loud and talking to Moto can work right now (D31). */
+export const VOICE_PATH = '/api/voice'
+export interface VoiceStatus {
+  /** What's said can be turned into text and asked. */
+  hear: boolean
+  /** And answered in Moto's voice, so Talk to Moto works. */
+  talk: boolean
+}
+
 /** Moto's answers read aloud in Moto's own voice (D31). */
 export const SPEAK_PATH = '/api/speak'
 /** Longer than any answer, so only answers are read. */

@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { hasMetMoto, meetMoto } from '../ask'
 import { AskBox } from './AskBox'
 import { AskWords } from './askWords'
+import {
+  BUBBLE_EVERY_MS,
+  HI_FIRST_MS,
+  HI_SHOW_MS,
+  useFloor,
+  useTurns,
+} from './bubbles'
 import { CloseIcon, MotoIcon } from './icons'
 import { Sheet, type RevealFrom } from './Sheet'
-
-/** When Moto says hi: a little after the page opens, for a few seconds, every so often. */
-export const HI_FIRST_MS = 5_000
-export const HI_SHOW_MS = 4_000
-export const HI_EVERY_MS = 120_000
 
 /**
  * Moto in the site header (D31), beside the alerts bell: opens the question
@@ -20,37 +22,19 @@ export function AskMoto() {
   const [revealFrom, setRevealFrom] = useState<RevealFrom | null>(null)
   const [isNew, setIsNew] = useState(() => !hasMetMoto())
   const button = useRef<HTMLButtonElement>(null)
-  const [hi, setHi] = useState(false)
   // Hi soon after the page opens, but a good while after Moto was just used.
-  const justMet = useRef(false)
+  const [justMet, setJustMet] = useState(false)
   const isOpen = revealFrom !== null
-
-  useEffect(() => {
-    if (isNew || isOpen) return
-    let hide: ReturnType<typeof setTimeout> | undefined
-    let every: ReturnType<typeof setInterval> | undefined
-    const sayHi = () => {
-      if (document.visibilityState !== 'visible') return
-      setHi(true)
-      hide = setTimeout(() => setHi(false), HI_SHOW_MS)
-    }
-    const first = setTimeout(
-      () => {
-        sayHi()
-        every = setInterval(sayHi, HI_EVERY_MS)
-      },
-      justMet.current ? HI_EVERY_MS : HI_FIRST_MS,
-    )
-    return () => {
-      clearTimeout(first)
-      clearTimeout(hide)
-      clearInterval(every)
-      setHi(false)
-    }
-  }, [isNew, isOpen])
+  // The hello and the open pane keep the header's other bubbles quiet.
+  useFloor(isNew || isOpen)
+  const hi = useTurns({
+    firstMs: justMet ? BUBBLE_EVERY_MS : HI_FIRST_MS,
+    showMs: HI_SHOW_MS,
+    paused: isNew || isOpen,
+  })
 
   const met = () => {
-    justMet.current = true
+    setJustMet(true)
     meetMoto()
     setIsNew(false)
   }

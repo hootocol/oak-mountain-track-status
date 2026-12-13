@@ -1,6 +1,7 @@
 import type { AlertTopic } from '../shared/alerts'
 import { fromBase64Url } from '../shared/base64url'
 import { api } from './api'
+import { inHomeScreenApp } from './homeScreen'
 
 /** Where this browser stands with alerts (D28). */
 export const AlertsMode = {
@@ -56,11 +57,10 @@ export async function alertsNow(): Promise<AlertsState> {
   } catch {
     return { mode: AlertsMode.HIDDEN }
   }
-  if (!isSupported()) {
-    return {
-      mode: isAppleMobile() ? AlertsMode.INSTALL : AlertsMode.UNSUPPORTED,
-    }
-  }
+  // An iPhone shows alerts only from the Home Screen, so that comes first,
+  // whatever Safari itself seems to offer.
+  if (isAppleMobile() && !inHomeScreenApp()) return { mode: AlertsMode.INSTALL }
+  if (!isSupported()) return { mode: AlertsMode.UNSUPPORTED }
   if (Notification.permission === 'denied') return { mode: AlertsMode.BLOCKED }
   const subscription = await currentSubscription()
   if (subscription) {

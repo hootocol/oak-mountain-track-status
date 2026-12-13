@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react'
+
+/** How often each header bubble comes round (D31). */
+export const BUBBLE_EVERY_MS = 120_000
+/** Moto's hi: a little after the page opens, for a few seconds. */
+export const HI_FIRST_MS = 5_000
+export const HI_SHOW_MS = 4_000
+/** The alerts invitation: a minute after Moto's hi, and up a few seconds longer. */
+export const ALERTS_FIRST_MS = HI_FIRST_MS + 60_000
+export const ALERTS_SHOW_MS = 7_000
+
+/** What holds the header's floor: while anything does, no other bubble shows. */
+const floor = new Set<symbol>()
+/** The bubble showing, if one is, and how to put it away. */
+const showing = new Map<symbol, () => void>()
+
+/**
+ * Holds the floor while `holding`, as an open pane or Moto's hello does,
+ * putting away any bubble already showing, so none is left over a pane.
+ */
+export function useFloor(holding: boolean) {
+  useEffect(() => {
+    if (!holding) return
+    const me = Symbol()
+    for (const putAway of [...showing.values()]) putAway()
+    floor.add(me)
+    return () => {
+      floor.delete(me)
+    }
+  }, [holding])
+}
+
+interface Turns {
+  /** From being unpaused to the first turn. */
+  firstMs: number
+  showMs: number
+  paused: boolean
+}
+
+/**
+ * A header bubble's turns (D31): `firstMs` after it's unpaused, for `showMs`,
+ * then every BUBBLE_EVERY_MS. A turn is skipped while anything else holds the
+ * floor or the page is out of sight; while showing, the bubble holds it.
+ */
+export function useTurns({ firstMs, showMs, paused }: Turns): boolean {
+  const [shown, setShown] = useState(false)
+  // Taken at once on showing, so two turns falling together can't both show.
+  const [me] = useState(() => Symbol())
+  useEffect(() => {
+    if (paused) return
+    let hide: ReturnType<typeof setTimeout> | undefined
+    let every: ReturnType<typeof setInterval> | undefined
+    const done = () => {
+      clearTimeout(hide)
+      floor.delete(me)
+      showing.delete(me)
+      setShown(false)
+    }
+    const turn = () => {
+      if (document.visibilityState !== 'visible' || floor.size > 0) return
+      floor.add(me)
+      showing.set(me, done)
+      setShown(true)
+      hide = setTimeout(done, showMs)
+    }
+    const first = setTimeout(() => {
+      turn()
+      every = setInterval(turn, BUBBLE_EVERY_MS)
+    }, firstMs)
+    return () => {
+      clearTimeout(first)
+      clearTimeout(hide)
+      clearInterval(every)
+      done()
+    }
+  }, [paused, firstMs, showMs, me])
+  return shown
+}

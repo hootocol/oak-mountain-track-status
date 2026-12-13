@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -9,10 +16,13 @@ import {
   HearProblem,
   SPEAK_PATH,
   SpeakProblem,
+  VOICE_PATH,
+  questionProblem,
+  type VoiceStatus,
 } from '../../shared/ask'
 import { canRecord, startRecording, type Recording } from '../listen'
 import { AskBox } from './AskBox'
-import { AskWords } from './askWords'
+import { AskWords, EXAMPLES, EXAMPLES_SHOWN } from './askWords'
 
 // The mic and the sound itself can't be had here: recordings are stood in for.
 vi.mock('../listen', async (real) => ({
@@ -27,17 +37,41 @@ afterEach(() => {
   vi.mocked(canRecord).mockReturnValue(true)
 })
 
-/** The site answering questions: each call gets the next reply. */
+/** What the site says works out loud: everything, unless a test says not. */
+let voiceWorks: VoiceStatus | Response | Promise<Response> = {
+  hear: true,
+  talk: true,
+}
+
+beforeEach(() => {
+  voiceWorks = { hear: true, talk: true }
+  voiceChecks = 0
+  fakeAnswers()
+})
+
+/**
+ * The site answering questions: each call gets the next reply. Asking what
+ * works out loud is answered apart, from `voiceWorks`, and isn't counted.
+ */
 function fakeAnswers(...replies: (Response | Error | Promise<Response>)[]) {
-  const fetch = vi.fn(async () => {
-    const next = replies.shift()
-    if (next instanceof Error) throw next
-    if (!next) throw new Error('No reply left')
-    return next
+  const fetch = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(
+    async () => {
+      const next = replies.shift()
+      if (next instanceof Error) throw next
+      if (!next) throw new Error('No reply left')
+      return next
+    },
+  )
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (path !== VOICE_PATH) return fetch(path, init)
+    voiceChecks++
+    return voiceWorks instanceof Response || voiceWorks instanceof Promise
+      ? voiceWorks
+      : Response.json(voiceWorks)
   })
-  vi.stubGlobal('fetch', fetch)
   return fetch
 }
+let voiceChecks = 0
 
 const answered = (answer: string) => Response.json({ answer })
 const refused = (error: string, status: number) =>
@@ -112,6 +146,50 @@ function fakeRecordings({
 }
 
 const heardText = (text: string) => Response.json({ text })
+
+describe('example questions', () => {
+  const examples = () =>
+    within(screen.getByRole('list', { name: AskWords.TRY })).getAllByRole(
+      'button',
+    )
+
+  it('suggests a few different questions Moto can answer', () => {
+    // However the picks fall, none comes up twice.
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    render(<AskBox />)
+    const shown = examples().map((button) => button.textContent)
+    expect(shown).toHaveLength(EXAMPLES_SHOWN)
+    expect(new Set(shown).size).toBe(EXAMPLES_SHOWN)
+    for (const example of shown) expect(EXAMPLES).toContain(example)
+  })
+
+  it('suggests different ones on different openings', () => {
+    const seen = new Set<string | null>()
+    for (let i = 0; i < 20; i++) {
+      const { unmount } = render(<AskBox />)
+      for (const button of examples()) seen.add(button.textContent)
+      unmount()
+    }
+    expect(seen.size).toBeGreaterThan(EXAMPLES_SHOWN)
+  })
+
+  it('asks one when it is tapped', async () => {
+    const fetch = fakeAnswers(answered('Saturday.'))
+    render(<AskBox />)
+    const example = examples()[0]
+    const asked = example.textContent!
+    await userEvent.click(example)
+    expect(await screen.findByText('Saturday.')).toBeVisible()
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).question).toBe(asked)
+    // Once asking has started, the suggestions have done their job.
+    expect(screen.queryByRole('list', { name: AskWords.TRY })).toBeNull()
+  })
+
+  it('are all questions Moto takes', () => {
+    for (const example of EXAMPLES) expect(questionProblem(example)).toBeNull()
+  })
+})
 
 describe('asking a question', () => {
   it('sends the question and shows the answer under it', async () => {
@@ -199,27 +277,213 @@ describe('asking a question', () => {
   })
 })
 
+describe('offering only what works out loud', () => {
+  const talk = () => screen.queryByRole('button', { name: AskWords.TALK })
+  const mic = () => screen.queryByRole('button', { name: AskWords.MIC })
+  /** Long enough for the page to hear back from the site. */
+  const settle = () => act(() => new Promise((done) => setTimeout(done, 50)))
+
+  it('offers Talk to Moto once the site says it works', async () => {
+    render(<AskBox />)
+    expect(
+      await screen.findByRole('button', { name: AskWords.TALK }),
+    ).toBeVisible()
+  })
+
+  it("doesn't offer Talk to Moto when the site says it won't work", async () => {
+    inHomeScreenApp()
+    voiceWorks = { hear: true, talk: false }
+    render(<AskBox />)
+    // The mic coming shows the site's answer has arrived.
+    await screen.findByRole('button', { name: AskWords.MIC })
+    expect(talk()).toBeNull()
+  })
+
+  it("doesn't offer Talk to Moto when the site can't say", async () => {
+    voiceWorks = Response.json({ error: 'Down.' }, { status: 500 })
+    render(<AskBox />)
+    await settle()
+    expect(voiceChecks).toBeGreaterThan(0)
+    expect(talk()).toBeNull()
+  })
+
+  it("doesn't offer the mic in the Home Screen app when hearing won't work", async () => {
+    inHomeScreenApp()
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
+    voiceWorks = { hear: false, talk: false }
+    render(<AskBox />)
+    await settle()
+    expect(voiceChecks).toBeGreaterThan(0)
+    expect(mic()).toBeNull()
+    expect(screen.queryByText(AskWords.VOICE_NOTE)).toBeNull()
+  })
+
+  it('offers the mic in the Home Screen app when hearing works, without talking', async () => {
+    inHomeScreenApp()
+    voiceWorks = { hear: true, talk: false }
+    render(<AskBox />)
+    expect(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    ).toBeVisible()
+    expect(screen.getByText(AskWords.MIC_NOTE)).toBeVisible()
+    expect(talk()).toBeNull()
+  })
+
+  it("offers the browser's own mic whatever the site says", async () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
+    voiceWorks = { hear: false, talk: false }
+    render(<AskBox />)
+    await settle()
+    expect(mic()).toBeVisible()
+  })
+
+  it('checks again when talking stops, and stops offering it if it no longer works', async () => {
+    vi.stubGlobal(
+      'Audio',
+      class {
+        play = vi.fn(async () => {})
+        pause = vi.fn()
+      },
+    )
+    const recordings = fakeRecordings()
+    fakeAnswers(refused(HearProblem.FAILED, 502))
+    render(<AskBox />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.TALK }),
+    )
+    await waitFor(() => expect(recordings).toHaveLength(1))
+    voiceWorks = { hear: false, talk: false }
+    recordings[0].say('UklGRquestion')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      HearProblem.FAILED,
+    )
+    await waitFor(() => expect(talk()).toBeNull())
+  })
+
+  it('checks again when a recorded question fails', async () => {
+    inHomeScreenApp()
+    const recordings = fakeRecordings()
+    fakeAnswers(refused(HearProblem.FAILED, 502))
+    render(<AskBox />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
+    await waitFor(() => expect(recordings).toHaveLength(1))
+    voiceWorks = { hear: false, talk: false }
+    recordings[0].say('UklGRquestion')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      HearProblem.FAILED,
+    )
+    await waitFor(() => expect(mic()).toBeNull())
+  })
+
+  it('goes by the latest check when answers arrive out of order', async () => {
+    let slowAnswer: (works: Response) => void = () => {}
+    voiceWorks = new Promise<Response>((done) => (slowAnswer = done))
+    fakeAnswers(refused(AskProblem.VISITOR_LIMIT, 429))
+    render(<AskBox />)
+    // A typed question over the limit checks again; that answer comes first.
+    voiceWorks = { hear: false, talk: false }
+    await userEvent.type(question(), 'Open?')
+    await userEvent.click(askButton())
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      AskProblem.VISITOR_LIMIT,
+    )
+    await act(async () => slowAnswer(Response.json({ hear: true, talk: true })))
+    await settle()
+    expect(voiceChecks).toBe(2)
+    expect(talk()).toBeNull()
+  })
+
+  it('checks again when a typed question is refused', async () => {
+    fakeAnswers(refused(AskProblem.SITE_LIMIT, 429))
+    render(<AskBox />)
+    await screen.findByRole('button', { name: AskWords.TALK })
+    voiceWorks = { hear: false, talk: false }
+    await userEvent.type(question(), 'Open?')
+    await userEvent.click(askButton())
+    await waitFor(() => expect(talk()).toBeNull())
+  })
+
+  it("checks again when Moto's voice can't be had", async () => {
+    vi.stubGlobal(
+      'Audio',
+      class {
+        play = vi.fn(async () => {})
+        pause = vi.fn()
+      },
+    )
+    vi.stubGlobal('speechSynthesis', { speak: vi.fn(), cancel: vi.fn() })
+    vi.stubGlobal('SpeechSynthesisUtterance', class {})
+    fakeAnswers(answered('Saturday.'), refused(SpeakProblem.FAILED, 502))
+    render(<AskBox />)
+    await screen.findByRole('button', { name: AskWords.TALK })
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    voiceWorks = { hear: false, talk: false }
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.READ }),
+    )
+    await waitFor(() => expect(talk()).toBeNull())
+  })
+
+  it('keeps the mic while it records, whatever is checked meanwhile', async () => {
+    inHomeScreenApp()
+    const recordings = fakeRecordings()
+    fakeAnswers(refused(AskProblem.VISITOR_LIMIT, 429))
+    render(<AskBox />)
+    const mic = await screen.findByRole('button', { name: AskWords.MIC })
+    // A refused question checks again; the answer comes once the mic is on.
+    let lateAnswer: (works: Response) => void = () => {}
+    voiceWorks = new Promise<Response>((done) => (lateAnswer = done))
+    await userEvent.type(question(), 'Open?')
+    await userEvent.click(askButton())
+    await screen.findByRole('alert')
+    await userEvent.click(mic)
+    await waitFor(() => expect(recordings).toHaveLength(1))
+    await act(async () =>
+      lateAnswer(Response.json({ hear: false, talk: false })),
+    )
+    await settle()
+    expect(voiceChecks).toBe(2)
+    expect(
+      screen.getByRole('button', { name: AskWords.MIC_STOP }),
+    ).toBeVisible()
+  })
+
+  it("doesn't ask the site where nothing can record", async () => {
+    vi.mocked(canRecord).mockReturnValue(false)
+    render(<AskBox />)
+    await settle()
+    expect(voiceChecks).toBe(0)
+  })
+})
+
 describe('asking out loud in the browser', () => {
   it("uses the browser's own speech recognition, which costs nothing", async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     const recordings = fakeRecordings()
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     expect(FakeRecognition.last!.started).toBe(true)
     expect(recordings).toHaveLength(0)
   })
 
-  it('says only talking sends what is said to be heard', () => {
+  it('says only talking sends what is said to be heard', async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     render(<AskBox />)
-    expect(screen.getByText(AskWords.TALK_NOTE)).toBeVisible()
+    expect(await screen.findByText(AskWords.TALK_NOTE)).toBeVisible()
     expect(screen.queryByText(AskWords.VOICE_NOTE)).toBeNull()
   })
 
   it("records where the browser can't recognise speech", async () => {
     const recordings = fakeRecordings()
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     await waitFor(() => expect(recordings).toHaveLength(1))
   })
 })
@@ -240,7 +504,9 @@ describe("asking out loud where the browser can't record", () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     const fetch = fakeAnswers(answered('Yes, Friday night races in June.'))
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     const listening = FakeRecognition.last!
     expect(listening.started).toBe(true)
     expect(listening.lang).toBe('en-US')
@@ -261,7 +527,9 @@ describe("asking out loud where the browser can't record", () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     const fetch = fakeAnswers()
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     act(() => FakeRecognition.last!.end())
     expect(fetch).not.toHaveBeenCalled()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -275,7 +543,9 @@ describe("asking out loud where the browser can't record", () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     const fetch = fakeAnswers()
     const { unmount } = render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     const listening = FakeRecognition.last!
     act(() => listening.hear('when is the next'))
     unmount()
@@ -287,7 +557,9 @@ describe("asking out loud where the browser can't record", () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     const fetch = fakeAnswers(answered('Saturday.'))
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     act(() => FakeRecognition.last!.hear('next race'))
     await userEvent.click(askButton())
     // However the browser then finishes listening.
@@ -306,7 +578,9 @@ describe("asking out loud where the browser can't record", () => {
       },
     )
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     expect(screen.getByRole('button', { name: AskWords.MIC })).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -317,7 +591,9 @@ describe("asking out loud where the browser can't record", () => {
   it('says to turn on dictation when the phone has speech turned off', async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     act(() => {
       FakeRecognition.last!.onerror?.({ error: 'service-not-allowed' })
       FakeRecognition.last!.end()
@@ -329,7 +605,9 @@ describe("asking out loud where the browser can't record", () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     const fetch = fakeAnswers(answered('Yes.'))
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     await userEvent.type(question(), 'Is it open?')
     await userEvent.click(askButton())
     act(() => FakeRecognition.last!.end())
@@ -354,7 +632,9 @@ describe("asking out loud where the browser can't record", () => {
   it('says so when the mic fails for another reason', async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     act(() => {
       FakeRecognition.last!.onerror?.({ error: 'audio-capture' })
       FakeRecognition.last!.end()
@@ -365,7 +645,9 @@ describe("asking out loud where the browser can't record", () => {
   it('says nothing when the rider just said nothing', async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     act(() => {
       FakeRecognition.last!.onerror?.({ error: 'no-speech' })
       FakeRecognition.last!.end()
@@ -380,14 +662,18 @@ describe("asking out loud where the browser can't record", () => {
     await userEvent.type(question(), 'Open?')
     await userEvent.click(askButton())
     await screen.findByText('Yes.')
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     expect(screen.getByRole('button', { name: AskWords.READ })).toBeDisabled()
   })
 
   it('says how to allow the mic when it is blocked', async () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
     render(<AskBox />)
-    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.MIC }),
+    )
     act(() => {
       FakeRecognition.last!.onerror?.({ error: 'not-allowed' })
       FakeRecognition.last!.end()
@@ -420,12 +706,13 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     expect(FakeRecognition.last).toBeNull()
   })
 
-  it('says what happens to the recording', () => {
+  it('says what happens to the recording', async () => {
     render(<AskBox />)
-    expect(screen.getByText(AskWords.VOICE_NOTE)).toBeVisible()
+    expect(await screen.findByText(AskWords.VOICE_NOTE)).toBeVisible()
   })
 
   const micButton = () => screen.getByRole('button', { name: AskWords.MIC })
+  const findMic = () => screen.findByRole('button', { name: AskWords.MIC })
   const stopButton = () =>
     screen.getByRole('button', { name: AskWords.MIC_STOP })
   const sentTo = (fetch: ReturnType<typeof fakeAnswers>, call: number) => {
@@ -443,7 +730,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
       answered('Saturday.'),
     )
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(1))
     expect(stopButton()).toHaveAttribute('aria-pressed', 'true')
     recordings[0].say('UklGRquestion')
@@ -463,7 +750,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     const recordings = fakeRecordings()
     fakeAnswers(heardText('Is it open?'), answered('Yes.'))
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(1))
     await userEvent.click(stopButton())
     expect(recordings[0].finish).toHaveBeenCalled()
@@ -474,7 +761,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     const recordings = fakeRecordings()
     fakeAnswers(heardText('Is it open?'), answered('Yes.'))
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(1))
     await userEvent.click(askButton())
     expect(recordings[0].finish).toHaveBeenCalled()
@@ -491,7 +778,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     )
     fakeAnswers(heardText('Is it open?'), answered('Yes.'))
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await userEvent.click(stopButton())
     await act(async () => micOn())
     await waitFor(() => expect(recordings[0].finish).toHaveBeenCalled())
@@ -508,7 +795,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     )
     const fetch = fakeAnswers()
     const { unmount } = render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     unmount()
     await act(async () => micOn())
     await waitFor(() => expect(recordings[0].cancel).toHaveBeenCalled())
@@ -518,7 +805,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
   it("can't be typed in while recording", async () => {
     const recordings = fakeRecordings()
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(1))
     expect(question()).toBeDisabled()
   })
@@ -527,7 +814,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     const recordings = fakeRecordings()
     fakeAnswers(new Promise<Response>(() => {}))
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(1))
     recordings[0].say('UklGRquestion')
     expect(
@@ -535,14 +822,16 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     ).toBeDisabled()
     expect(micButton()).toBeDisabled()
     // Starting to talk would throw away what's being heard.
-    expect(screen.getByRole('button', { name: AskWords.TALK })).toBeDisabled()
+    expect(
+      await screen.findByRole('button', { name: AskWords.TALK }),
+    ).toBeDisabled()
   })
 
   it('says so when nothing was said', async () => {
     const recordings = fakeRecordings()
     const fetch = fakeAnswers()
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(1))
     recordings[0].say(null)
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -556,7 +845,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     const recordings = fakeRecordings()
     const fetch = fakeAnswers(refused(HearProblem.LIMIT, 429))
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(1))
     recordings[0].say('UklGRquestion')
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -569,7 +858,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
   it('says how to allow the mic when it is blocked', async () => {
     fakeRecordings({ mic: 'blocked' })
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     expect(await screen.findByRole('alert')).toHaveTextContent(
       AskWords.MIC_BLOCKED,
     )
@@ -579,7 +868,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
   it("says so when the mic won't start", async () => {
     fakeRecordings({ mic: 'broken' })
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     expect(await screen.findByRole('alert')).toHaveTextContent(
       AskWords.MIC_FAILED,
     )
@@ -589,7 +878,7 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     const recordings = fakeRecordings()
     const fetch = fakeAnswers()
     const { unmount } = render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(1))
     unmount()
     expect(recordings[0].cancel).toHaveBeenCalled()
@@ -607,9 +896,11 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     const recordings = fakeRecordings()
     fakeAnswers()
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(1))
-    await userEvent.click(screen.getByRole('button', { name: AskWords.TALK }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.TALK }),
+    )
     expect(recordings[0].cancel).toHaveBeenCalled()
     expect(await screen.findByText(AskWords.TALK_LISTENING)).toBeVisible()
     await waitFor(() => expect(recordings).toHaveLength(2))
@@ -638,8 +929,10 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     )
     fakeAnswers()
     render(<AskBox />)
-    await userEvent.click(micButton())
-    await userEvent.click(screen.getByRole('button', { name: AskWords.TALK }))
+    await userEvent.click(await findMic())
+    await userEvent.click(
+      await screen.findByRole('button', { name: AskWords.TALK }),
+    )
     await waitFor(() => expect(recordings).toHaveLength(2))
     expect(made).toBe(1)
   })
@@ -648,11 +941,11 @@ describe('asking out loud in the iPhone Home Screen app', () => {
     const recordings = fakeRecordings()
     fakeAnswers(heardText('Open?'), answered('Yes.'))
     render(<AskBox />)
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(1))
     recordings[0].say('UklGRquestion')
     await screen.findByText('Yes.')
-    await userEvent.click(micButton())
+    await userEvent.click(await findMic())
     await waitFor(() => expect(recordings).toHaveLength(2))
     expect(screen.getByRole('button', { name: AskWords.READ })).toBeDisabled()
   })
@@ -887,7 +1180,8 @@ describe('hearing the answer', () => {
   })
 
   describe('talking with Moto', () => {
-    const talkButton = () => screen.getByRole('button', { name: AskWords.TALK })
+    const talkButton = () =>
+      screen.findByRole('button', { name: AskWords.TALK })
     const sent = (fetch: ReturnType<typeof fakeAnswers>, call: number) => {
       const [path, init] = fetch.mock.calls[call] as unknown as [
         string,
@@ -908,7 +1202,7 @@ describe('hearing the answer', () => {
         mp3(),
       )
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       expect(await screen.findByText(AskWords.TALK_LISTENING)).toBeVisible()
       await waitFor(() => expect(recordings).toHaveLength(1))
       recordings[0].say('UklGRfirst')
@@ -935,10 +1229,10 @@ describe('hearing the answer', () => {
       expect(screen.getByText('Saturday.')).toBeVisible()
     })
 
-    it('says what it does with what a rider says, before they start', () => {
+    it('says what it does with what a rider says, before they start', async () => {
       fakeRecordings()
       render(<AskBox />)
-      expect(screen.getByText(AskWords.VOICE_NOTE)).toBeVisible()
+      expect(await screen.findByText(AskWords.VOICE_NOTE)).toBeVisible()
     })
 
     it('sends what was said when the rider says they are done', async () => {
@@ -946,7 +1240,7 @@ describe('hearing the answer', () => {
       const recordings = fakeRecordings()
       fakeAnswers(heardText('Open?'), answered('Yes.'), mp3())
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       await userEvent.click(
         await screen.findByRole('button', { name: AskWords.TALK_DONE }),
       )
@@ -959,7 +1253,7 @@ describe('hearing the answer', () => {
       const recordings = fakeRecordings()
       fakeAnswers(heardText('Open?'), answered('Yes.'), mp3())
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       await waitFor(() => expect(recordings).toHaveLength(1))
       recordings[0].say('UklGRfirst')
       await userEvent.click(
@@ -973,12 +1267,12 @@ describe('hearing the answer', () => {
       fakePlayer()
       const recordings = fakeRecordings()
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       await userEvent.click(
         await screen.findByRole('button', { name: AskWords.TALK_END }),
       )
       expect(recordings[0].cancel).toHaveBeenCalled()
-      expect(talkButton()).toBeEnabled()
+      expect(await talkButton()).toBeEnabled()
       expect(
         screen.queryByText(AskWords.TALK_LISTENING),
       ).not.toBeInTheDocument()
@@ -988,7 +1282,7 @@ describe('hearing the answer', () => {
       fakePlayer()
       const recordings = fakeRecordings()
       const { unmount } = render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       await waitFor(() => expect(recordings).toHaveLength(1))
       unmount()
       expect(recordings[0].cancel).toHaveBeenCalled()
@@ -998,13 +1292,13 @@ describe('hearing the answer', () => {
       fakePlayer()
       const recordings = fakeRecordings()
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       await waitFor(() => expect(recordings).toHaveLength(1))
       recordings[0].say(null)
       expect(await screen.findByRole('alert')).toHaveTextContent(
         AskWords.TALK_NOTHING,
       )
-      expect(talkButton()).toBeEnabled()
+      expect(await talkButton()).toBeEnabled()
     })
 
     it("says why when what was said couldn't be heard", async () => {
@@ -1012,7 +1306,7 @@ describe('hearing the answer', () => {
       const recordings = fakeRecordings()
       fakeAnswers(refused(HearProblem.NOTHING, 422))
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       await waitFor(() => expect(recordings).toHaveLength(1))
       recordings[0].say('UklGRmumble')
       expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -1029,7 +1323,7 @@ describe('hearing the answer', () => {
         refused(SpeakProblem.LIMIT, 429),
       )
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       await waitFor(() => expect(recordings).toHaveLength(1))
       recordings[0].say('UklGRfirst')
       expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -1043,7 +1337,7 @@ describe('hearing the answer', () => {
       fakePlayer()
       fakeRecordings({ mic: 'broken' })
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       expect(await screen.findByRole('alert')).toHaveTextContent(
         AskWords.MIC_FAILED,
       )
@@ -1054,7 +1348,7 @@ describe('hearing the answer', () => {
       const recordings = fakeRecordings()
       fakeAnswers(heardText('Open?'), answered('Yes.'), mp3())
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       await waitFor(() => expect(recordings).toHaveLength(1))
       recordings[0].say('UklGRfirst')
       await userEvent.click(
@@ -1069,7 +1363,7 @@ describe('hearing the answer', () => {
       const recordings = fakeRecordings()
       fakeAnswers(heardText('Open?'), answered('Yes.'), mp3())
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       await waitFor(() => expect(recordings).toHaveLength(1))
       recordings[0].say('UklGRfirst')
       await screen.findByText(AskWords.TALK_SPEAKING)
@@ -1090,7 +1384,7 @@ describe('hearing the answer', () => {
       )
       fakeAnswers(heardText('Open?'), answered('Yes.'), mp3())
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       await userEvent.click(
         await screen.findByRole('button', { name: AskWords.TALK_DONE }),
       )
@@ -1102,7 +1396,7 @@ describe('hearing the answer', () => {
       fakePlayer()
       fakeRecordings()
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       expect(askButton()).toBeDisabled()
       expect(question()).toBeDisabled()
     })
@@ -1111,7 +1405,7 @@ describe('hearing the answer', () => {
       fakePlayer()
       fakeRecordings({ mic: 'blocked' })
       render(<AskBox />)
-      await userEvent.click(talkButton())
+      await userEvent.click(await talkButton())
       expect(await screen.findByRole('alert')).toHaveTextContent(
         AskWords.MIC_BLOCKED,
       )

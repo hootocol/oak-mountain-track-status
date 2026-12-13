@@ -3,7 +3,12 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MOTO_MET_KEY } from '../ask'
-import { AskMoto, HI_EVERY_MS, HI_FIRST_MS, HI_SHOW_MS } from './AskMoto'
+import { AskMoto } from './AskMoto'
+import {
+  BUBBLE_EVERY_MS as HI_EVERY_MS,
+  HI_FIRST_MS,
+  HI_SHOW_MS,
+} from './bubbles'
 import { AskWords } from './askWords'
 
 afterEach(() => {

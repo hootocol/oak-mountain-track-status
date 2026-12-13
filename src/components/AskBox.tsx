@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import {
   AskProblem,
   MAX_HISTORY,
   MAX_QUESTION,
   questionProblem,
   type Turn,
+  type VoiceStatus,
 } from '../../shared/ask'
-import { askTrack, speakAnswer } from '../ask'
+import { askTrack, speakAnswer, voiceStatus } from '../ask'
+import { inHomeScreenApp } from '../homeScreen'
 import { canRecord } from '../listen'
-import { AskWords } from './askWords'
+import { AskWords, someExamples } from './askWords'
 import { CloseIcon, MicIcon, SpeakerIcon } from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
 import { Aloud, useAskAloud } from './useAskAloud'
@@ -31,10 +33,6 @@ interface RecognitionEvent {
   results: ArrayLike<ArrayLike<{ transcript: string }>>
 }
 type RecognitionClass = new () => Recognition
-
-/** Opened from an iPhone's Home Screen, where speech recognition hears nothing. */
-const inHomeScreenApp = () =>
-  (navigator as { standalone?: boolean }).standalone === true
 
 function recognitionClass(): RecognitionClass | null {
   const found = globalThis as {
@@ -104,6 +102,9 @@ export function AskBox() {
   // Moto's voice couldn't be had, so taps read in the phone's own voice.
   const phoneOnly = useRef(false)
   const [reading, setReading] = useState<Reading>(Reading.IDLE)
+  // What to suggest asking, until something is asked.
+  const [examples] = useState(someExamples)
+  const tryId = useId()
   // Set at once, unlike `busy`, so a second ask in the same moment is turned away.
   const asking = useRef(false)
   const Listener = recognitionClass()
@@ -144,7 +145,8 @@ export function AskBox() {
     asking.current = false
     setBusy(false)
     if (!('answer' in reply)) {
-      setProblem(reply.error)
+      // Over a limit, say, which may mean talking no longer works either.
+      stoppedBy(reply.error)
       return null
     }
     conversation.current = [
@@ -166,13 +168,37 @@ export function AskBox() {
   const context = useRef<AudioContext | null>(null)
   const sound = () => (context.current ??= new AudioContext())
   useEffect(() => () => void context.current?.close(), [])
+  // What the site says works out loud right now: only that is offered (D31).
+  const [works, setWorks] = useState<VoiceStatus>({ hear: false, talk: false })
+  // Only the latest check counts: an older answer arriving late is dropped.
+  const checks = useRef(0)
+  const checkVoice = () => {
+    if (!canTalk) return
+    const mine = ++checks.current
+    void voiceStatus().then((now) => {
+      if (checks.current === mine) setWorks(now)
+    })
+  }
+  useEffect(() => {
+    checkVoice()
+    // Closed: no answer is wanted any more. A count, not a node, so reading
+    // it as it is then is right.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    return () => void checks.current++
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- on opening only
+  }, [])
+  /** A problem out loud may mean it no longer works: asks the site again. */
+  const stoppedBy = (why: string) => {
+    setProblem(why)
+    checkVoice()
+  }
   const aloud = useAskAloud({
     sound,
     heard: (said) => {
       write(said)
       void ask(said)
     },
-    failed: setProblem,
+    failed: stoppedBy,
     starting: () => {
       stopReading()
       setProblem(null)
@@ -181,7 +207,7 @@ export function AskBox() {
   const talking = useTalk({
     sound,
     ask,
-    stopped: setProblem,
+    stopped: stoppedBy,
     starting: () => {
       stopReading()
       recognition.current?.abort()
@@ -194,6 +220,11 @@ export function AskBox() {
   const isListening = listening || aloud.aloud === Aloud.LISTENING
   const isHearing = aloud.aloud === Aloud.HEARING
   const micInUse = isTalking || isListening
+  // Each stays on screen while in use, whatever is checked meanwhile.
+  const showMic = records
+    ? works.hear || aloud.aloud !== Aloud.OFF
+    : Listener !== null
+  const showTalk = works.talk || isTalking
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -274,6 +305,8 @@ export function AskBox() {
     // Closed, or another answer tapped, while waiting.
     if (player.current !== audio) return
     if (!voice) {
+      // Moto's voice failing may mean talking no longer works either.
+      checkVoice()
       stopReading()
       phoneOnly.current = true
       readOnPhone(text, { inTap: false })
@@ -349,7 +382,7 @@ export function AskBox() {
             onChange={(event) => write(event.target.value)}
             disabled={isTalking || aloud.aloud !== Aloud.OFF}
           />
-          {(records || Listener) && (
+          {showMic && (
             <button
               type="button"
               className={isListening ? 'ask__mic ask__mic--on' : 'ask__mic'}
@@ -375,9 +408,9 @@ export function AskBox() {
           {problem}
         </p>
       )}
-      {canTalk && (
+      {(showTalk || (records && showMic)) && (
         <div className="ask__talk">
-          {talking.talk === Talk.OFF ? (
+          {showTalk && !isTalking && (
             <button
               type="button"
               className="button button--quiet ask__talk-start"
@@ -386,7 +419,8 @@ export function AskBox() {
             >
               <MicIcon /> {AskWords.TALK}
             </button>
-          ) : (
+          )}
+          {isTalking && (
             <div className="ask__talking">
               <p className="ask__talk-status" aria-live="polite">
                 {TALK_STATUS[talking.talk]}
@@ -413,8 +447,36 @@ export function AskBox() {
             </div>
           )}
           <p className="ask__talk-note">
-            {records ? AskWords.VOICE_NOTE : AskWords.TALK_NOTE}
+            {!records
+              ? AskWords.TALK_NOTE
+              : showTalk
+                ? AskWords.VOICE_NOTE
+                : AskWords.MIC_NOTE}
           </p>
+        </div>
+      )}
+      {turns.length === 0 && !busy && !isTalking && (
+        <div className="ask__try">
+          <p className="ask__try-label" id={tryId}>
+            {AskWords.TRY}
+          </p>
+          <ul className="ask__examples" aria-labelledby={tryId}>
+            {examples.map((example) => (
+              <li key={example}>
+                <button
+                  type="button"
+                  className="ask__example"
+                  disabled={aloud.aloud !== Aloud.OFF || listening}
+                  onClick={() => {
+                    write(example)
+                    void ask(example)
+                  }}
+                >
+                  {example}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {/* Earlier in the conversation, oldest first. */}

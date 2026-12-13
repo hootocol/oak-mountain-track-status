@@ -22,6 +22,8 @@ import {
   SPEAK_PATH,
   SpeakProblem,
   type Turn,
+  VOICE_PATH,
+  type VoiceStatus,
   questionProblem,
   trackFacts,
 } from '../shared/ask'
@@ -51,7 +53,12 @@ import { readWeather, weatherUrl, type Weather } from '../shared/weather'
 import { alertStatements, siteKey } from './alerts'
 import { claudeAsker, claudeClient, type Asker } from './ask'
 import { aiHearer, type Hearer } from './hear'
-import { aiSpeaker, type AiRunner, type Speaker } from './speak'
+import {
+  aiSpeaker,
+  isAllowanceUsedUp,
+  type AiRunner,
+  type Speaker,
+} from './speak'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import { isBrowserKey, publicKeyOf } from './webPush'
 
@@ -196,14 +203,27 @@ export async function handle(
     if (Object.values(PushPath).includes(pathname as PushPath)) {
       return await pushRoute(request, env, pathname as PushPath, now())
     }
+    const askerOf = () =>
+      ask ??
+      (env.ANTHROPIC_API_KEY
+        ? claudeAsker(claudeClient(env.ANTHROPIC_API_KEY))
+        : null)
+    const hearerOf = () => hear ?? (env.AI ? aiHearer(env.AI) : null)
+    const speakerOf = () => speak ?? (env.AI ? aiSpeaker(env.AI) : null)
+    if (pathname === VOICE_PATH) {
+      if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
+      return reply(
+        await voiceStatus(request, env, now(), {
+          ask: askerOf() !== null,
+          hear: hearerOf() !== null,
+          speak: speakerOf() !== null,
+        }),
+      )
+    }
     if (pathname === ASK_PATH) {
       if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
       guardChange(request)
-      const asker =
-        ask ??
-        (env.ANTHROPIC_API_KEY
-          ? claudeAsker(claudeClient(env.ANTHROPIC_API_KEY))
-          : null)
+      const asker = askerOf()
       if (asker === null) throw new Problem(503, AskProblem.OFF)
       return reply({
         answer: await answer(request, env, now(), asker, weather),
@@ -212,14 +232,14 @@ export async function handle(
     if (pathname === HEAR_PATH) {
       if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
       guardChange(request)
-      const hearer = hear ?? (env.AI ? aiHearer(env.AI) : null)
+      const hearer = hearerOf()
       if (hearer === null) throw new Problem(503, HearProblem.OFF)
       return reply({ text: await listenTo(request, env, now(), hearer) })
     }
     if (pathname === SPEAK_PATH) {
       if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
       guardChange(request)
-      const speaker = speak ?? (env.AI ? aiSpeaker(env.AI) : null)
+      const speaker = speakerOf()
       if (speaker === null) throw new Problem(503, SpeakProblem.OFF)
       return await readAloud(request, env, now(), speaker)
     }
@@ -780,6 +800,7 @@ async function listenTo(
       "Couldn't hear a rider:",
       error instanceof Error ? error.message : error,
     )
+    if (isAllowanceUsedUp(error)) await noteUsedUp(env, now)
     throw new Problem(502, HearProblem.FAILED)
   }
   if (text === '') throw new Problem(422, HearProblem.NOTHING)
@@ -838,10 +859,7 @@ async function countUse(
     env.DB.prepare(
       `INSERT INTO ${table} (${date}, visitor, ${count})
        SELECT ?1, ?2, 1
-       WHERE (SELECT COALESCE(SUM(${count}), 0) FROM ${table} WHERE ${date} = ?1) < ?3
-         AND COALESCE(
-           (SELECT ${count} FROM ${table} WHERE ${date} = ?1 AND visitor = ?2), 0
-         ) < ?4
+       WHERE ${roomLeft(use)}
        ON CONFLICT (${date}, visitor) DO UPDATE SET ${count} = ${count} + 1
        RETURNING ${count} AS n`,
     ).bind(today, visitor, limits.site, limits.visitor),
@@ -886,9 +904,86 @@ async function readAloud(
       "Couldn't read an answer aloud:",
       error instanceof Error ? error.message : error,
     )
+    if (isAllowanceUsedUp(error)) await noteUsedUp(env, now)
     throw new Problem(502, SpeakProblem.FAILED)
   }
 }
+
+/** The day by UTC, which is when Workers AI's free allowance starts again. */
+const utcDate = (now: Date) => now.toISOString().slice(0, 10)
+
+/**
+ * Notes that Workers AI turned the site away for today's allowance (D31). A
+ * failure here is only logged: the rider still hears why nothing came back.
+ */
+async function noteUsedUp(env: Env, now: Date) {
+  const day = utcDate(now)
+  try {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM ai_used_up WHERE used_date <> ?').bind(day),
+      env.DB.prepare(
+        'INSERT OR IGNORE INTO ai_used_up (used_date) VALUES (?)',
+      ).bind(day),
+    ])
+  } catch (error) {
+    console.error(
+      "Couldn't note the AI allowance used up:",
+      error instanceof Error ? error.message : error,
+    )
+  }
+}
+
+/**
+ * Whether asking out loud and Talk to Moto can work for this visitor right
+ * now (D31), so the page offers only what works: what's switched on, today's
+ * limits not reached, and Workers AI not out of today's allowance.
+ */
+async function voiceStatus(
+  request: Request,
+  env: Env,
+  now: Date,
+  on: { ask: boolean; hear: boolean; speak: boolean },
+): Promise<VoiceStatus> {
+  const off = { hear: false, talk: false }
+  if (!on.ask || !on.hear) return off
+  const usedUp = await env.DB.prepare(
+    'SELECT 1 AS found FROM ai_used_up WHERE used_date = ?',
+  )
+    .bind(utcDate(now))
+    .first()
+  if (usedUp !== null) return off
+  const today = trackDate(now)
+  const visitor = await visitorOf(request, env, today)
+  const [asks, hears, reads] = await Promise.all(
+    [QUESTIONS, HEARS, READS].map((use) => hasRoom(use, env, today, visitor)),
+  )
+  const hear = asks && hears
+  return { hear, talk: hear && on.speak && reads }
+}
+
+/** Whether today's limits leave room for one more, for this visitor. */
+async function hasRoom(
+  use: DailyUse,
+  env: Env,
+  today: string,
+  visitor: string,
+): Promise<boolean> {
+  const room = await env.DB.prepare(`SELECT ${roomLeft(use)} AS room`)
+    .bind(today, visitor, use.limits.site, use.limits.visitor)
+    .first<{ room: number }>()
+  return room?.room === 1
+}
+
+/**
+ * Whether today's limits leave room for one more (SQL), the one rule both
+ * counting and asking use: ?1 today, ?2 the visitor, ?3 and ?4 the site's and
+ * a visitor's limits.
+ */
+const roomLeft = ({ table, date, count }: DailyUse) =>
+  `((SELECT COALESCE(SUM(${count}), 0) FROM ${table} WHERE ${date} = ?1) < ?3
+     AND COALESCE(
+       (SELECT ${count} FROM ${table} WHERE ${date} = ?1 AND visitor = ?2), 0
+     ) < ?4)`
 
 /**
  * The closures that ended in the last ASK_DAYS_BACK days, newest first, and always the

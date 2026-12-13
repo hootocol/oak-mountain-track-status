@@ -9,35 +9,23 @@ import {
   turnOnAlerts,
   type AlertsState,
 } from '../pushAlerts'
+import { ALERTS_FIRST_MS, ALERTS_SHOW_MS, useFloor, useTurns } from './bubbles'
+import { AlertsWords } from './alertsWords'
 import { BellIcon } from './icons'
 import { Sheet, type RevealFrom } from './Sheet'
 
 const EVERY_TOPIC = ALERT_TOPICS.map((t) => t.topic)
 
-const Words = {
-  BELL: 'Alerts',
-  BELL_ON: 'Alerts, on',
-  HEADING: 'Get alerts',
-  OFF: 'Alerts are off for this phone.',
-  ON: 'Alerts are on for this phone.',
-  HOW_ON: 'Pick what you want alerts about, then tap Turn on alerts.',
-  HOW_CHANGE: 'To change what you get, tick or untick, then tap Save changes.',
-  PICK_ONE: 'Pick at least one.',
-  SAVED: 'Saved.',
-  INSTALL:
-    'On an iPhone or iPad (iOS 16.4 or later), alerts work once the site is on your Home Screen: tap Share, then Add to Home Screen, and open the site from there.',
-  UNSUPPORTED: "This browser can't show alerts.",
-  BLOCKED:
-    "Alerts are blocked for this site. To get them, allow notifications for this site in your browser's settings.",
-  FAILED: 'Something went wrong. Try again in a minute.',
-} as const
-
 const sameTopics = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((t) => b.includes(t))
+
+/** Who the bell's bubble invites: riders who could turn alerts on (D28). */
+const INVITED: readonly AlertsMode[] = [AlertsMode.OFF, AlertsMode.INSTALL]
 
 /**
  * The bell in the site header (D28): filled when alerts are on for this
  * phone, and opening the alert controls in a pane that grows out of it.
+ * Now and then a bubble invites riders who could get alerts to.
  */
 export function AlertsBell() {
   const [state, setState] = useState<AlertsState | null>(null)
@@ -45,6 +33,13 @@ export function AlertsBell() {
   // Here, not in the pane, so closing it mid-way doesn't allow a second go.
   const [busy, setBusy] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
+  const isOpen = revealFrom !== null
+  useFloor(isOpen)
+  const invite = useTurns({
+    firstMs: ALERTS_FIRST_MS,
+    showMs: ALERTS_SHOW_MS,
+    paused: state === null || !INVITED.includes(state.mode),
+  })
 
   useEffect(() => {
     let live = true
@@ -85,16 +80,23 @@ export function AlertsBell() {
         ref={button}
         type="button"
         className={isOn ? 'bell bell--on' : 'bell'}
-        aria-label={isOn ? Words.BELL_ON : Words.BELL}
+        aria-label={isOn ? AlertsWords.BELL_ON : AlertsWords.BELL}
         aria-haspopup="dialog"
         aria-expanded={revealFrom !== null}
         onClick={open}
       >
         <BellIcon />
+        {invite && (
+          // Part of the bell, so a tap on it opens alerts; screen readers
+          // have the bell's own name.
+          <span className="alerts-hi" aria-hidden="true">
+            {AlertsWords.HI}
+          </span>
+        )}
       </button>
       {revealFrom && (
         <Sheet
-          heading={Words.HEADING}
+          heading={AlertsWords.HEADING}
           revealFrom={revealFrom}
           returnFocus={button}
           onClose={() => {
@@ -146,7 +148,7 @@ function AlertsControls({
     } catch (error) {
       setState({
         ...state,
-        note: error instanceof ApiError ? error.message : Words.FAILED,
+        note: error instanceof ApiError ? error.message : AlertsWords.FAILED,
       })
     } finally {
       setBusy(false)
@@ -168,13 +170,26 @@ function AlertsControls({
 
   return (
     <div>
-      {state.mode === AlertsMode.INSTALL && <p>{Words.INSTALL}</p>}
-      {state.mode === AlertsMode.UNSUPPORTED && <p>{Words.UNSUPPORTED}</p>}
-      {state.mode === AlertsMode.BLOCKED && <p>{Words.BLOCKED}</p>}
+      {state.mode === AlertsMode.INSTALL && (
+        <>
+          <p>{AlertsWords.INSTALL}</p>
+          <ol className="alerts__steps">
+            {AlertsWords.INSTALL_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </>
+      )}
+      {state.mode === AlertsMode.UNSUPPORTED && (
+        <p>{AlertsWords.UNSUPPORTED}</p>
+      )}
+      {state.mode === AlertsMode.BLOCKED && <p>{AlertsWords.BLOCKED}</p>}
       {(state.mode === AlertsMode.OFF || isOn) && (
         <>
-          <p className="alerts__state">{isOn ? Words.ON : Words.OFF}</p>
-          <p>{isOn ? Words.HOW_CHANGE : Words.HOW_ON}</p>
+          <p className="alerts__state">
+            {isOn ? AlertsWords.ON : AlertsWords.OFF}
+          </p>
+          <p>{isOn ? AlertsWords.HOW_CHANGE : AlertsWords.HOW_ON}</p>
           <fieldset className="alerts__topics" disabled={busy}>
             <legend>Alert me when</legend>
             {ALERT_TOPICS.map(({ topic, label }) => (
@@ -190,7 +205,7 @@ function AlertsControls({
             ))}
           </fieldset>
           {picked.length === 0 && (
-            <p className="alerts__hint">{Words.PICK_ONE}</p>
+            <p className="alerts__hint">{AlertsWords.PICK_ONE}</p>
           )}
           <div className="alerts__actions">
             {isOn ? (
@@ -204,7 +219,7 @@ function AlertsControls({
                       act(async () => ({
                         mode: AlertsMode.ON,
                         topics: await changeAlerts(picked),
-                        note: Words.SAVED,
+                        note: AlertsWords.SAVED,
                       }))
                     }
                   >

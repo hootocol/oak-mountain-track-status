@@ -7,6 +7,7 @@ import { fromBase64Url } from '../../shared/base64url'
 import { PUSH_KEY, fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, FAKE_KEYS, fakePush } from '../test/fakePush'
 import { AlertsBell } from './AlertsBell'
+import { AlertsWords } from './alertsWords'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -14,6 +15,9 @@ afterEach(() => {
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
+
+const ANDROID =
+  'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
 
 const bell = () => screen.findByRole('button', { name: /^Alerts/ })
 
@@ -265,15 +269,54 @@ describe('getting alerts', () => {
     expect(push.asked).toBe(1)
   })
 
-  it('tells iPhone riders to add the site to the Home Screen first', async () => {
+  it('tells iPhone riders, step by step, to add the site to the Home Screen first', async () => {
     fakeSite()
     fakePush({ supported: false, userAgent: IPHONE })
     render(<AlertsBell />)
     const pane = await panel()
-    expect(pane).toHaveTextContent(
-      'On an iPhone or iPad (iOS 16.4 or later), alerts work once the site is on your Home Screen: tap Share, then Add to Home Screen, and open the site from there.',
-    )
+    expect(pane).toHaveTextContent(AlertsWords.INSTALL)
+    const steps = within(pane).getAllByRole('listitem')
+    expect(steps.map((step) => step.textContent)).toEqual([
+      ...AlertsWords.INSTALL_STEPS,
+    ])
+    // Nothing to pick or turn on until then: it couldn't work.
+    expect(within(pane).queryByRole('checkbox')).toBeNull()
     expect(within(pane).queryByRole('button', { name: /alerts/i })).toBeNull()
+  })
+
+  it('gives iPhone riders the steps even where Safari itself offers alerts', async () => {
+    fakeSite()
+    fakePush({ userAgent: IPHONE })
+    render(<AlertsBell />)
+    const pane = await panel()
+    expect(within(pane).getAllByRole('listitem')).toHaveLength(
+      AlertsWords.INSTALL_STEPS.length,
+    )
+    expect(within(pane).queryByRole('checkbox')).toBeNull()
+    expect(within(pane).queryByRole('button', { name: /alerts/i })).toBeNull()
+  })
+
+  it('lets iPhone riders turn alerts on once the site is opened from the Home Screen', async () => {
+    fakeSite()
+    fakePush({ userAgent: IPHONE, standalone: true })
+    render(<AlertsBell />)
+    const pane = await panel()
+    expect(within(pane).queryByText(AlertsWords.INSTALL)).toBeNull()
+    expect(within(pane).getAllByRole('checkbox')).toHaveLength(4)
+    expect(
+      within(pane).getByRole('button', { name: 'Turn on alerts' }),
+    ).toBeVisible()
+  })
+
+  it('lets Android riders turn alerts on straight from the browser', async () => {
+    fakeSite()
+    fakePush({ userAgent: ANDROID })
+    render(<AlertsBell />)
+    const pane = await panel()
+    expect(within(pane).queryByText(AlertsWords.INSTALL)).toBeNull()
+    expect(
+      within(pane).getByRole('button', { name: 'Turn on alerts' }),
+    ).toBeVisible()
   })
 
   it('says when a browser can’t show alerts', async () => {
