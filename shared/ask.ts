@@ -1,6 +1,7 @@
 import { OUTLOOK_WORDS, type PlannedDay, type PlannedForecast } from './outlook'
 import type { Closure } from './closures'
 import { CONTACT } from './contact'
+import { GOLD_CUP_2027 } from './goldCup'
 import { DIRECTION_STEPS, SITE_DOMAIN, TRACK_NAME, TRACK_WHERE } from './place'
 import { USUAL_PRACTICE } from './practice'
 import {
@@ -302,6 +303,30 @@ function weatherLines(weather: Weather | null): string[] {
   ]
 }
 
+/**
+ * The Southeast Gold Cup races from `today` on, in date order, so Moto never
+ * has to work out which is next (user, 2026-12-13: it called Oak Mountain's
+ * the next with four before it).
+ */
+function southeastGoldCupLines(today: string): string[] {
+  const { qualifiers, finals } = GOLD_CUP_2027.find(
+    (region) => region.region === 'Southeast',
+  )!
+  const ahead = qualifiers
+    .filter(([, date]) => date !== null && date >= today)
+    .map(([state, date, track]) => `- ${withYear(date!)}: ${track} (${state})`)
+  if (finals.to >= today)
+    ahead.push(
+      `- ${withYear(finals.from)}: the Southeast Gold Cup Finals, ${finals.track}, ${finals.where}, to ${withYear(finals.to)}`,
+    )
+  return ahead.length
+    ? [
+        'Southeast Gold Cup races from today on, in date order: the first is the next one, wherever it is:',
+        ...ahead,
+      ]
+    : ['No Southeast Gold Cup races are left this season.']
+}
+
 /** What the site knows right now, sent with each question (D31). */
 export function trackFacts(facts: TrackFacts): string {
   const today = trackDate(facts.now)
@@ -322,6 +347,8 @@ export function trackFacts(facts: TrackFacts): string {
           `The schedule is posted through ${withYear(ahead[ahead.length - 1].date)}.`,
         ]
       : ['No races are on the schedule from today on.']),
+    '',
+    ...southeastGoldCupLines(today),
     '',
     'Weather at the track:',
     ...weatherLines(facts.weather),

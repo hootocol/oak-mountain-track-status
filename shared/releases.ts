@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.17',
+    date: '2026-12-13',
+    title: 'The next Gold Cup race, right',
+    fixed: [
+      {
+        what: 'Ask Moto for the next Southeast Gold Cup race and it now gives the soonest one, wherever it is, not just ours.',
+        how: 'Tap Moto and ask: When and where is the next Southeast Gold Cup race?',
+      },
+    ],
+  },
+  {
     version: '1.6.16',
     date: '2026-12-13',
     title: 'Your first single point race is free',

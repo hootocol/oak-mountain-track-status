@@ -138,6 +138,23 @@ describe("Moto's instructions", () => {
 })
 
 describe('the facts sent with a question', () => {
+  it('gives the Southeast Gold Cup races still to come, the next first, whatever the track (user, 2026-12-13)', () => {
+    // Moto called Oak Mountain's (May 22) the next, with four before it.
+    const text = facts()
+    expect(text).toContain(
+      'Southeast Gold Cup races from today on, in date order: the first is the next one, wherever it is:\n- Saturday, February 20, 2027: Ancient City BMX (FL)\n- Saturday, March 6, 2027: Triple Creek BMX (FL)',
+    )
+    expect(text).toContain('- Saturday, May 22, 2027: Oak Mountain BMX (AL)')
+    expect(text).toContain(
+      '- Friday, September 24, 2027: the Southeast Gold Cup Finals, High Springs BMX, High Springs, FL, to Sunday, September 26, 2027',
+    )
+    const later = facts({ now: new Date('2027-05-20T17:00:00Z') })
+    expect(later).toContain(
+      'wherever it is:\n- Saturday, May 22, 2027: Oak Mountain BMX (AL)',
+    )
+    expect(later).not.toContain('Ancient City BMX (FL)')
+  })
+
   it('says the day and time at the track, with the weekday', () => {
     expect(facts()).toContain('Friday, December 18, 2026, 12:00 pm')
   })
