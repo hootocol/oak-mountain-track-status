@@ -81,8 +81,10 @@ describe('the public track status', () => {
         practiceStart: '17:00',
         practiceEnd: '18:00',
         clinic: null,
+        name: null,
+        fee: null,
       },
-      { date: '2027-01-09', ...times, clinic: null },
+      { date: '2027-01-09', ...times, clinic: null, name: null, fee: null },
     ])
   })
 
@@ -197,7 +199,9 @@ describe('scheduling races', () => {
         clinic,
       }),
     )
-    expect(races).toEqual([{ date: '2026-12-19', ...times, clinic }])
+    expect(races).toEqual([
+      { date: '2026-12-19', ...times, clinic, name: null, fee: null },
+    ])
     expect((await json(call('GET', '/api/track'))).races[0].clinic).toEqual(
       clinic,
     )
@@ -215,9 +219,68 @@ describe('scheduling races', () => {
         dates: ['2026-12-19'],
         ...times,
         clinic: null,
+        name: null,
+        fee: null,
       }),
     )
     expect(races[0].clinic).toBeNull()
+  })
+
+  it("keeps a race's name and entry fee", async () => {
+    const { races } = await json(
+      call('POST', '/admin/api/races', {
+        dates: ['2026-12-19'],
+        ...times,
+        name: 'Gold Cup',
+        fee: 35,
+      }),
+    )
+    expect(races[0]).toMatchObject({ name: 'Gold Cup', fee: 35 })
+    const [race] = (await json(call('GET', '/api/track'))).races
+    expect(race).toMatchObject({ name: 'Gold Cup', fee: 35 })
+    const again = await json(
+      call('POST', '/admin/api/races', { dates: ['2026-12-19'], ...times }),
+    )
+    expect(again.races[0]).toMatchObject({ name: null, fee: null })
+  })
+
+  it('keeps free entry as free, not as no fee', async () => {
+    const { races } = await json(
+      call('POST', '/admin/api/races', {
+        dates: ['2026-12-19'],
+        ...times,
+        fee: 0,
+      }),
+    )
+    expect(races[0].fee).toBe(0)
+  })
+
+  it('trims the name', async () => {
+    const { races } = await json(
+      call('POST', '/admin/api/races', {
+        dates: ['2026-12-19'],
+        ...times,
+        name: '  Gold Cup ',
+      }),
+    )
+    expect(races[0].name).toBe('Gold Cup')
+  })
+
+  it('says what is wrong with a name or fee, and adds nothing', async () => {
+    for (const [details, problem] of [
+      [{ name: ' ' }, RaceProblem.NAME],
+      [{ fee: 10.5 }, RaceProblem.FEE],
+      [{ fee: -5 }, RaceProblem.FEE],
+    ] as const) {
+      const response = await call('POST', '/admin/api/races', {
+        dates: ['2026-12-19'],
+        ...times,
+        ...details,
+      })
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: problem })
+    }
+    expect((await json(call('GET', '/api/track'))).races).toEqual([])
   })
 
   it('says what is wrong with the clinic, and adds nothing', async () => {
@@ -239,8 +302,8 @@ describe('scheduling races', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
       races: [
-        { date: '2026-12-19', ...times, clinic: null },
-        { date: '2027-01-02', ...times, clinic: null },
+        { date: '2026-12-19', ...times, clinic: null, name: null, fee: null },
+        { date: '2027-01-02', ...times, clinic: null, name: null, fee: null },
       ],
     })
   })
@@ -260,6 +323,8 @@ describe('scheduling races', () => {
         practiceStart: '08:30',
         practiceEnd: '10:00',
         clinic: null,
+        name: null,
+        fee: null,
       },
     ])
   })
@@ -303,7 +368,7 @@ describe('scheduling races', () => {
       ).status,
     ).toBe(200)
     expect((await json(send('GET', '/api/track'))).races).toEqual([
-      { date: '2026-12-18', ...times, clinic: null },
+      { date: '2026-12-18', ...times, clinic: null, name: null, fee: null },
     ])
   })
 
@@ -336,7 +401,9 @@ describe('scheduling races', () => {
     })
     const response = await call('DELETE', '/admin/api/races/2026-12-19')
     expect(await response.json()).toEqual({
-      races: [{ date: '2026-12-26', ...times, clinic: null }],
+      races: [
+        { date: '2026-12-26', ...times, clinic: null, name: null, fee: null },
+      ],
     })
   })
 

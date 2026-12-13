@@ -7,7 +7,13 @@ import { HomePage } from './HomePage'
 
 // 10:00 am at the track on Saturday, December 19, 2026.
 const NOW = new Date('2026-12-19T16:00:00Z')
-const RACE = { practiceStart: '09:00', practiceEnd: '10:30', clinic: null }
+const RACE = {
+  practiceStart: '09:00',
+  practiceEnd: '10:30',
+  clinic: null,
+  name: null,
+  fee: null,
+}
 const CLINIC = { start: '08:00', end: '09:00' }
 
 beforeEach(() => {
@@ -50,6 +56,8 @@ describe('the track status', () => {
       }),
     ).toBeInTheDocument()
     expect(region).toHaveTextContent('Updated today at 7:42 am')
+    expect(region).toHaveTextContent("It's a great day to spend at the track.")
+    expect(region).not.toHaveTextContent('Oak Mountain State Park')
   })
 
   it('says why the track is closed, and to check back', async () => {
@@ -192,6 +200,8 @@ describe('coming up', () => {
           practiceStart: '08:30',
           practiceEnd: '10:00',
           clinic: null,
+          name: null,
+          fee: null,
         },
       ],
     })
@@ -205,6 +215,20 @@ describe('coming up', () => {
     expect(
       screen.getByRole('link', { name: 'See the full schedule' }),
     ).toHaveAttribute('href', '/schedule')
+  })
+
+  it("names the races and says what entry costs, when they're set", async () => {
+    fakeSite({
+      races: [
+        { date: '2026-12-26', ...RACE, name: 'Gold Cup', fee: 35 },
+        { date: '2027-01-09', ...RACE, name: 'Race For Life', fee: 10 },
+      ],
+    })
+    render(<HomePage />)
+    const races = await racesComingUp()
+    expect(races[0]).toHaveTextContent('Gold Cup')
+    expect(races[0]).toHaveTextContent('Entry $35')
+    expect(races[1]).toHaveTextContent('Race For Life')
   })
 
   it('lists a free clinic before a race, and invites new riders', async () => {

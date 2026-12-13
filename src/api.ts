@@ -1,8 +1,8 @@
 import type { Closure } from '../shared/closures'
 import type {
-  Clinic,
   Practice,
   Race,
+  RaceSetup,
   StatusChange,
   TrackStatus,
 } from '../shared/track'
@@ -49,15 +49,11 @@ export const api = {
   me: () => call<{ email: string }>('/admin/api/me'),
   setStatus: (status: TrackStatus) =>
     call<StatusChange>('/admin/api/status', send('POST', { status })),
-  scheduleRaces: (
-    dates: string[],
-    practiceStart: string,
-    practiceEnd: string,
-    clinic: Clinic | null,
-  ) =>
+  /** Puts races on the dates, or replaces what's set for them. */
+  scheduleRaces: (dates: string[], setup: RaceSetup) =>
     call<{ races: Race[] }>(
       '/admin/api/races',
-      send('POST', { dates, practiceStart, practiceEnd, clinic }),
+      send('POST', { dates, ...setup }),
     ),
   announcePractice: (isOn: boolean, start: string, end: string) =>
     call<{ practice: Practice }>(

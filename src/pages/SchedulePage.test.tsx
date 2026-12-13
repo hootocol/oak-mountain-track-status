@@ -8,7 +8,13 @@ import { SchedulePage } from './SchedulePage'
 
 // 10:00 am at the track on Saturday, December 12, 2026.
 const NOW = new Date('2026-12-12T16:00:00Z')
-const RACE = { practiceStart: '09:00', practiceEnd: '10:30', clinic: null }
+const RACE = {
+  practiceStart: '09:00',
+  practiceEnd: '10:30',
+  clinic: null,
+  name: null,
+  fee: null,
+}
 const CLINIC = { start: '08:00', end: '09:00' }
 const RACES = [
   { date: '2026-12-19', ...RACE, clinic: CLINIC },
@@ -46,6 +52,31 @@ describe('the race schedule', () => {
     expect(
       screen.getByRole('list', { name: 'Races in January 2027' }),
     ).toHaveTextContent('12:00 pmPractice & registrationUntil 1:30 pm')
+  })
+
+  it("names the races and says what entry costs, when they're set", async () => {
+    fakeSite({
+      races: [
+        { date: '2026-12-19', ...RACE, name: 'Gold Cup', fee: 35 },
+        { date: '2026-12-26', ...RACE, fee: 0 },
+      ],
+    })
+    render(<SchedulePage />)
+    const [goldCup, local] = (
+      await screen.findByRole('list', { name: 'Races in December 2026' })
+    ).children
+    expect(goldCup).toHaveTextContent('Gold Cup')
+    expect(goldCup).toHaveTextContent('Entry $35')
+    expect(local).toHaveTextContent('Free entry')
+
+    const user = await showCalendar()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Saturday, December 19, race: Gold Cup',
+      }),
+    )
+    const details = screen.getByRole('dialog', { name: 'Gold Cup' })
+    expect(details).toHaveTextContent('Entry $35')
   })
 
   it('shows a month at a time, and a race day opens its times', async () => {

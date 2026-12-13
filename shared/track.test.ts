@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { closureLog } from './closures'
 import { nextRacePost, statusPost } from './facebook'
 import { PracticeProblem, practiceTimesProblem } from './practice'
-import { RaceProblem, raceTimesProblem } from './races'
+import {
+  RaceProblem,
+  entryPhrase,
+  raceDetailsProblem,
+  raceTimesProblem,
+} from './races'
 import type { Practice, Race } from './track'
 import { TrackStatus, TrackView, isTrackStatus, trackView } from './track'
 
@@ -11,7 +16,10 @@ const race: Race = {
   practiceStart: '09:00',
   practiceEnd: '10:30',
   clinic: null,
+  name: null,
+  fee: null,
 }
+const goldCup: Race = { ...race, name: 'Gold Cup', fee: 35 }
 const withClinic: Race = { ...race, clinic: { start: '08:00', end: '09:00' } }
 const practice: Practice = {
   date: '2026-12-15',
@@ -104,6 +112,33 @@ describe('what the front page shows', () => {
     expect(isTrackStatus('closed_wet')).toBe(true)
     expect(isTrackStatus('practice_only')).toBe(false)
     expect(isTrackStatus(undefined)).toBe(false)
+  })
+})
+
+describe("a race's name and fee", () => {
+  it('takes a name, a fee in whole dollars, or neither', () => {
+    expect(raceDetailsProblem(null, null)).toBeNull()
+    expect(raceDetailsProblem('Gold Cup', 35)).toBeNull()
+    expect(raceDetailsProblem(undefined, undefined)).toBeNull()
+    expect(raceDetailsProblem('BMX Registration Day', 0)).toBeNull()
+  })
+
+  it('refuses an empty or very long name', () => {
+    expect(raceDetailsProblem('  ', null)).toBe(RaceProblem.NAME)
+    expect(raceDetailsProblem('x'.repeat(61), null)).toBe(RaceProblem.NAME)
+    expect(raceDetailsProblem(7, null)).toBe(RaceProblem.NAME)
+  })
+
+  it('refuses a fee that is not whole dollars', () => {
+    expect(raceDetailsProblem(null, -1)).toBe(RaceProblem.FEE)
+    expect(raceDetailsProblem(null, 10.5)).toBe(RaceProblem.FEE)
+    expect(raceDetailsProblem(null, '10')).toBe(RaceProblem.FEE)
+    expect(raceDetailsProblem(null, 1001)).toBe(RaceProblem.FEE)
+  })
+
+  it('says what entry costs', () => {
+    expect(entryPhrase(35)).toBe('Entry $35')
+    expect(entryPhrase(0)).toBe('Free entry')
   })
 })
 
@@ -259,6 +294,15 @@ describe('posts for Facebook', () => {
         URL,
       ),
     ).toMatch(/^Practice is ON today at/)
+  })
+
+  it("names the race and says what entry costs, when they're set", () => {
+    expect(nextRacePost(goldCup, URL)).toBe(
+      'Next race at Oak Mountain BMX: Gold Cup, Saturday, December 19! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after. Entry $35.\n\nTrack status: https://example.org',
+    )
+    expect(statusPost({ kind: TrackView.RACE_DAY, race: goldCup }, URL)).toBe(
+      "It's RACE DAY at Oak Mountain BMX: Gold Cup! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after! Entry $35.\n\nTrack status: https://example.org",
+    )
   })
 
   it('announces the next race', () => {

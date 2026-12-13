@@ -32,6 +32,11 @@ export function raceDayPhrases(race: Race): string[] {
   ]
 }
 
+/** Longest race name: room for "State Championship Prerace" and then some. */
+export const MAX_NAME = 60
+/** Highest entry fee, in dollars: well past any race's. */
+export const MAX_FEE = 1000
+
 export const RaceProblem = {
   TIME: 'Enter the practice & registration times.',
   ORDER: 'Practice & registration has to start before it ends.',
@@ -39,6 +44,8 @@ export const RaceProblem = {
   CLINIC_ORDER: 'The clinic has to start before it ends.',
   CLINIC_BEFORE:
     'The clinic has to end by the time practice & registration starts.',
+  NAME: `Give the race a name of ${MAX_NAME} letters at most, or leave it empty.`,
+  FEE: `Enter the entry fee in whole dollars, up to $${MAX_FEE}, or leave it empty.`,
 } as const
 export type RaceProblem = (typeof RaceProblem)[keyof typeof RaceProblem]
 
@@ -59,4 +66,42 @@ export function raceTimesProblem(
   if (!isClockTime(from) || !isClockTime(to)) return RaceProblem.CLINIC_TIME
   if (from >= to) return RaceProblem.CLINIC_ORDER
   return to <= start ? null : RaceProblem.CLINIC_BEFORE
+}
+
+/** What's wrong with a race's name and fee (null or missing for none), if anything. */
+export function raceDetailsProblem(
+  name: unknown,
+  fee: unknown,
+): RaceProblem | null {
+  if (
+    name !== null &&
+    name !== undefined &&
+    (typeof name !== 'string' ||
+      name.trim() === '' ||
+      name.trim().length > MAX_NAME)
+  ) {
+    return RaceProblem.NAME
+  }
+  if (
+    fee !== null &&
+    fee !== undefined &&
+    !(
+      Number.isInteger(fee) &&
+      (fee as number) >= 0 &&
+      (fee as number) <= MAX_FEE
+    )
+  ) {
+    return RaceProblem.FEE
+  }
+  return null
+}
+
+/** `'Entry $35'`, or `'Free entry'`. */
+export function entryPhrase(fee: number): string {
+  return fee === 0 ? 'Free entry' : `Entry $${fee}`
+}
+
+/** After the race-day times: what entry costs, when it's set. */
+export function entrySentence(race: Race): string {
+  return race.fee === null ? '' : ` ${entryPhrase(race.fee)}.`
 }

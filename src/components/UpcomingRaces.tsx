@@ -1,4 +1,5 @@
 import { USUAL_PRACTICE } from '../../shared/practice'
+import { entryPhrase } from '../../shared/races'
 import type { Race } from '../../shared/track'
 import {
   clockWindow,
@@ -37,6 +38,18 @@ export function ClinicTag() {
   )
 }
 
+/** A race's name and what entry costs, when they're set. */
+export function RaceAbout({ race }: { race: Race }) {
+  if (race.name === null && race.fee === null) return null
+  return (
+    <p className="race-card__about">
+      {race.name && <strong>{race.name}</strong>}
+      {race.name && race.fee !== null && ' '}
+      {race.fee !== null && <span>{entryPhrase(race.fee)}</span>}
+    </p>
+  )
+}
+
 /** While the races load, or when there are none. */
 export function NoRacesYet({ races }: { races: Race[] | null }) {
   if (races === null) return <p className="muted">Loading the schedule…</p>
@@ -63,15 +76,21 @@ export function UpcomingRaces({
           <ol className="next-race__list" aria-label="Races coming up">
             <li className="next-race__first race-card">
               <DatePlate date={next.date} big />
-              <h3>
-                {next.date === today ? 'Today' : formatTrackDate(next.date)}
-              </h3>
+              <div>
+                <h3>
+                  {next.date === today ? 'Today' : formatTrackDate(next.date)}
+                </h3>
+                <RaceAbout race={next} />
+              </div>
               <TimeSlots slots={raceSlots(next)} label="Times" />
             </li>
             {later.map((race) => (
               <li key={race.date} className="next-race__later">
                 <span className="next-race__date">
                   {formatShortDate(race.date)}
+                  {race.name && (
+                    <span className="next-race__name"> {race.name}</span>
+                  )}
                 </span>
                 <span className="next-race__times">
                   {race.clinic && <ClinicTag />}

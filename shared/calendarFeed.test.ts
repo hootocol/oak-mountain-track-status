@@ -9,6 +9,8 @@ const RACE: Race = {
   practiceStart: '09:00',
   practiceEnd: '10:30',
   clinic: null,
+  name: null,
+  fee: null,
 }
 const WITH_CLINIC: Race = { ...RACE, clinic: { start: '08:00', end: '09:00' } }
 
@@ -73,6 +75,20 @@ describe('the race calendar riders subscribe to', () => {
     )
     expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toBe(
       `DESCRIPTION:Free clinic with Coach Donna 8:00 am to 9:00 am.\\nPractice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\n\\nNew riders: come to the free clinic\\, then race the same day. Your first race is free\\, and we have loaner bikes and helmets.\\n\\nTrack status and schedule: ${SITE}`,
+    )
+  })
+
+  it("leads with the race's name, and says what entry costs", () => {
+    const [event] = events(
+      raceCalendar([{ ...RACE, name: 'Gold Cup', fee: 35 }], SITE, STAMP),
+    )
+    expect(event).toContain('SUMMARY:Gold Cup at Oak Mountain BMX')
+    expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toBe(
+      `DESCRIPTION:Practice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\nEntry $35.\\n\\nTrack status and schedule: ${SITE}`,
+    )
+    const [free] = events(raceCalendar([{ ...RACE, fee: 0 }], SITE, STAMP))
+    expect(free.find((l) => l.startsWith('DESCRIPTION:'))).toContain(
+      'Free entry.',
     )
   })
 

@@ -7,6 +7,8 @@ const RACE = {
   practiceStart: '09:00',
   practiceEnd: '10:30',
   clinic: null,
+  name: null,
+  fee: null,
 }
 const PRACTICE = { date: '2026-12-19', start: '17:00', end: '19:00' }
 

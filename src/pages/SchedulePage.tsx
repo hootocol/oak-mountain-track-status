@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CALENDAR_PATH, raceCalendarPath } from '../../shared/calendarFeed'
-import { NEW_RIDERS_INVITE } from '../../shared/races'
+import { NEW_RIDERS_INVITE, entryPhrase } from '../../shared/races'
 import type { Race } from '../../shared/track'
 import { formatMonth, formatTrackDate, trackDate } from '../../shared/trackTime'
 import { CalendarIcon } from '../components/icons'
@@ -13,6 +13,7 @@ import {
   DatePlate,
   NoRacesYet,
   PracticeNote,
+  RaceAbout,
 } from '../components/UpcomingRaces'
 import { DIRECTIONS } from '../directions'
 import { useNow } from '../useNow'
@@ -38,10 +39,13 @@ function RaceList({ races }: { races: Race[] }) {
             {inMonth.map((race) => (
               <li key={race.date} className="race-schedule__race race-card">
                 <DatePlate date={race.date} />
-                <h3>
-                  {formatTrackDate(race.date)}
-                  {race.clinic && <ClinicTag />}
-                </h3>
+                <div>
+                  <h3>
+                    {formatTrackDate(race.date)}
+                    {race.clinic && <ClinicTag />}
+                  </h3>
+                  <RaceAbout race={race} />
+                </div>
                 <TimeSlots slots={raceSlots(race)} label="Times" />
               </li>
             ))}
@@ -96,7 +100,7 @@ function RaceMonth({
               key={date}
               type="button"
               className={`month__day month__day--race${race.clinic ? ' month__day--clinic' : ''}${isToday}`}
-              aria-label={`${formatTrackDate(date)}, race${race.clinic ? ' with a free clinic' : ''}`}
+              aria-label={`${formatTrackDate(date)}, race${race.name ? `: ${race.name}` : ''}${race.clinic ? ' with a free clinic' : ''}`}
               onClick={() => onOpen(race)}
             >
               {day}
@@ -155,7 +159,7 @@ function RaceDetails({ race, onClose }: { race: Race; onClose: () => void }) {
       >
         <div className="sheet__head">
           <div>
-            <h2 id="sheet-heading">Race day</h2>
+            <h2 id="sheet-heading">{race.name ?? 'Race day'}</h2>
             <p className="sheet__date">{formatTrackDate(race.date)}</p>
           </div>
           <button
@@ -168,6 +172,9 @@ function RaceDetails({ race, onClose }: { race: Race; onClose: () => void }) {
           </button>
         </div>
         <TimeSlots slots={raceSlots(race)} label="Times" />
+        {race.fee !== null && (
+          <p className="sheet__entry">{entryPhrase(race.fee)}</p>
+        )}
         {race.clinic && <p className="sheet__invite">{NEW_RIDERS_INVITE}</p>}
         <a className="button button--plate" href={raceCalendarPath(race.date)}>
           Add to my calendar

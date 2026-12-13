@@ -10,7 +10,13 @@ import { AdminPage } from './AdminPage'
 
 // 8:00 am at the track on Friday, December 11, 2026.
 const NOW = new Date('2026-12-11T14:00:00Z')
-const RACE = { practiceStart: '09:00', practiceEnd: '10:30', clinic: null }
+const RACE = {
+  practiceStart: '09:00',
+  practiceEnd: '10:30',
+  clinic: null,
+  name: null,
+  fee: null,
+}
 
 let site: FakeSite
 
@@ -113,6 +119,8 @@ describe('scheduling races', () => {
           practiceStart: '08:30',
           practiceEnd: '10:00',
           clinic: null,
+          name: null,
+          fee: null,
         },
       ],
     })
@@ -146,6 +154,8 @@ describe('scheduling races', () => {
           practiceStart: '08:30',
           practiceEnd: '10:00',
           clinic: { start: '07:30', end: '08:30' },
+          name: 'Gold Cup',
+          fee: 35,
         },
       ],
     })
@@ -159,6 +169,8 @@ describe('scheduling races', () => {
         practiceStart: '08:30',
         practiceEnd: '10:00',
         clinic: { start: '07:30', end: '08:30' },
+        name: 'Gold Cup',
+        fee: 35,
       },
     })
     expect(
@@ -230,7 +242,7 @@ describe('scheduling races', () => {
     const starts = row.getByLabelText('Starts')
     await user.clear(starts)
     await user.type(starts, '0800')
-    await user.click(row.getByRole('button', { name: 'Save times' }))
+    await user.click(row.getByRole('button', { name: 'Save' }))
     expect(site.calls).toContainEqual({
       method: 'POST',
       path: '/admin/api/races',
@@ -239,6 +251,8 @@ describe('scheduling races', () => {
         practiceStart: '08:00',
         practiceEnd: '10:30',
         clinic: null,
+        name: null,
+        fee: null,
       },
     })
   })
@@ -250,7 +264,7 @@ describe('scheduling races', () => {
     )
     await user.type(row.getByLabelText('Clinic starts'), '0800')
     await user.type(row.getByLabelText('Clinic ends'), '0900')
-    await user.click(row.getByRole('button', { name: 'Save times' }))
+    await user.click(row.getByRole('button', { name: 'Save' }))
     expect(site.calls).toContainEqual({
       method: 'POST',
       path: '/admin/api/races',
@@ -261,7 +275,7 @@ describe('scheduling races', () => {
       },
     })
     expect(
-      await screen.findByText('Saved the times for Saturday, December 19.'),
+      await screen.findByText('Saved the race on Saturday, December 19.'),
     ).toBeInTheDocument()
   })
 
@@ -280,12 +294,66 @@ describe('scheduling races', () => {
     )
     await user.clear(row.getByLabelText('Clinic starts'))
     await user.clear(row.getByLabelText('Clinic ends'))
-    await user.click(row.getByRole('button', { name: 'Save times' }))
+    await user.click(row.getByRole('button', { name: 'Save' }))
     expect(site.calls.at(-1)?.body).toEqual({
       dates: ['2026-12-19'],
       ...RACE,
       clinic: null,
+      name: null,
+      fee: null,
     })
+  })
+
+  it('names a race and sets what entry costs', async () => {
+    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
+    const row = within(
+      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
+    )
+    await user.type(row.getByLabelText('Race name'), '  Gold Cup ')
+    await user.type(row.getByLabelText('Entry fee ($)'), '35')
+    await user.click(row.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...RACE,
+      name: 'Gold Cup',
+      fee: 35,
+    })
+  })
+
+  it("shows a race's name and fee, and clears them", async () => {
+    const user = await open({
+      races: [{ date: '2026-12-19', ...RACE, name: 'Gold Cup', fee: 0 }],
+    })
+    const row = within(
+      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
+    )
+    expect(row.getByLabelText('Race name')).toHaveValue('Gold Cup')
+    expect(row.getByLabelText('Entry fee ($)')).toHaveValue('0')
+    await user.clear(row.getByLabelText('Race name'))
+    await user.clear(row.getByLabelText('Entry fee ($)'))
+    await user.click(row.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...RACE,
+    })
+  })
+
+  it('needs the fee in whole dollars', async () => {
+    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
+    const row = within(
+      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
+    )
+    const fee = row.getByLabelText('Entry fee ($)')
+    for (const typo of ['10.5', '$35', 'abc']) {
+      await user.clear(fee)
+      await user.type(fee, typo)
+      await user.click(row.getByRole('button', { name: 'Save' }))
+      expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.FEE)
+    }
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
+    expect(fee).toHaveAccessibleDescription(
+      'Whole dollars; 0 for free entry. Leave empty if not set.',
+    )
   })
 
   it('needs both clinic times', async () => {
@@ -294,7 +362,7 @@ describe('scheduling races', () => {
       screen.getByRole('listitem', { name: 'Saturday, December 19' }),
     )
     await user.type(row.getByLabelText('Clinic starts'), '0800')
-    await user.click(row.getByRole('button', { name: 'Save times' }))
+    await user.click(row.getByRole('button', { name: 'Save' }))
     expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.CLINIC_TIME)
     expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
   })

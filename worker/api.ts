@@ -1,7 +1,7 @@
 import { CALENDAR_PATH, raceCalendar } from '../shared/calendarFeed'
 import { closureLog } from '../shared/closures'
 import { practiceTimesProblem } from '../shared/practice'
-import { raceTimesProblem } from '../shared/races'
+import { raceDetailsProblem, raceTimesProblem } from '../shared/races'
 import type { Clinic, Practice, Race, StatusChange } from '../shared/track'
 import { TrackStatus, isTrackStatus } from '../shared/track'
 import { addDays, isTrackDate, trackDate } from '../shared/trackTime'
@@ -145,7 +145,8 @@ async function admin(
   }
   if (route === '/races') {
     if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
-    const { dates, practiceStart, practiceEnd, clinic } = await body(request)
+    const { dates, practiceStart, practiceEnd, clinic, name, fee } =
+      await body(request)
     if (
       !Array.isArray(dates) ||
       dates.length === 0 ||
@@ -157,21 +158,36 @@ async function admin(
     const today = trackDate(now)
     if (dates.some((date) => date < today))
       throw new Problem(400, ApiProblem.PAST)
-    const problem = raceTimesProblem(practiceStart, practiceEnd, clinic)
+    const problem =
+      raceTimesProblem(practiceStart, practiceEnd, clinic) ??
+      raceDetailsProblem(name, fee)
     if (problem) throw new Problem(400, problem)
+    // Missing means none: saving a race sets all of it.
+    const raceName = typeof name === 'string' ? name.trim() : null
+    const raceFee = typeof fee === 'number' ? fee : null
     const { start = null, end = null } = (clinic ?? {}) as Partial<Clinic>
     const upsert = env.DB.prepare(
-      `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (race_date) DO UPDATE SET
          practice_start = excluded.practice_start,
          practice_end = excluded.practice_end,
          clinic_start = excluded.clinic_start,
-         clinic_end = excluded.clinic_end`,
+         clinic_end = excluded.clinic_end,
+         name = excluded.name,
+         fee = excluded.fee`,
     )
     await env.DB.batch(
       dates.map((date) =>
-        upsert.bind(date, practiceStart, practiceEnd, start, end),
+        upsert.bind(
+          date,
+          practiceStart,
+          practiceEnd,
+          start,
+          end,
+          raceName,
+          raceFee,
+        ),
       ),
     )
     return reply({ races: await races(env, today) })
@@ -274,7 +290,7 @@ async function calendar(
 }
 
 const RACE_COLUMNS =
-  'race_date, practice_start, practice_end, clinic_start, clinic_end'
+  'race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee'
 
 interface RaceRow {
   race_date: string
@@ -282,6 +298,8 @@ interface RaceRow {
   practice_end: string
   clinic_start: string | null
   clinic_end: string | null
+  name: string | null
+  fee: number | null
 }
 
 function toRace(r: RaceRow): Race {
@@ -293,6 +311,8 @@ function toRace(r: RaceRow): Race {
       r.clinic_start !== null && r.clinic_end !== null
         ? { start: r.clinic_start, end: r.clinic_end }
         : null,
+    name: r.name,
+    fee: r.fee,
   }
 }
 

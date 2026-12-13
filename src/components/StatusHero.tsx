@@ -105,9 +105,7 @@ export function StatusHero({ view, status, error, now }: Props) {
       ) : (
         <>
           <p className="hero__why">Come ride!</p>
-          <p className="hero__sub">
-            The track is open whenever Oak Mountain State Park is.
-          </p>
+          <p className="hero__sub">It's a great day to spend at the track.</p>
         </>
       )}
     </section>

@@ -1,5 +1,5 @@
-import { SITE_DOMAIN, TRACK_PLACE } from './place'
-import { NEW_RIDERS_INVITE, raceDayPhrases } from './races'
+import { SITE_DOMAIN, TRACK_NAME, TRACK_PLACE } from './place'
+import { NEW_RIDERS_INVITE, entryPhrase, raceDayPhrases } from './races'
 import type { Race } from './track'
 import { TRACK_TIME_ZONE } from './trackTime'
 
@@ -78,10 +78,19 @@ const TIME_ZONE = [
   'END:VTIMEZONE',
 ]
 
+/** `'Gold Cup at Oak Mountain BMX'`, or `'BMX race at Oak Mountain'`; and the clinic. */
+function summary(race: Race): string {
+  const what = race.name
+    ? `${race.name} at ${TRACK_NAME}`
+    : 'BMX race at Oak Mountain'
+  return race.clinic ? `${what}, free clinic first` : what
+}
+
 function event(race: Race, site: string, at: Date): string[] {
   const start = race.clinic?.start ?? race.practiceStart
   const details = [
     ...raceDayPhrases(race).map((phrase) => `${phrase}.`),
+    ...(race.fee === null ? [] : [`${entryPhrase(race.fee)}.`]),
     ...(race.clinic ? ['', NEW_RIDERS_INVITE] : []),
     '',
     `Track status and schedule: ${site}`,
@@ -92,7 +101,7 @@ function event(race: Race, site: string, at: Date): string[] {
     `DTSTAMP:${stamp(at)}`,
     `DTSTART;TZID=${TRACK_TIME_ZONE}:${local(race.date, start)}`,
     `DTEND;TZID=${TRACK_TIME_ZONE}:${local(race.date, hoursAfter(race.practiceEnd, RACING_HOURS))}`,
-    `SUMMARY:${text(race.clinic ? 'BMX race at Oak Mountain, free clinic first' : 'BMX race at Oak Mountain')}`,
+    `SUMMARY:${text(summary(race))}`,
     `LOCATION:${text(TRACK_PLACE)}`,
     `DESCRIPTION:${text(details.join('\n'))}`,
     `URL:${site}/schedule`,

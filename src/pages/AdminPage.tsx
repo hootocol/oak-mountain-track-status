@@ -5,9 +5,13 @@ import {
   practiceTimesProblem,
   practiceWhen,
 } from '../../shared/practice'
-import { raceTimesProblem } from '../../shared/races'
-import type { Clinic, Practice, Race } from '../../shared/track'
-import { TrackStatus, trackView } from '../../shared/track'
+import {
+  MAX_NAME,
+  raceDetailsProblem,
+  raceTimesProblem,
+} from '../../shared/races'
+import type { Practice, Race, RaceSetup } from '../../shared/track'
+import { TrackStatus, raceSetup, trackView } from '../../shared/track'
 import {
   clockWindow,
   formatTrackDate,
@@ -167,14 +171,20 @@ export function AdminPage() {
   const schedule = (
     dates: string[],
     done: string,
-    from = practiceStart,
-    to = practiceEnd,
-    clinic: Clinic | null = null,
+    setup: RaceSetup = {
+      practiceStart,
+      practiceEnd,
+      clinic: null,
+      name: null,
+      fee: null,
+    },
   ) => {
-    const timesProblem = raceTimesProblem(from, to, clinic)
-    if (timesProblem) return refuse(timesProblem)
+    const problem =
+      raceTimesProblem(setup.practiceStart, setup.practiceEnd, setup.clinic) ??
+      raceDetailsProblem(setup.name, setup.fee)
+    if (problem) return refuse(problem)
     void change(async () => {
-      setRaces((await api.scheduleRaces(dates, from, to, clinic)).races)
+      setRaces((await api.scheduleRaces(dates, setup)).races)
       return { text: done }
     })
   }
@@ -189,9 +199,7 @@ export function AdminPage() {
           schedule(
             [race.date],
             `Put back the race on ${day}.`,
-            race.practiceStart,
-            race.practiceEnd,
-            race.clinic,
+            raceSetup(race),
           ),
       }
     })
@@ -367,16 +375,14 @@ export function AdminPage() {
           <ul className="schedule">
             {races.map((race) => (
               <RaceRow
-                key={`${race.date} ${race.practiceStart} ${race.practiceEnd} ${race.clinic?.start} ${race.clinic?.end}`}
+                key={JSON.stringify(race)}
                 race={race}
                 busy={busy}
-                onSave={(from, to, clinic) =>
+                onSave={(setup) =>
                   schedule(
                     [race.date],
-                    `Saved the times for ${formatTrackDate(race.date)}.`,
-                    from,
-                    to,
-                    clinic,
+                    `Saved the race on ${formatTrackDate(race.date)}.`,
+                    setup,
                   )
                 }
                 onRemove={() => void remove(race)}
@@ -405,19 +411,30 @@ function RaceRow({
 }: {
   race: Race
   busy: boolean
-  onSave: (start: string, end: string, clinic: Clinic | null) => void
+  onSave: (setup: RaceSetup) => void
   onRemove: () => void
 }) {
   const [start, setStart] = useState(race.practiceStart)
   const [end, setEnd] = useState(race.practiceEnd)
   const [clinicStart, setClinicStart] = useState(race.clinic?.start ?? '')
   const [clinicEnd, setClinicEnd] = useState(race.clinic?.end ?? '')
+  const [raceName, setRaceName] = useState(race.name ?? '')
+  const [fee, setFee] = useState(race.fee === null ? '' : String(race.fee))
   // Both empty: no clinic.
   const clinic =
     clinicStart === '' && clinicEnd === ''
       ? null
       : { start: clinicStart, end: clinicEnd }
   const name = formatTrackDate(race.date)
+  // Empty: a regular local race, or no fee set. The check before saving
+  // refuses a fee that isn't whole dollars.
+  const setup: RaceSetup = {
+    practiceStart: start,
+    practiceEnd: end,
+    clinic,
+    name: raceName.trim() === '' ? null : raceName.trim(),
+    fee: fee.trim() === '' ? null : Number(fee.trim()),
+  }
   return (
     <li className="schedule__race" aria-label={name}>
       <p className="schedule__date">{name}</p>
@@ -437,6 +454,38 @@ function RaceRow({
           onChange={(e) => setEnd(e.target.value)}
         />
       </label>
+      <div className="schedule__field schedule__wide">
+        <label>
+          Race name
+          <input
+            type="text"
+            value={raceName}
+            maxLength={MAX_NAME}
+            aria-describedby={`${race.date}-name-hint`}
+            onChange={(e) => setRaceName(e.target.value)}
+          />
+        </label>
+        <small id={`${race.date}-name-hint`} className="muted">
+          Such as Gold Cup. Leave empty for a local race.
+        </small>
+      </div>
+      <div className="schedule__field schedule__wide">
+        <label>
+          Entry fee ($)
+          {/* Text, not a number field: a typo there would read as empty and
+              quietly clear the fee; here the check refuses it. */}
+          <input
+            type="text"
+            inputMode="numeric"
+            value={fee}
+            aria-describedby={`${race.date}-fee-hint`}
+            onChange={(e) => setFee(e.target.value)}
+          />
+        </label>
+        <small id={`${race.date}-fee-hint`} className="muted">
+          Whole dollars; 0 for free entry. Leave empty if not set.
+        </small>
+      </div>
       <label>
         Clinic starts
         <input
@@ -457,9 +506,9 @@ function RaceRow({
         type="button"
         className="button"
         disabled={busy}
-        onClick={() => onSave(start, end, clinic)}
+        onClick={() => onSave(setup)}
       >
-        Save times
+        Save
       </button>
       <button
         type="button"

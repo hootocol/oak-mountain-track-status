@@ -92,6 +92,8 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
               practiceStart: body.practiceStart,
               practiceEnd: body.practiceEnd,
               clinic: body.clinic ?? null,
+              name: body.name ?? null,
+              fee: body.fee ?? null,
             })
           }
           return reply({ races: byDate() })

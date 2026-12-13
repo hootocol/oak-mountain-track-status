@@ -40,6 +40,24 @@ export interface Race {
   practiceStart: string
   practiceEnd: string
   clinic: Clinic | null
+  /** Its event name, such as "Gold Cup"; null for a regular local race. */
+  name: string | null
+  /** Entry, in whole dollars (0 is free); null when not set. */
+  fee: number | null
+}
+
+/** Everything about a race but its date: what the admin sets for one or more dates. */
+export type RaceSetup = Omit<Race, 'date'>
+
+/** A race's setup, without its date. */
+export function raceSetup(race: Race): RaceSetup {
+  return {
+    practiceStart: race.practiceStart,
+    practiceEnd: race.practiceEnd,
+    clinic: race.clinic,
+    name: race.name,
+    fee: race.fee,
+  }
 }
 
 /** Practice on a day (D18), announced or cancelled by the operator. */

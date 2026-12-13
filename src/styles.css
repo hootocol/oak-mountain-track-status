@@ -559,6 +559,39 @@ a {
   margin: 0;
 }
 
+/* The race's name and what entry costs, under its date. */
+.race-card__about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.6rem;
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+}
+
+.race-card__about strong {
+  color: var(--ink);
+}
+
+.next-race .race-card__about {
+  color: rgb(255 255 255 / 0.72);
+}
+
+.next-race .race-card__about strong {
+  color: var(--plate);
+}
+
+.next-race__name {
+  display: block;
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--plate);
+}
+
+.sheet__entry {
+  margin: 0.25rem 0 0;
+  font-weight: 700;
+}
+
 .race-card .slots {
   grid-column: 1 / -1;
 }
@@ -1320,7 +1353,17 @@ a {
   font-weight: 700;
 }
 
-input[type='time'] {
+.schedule__field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.schedule__wide {
+  grid-column: 1 / -1;
+}
+
+input[type='time'],
+.schedule input[type='text'] {
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
