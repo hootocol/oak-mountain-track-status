@@ -228,6 +228,7 @@ describe('the facts sent with a question', () => {
       weather: {
         now: { temperature: 54, label: 'Light rain', windMph: 8 },
         rainLast24h: 0.35,
+        rainDays: [],
         days: [
           {
             date: '2026-12-19',
@@ -245,6 +246,41 @@ describe('the facts sent with a question', () => {
     expect(text).toContain(
       'Saturday, December 19, 2026: Showers, high 58°F, low 41°F, 70% chance of rain',
     )
+  })
+
+  it('gives the chances the track is open, worked out from the rain (D32)', () => {
+    // NOW is Friday, December 18: 1.5 in fell on the 17th, and it's cold.
+    const rainDays = [
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+    ].map((date) => ({
+      date,
+      rain: date === '2026-12-17' ? 1.5 : 0,
+      high: 45,
+      chance: 0,
+      nightRain: 0,
+    }))
+    const text = facts({
+      weather: {
+        now: { temperature: 40, label: 'Clear', windMph: 3 },
+        rainLast24h: 0,
+        days: [],
+        rainDays,
+      },
+    })
+    expect(text).toContain('Chances the track is open, from the rain')
+    expect(text).toContain(
+      '- Friday, December 18, 2026: likely closed. 1.5 in of rain by Thu, Dec 17',
+    )
+    expect(text).toContain('- Saturday, December 19, 2026: likely closed.')
+  })
+
+  it('tells Moto how to give the chances', () => {
+    expect(ASK_RULES).toContain('estimate')
+    expect(ASK_RULES).toContain("the track's status set today comes first")
+    expect(ASK_RULES).toContain('watch the site')
   })
 
   it("says so when the weather can't be read", () => {

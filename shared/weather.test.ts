@@ -61,7 +61,9 @@ describe('the weather at the track', () => {
     expect(url.searchParams.get('temperature_unit')).toBe('fahrenheit')
     expect(url.searchParams.get('precipitation_unit')).toBe('inch')
     expect(url.searchParams.get('wind_speed_unit')).toBe('mph')
-    expect(url.searchParams.get('past_days')).toBe('1')
+    // A week back, for how wet the track still is (D32).
+    expect(url.searchParams.get('past_days')).toBe('7')
+    expect(url.searchParams.get('daily')).toContain('precipitation_sum')
   })
 
   it('reads the conditions now, rounded', () => {
@@ -139,6 +141,51 @@ describe('the weather at the track', () => {
     gappy.hourly.precipitation[30] = null
     expect(readWeather(gappy)?.rainLast24h).toBeNull()
     expect(readWeather(gappy)?.days).toHaveLength(5)
+  })
+
+  it("keeps each day's rain and high, past and forecast, for the drying (D32)", () => {
+    const withRain = {
+      ...reply(),
+      daily: {
+        ...reply().daily,
+        precipitation_sum: [1.2, 0.1, 0, 0, null, 0.3, 0.8],
+      },
+    }
+    const days = readWeather(withRain)!.rainDays
+    expect(days.map((d) => d.date)).toEqual(withRain.daily.time)
+    expect(days[0]).toMatchObject({
+      date: '2026-12-18',
+      rain: 1.2,
+      high: 50,
+      chance: 90,
+    })
+    expect(days[4]).toMatchObject({ rain: null, high: 58, chance: 5 })
+  })
+
+  it('adds up the rain the night before each day, 7 PM to 8 AM', () => {
+    const night = reply()
+    // Readings are stamped at the end of their hour: 8 PM on the 18th covers
+    // 7 to 8 PM; 8 AM on the 19th, 7 to 8 AM.
+    night.hourly.precipitation = night.hourly.time.map((h) =>
+      h === '2026-12-18T19:00' // 6 to 7 PM: too early
+        ? 5
+        : h === '2026-12-18T20:00' || h === '2026-12-19T08:00'
+          ? 0.1
+          : h === '2026-12-19T09:00' // 8 to 9 AM: too late
+            ? 5
+            : 0,
+    )
+    const days = readWeather(night)!.rainDays
+    expect(days.find((d) => d.date === '2026-12-19')!.nightRain).toBe(0.2)
+    // The 18th's night began on the 17th, before the readings start.
+    expect(days.find((d) => d.date === '2026-12-18')!.nightRain).toBeNull()
+  })
+
+  it("leaves a night's rain out when an hour of it is missing", () => {
+    const gappy = reply() as any
+    gappy.hourly.precipitation[24 + 3] = null // 3 AM on the 19th
+    const days = readWeather(gappy)!.rainDays
+    expect(days.find((d: any) => d.date === '2026-12-19')?.nightRain).toBeNull()
   })
 
   it("gives up on a reply it can't read", () => {

@@ -27,6 +27,7 @@ import {
   trackDate,
   trackTimeOfDay,
 } from './trackTime'
+import { CHANCE_WORDS, openChances } from './trackDrying'
 import type { Weather } from './weather'
 
 /** Riders' questions, answered by Claude (D31). */
@@ -115,6 +116,7 @@ export const ASK_RULES = `You are Moto, the helper who answers questions on the 
 How to answer:
 - Answer the question asked in the first sentence, then stop: one to four short sentences of plain text in all. No markdown, lists, headings or emoji. Write times like 9:00 am and dates like Saturday, June 5.
 - Facts about this track (open or closed, races, clinics, practice, weather, closures, fees, directions, what to bring) come only from the track guide and the track facts. If they don't say, say you don't know and suggest calling ${CONTACT.name} at ${CONTACT.phone}. Give that number only then, or when someone asks how to reach the track. Mention that the track is closed only when the question is about riding or coming to the track soon.
+- For how likely the track is to be open on a day (today, tomorrow, a race day), use the chances from the rain in the track facts: an estimate the site works out from the weather. For today, the track's status set today comes first: once it's been set today, say that instead. Otherwise give the chance and its reason in a few words, call it an estimate from the weather, and always say to watch the site or call ${CONTACT.name} at ${CONTACT.phone} to be sure. Beyond the forecast's last day, say it's too far ahead to tell.
 - Count and list races only from the track facts. A race that's cancelled or postponed isn't happening on that date. Each month's heading gives its race count: use it rather than counting. For a month after the last posted race, say races for then aren't posted yet; for a month before it, the races listed are all of them.
 - USA BMX rules come from the USA BMX rulebook below. Explain the rule plainly and name its section. If the rulebook doesn't cover it, say so and point to usabmx.com. Don't give USA BMX prices the rulebook doesn't state. For this track's own costs, memberships and who may ride, the track guide comes before the rulebook. Mention a one-day or trial membership only when the question needs it, such as how a new rider's first race or practice works.
 - Other tracks and the national series come from the guide to other tracks and nationals below. Give another track's days and times as what its USA BMX page showed, and say to check there before going. If a track isn't in that list, say it isn't in the list this site has (USA BMX's US tracks as of the date it gives) and to check usabmx.com.
@@ -227,6 +229,14 @@ function closureLine({ reason, from, to }: Closure): string {
     : `- ${closed}, reopened ${formatInstant(to)} (${formatDuration(from, to)})`
 }
 
+function chanceLines(weather: Weather | null, today: string): string[] {
+  const chances = weather ? openChances(weather.rainDays, today) : []
+  if (chances.length === 0) return ["- Can't be worked out just now."]
+  return chances.map(
+    (c) => `- ${withYear(c.date)}: ${CHANCE_WORDS[c.chance]}. ${c.why}`,
+  )
+}
+
 function weatherLines(weather: Weather | null): string[] {
   if (weather === null) return ["The weather couldn't be read just now."]
   const { now, rainLast24h, days } = weather
@@ -266,6 +276,9 @@ export function trackFacts(facts: TrackFacts): string {
     '',
     'Weather at the track:',
     ...weatherLines(facts.weather),
+    '',
+    "Chances the track is open, from the rain (the site's estimate from the weather; the track status comes first):",
+    ...chanceLines(facts.weather, today),
     '',
     'Closures, newest first:',
     ...(facts.closures.length

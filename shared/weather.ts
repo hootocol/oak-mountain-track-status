@@ -17,13 +17,14 @@ export function weatherUrl(): string {
     current: 'temperature_2m,weather_code,wind_speed_10m',
     hourly: 'precipitation',
     daily:
-      'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+      'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum',
     temperature_unit: 'fahrenheit',
     wind_speed_unit: 'mph',
     precipitation_unit: 'inch',
     timezone: TRACK_TIME_ZONE,
-    // Yesterday's hours, for the rain in the last 24 hours.
-    past_days: '1',
+    // The last week, for the rain in the last 24 hours and how wet the track
+    // still is (D32).
+    past_days: '7',
     forecast_days: String(FORECAST_DAYS + 1),
   }
   for (const [key, value] of Object.entries(params)) {
@@ -55,6 +56,19 @@ export interface WeatherDay {
   rainChance: number | null
 }
 
+/** A day's rain and warmth, past or forecast, for how wet the track is (D32). */
+export interface RainDay {
+  date: string
+  /** Inches that day (forecast, for a day ahead); null when not given. */
+  rain: number | null
+  /** °F, not rounded; null when not given. */
+  high: number | null
+  /** Percent chance of rain; null when not given. */
+  chance: number | null
+  /** Inches from 7 PM the day before to 8 AM; null unless every hour is known. */
+  nightRain: number | null
+}
+
 export interface Weather {
   now: {
     temperature: number
@@ -64,6 +78,8 @@ export interface Weather {
   /** Inches; null when the reply doesn't cover the whole 24 hours. */
   rainLast24h: number | null
   days: WeatherDay[]
+  /** Every day in the reply, from a week back. */
+  rainDays: RainDay[]
 }
 
 const isNumber = (v: unknown): v is number =>
@@ -95,6 +111,8 @@ export function readWeather(reply: unknown): Weather | null {
   const lows = listOf(daily?.temperature_2m_min, isReading)
   const chances = listOf(daily?.precipitation_probability_max, isReading)
   if (!dayDates || !codes || !highs || !lows || !chances) return null
+  const sums = listOf(daily?.precipitation_sum, isReading) ?? []
+  const nights = nightRain(hourly)
 
   const today = current.time.slice(0, 10)
   const days: WeatherDay[] = []
@@ -119,6 +137,43 @@ export function readWeather(reply: unknown): Weather | null {
     },
     rainLast24h: rainBefore(current.time, hourly),
     days: days.slice(0, FORECAST_DAYS),
+    rainDays: dayDates.map((date, i) => ({
+      date,
+      rain: sums[i] ?? null,
+      high: highs[i],
+      chance: chances[i],
+      nightRain: nights(date),
+    })),
+  }
+}
+
+/** The hours of a night: stamped 8 PM the day before through 8 AM. */
+const NIGHT_HOURS_BEFORE = [20, 21, 22, 23]
+const NIGHT_HOURS_OF = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+const hourOn = (date: string, hour: number) =>
+  `${date}T${String(hour).padStart(2, '0')}:00`
+const dayBefore = (date: string) =>
+  new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+
+/** Rain the night before a date, 7 PM to 8 AM; null unless every hour is known. */
+function nightRain(
+  hourly: Record<string, unknown> | undefined,
+): (date: string) => number | null {
+  const hours = listOf(hourly?.time, isText)
+  const rain = listOf(hourly?.precipitation, isReading)
+  if (!hours || !rain) return () => null
+  const at = new Map(hours.map((hour, i) => [hour, rain[i]]))
+  return (date) => {
+    const before = dayBefore(date)
+    const readings = [
+      ...NIGHT_HOURS_BEFORE.map((h) => at.get(hourOn(before, h))),
+      ...NIGHT_HOURS_OF.map((h) => at.get(hourOn(date, h))),
+    ]
+    if (!readings.every(isNumber)) return null
+    const total = readings.reduce((sum, inches) => sum + inches, 0)
+    return Math.round(total * 100) / 100
   }
 }
 

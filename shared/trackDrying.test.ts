@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest'
+import { OpenChance, openChances, type DayChance } from './trackDrying'
+import type { RainDay } from './weather'
+
+const TODAY = '2026-12-16'
+
+/** A day, `n` days from today; dry and mild unless said. */
+const day = (n: number, over: Partial<RainDay> = {}): RainDay => ({
+  date: new Date(Date.parse(`${TODAY}T12:00:00Z`) + n * 86_400_000)
+    .toISOString()
+    .slice(0, 10),
+  rain: 0,
+  high: 65,
+  chance: 0,
+  nightRain: 0,
+  ...over,
+})
+
+/** A week back to 5 days ahead, with some days changed. */
+function week(changes: Record<number, Partial<RainDay>> = {}): RainDay[] {
+  return Array.from({ length: 13 }, (_, i) => day(i - 7, changes[i - 7]))
+}
+
+const on = (chances: DayChance[], n: number) =>
+  chances.find((c) => c.date === day(n).date)!
+
+describe('the chances the track is open (D32)', () => {
+  it('gives today and each day ahead', () => {
+    const chances = openChances(week(), TODAY)
+    expect(chances.map((c) => c.date)).toEqual(
+      [0, 1, 2, 3, 4, 5].map((n) => day(n).date),
+    )
+    expect(chances.every((c) => c.chance === OpenChance.LIKELY_OPEN)).toBe(true)
+  })
+
+  it('keeps a cold track closed for 4 days after heavy rain', () => {
+    const cold = { high: 45 }
+    const days = week({
+      [-1]: { rain: 1.5, high: 45 },
+      0: cold,
+      1: cold,
+      2: cold,
+      3: cold,
+    })
+    const chances = openChances(days, TODAY)
+    expect(on(chances, 0).chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(on(chances, 0).why).toContain('1.5 in of rain')
+    expect(on(chances, 1).chance).toBe(OpenChance.LIKELY_CLOSED)
+    // 3 of the 4 days' drying: maybe.
+    expect(on(chances, 2).chance).toBe(OpenChance.UNSURE)
+    expect(on(chances, 3).chance).toBe(OpenChance.LIKELY_OPEN)
+  })
+
+  it('dries a moderate rain in a day when hot, two when mild', () => {
+    const hot = week({ [-1]: { rain: 0.7, high: 85 }, 0: { high: 85 } })
+    expect(on(openChances(hot, TODAY), 0).chance).toBe(OpenChance.LIKELY_OPEN)
+    const mild = week({ [-1]: { rain: 0.7 } })
+    expect(on(openChances(mild, TODAY), 0).chance).toBe(
+      OpenChance.LIKELY_CLOSED,
+    )
+    expect(on(openChances(mild, TODAY), 1).chance).toBe(OpenChance.LIKELY_OPEN)
+  })
+
+  it('counts each dry day at its own temperature', () => {
+    // A moderate rain, then a mild day (half its drying) and a hot one (all).
+    const days = week({ [-2]: { rain: 0.7 }, 0: { high: 85 } })
+    expect(on(openChances(days, TODAY), 0).chance).toBe(OpenChance.LIKELY_OPEN)
+    // Two mild days do it too; one doesn't.
+    expect(
+      on(openChances(week({ [-1]: { rain: 0.7 } }), TODAY), 0).chance,
+    ).toBe(OpenChance.LIKELY_CLOSED)
+  })
+
+  it('lets a little rain go by, more of it on a hot day', () => {
+    expect(
+      on(
+        openChances(
+          week({ [-1]: { rain: 0.15, high: 85 }, 0: { high: 85 } }),
+          TODAY,
+        ),
+        0,
+      ).chance,
+    ).toBe(OpenChance.LIKELY_OPEN)
+    expect(
+      on(
+        openChances(
+          week({ [-1]: { rain: 0.12, high: 45 }, 0: { high: 45 } }),
+          TODAY,
+        ),
+        0,
+      ).chance,
+    ).toBe(OpenChance.LIKELY_CLOSED)
+  })
+
+  it('closes it for rain the night before: 0.2 in hot, 0.15 mild, 0.1 cold', () => {
+    const night = (nightRain: number, high: number) =>
+      on(openChances(week({ 0: { nightRain, high } }), TODAY), 0)
+    expect(night(0.2, 85).chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(night(0.19, 85).chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(night(0.15, 65).chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(night(0.14, 65).chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(night(0.1, 45).chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(night(0.09, 45).chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(night(0.15, 65).why).toContain('0.15 in of rain overnight')
+  })
+
+  it('reads the forecast: likely rain closes it, a fair chance makes it uncertain', () => {
+    const likely = week({ 1: { rain: 0.4, chance: 70 } })
+    expect(on(openChances(likely, TODAY), 1)).toMatchObject({
+      chance: OpenChance.LIKELY_CLOSED,
+    })
+    expect(on(openChances(likely, TODAY), 1).why).toContain('70%')
+    const fair = week({ 1: { rain: 0.4, chance: 40 } })
+    expect(on(openChances(fair, TODAY), 1).chance).toBe(OpenChance.UNSURE)
+    const slight = week({ 1: { rain: 0.4, chance: 20 } })
+    expect(on(openChances(slight, TODAY), 1).chance).toBe(
+      OpenChance.LIKELY_OPEN,
+    )
+    const sprinkle = week({ 1: { rain: 0.05, chance: 70 } })
+    expect(on(openChances(sprinkle, TODAY), 1).chance).toBe(
+      OpenChance.LIKELY_OPEN,
+    )
+  })
+
+  it('keeps it wet after forecast rain, as after rain that fell', () => {
+    const days = week({ 1: { rain: 1.2, chance: 80 } })
+    const chances = openChances(days, TODAY)
+    expect(on(chances, 2).chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(on(chances, 4).chance).toBe(OpenChance.LIKELY_OPEN)
+  })
+
+  it('starts the drying over when more rain comes, at the total', () => {
+    // Two moderate rains add up to a heavy one: 3 mild days, not 2.
+    const days = week({ [-2]: { rain: 0.6 }, [-1]: { rain: 0.6 } })
+    const chances = openChances(days, TODAY)
+    expect(on(chances, 0).why).toContain('1.2 in of rain')
+    expect(on(chances, 1).chance).toBe(OpenChance.UNSURE)
+    expect(on(chances, 2).chance).toBe(OpenChance.LIKELY_OPEN)
+  })
+
+  it('takes a day with no readings as dry and mild', () => {
+    const unknown = week({ [-1]: { rain: null, high: null } })
+    expect(on(openChances(unknown, TODAY), 0).chance).toBe(
+      OpenChance.LIKELY_OPEN,
+    )
+    expect(openChances([], TODAY)).toEqual([])
+  })
+})

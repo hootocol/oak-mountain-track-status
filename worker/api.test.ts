@@ -1094,6 +1094,7 @@ describe("answering riders' questions", () => {
       now: { temperature: 54, label: 'Clear', windMph: 3 },
       rainLast24h: 0,
       days: [],
+      rainDays: [],
     })
     await ask('Is it raining?')
     expect(asked[0].facts).toContain('Now: 54°F, Clear, wind 3 mph')
