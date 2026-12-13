@@ -1,3 +1,7 @@
+import {
+  ACCURACY_PATH,
+  type AccuracyReply,
+} from '../../shared/forecastAccuracy'
 import { vi } from 'vitest'
 import { PushPath, PushProblem } from '../../shared/alerts'
 import type { Closure } from '../../shared/closures'
@@ -50,6 +54,9 @@ export interface FakeSite {
   questionLog: QuestionLog
   /** Days of the 7-day track forecast the operator set. */
   planned: PlannedDay[]
+  /** How the forecast did, for the admin's Forecast tab. */
+  accuracy: AccuracyReply
+  failAccuracy: boolean
 }
 
 /** A made-up public key for alerts, as the site would give it. */
@@ -80,6 +87,8 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     failWeatherCheck: false,
     adminAlerts: new Set(),
     questionLog: { days: [], questions: [] },
+    accuracy: { days: [] },
+    failAccuracy: false,
     planned: [],
     ...start,
   }
@@ -157,6 +166,9 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           return reply({ planned: site.planned })
         case `GET ${QUESTIONS_PATH}`:
           return reply(site.questionLog)
+        case `GET ${ACCURACY_PATH}`:
+          if (site.failAccuracy) return reply({ error: 'Nothing here.' }, 500)
+          return reply(site.accuracy)
         case `POST ${ADMIN_ALERTS_PATH}`:
           if (body.on === true) site.adminAlerts.add(body.endpoint)
           if (body.on === false) site.adminAlerts.delete(body.endpoint)

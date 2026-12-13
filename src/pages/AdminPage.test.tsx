@@ -1,3 +1,4 @@
+import { Happened, type GradedDay } from '../../shared/forecastAccuracy'
 // @vitest-environment jsdom
 import {
   act,
@@ -22,7 +23,7 @@ import {
   WeatherAnswer,
   WeatherQuestion,
 } from '../../shared/weatherCheck'
-import { OutlookPath, PlannedForecast } from '../../shared/outlook'
+import { OutlookKind, OutlookPath, PlannedForecast } from '../../shared/outlook'
 import { fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, fakePush } from '../test/fakePush'
 import { api } from '../api'
@@ -111,6 +112,7 @@ describe('the admin section', () => {
       ['Races', Path.ADMIN_RACES],
       ['Posts', Path.ADMIN_POSTS],
       ['Questions', Path.ADMIN_QUESTIONS],
+      ['Forecast', Path.ADMIN_FORECAST],
     ])
     expect(screen.getByRole('link', { name: 'View site' })).toHaveAttribute(
       'href',
@@ -1469,6 +1471,109 @@ describe('the weather check (D32)', () => {
     expect(
       inCard().queryByRole('button', { name: 'Turn on weather alerts' }),
     ).toBeNull()
+  })
+})
+
+describe('forecast accuracy (user, 2026-12-13)', () => {
+  const openForecast = (start: Partial<FakeSite> = {}) =>
+    open(start, Path.ADMIN_FORECAST)
+  const panel = () =>
+    within(screen.getByRole('region', { name: 'Forecast accuracy' }))
+  const cells = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole('row')
+      .map((row) =>
+        [...row.querySelectorAll('th, td')].map((cell) => cell.textContent),
+      )
+  // Today is Friday, December 11.
+  const days: GradedDay[] = [
+    {
+      date: '2026-01-15',
+      dayBefore: OutlookKind.OPEN,
+      morning: null,
+      happened: Happened.OPEN,
+    },
+    {
+      date: '2026-12-01',
+      dayBefore: OutlookKind.OPEN,
+      morning: OutlookKind.WET,
+      happened: Happened.WET,
+    },
+    {
+      date: '2026-12-08',
+      dayBefore: OutlookKind.WET,
+      morning: OutlookKind.UNSURE,
+      happened: Happened.OPEN,
+    },
+    {
+      date: '2026-12-09',
+      dayBefore: OutlookKind.WORK,
+      morning: OutlookKind.OPEN,
+      happened: null,
+    },
+    {
+      date: '2026-12-10',
+      dayBefore: OutlookKind.OPEN,
+      morning: OutlookKind.OPEN,
+      happened: Happened.OPEN,
+    },
+  ]
+
+  it('gives the share right for the week, the 30 days and the year, for each forecast', async () => {
+    await openForecast({ accuracy: { days } })
+    const table = await panel().findByRole('table', {
+      name: 'How often it was right',
+    })
+    expect(cells(table)).toEqual([
+      ['', 'The day before', 'That morning'],
+      ['Last 7 days', '50%1 of 2 right', '100%1 of 1 right'],
+      ['Last 30 days', '33%1 of 3 right', '100%2 of 2 right'],
+      ['Last year', '50%2 of 4 right', '100%2 of 2 right'],
+    ])
+    expect(
+      panel()
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'The day before: 1 said likely open but it closed for rain, and 1 said likely closed but it stayed open.',
+      'That morning: 0 said likely open but it closed for rain, and 0 said likely closed but it stayed open.',
+    ])
+  })
+
+  it('lists the last 30 days, newest first, each forecast marked right or wrong', async () => {
+    await openForecast({ accuracy: { days } })
+    const table = await panel().findByRole('table', {
+      name: 'The last 30 days',
+    })
+    expect(cells(table)).toEqual([
+      ['Day', 'The day before', 'That morning', 'What happened'],
+      ['Thu, Dec 10', 'Open ✓ (right)', 'Open ✓ (right)', 'Open'],
+      ['Wed, Dec 9', 'Closed (work)', 'Open', 'Not known'],
+      ['Tue, Dec 8', 'Closed (wet) ✗ (wrong)', 'Maybe', 'Open'],
+      [
+        'Tue, Dec 1',
+        'Open ✗ (wrong)',
+        'Closed (wet) ✓ (right)',
+        'Closed (wet)',
+      ],
+    ])
+  })
+
+  it('says when there are no days to check yet', async () => {
+    await openForecast()
+    expect(
+      await panel().findByText(
+        'No days to check yet. Each day is checked once it has passed.',
+      ),
+    ).toBeVisible()
+    expect(panel().queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it("says so when it can't be loaded", async () => {
+    await openForecast({ failAccuracy: true })
+    expect(
+      await panel().findByText("Couldn't load the forecast's accuracy."),
+    ).toBeVisible()
   })
 })
 

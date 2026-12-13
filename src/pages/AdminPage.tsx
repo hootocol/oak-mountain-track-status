@@ -4,6 +4,7 @@ import { useAdminApp } from '../adminApp'
 import { api, messageOf } from '../api'
 import {
   FlagIcon,
+  ForecastIcon,
   PostIcon,
   QuestionIcon,
   TodayIcon,
@@ -12,6 +13,7 @@ import { Path, usePath } from '../navigation'
 import { Link } from '../router'
 import { useNow } from '../useNow'
 import { useTrack } from '../useTrack'
+import { ForecastTab } from './admin/ForecastTab'
 import { PostsTab } from './admin/PostsTab'
 import { QuestionsTab } from './admin/QuestionsTab'
 import { RacesTab, type RaceSheetState } from './admin/RacesTab'
@@ -25,6 +27,7 @@ const TABS: { path: string; name: string; icon: ReactNode }[] = [
   { path: Path.ADMIN_RACES, name: 'Races', icon: <FlagIcon /> },
   { path: Path.ADMIN_POSTS, name: 'Posts', icon: <PostIcon /> },
   { path: Path.ADMIN_QUESTIONS, name: 'Questions', icon: <QuestionIcon /> },
+  { path: Path.ADMIN_FORECAST, name: 'Forecast', icon: <ForecastIcon /> },
 ]
 
 function AdminHeader() {
@@ -167,6 +170,8 @@ export function AdminPage() {
         <PostsTab tools={tools} />
       ) : path === Path.ADMIN_QUESTIONS ? (
         <QuestionsTab today={tools.today} />
+      ) : path === Path.ADMIN_FORECAST ? (
+        <ForecastTab today={tools.today} />
       ) : (
         <TodayTab tools={tools} />
       )}

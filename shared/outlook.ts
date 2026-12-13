@@ -67,7 +67,8 @@ export const OUTLOOK_WORDS: Record<OutlookKind, string> = {
   [OutlookKind.UNKNOWN]: 'No forecast yet',
 }
 
-const FROM_CHANCE: Record<OpenChance, OutlookKind> = {
+/** The rain rules' chance as the forecast riders see. */
+export const FROM_CHANCE: Record<OpenChance, OutlookKind> = {
   [OpenChance.LIKELY_OPEN]: OutlookKind.OPEN,
   [OpenChance.UNSURE]: OutlookKind.UNSURE,
   [OpenChance.LIKELY_CLOSED]: OutlookKind.WET,

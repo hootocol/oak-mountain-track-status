@@ -3673,6 +3673,72 @@ body:has(.admin-app) {
   border-top-color: rgb(127 127 127 / 0.3);
 }
 
+/* Forecast accuracy, the admin's Forecast tab (user, 2026-12-13; D36). */
+.accuracy__table {
+  width: 100%;
+  margin-top: 1rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.accuracy__table caption {
+  margin-bottom: 0.4rem;
+  font-weight: 800;
+  text-align: left;
+}
+
+.accuracy__table th,
+.accuracy__table td {
+  padding: 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.accuracy__table thead th {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.accuracy__share {
+  display: block;
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.accuracy__count {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.accuracy__title {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.accuracy__misses {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.accuracy__days {
+  font-size: 0.85rem;
+}
+
+.accuracy__mark {
+  font-weight: 800;
+}
+
+.accuracy__mark--hit {
+  color: #1d6b43;
+}
+
+.accuracy__mark--miss {
+  color: #a5281b;
+}
+
 /* Moto's questions, on the admin page (user, 2026-12-13). */
 .questions__counts {
   display: flex;

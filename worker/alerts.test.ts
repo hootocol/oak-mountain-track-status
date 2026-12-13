@@ -558,11 +558,12 @@ describe('sending alerts', () => {
   })
 
   it('finishes alerts nobody asked for, at most ALERTS_PER_RUN a run', async () => {
-    // This release already announced, so only the races' alerts are counted.
+    // The release that would alert already announced, so only the races'
+    // alerts are counted.
     await env.DB.prepare(
       "INSERT INTO release_alert (version, queued_at) VALUES (?, '')",
     )
-      .bind(RELEASES[0].version)
+      .bind(RELEASES.find((r) => r.newThings)!.version)
       .run()
     const dates = Array.from(
       { length: 12 },

@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.5.1',
+    date: '2026-12-13',
+    title: 'Checking the forecast',
+    improved: [
+      {
+        what: 'For the track staff: a new Forecast tab shows how often the Track forecast was right about the rain over the last week, month and year, so the forecast you plan around keeps getting better.',
+      },
+    ],
+  },
+  {
     version: '1.5.0',
     date: '2026-12-13',
     title: 'See the week ahead at the track',

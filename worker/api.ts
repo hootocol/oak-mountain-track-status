@@ -65,6 +65,8 @@ import { QUESTIONS_PATH } from '../shared/questionLog'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import { readPlanned, setPlanned } from './outlook'
 import { keepQuestion, questionLog } from './questions'
+import { readAccuracy } from './accuracy'
+import { ACCURACY_PATH } from '../shared/forecastAccuracy'
 import {
   adminAlerts,
   answerWeather,
@@ -287,6 +289,8 @@ export async function handle(
 
 /** The questions' admin route, under /admin/api. */
 const QUESTIONS_ROUTE = QUESTIONS_PATH.slice('/admin/api'.length)
+/** Forecast accuracy's admin route, under /admin/api (D36). */
+const ACCURACY_ROUTE = ACCURACY_PATH.slice('/admin/api'.length)
 /** The 7-day forecast's admin route, under /admin/api. */
 const OUTLOOK_ROUTE = OutlookPath.ADMIN.slice('/admin/api'.length)
 
@@ -316,6 +320,10 @@ async function admin(
   const raceRoute = /^\/races\/([^/]+)$/.exec(route)
   const stateRoute = /^\/races\/([^/]+)\/state$/.exec(route)
 
+  if (route === ACCURACY_ROUTE) {
+    if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
+    return reply({ days: await readAccuracy(env, trackDate(now)) })
+  }
   if (route === OUTLOOK_ROUTE) {
     if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
     const problem = await setPlanned(

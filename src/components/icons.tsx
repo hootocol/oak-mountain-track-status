@@ -149,6 +149,17 @@ export function SparkleIcon() {
   )
 }
 
+/** A sun behind a cloud: the admin's Forecast tab. */
+export function ForecastIcon() {
+  return (
+    <Icon>
+      <path d="M9 3.5v1.5M4.2 5.7l1 1M3 10.5h1.5M13.8 5.7l-1 1" />
+      <path d="M6.3 12.4a3.5 3.5 0 1 1 6.3-2.8" />
+      <path d="M8 19.5h9a3.5 3.5 0 0 0 .4-7 4.5 4.5 0 0 0-8.6 1.2A3 3 0 0 0 8 19.5z" />
+    </Icon>
+  )
+}
+
 export function QuestionIcon() {
   return (
     <Icon>

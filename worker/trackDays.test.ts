@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { ADMIN_ALERT_TOPIC, AlertTopic, PushPath } from '../shared/alerts'
 import { toBase64Url } from '../shared/base64url'
+import { OutlookKind, OutlookPath, PlannedForecast } from '../shared/outlook'
 import { OpenChance } from '../shared/trackDrying'
 import { TrackStatus } from '../shared/track'
 import type { RainDay, Weather } from '../shared/weather'
@@ -246,6 +247,33 @@ describe('the noon heads-up about tomorrow (D32)', () => {
     expect(alerts[0].message.title).toBe('Tomorrow may be wet')
     expect(alerts[0].message.body).toContain('80%')
     expect(fetched).toBe(2)
+  })
+
+  it('keeps the forecast riders see for tomorrow, to check it later (user, 2026-12-13)', async () => {
+    rain = { 1: { rain: 0.8, chance: 80 } }
+    await run(at('12:00'))
+    expect(await day(dayFrom(1))).toMatchObject({
+      ahead_forecast: OutlookKind.WET,
+    })
+  })
+
+  it('keeps the forecast the operator set for tomorrow, in place of the weather', async () => {
+    rain = { 1: { rain: 0.8, chance: 80 } }
+    await call('POST', OutlookPath.ADMIN, {
+      date: dayFrom(1),
+      forecast: PlannedForecast.WORK,
+    })
+    await run(at('12:00'))
+    expect(await day(dayFrom(1))).toMatchObject({
+      ahead_forecast: OutlookKind.WORK,
+    })
+  })
+
+  it('keeps likely open for a dry tomorrow', async () => {
+    await run(at('12:00'))
+    expect(await day(dayFrom(1))).toMatchObject({
+      ahead_forecast: OutlookKind.OPEN,
+    })
   })
 
   it('checks once even when tomorrow looks fine', async () => {

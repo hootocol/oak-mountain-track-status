@@ -4,7 +4,8 @@ import {
   pushAddress,
 } from '../shared/alerts'
 import { ADMIN_PATH } from '../shared/adminApp'
-import { OpenChance, openChances } from '../shared/trackDrying'
+import { OutlookKind, outlookDays } from '../shared/outlook'
+import { OpenChance, openChances, type DayChance } from '../shared/trackDrying'
 import {
   WeatherAnswer,
   WeatherQuestion,
@@ -163,6 +164,15 @@ export async function runTrackDays(
         `INSERT INTO track_day (day_date, ahead_at) VALUES (?, ?)
          ON CONFLICT (day_date) DO UPDATE SET ahead_at = excluded.ahead_at`,
       ).bind(today, at.toISOString()),
+      // What riders see for tomorrow, to check later (D36): the operator's
+      // forecast if set, else the weather's.
+      env.DB.prepare(
+        `INSERT INTO track_day (day_date, ahead_forecast)
+         VALUES (?1, COALESCE(
+           (SELECT forecast FROM track_forecast WHERE forecast_date = ?1), ?2))
+         ON CONFLICT (day_date) DO UPDATE
+           SET ahead_forecast = excluded.ahead_forecast`,
+      ).bind(addDays(today, 1), weatherKind(chances, addDays(today, 1))),
     )
     if (
       tomorrows?.chance === OpenChance.LIKELY_CLOSED &&
@@ -180,6 +190,12 @@ export async function runTrackDays(
     }
   }
   await env.DB.batch(statements)
+}
+
+/** The weather's forecast for `date` as riders see it, or null with none. */
+function weatherKind(chances: readonly DayChance[], date: string) {
+  const [day] = outlookDays(addDays(date, -1), chances, [])
+  return day.kind === OutlookKind.UNKNOWN ? null : day.kind
 }
 
 /** The admin page's weather card: the chances, and what to ask. */

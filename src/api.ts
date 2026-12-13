@@ -1,3 +1,4 @@
+import { ACCURACY_PATH, type AccuracyReply } from '../shared/forecastAccuracy'
 import {
   OutlookPath,
   type PlannedDay,
@@ -104,6 +105,8 @@ export const api = {
   visits: () => call<VisitCounts>('/admin/api/visits'),
   /** Moto's questions, the last 30 days (user, 2026-12-13). */
   questions: () => call<QuestionLog>(QUESTIONS_PATH),
+  /** How the track forecast did, a year back (D36). */
+  accuracy: () => call<AccuracyReply>(ACCURACY_PATH),
   setStatus: (status: TrackStatus) =>
     call<StatusChange>('/admin/api/status', send('POST', { status })),
   /** Puts races on the dates, or replaces what's set for them. */
