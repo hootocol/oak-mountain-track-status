@@ -2,7 +2,12 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ASK_PATH, AskProblem } from '../../shared/ask'
+import {
+  ASK_PATH,
+  AskProblem,
+  SPEAK_PATH,
+  SpeakProblem,
+} from '../../shared/ask'
 import { AskBox } from './AskBox'
 import { AskWords } from './askWords'
 
@@ -307,10 +312,10 @@ describe('asking out loud', () => {
 })
 
 describe('hearing the answer', () => {
-  it('reads the answer aloud on request, where the browser can', async () => {
+  /** The phone's own voice, standing in for the browser's. */
+  function fakePhoneVoice() {
     const speak = vi.fn()
-    const cancel = vi.fn()
-    vi.stubGlobal('speechSynthesis', { speak, cancel })
+    vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() })
     vi.stubGlobal(
       'SpeechSynthesisUtterance',
       class {
@@ -320,28 +325,99 @@ describe('hearing the answer', () => {
         }
       },
     )
-    fakeAnswers(answered('Saturday.'))
-    render(<AskBox />)
+    return speak
+  }
+
+  /** What each audio player was playing when told to play, and pauses. */
+  function fakePlayer() {
+    const played: string[] = []
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (
+      this: HTMLMediaElement,
+    ) {
+      played.push(this.src)
+      return Promise.resolve()
+    })
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(() => {})
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:moto')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    return { played, pause }
+  }
+
+  const mp3 = () =>
+    new Response('mp3', { headers: { 'Content-Type': 'audio/mpeg' } })
+
+  async function askThenRead() {
+    const { unmount } = render(<AskBox />)
     await userEvent.type(question(), 'Next race?')
     await userEvent.click(askButton())
     await userEvent.click(
       await screen.findByRole('button', { name: AskWords.READ }),
     )
-    expect(speak).toHaveBeenCalledWith(
+    return unmount
+  }
+
+  it("reads the answer in Moto's own voice", async () => {
+    const phone = fakePhoneVoice()
+    const { played } = fakePlayer()
+    const fetch = fakeAnswers(answered('Saturday.'), mp3())
+    await askThenRead()
+    await waitFor(() => expect(played).toContain('blob:moto'))
+    // Silence first, in the tap itself, so the phone lets the answer play.
+    expect(played[0]).toMatch(/^data:audio\/wav;base64,/)
+    const [path, sent] = fetch.mock.calls[1] as unknown as [string, RequestInit]
+    expect(path).toBe(SPEAK_PATH)
+    expect(JSON.parse(sent.body as string)).toEqual({ text: 'Saturday.' })
+    expect(phone).not.toHaveBeenCalledWith(
       expect.objectContaining({ text: 'Saturday.' }),
     )
   })
 
-  it("has no read-aloud button where the browser can't speak", async () => {
-    fakeAnswers(answered('Saturday.'))
-    render(<AskBox />)
-    await userEvent.type(question(), 'Next race?')
-    await userEvent.click(askButton())
-    await screen.findByText('Saturday.')
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: AskWords.READ }),
-      ).not.toBeInTheDocument(),
+  it("uses the phone's own voice when Moto's can't be had", async () => {
+    const phone = fakePhoneVoice()
+    fakePlayer()
+    fakeAnswers(answered('Saturday.'), refused(SpeakProblem.LIMIT, 429))
+    await askThenRead()
+    // Woken in the tap, so a phone lets it speak after the wait.
+    expect(phone).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ text: '' }),
     )
+    await waitFor(() =>
+      expect(phone).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'Saturday.' }),
+      ),
+    )
+  })
+
+  it('says so when no voice can read it', async () => {
+    fakePlayer()
+    fakeAnswers(answered('Saturday.'), refused(SpeakProblem.OFF, 503))
+    await askThenRead()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      AskWords.READ_FAILED,
+    )
+  })
+
+  it('stops reading, and lets go of the audio, when the pane closes', async () => {
+    const { played, pause } = fakePlayer()
+    fakeAnswers(answered('Saturday.'), mp3())
+    const unmount = await askThenRead()
+    await waitFor(() => expect(played).toContain('blob:moto'))
+    unmount()
+    expect(pause).toHaveBeenCalled()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:moto')
+  })
+
+  it('stops reading when the next question is asked', async () => {
+    const { played, pause } = fakePlayer()
+    fakeAnswers(answered('Saturday.'), mp3(), answered('Sunday.'))
+    await askThenRead()
+    await waitFor(() => expect(played).toContain('blob:moto'))
+    pause.mockClear()
+    await userEvent.type(question(), 'And after?')
+    await userEvent.click(askButton())
+    expect(pause).toHaveBeenCalled()
   })
 })

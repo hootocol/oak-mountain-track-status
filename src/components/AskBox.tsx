@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { MAX_QUESTION, questionProblem } from '../../shared/ask'
-import { askTrack } from '../ask'
+import { askTrack, speakAnswer } from '../ask'
 import { AskWords } from './askWords'
 import { MicIcon, SpeakerIcon } from './icons'
 
@@ -40,6 +40,14 @@ const CANT_LISTEN: Record<string, string> = {
 /** Errors that only mean nothing was said, or listening was stopped. */
 const QUIET = new Set(['no-speech', 'aborted'])
 
+/**
+ * A tenth of a second of silence (8 kHz, 8-bit WAV), played in the tap itself:
+ * a phone only lets audio play from a tap, and this lets the answer play after
+ * the wait for Moto's voice.
+ */
+const SILENCE =
+  'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
+
 const canSpeak = () =>
   'speechSynthesis' in globalThis && 'SpeechSynthesisUtterance' in globalThis
 
@@ -59,6 +67,9 @@ export function AskBox() {
   const [busy, setBusy] = useState(false)
   const [listening, setListening] = useState(false)
   const recognition = useRef<Recognition | null>(null)
+  // The answer being read aloud in Moto's voice, if one is.
+  const player = useRef<HTMLAudioElement | null>(null)
+  const playing = useRef<string | null>(null)
   // Set at once, unlike `busy`, so a second ask in the same moment is turned away.
   const asking = useRef(false)
   const Listener = recognitionClass()
@@ -71,13 +82,14 @@ export function AskBox() {
         listener.onend = listener.onresult = listener.onerror = null
         listener.abort()
       }
-      if (canSpeak()) speechSynthesis.cancel()
+      stopReading()
     },
     [],
   )
 
   async function ask(text: string) {
     if (asking.current) return
+    stopReading()
     const asked = text.trim()
     const wrong = questionProblem(asked)
     if (wrong) {
@@ -112,6 +124,8 @@ export function AskBox() {
       recognition.current?.stop()
       return
     }
+    // So the mic doesn't hear Moto reading the last answer.
+    stopReading()
     const heard = { failed: false }
     const listener = new Listener()
     listener.lang = LANGUAGE
@@ -142,8 +156,41 @@ export function AskBox() {
     }
   }
 
-  function readAloud(text: string) {
-    speechSynthesis.cancel()
+  function stopReading() {
+    player.current?.pause()
+    player.current = null
+    if (playing.current) URL.revokeObjectURL(playing.current)
+    playing.current = null
+    if (canSpeak()) speechSynthesis.cancel()
+  }
+
+  /** In Moto's voice; in the phone's own when Moto's can't be had. */
+  async function readAloud(text: string) {
+    stopReading()
+    const audio = new Audio()
+    player.current = audio
+    audio.src = SILENCE
+    audio.play().catch(() => {})
+    // The phone's own voice, woken in the tap too, in case it's needed.
+    if (canSpeak()) speechSynthesis.speak(new SpeechSynthesisUtterance(''))
+    const voice = await speakAnswer(text)
+    // Closed, or another answer tapped, while waiting.
+    if (player.current !== audio) return
+    if (voice) {
+      playing.current = URL.createObjectURL(voice)
+      audio.src = playing.current
+      try {
+        await audio.play()
+        return
+      } catch {
+        // Falls through to the phone's own voice.
+      }
+    }
+    stopReading()
+    if (!canSpeak()) {
+      setProblem(AskWords.READ_FAILED)
+      return
+    }
     const speech = new SpeechSynthesisUtterance(text)
     speech.lang = LANGUAGE
     speechSynthesis.speak(speech)
@@ -198,15 +245,13 @@ export function AskBox() {
           <div className="ask__answer">
             <p className="ask__asked">{answer.asked}</p>
             <p className="ask__text">{answer.text}</p>
-            {canSpeak() && (
-              <button
-                type="button"
-                className="button button--quiet ask__read"
-                onClick={() => readAloud(answer.text)}
-              >
-                <SpeakerIcon /> {AskWords.READ}
-              </button>
-            )}
+            <button
+              type="button"
+              className="button button--quiet ask__read"
+              onClick={() => void readAloud(answer.text)}
+            >
+              <SpeakerIcon /> {AskWords.READ}
+            </button>
           </div>
         )}
       </div>

@@ -32,6 +32,20 @@ import type { Weather } from './weather'
 /** Riders' questions, answered by Claude (D31). */
 export const ASK_PATH = '/api/ask'
 
+/** Moto's answers read aloud in Moto's own voice (D31). */
+export const SPEAK_PATH = '/api/speak'
+/** Longer than any answer, so only answers are read. */
+export const MAX_SPEAK = 1200
+
+/** Why an answer isn't read aloud; the page then uses the phone's own voice. */
+export const SpeakProblem = {
+  TEXT: 'Send the answer to read, under 1,200 characters.',
+  UNKNOWN: 'Only answers given here are read aloud.',
+  OFF: "Reading aloud isn't turned on.",
+  LIMIT: "That's all the reading aloud for today.",
+  FAILED: "Couldn't read that aloud just now.",
+} as const
+
 /** Longest question, in characters: a long spoken sentence and then some. */
 export const MAX_QUESTION = 300
 

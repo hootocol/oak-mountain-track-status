@@ -1,4 +1,4 @@
-import { ASK_PATH, AskProblem } from '../shared/ask'
+import { ASK_PATH, AskProblem, SPEAK_PATH } from '../shared/ask'
 
 /** Set on a rider's phone once they've opened Moto or hidden its hello. */
 export const MOTO_MET_KEY = 'moto-met'
@@ -17,6 +17,20 @@ export function meetMoto(): void {
     localStorage.setItem(MOTO_MET_KEY, '1')
   } catch {
     // No storage (a private window): the hello comes back next visit.
+  }
+}
+
+/** An answer read aloud in Moto's voice (D31), or null when it can't be. */
+export async function speakAnswer(text: string): Promise<Blob | null> {
+  try {
+    const response = await fetch(SPEAK_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    })
+    return response.ok ? await response.blob() : null
+  } catch {
+    return null
   }
 }
 

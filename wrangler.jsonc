@@ -26,6 +26,9 @@
       "/calendar/*",
     ],
   },
+  // Moto's voice (D31): Deepgram's Aura-2 on Workers AI. It always runs on
+  // Cloudflare, even in local development, and counts against the account.
+  "ai": { "binding": "AI", "remote": true },
   // Sends alerts that are due, every minute (D28).
   "triggers": { "crons": ["* * * * *"] },
   "d1_databases": [

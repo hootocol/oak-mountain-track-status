@@ -14,6 +14,9 @@ import {
 import {
   ASK_PATH,
   AskProblem,
+  MAX_SPEAK,
+  SPEAK_PATH,
+  SpeakProblem,
   questionProblem,
   trackFacts,
 } from '../shared/ask'
@@ -42,6 +45,7 @@ import {
 import { readWeather, weatherUrl, type Weather } from '../shared/weather'
 import { alertStatements, siteKey } from './alerts'
 import { claudeAsker, claudeClient, type Asker } from './ask'
+import { aiSpeaker, type AiRunner, type Speaker } from './speak'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import { isBrowserKey, publicKeyOf } from './webPush'
 
@@ -51,6 +55,8 @@ export interface Env extends AuthEnv {
   VAPID_KEY?: string
   /** For rider questions (D31), set as a secret; questions are off without it. */
   ANTHROPIC_API_KEY?: string
+  /** Cloudflare's Workers AI, for Moto's voice (D31). */
+  AI?: AiRunner
 }
 
 export interface Deps {
@@ -60,10 +66,43 @@ export interface Deps {
   ask?: Asker
   /** The weather at the track; Open-Meteo's, by default. */
   weather?: () => Promise<Weather | null>
+  /** Reads answers aloud; Moto's voice on Workers AI, when it's bound. */
+  speak?: Speaker
 }
 
 /** Questions a day (D31), each visitor's and the whole site's, to keep the bill small. */
 export const ASK_LIMITS = { visitor: 20, site: 300 } as const
+
+/** Answers read aloud a day (D31): about a cent each past Cloudflare's free allowance. */
+export const SPEAK_LIMITS = { visitor: 20, site: 150 } as const
+
+/** Something with a daily limit, counted in its own table. */
+interface DailyUse {
+  table: string
+  date: string
+  count: string
+  limits: { visitor: number; site: number }
+  visitorLimit: string
+  siteLimit: string
+}
+
+const QUESTIONS: DailyUse = {
+  table: 'ask_count',
+  date: 'ask_date',
+  count: 'asks',
+  limits: ASK_LIMITS,
+  visitorLimit: AskProblem.VISITOR_LIMIT,
+  siteLimit: AskProblem.SITE_LIMIT,
+}
+
+const READS: DailyUse = {
+  table: 'read_count',
+  date: 'read_date',
+  count: 'reads',
+  limits: SPEAK_LIMITS,
+  visitorLimit: SpeakProblem.LIMIT,
+  siteLimit: SpeakProblem.LIMIT,
+}
 
 /** Questions can be about races this far back, such as "when was the last race?". */
 const ASK_DAYS_BACK = 365
@@ -107,7 +146,13 @@ const reply = (body: unknown, status = 200) =>
 export async function handle(
   request: Request,
   env: Env,
-  { now = () => new Date(), keysFor, ask, weather = forecast }: Deps = {},
+  {
+    now = () => new Date(),
+    keysFor,
+    ask,
+    weather = forecast,
+    speak,
+  }: Deps = {},
 ): Promise<Response> {
   try {
     const { pathname } = new URL(request.url)
@@ -138,6 +183,13 @@ export async function handle(
       return reply({
         answer: await answer(request, env, now(), asker, weather),
       })
+    }
+    if (pathname === SPEAK_PATH) {
+      if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+      guardChange(request)
+      const speaker = speak ?? (env.AI ? aiSpeaker(env.AI) : null)
+      if (speaker === null) throw new Problem(503, SpeakProblem.OFF)
+      return await readAloud(request, env, now(), speaker)
     }
     if (pathname === VISIT_PATH) {
       if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
@@ -605,7 +657,7 @@ async function answer(
   const problem = questionProblem(question)
   if (problem) throw new Problem(400, problem)
   const today = trackDate(now)
-  await countQuestion(request, env, today)
+  await countUse(QUESTIONS, request, env, today)
   const [track, raceList, statusChanges, forecastNow, rulebook] =
     await Promise.all([
       readTrack(env, today),
@@ -622,8 +674,9 @@ async function answer(
     closures: recentClosures(closureLog(statusChanges), now),
     weather: forecastNow,
   })
+  let reply: string
   try {
-    return await ask({ facts, question: String(question).trim(), rulebook })
+    reply = await ask({ facts, question: String(question).trim(), rulebook })
   } catch (error) {
     // The reason only: the question stays out of the logs.
     console.error(
@@ -632,41 +685,112 @@ async function answer(
     )
     throw new Problem(502, AskProblem.FAILED)
   }
+  await rememberAnswer(env, today, reply)
+  return reply
+}
+
+/** A one-way code for an answer, so it can be known again without keeping it. */
+async function answerHash(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(text.trim()),
+  )
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+}
+
+/** Notes an answer as Moto's, for reading aloud today and tomorrow. */
+async function rememberAnswer(env: Env, today: string, text: string) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM answer_given WHERE answer_date < ?').bind(
+      addDays(today, -1),
+    ),
+    env.DB.prepare(
+      'INSERT OR IGNORE INTO answer_given (answer_date, hash) VALUES (?, ?)',
+    ).bind(today, await answerHash(text)),
+  ])
+}
+
+/** Whether Moto gave this answer today or yesterday (past midnight, still on screen). */
+async function isMotosAnswer(env: Env, today: string, text: string) {
+  const found = await env.DB.prepare(
+    'SELECT 1 AS found FROM answer_given WHERE answer_date >= ? AND hash = ?',
+  )
+    .bind(addDays(today, -1), await answerHash(text))
+    .first()
+  return found !== null
 }
 
 /**
- * Counts a question against today's limits, or turns it away. The check and
- * the count are one statement, so questions sent all at once can't each slip
- * in under the limit. Only questions let through count, so one visitor asking
+ * Counts a question or a read against today's limits, or turns it away. The
+ * check and the count are one statement, so ones sent all at once can't each
+ * slip in under the limit. Only ones let through count, so one visitor going
  * past their limit doesn't use up everyone else's.
  */
-async function countQuestion(request: Request, env: Env, today: string) {
+async function countUse(
+  use: DailyUse,
+  request: Request,
+  env: Env,
+  today: string,
+) {
+  const { table, date, count, limits } = use
   const visitor = await visitorOf(request, env, today)
-  const [, counted] = await env.DB.batch<{ asks: number }>([
-    env.DB.prepare('DELETE FROM ask_count WHERE ask_date <> ?').bind(today),
+  const [, counted] = await env.DB.batch<{ n: number }>([
+    env.DB.prepare(`DELETE FROM ${table} WHERE ${date} <> ?`).bind(today),
     env.DB.prepare(
-      `INSERT INTO ask_count (ask_date, visitor, asks)
+      `INSERT INTO ${table} (${date}, visitor, ${count})
        SELECT ?1, ?2, 1
-       WHERE (SELECT COALESCE(SUM(asks), 0) FROM ask_count WHERE ask_date = ?1) < ?3
+       WHERE (SELECT COALESCE(SUM(${count}), 0) FROM ${table} WHERE ${date} = ?1) < ?3
          AND COALESCE(
-           (SELECT asks FROM ask_count WHERE ask_date = ?1 AND visitor = ?2), 0
+           (SELECT ${count} FROM ${table} WHERE ${date} = ?1 AND visitor = ?2), 0
          ) < ?4
-       ON CONFLICT (ask_date, visitor) DO UPDATE SET asks = asks + 1
-       RETURNING asks`,
-    ).bind(today, visitor, ASK_LIMITS.site, ASK_LIMITS.visitor),
+       ON CONFLICT (${date}, visitor) DO UPDATE SET ${count} = ${count} + 1
+       RETURNING ${count} AS n`,
+    ).bind(today, visitor, limits.site, limits.visitor),
   ])
   if (counted.results.length > 0) return
   const mine = await env.DB.prepare(
-    'SELECT asks FROM ask_count WHERE ask_date = ? AND visitor = ?',
+    `SELECT ${count} AS n FROM ${table} WHERE ${date} = ? AND visitor = ?`,
   )
     .bind(today, visitor)
-    .first<{ asks: number }>()
+    .first<{ n: number }>()
   throw new Problem(
     429,
-    (mine?.asks ?? 0) >= ASK_LIMITS.visitor
-      ? AskProblem.VISITOR_LIMIT
-      : AskProblem.SITE_LIMIT,
+    (mine?.n ?? 0) >= limits.visitor ? use.visitorLimit : use.siteLimit,
   )
+}
+
+/** An answer read aloud in Moto's voice (D31): MP3, as it's made. */
+async function readAloud(
+  request: Request,
+  env: Env,
+  now: Date,
+  speak: Speaker,
+): Promise<Response> {
+  const { text } = await body(request)
+  const words = typeof text === 'string' ? text.trim() : ''
+  if (words === '' || words.length > MAX_SPEAK) {
+    throw new Problem(400, SpeakProblem.TEXT)
+  }
+  const today = trackDate(now)
+  if (!(await isMotosAnswer(env, today, words))) {
+    throw new Problem(403, SpeakProblem.UNKNOWN)
+  }
+  // Counted before the voice is made, so a read that fails still counts.
+  await countUse(READS, request, env, today)
+  try {
+    return new Response(await speak(words), {
+      headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' },
+    })
+  } catch (error) {
+    // The reason only: the answer stays out of the logs.
+    console.error(
+      "Couldn't read an answer aloud:",
+      error instanceof Error ? error.message : error,
+    )
+    throw new Problem(502, SpeakProblem.FAILED)
+  }
 }
 
 /**
