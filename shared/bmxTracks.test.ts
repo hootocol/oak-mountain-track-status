@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { BMX_GUIDE, NATIONALS_2027, nationalLine } from './bmxTracks'
+import {
+  BMX_GUIDE,
+  GOLD_CUP_2027,
+  NATIONALS_2027,
+  goldCupLines,
+  nationalLine,
+} from './bmxTracks'
 import { US_TRACKS } from './usTracks'
 
 describe('the guide to other tracks and the nationals', () => {
@@ -37,6 +43,51 @@ describe('the guide to other tracks and the nationals', () => {
 
   it('says when it was looked up, so answers say to check the track', () => {
     expect(BMX_GUIDE).toContain('December 13, 2026')
+  })
+})
+
+describe('the 2027 Gold Cup series', () => {
+  const southeast = () => GOLD_CUP_2027.find((r) => r.region === 'Southeast')!
+
+  it("knows Oak Mountain's own qualifier and the Southeast finals", () => {
+    const [qualifiers, finals] = goldCupLines(southeast())
+    expect(qualifiers).toContain('Sat, May 22, 2027, Oak Mountain BMX (AL)')
+    expect(finals).toBe(
+      'Southeast Gold Cup Finals: Fri, Sep 24 to Sun, Sep 26, 2027, High Springs BMX, High Springs, FL',
+    )
+  })
+
+  it('has all six regions, every qualifier in 2027 and in date order', () => {
+    expect(GOLD_CUP_2027.map((r) => r.region)).toEqual([
+      'Southeast',
+      'South Central',
+      'Northeast',
+      'North Central',
+      'Southwest',
+      'Northwest',
+    ])
+    expect(GOLD_CUP_2027.reduce((n, r) => n + r.qualifiers.length, 0)).toBe(92)
+    for (const { qualifiers, finals } of GOLD_CUP_2027) {
+      const dates = qualifiers.flatMap(([, date]) => (date ? [date] : []))
+      expect(dates).toEqual([...dates].sort())
+      for (const date of [...dates, finals.from, finals.to])
+        expect(date.startsWith('2027-')).toBe(true)
+      expect(finals.to >= finals.from).toBe(true)
+      expect(dates.every((date) => date < finals.from)).toBe(true)
+    }
+  })
+
+  it('says when a qualifier has no date yet', () => {
+    const northwest = GOLD_CUP_2027.find((r) => r.region === 'Northwest')!
+    expect(goldCupLines(northwest)[0]).toContain(
+      'date not set yet, Idaho Indoor BMX (ID)',
+    )
+  })
+
+  it('puts every region in the guide', () => {
+    for (const region of GOLD_CUP_2027)
+      for (const line of goldCupLines(region)) expect(BMX_GUIDE).toContain(line)
+    expect(BMX_GUIDE).toContain('Oak Mountain BMX is in the Southeast region')
   })
 })
 

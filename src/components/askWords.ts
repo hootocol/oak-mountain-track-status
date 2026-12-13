@@ -47,11 +47,10 @@ export const AskWords = {
 } as const
 
 /**
- * Questions the box suggests (D31), a few at a time, to show what Moto knows:
- * the track today, races and clinics, costs, gear, ages, the weather, the
- * rules and other tracks.
+ * Questions the box suggests (D31), a few at a time, to show what Moto knows.
+ * About this track: its days, costs, gear, the weather and how to start.
  */
-export const EXAMPLES = [
+export const TRACK_EXAMPLES = [
   'Is the track open today?',
   "When's the next race?",
   "When's the next free clinic?",
@@ -61,22 +60,40 @@ export const EXAMPLES = [
   'How young can kids start racing?',
   "What's the Strider class?",
   'Will it rain at practice this week?',
-  'How does a BMX moto work?',
   'Can we just come ride when there is no race?',
-  "Where's the nearest other BMX track?",
-  'When are the BMX nationals?',
   'How do I get to the track?',
 ] as const
 
-/** How many examples show at once. */
+/** About BMX beyond the track: the rules, the nationals, the Gold Cup, other tracks. */
+export const BMX_EXAMPLES = [
+  'How does a BMX moto work?',
+  'How does a rider move up from novice?',
+  'Can I race a cruiser too?',
+  'What happens if a rider jumps the gate?',
+  'When are the BMX nationals?',
+  'Which nationals are closest to Alabama?',
+  "When is Oak Mountain's Gold Cup qualifier?",
+  'When and where is the Southeast Gold Cup?',
+  "Where's the nearest other BMX track?",
+  'What BMX tracks are in Georgia?',
+] as const
+
+export const EXAMPLES = [...TRACK_EXAMPLES, ...BMX_EXAMPLES] as const
+
+/** How many examples show at once: half about the track, half about BMX. */
 export const EXAMPLES_SHOWN = 4
 
-/** A few examples, picked afresh each time the box opens. */
-export function someExamples(): string[] {
-  const left: string[] = [...EXAMPLES]
+const pick = (from: readonly string[], count: number): string[] => {
+  const left = [...from]
   const picked: string[] = []
-  while (picked.length < EXAMPLES_SHOWN) {
+  while (picked.length < count) {
     picked.push(left.splice(Math.floor(Math.random() * left.length), 1)[0])
   }
   return picked
+}
+
+/** A few examples, picked afresh each time the box opens. */
+export function someExamples(): string[] {
+  const half = EXAMPLES_SHOWN / 2
+  return [...pick(TRACK_EXAMPLES, half), ...pick(BMX_EXAMPLES, half)]
 }

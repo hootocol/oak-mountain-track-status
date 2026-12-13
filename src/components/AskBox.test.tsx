@@ -22,7 +22,13 @@ import {
 } from '../../shared/ask'
 import { canRecord, startRecording, type Recording } from '../listen'
 import { AskBox } from './AskBox'
-import { AskWords, EXAMPLES, EXAMPLES_SHOWN } from './askWords'
+import {
+  AskWords,
+  BMX_EXAMPLES,
+  EXAMPLES,
+  EXAMPLES_SHOWN,
+  TRACK_EXAMPLES,
+} from './askWords'
 
 // The mic and the sound itself can't be had here: recordings are stood in for.
 vi.mock('../listen', async (real) => ({
@@ -161,6 +167,34 @@ describe('example questions', () => {
     expect(shown).toHaveLength(EXAMPLES_SHOWN)
     expect(new Set(shown).size).toBe(EXAMPLES_SHOWN)
     for (const example of shown) expect(EXAMPLES).toContain(example)
+  })
+
+  it('always shows some about BMX beyond the track, and some about the track', () => {
+    for (const pick of [0, 0.5, 0.999]) {
+      vi.spyOn(Math, 'random').mockReturnValue(pick)
+      const { unmount } = render(<AskBox />)
+      const shown = examples().map((button) => button.textContent ?? '')
+      const wider = shown.filter((q) =>
+        (BMX_EXAMPLES as readonly string[]).includes(q),
+      )
+      const ours = shown.filter((q) =>
+        (TRACK_EXAMPLES as readonly string[]).includes(q),
+      )
+      expect(wider).toHaveLength(EXAMPLES_SHOWN / 2)
+      expect(ours).toHaveLength(EXAMPLES_SHOWN / 2)
+      unmount()
+    }
+  })
+
+  it('suggests questions on the rules, the nationals, the Gold Cup and other tracks', () => {
+    const wider = BMX_EXAMPLES.join(' ')
+    for (const topic of [
+      /rule|novice|cruiser/i,
+      /national/i,
+      /Gold Cup/,
+      /track/,
+    ])
+      expect(wider).toMatch(topic)
   })
 
   it('suggests different ones on different openings', () => {

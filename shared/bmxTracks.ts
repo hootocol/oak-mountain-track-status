@@ -1,4 +1,7 @@
+import { GOLD_CUP_2027, goldCupLines } from './goldCup'
 import { US_TRACKS } from './usTracks'
+
+export { GOLD_CUP_2027, goldCupLines }
 
 /**
  * Other tracks and the national series, for Moto (D31). Looked up on
@@ -275,7 +278,9 @@ Other tracks near Oak Mountain:
 The 2027 USA BMX national series (from USA BMX's schedule; most run Friday to Sunday). None is in Alabama; the nearest are the Dixieland Nationals at Cobb County BMX in Powder Springs, GA (about 2.5 hours) and the Music City Nationals in Nashville (about 3 hours 15 minutes). 2027 is USA BMX's 50th year. The 2026 national season ended with the Grand Nationals at Thanksgiving, so a rider asking about this year's or the next national means these 2027 dates.
 ${NATIONALS_2027.map(nationalLine).join('\n')}
 The Derby City Nationals move from their usual Labor Day weekend to October in 2027.
-Gold Cup Finals 2027: Southeast at High Springs BMX, FL (Sep 24 to 26), South Central in Tulsa (Sep 10 to 12), Northeast in Marysville, OH (Sep 10 to 12), North Central in East Moline, IL (Sep 17 to 19), Southwest in Lemoore, CA (Sep 17 to 19), Northwest in Caldwell, ID (Sep 24 to 26).
+
+The 2027 USA BMX Gold Cup series (from USA BMX's Gold Cup schedule, Oct 9, 2026): through the season riders race Gold Cup qualifiers in their region, then the region's Gold Cup Finals in September. For who can race the finals and how qualifying works, go by the rulebook. Oak Mountain BMX is in the Southeast region, and USA BMX's Gold Cup schedule lists its qualifier on Saturday, May 22, 2027; for what that day's race is called here, its times and fee, the track's own schedule above comes first. The nearest other Southeast qualifiers, closest first, are Noonday BMX (Marietta, GA, June 19), Bradley BMX (Cleveland, TN, July 17), Shelby Farms BMX (Memphis, July 24) and Mag Ridge BMX Park (Ridgeland, MS, May 14). Qualifier dates can change: say to check the track's USA BMX page.
+${GOLD_CUP_2027.flatMap(goldCupLines).join('\n')}
 
 Every USA BMX track in the US, by state (name, then city). It doesn't say which are racing now: seasonal tracks close for the winter.
 ${directory()}`
