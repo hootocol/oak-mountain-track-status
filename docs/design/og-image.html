@@ -1,0 +1,78 @@
+<!doctype html>
+<!--
+  The link preview (og:image) for bmxtrackstatus.com: 1200 x 630.
+  Regenerate public/og-image.png after changing this file:
+    chrome --headless=new --window-size=1200,630 --hide-scrollbars
+      --screenshot=public/og-image.png docs/design/og-image.html
+  The drawing is the site's own Scene (src/components/Scene.tsx), open-day
+  rider, copied in as SVG. It shows no live status on purpose: the picture
+  is cached by Facebook for days and must never say the track is open
+  when it isn't.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Barlow; font-weight: 600; src: url(../../node_modules/@fontsource/barlow/files/barlow-latin-600-normal.woff2); }
+@font-face { font-family: Barlow; font-weight: 700; src: url(../../node_modules/@fontsource/barlow/files/barlow-latin-700-normal.woff2); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url(../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 900; font-style: italic; src: url(../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-900-italic.woff2); }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+body {
+  position: relative;
+  font-family: Barlow, sans-serif;
+  color: #b9cfc6;
+  background: linear-gradient(170deg, #0b241c 0%, #0f2e24 55%, #16402f 100%);
+}
+.logo { position: absolute; left: 64px; top: 48px; width: 250px; }
+h1 {
+  position: absolute; left: 64px; top: 196px; margin: 0;
+  font: italic 900 100px/0.9 'Barlow Condensed', sans-serif;
+  text-transform: uppercase; color: #ffd23f; letter-spacing: -0.5px;
+}
+.sub { position: absolute; left: 66px; top: 318px; margin: 0; font: 600 30px/1.3 Barlow, sans-serif; color: #e8f1ed; }
+.chips { position: absolute; left: 64px; top: 384px; display: flex; gap: 14px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 12px;
+  padding: 9px 20px 9px 16px; border-radius: 999px;
+  border: 1.5px solid rgb(255 255 255 / 0.16); background: rgb(255 255 255 / 0.08);
+  font: 700 24px Barlow, sans-serif; color: #e8f1ed;
+}
+.dot { width: 14px; height: 14px; border-radius: 50%; }
+.open { background: #3ddc84; box-shadow: 0 0 0 5px rgb(61 220 132 / 0.22); }
+.closed { background: #ff5a4e; box-shadow: 0 0 0 5px rgb(255 90 78 / 0.22); }
+.race { background: #ffd23f; box-shadow: 0 0 0 5px rgb(255 210 63 / 0.22); }
+/* A BMX number plate, as the site draws race dates. */
+.plate {
+  position: absolute; right: 84px; top: 58px; width: 220px; height: 228px;
+  border: 7px solid #0b241c; border-radius: 30px 30px 44px 44px; background: #ffd23f;
+  color: #0f2e24; text-align: center; box-shadow: 0 16px 40px rgb(0 0 0 / 0.35);
+  transform: rotate(4deg);
+}
+.plate::before, .plate::after { content: ''; position: absolute; top: 18px; width: 16px; height: 16px; border-radius: 50%; background: #0f2e24; }
+.plate::before { left: 20px; } .plate::after { right: 20px; }
+.plate small { display: block; margin-top: 30px; font: 800 26px 'Barlow Condensed', sans-serif; letter-spacing: 3px; }
+.plate b { display: block; margin-top: 2px; font: italic 900 112px/1 'Barlow Condensed', sans-serif; }
+.plate span { display: block; font: 800 26px 'Barlow Condensed', sans-serif; letter-spacing: 3px; }
+.scene { position: absolute; left: 0; bottom: 0; width: 1200px; height: 180px; }
+.url {
+  position: absolute; right: 84px; top: 392px; margin: 0;
+  font: 700 28px Barlow, sans-serif; color: #ffd23f;
+}
+</style>
+</head>
+<body>
+<img class="logo" src="../../public/logo.svg" alt="">
+<h1>Is the track open?</h1>
+<p class="sub">Track status, races and the weather at Oak Mountain BMX.</p>
+<div class="chips">
+  <span class="chip"><span class="dot open"></span>Open</span>
+  <span class="chip"><span class="dot closed"></span>Closed</span>
+  <span class="chip"><span class="dot race"></span>Race day</span>
+</div>
+<div class="plate"><small>OAK MTN</small><b>OMX</b><span>BMX</span></div>
+<svg class="scene" preserveAspectRatio="xMidYMax slice" viewBox="0 0 1000 150" aria-hidden="true" focusable="false"><g class="scene__land"><g transform="translate(0 0)"><path d="M0 70 C40 52 70 58 100 48 C135 36 160 44 190 34 C225 22 255 30 285 26 C320 22 350 34 380 30 C400 28 418 34 430 32 L430 150 L0 150Z" fill="#1c4a39"></path><path d="M0 92 L8 78 L12 86 L18 70 L25 86 L30 80 L36 92 L44 74 L50 88 L58 66 L66 88 L72 80 L80 92 L88 76 L95 90 L104 70 L112 90 L120 84 L128 92 C170 86 250 86 300 92 L306 80 L312 88 L320 68 L328 88 L334 82 L342 92 L350 74 L358 90 L366 72 L374 90 L382 84 L390 92 L398 76 L406 90 L414 70 L422 90 L430 84 L430 150 L0 150Z" fill="#24604a"></path></g><g transform="translate(860 0) scale(-1 1)"><path d="M0 70 C40 52 70 58 100 48 C135 36 160 44 190 34 C225 22 255 30 285 26 C320 22 350 34 380 30 C400 28 418 34 430 32 L430 150 L0 150Z" fill="#1c4a39"></path><path d="M0 92 L8 78 L12 86 L18 70 L25 86 L30 80 L36 92 L44 74 L50 88 L58 66 L66 88 L72 80 L80 92 L88 76 L95 90 L104 70 L112 90 L120 84 L128 92 C170 86 250 86 300 92 L306 80 L312 88 L320 68 L328 88 L334 82 L342 92 L350 74 L358 90 L366 72 L374 90 L382 84 L390 92 L398 76 L406 90 L414 70 L422 90 L430 84 L430 150 L0 150Z" fill="#24604a"></path></g><g transform="translate(860 0)"><path d="M0 70 C40 52 70 58 100 48 C135 36 160 44 190 34 C225 22 255 30 285 26 C320 22 350 34 380 30 C400 28 418 34 430 32 L430 150 L0 150Z" fill="#1c4a39"></path><path d="M0 92 L8 78 L12 86 L18 70 L25 86 L30 80 L36 92 L44 74 L50 88 L58 66 L66 88 L72 80 L80 92 L88 76 L95 90 L104 70 L112 90 L120 84 L128 92 C170 86 250 86 300 92 L306 80 L312 88 L320 68 L328 88 L334 82 L342 92 L350 74 L358 90 L366 72 L374 90 L382 84 L390 92 L398 76 L406 90 L414 70 L422 90 L430 84 L430 150 L0 150Z" fill="#24604a"></path></g><path d="M0 132 L118 132 C130 132 138 120 150 120 C162 120 170 132 182 132 C194 132 202 118 214 118 C226 118 234 132 246 132 C258 132 266 116 278 116 C290 116 298 132 310 132 C322 132 330 112 342 112 C354 112 362 132 374 132 C386 132 394 120 406 120 C418 120 426 132 438 132 C450 132 458 118 470 118 C482 118 490 132 502 132 C514 132 522 116 534 116 C546 116 554 132 566 132 C578 132 586 112 598 112 C610 112 618 132 630 132 C642 132 650 120 662 120 C674 120 682 132 694 132 C706 132 714 118 726 118 C738 118 746 132 758 132 C770 132 778 116 790 116 C802 116 810 132 822 132 C834 132 842 112 854 112 C866 112 874 132 886 132 C898 132 906 120 918 120 C930 120 938 132 950 132 L1000 132 L1000 150 L0 150Z" fill="#a84a2a"></path><path d="M118 132 C130 132 138 120 150 120 C162 120 170 132 182 132 C194 132 202 118 214 118 C226 118 234 132 246 132 C258 132 266 116 278 116 C290 116 298 132 310 132 C322 132 330 112 342 112 C354 112 362 132 374 132 C386 132 394 120 406 120 C418 120 426 132 438 132 C450 132 458 118 470 118 C482 118 490 132 502 132 C514 132 522 116 534 116 C546 116 554 132 566 132 C578 132 586 112 598 112 C610 112 618 132 630 132 C642 132 650 120 662 120 C674 120 682 132 694 132 C706 132 714 118 726 118 C738 118 746 132 758 132 C770 132 778 116 790 116 C802 116 810 132 822 132 C834 132 842 112 854 112 C866 112 874 132 886 132 C898 132 906 120 918 120 C930 120 938 132 950 132 L1000 132" fill="none" stroke="#c8643a" stroke-width="3"></path><rect x="0" y="142" width="1000" height="8" fill="#7a3219"></rect><path d="M0 96 L46 96 L118 132 L0 132Z" fill="#7a3219"></path><path d="M0 96 L46 96 L118 132 L112 132 L44 100 L0 100Z" fill="#c8643a"></path><rect x="10" y="80" width="5" height="16" fill="#e9efe9"></rect><rect x="38" y="80" width="5" height="16" fill="#e9efe9"></rect><rect x="8" y="76" width="37" height="5" rx="1" fill="#ffd23f"></rect></g><g stroke="#ffffff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round" transform="translate(570 0)"><path d="M282 92 L304 84"></path><path d="M276 104 L298 98"></path><path d="M286 114 L302 110"></path></g><g transform="translate(906 60) rotate(-16) scale(1.7)" stroke="#ffffff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="-13" cy="12" r="7.5"></circle><circle cx="15" cy="12" r="7.5"></circle><path d="M-13 12 L-2 12 L9 2 L15 12 M-2 12 L-6 3 M9 2 L8 -3 L12 -4"></path><path d="M-5 4 L-1 -7 L9 -5" stroke-width="3.2"></path><path d="M-1 -7 L2 -13"></path><circle cx="3" cy="-17" r="3.8" fill="#ffd23f" stroke="#ffd23f"></circle></g></svg>
+<p class="url">bmxtrackstatus.com</p>
+</body>
+</html>
