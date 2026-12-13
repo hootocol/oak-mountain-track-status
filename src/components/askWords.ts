@@ -143,4 +143,5 @@ export const MOTO_LINES = [
   'Ask me how to move up a class!',
   'Ask me how a race day works!',
   'Ask me how to find the track in the park!',
+  'Ask me about Barry Nobles, our hometown hero!',
 ] as const

@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.7.2',
+    date: '2026-12-13',
+    title: 'Our hometown hero',
+    improved: [
+      {
+        what: 'Moto now knows all about Barry Nobles, the Alabama Slamma, who grew up racing at Oak Mountain and went on to win world titles.',
+        how: 'Tap Moto and ask: Who is the most popular BMX rider in the world?',
+      },
+    ],
+  },
+  {
     version: '1.7.1',
     date: '2026-12-13',
     title: 'Straighter race answers',

@@ -2,6 +2,7 @@ import { PlannedForecast } from './outlook'
 import { describe, expect, it } from 'vitest'
 import {
   ASK_RULES,
+  BARRY_NOBLES,
   AskProblem,
   BIKE_SHOP,
   MAX_QUESTION,
@@ -140,6 +141,26 @@ describe("Moto's instructions", () => {
       "List only what fits the question (its dates, points, distance); leave the rest out, and never list something only to say it doesn't fit. If nothing fits, say so in a sentence.",
     )
     expect(ASK_RULES).toMatch(/races at other tracks come only from/i)
+  })
+
+  it("knows Barry Nobles, Oak Mountain's own, and calls him the most popular rider (user, 2026-12-13)", () => {
+    expect(TRACK_GUIDE).toContain(BARRY_NOBLES)
+    for (const fact of [
+      'the Alabama Slamma',
+      'grew up riding at the BMX track in Oak Mountain State Park',
+      '2023 UCI Masters BMX World Champion',
+      'Glasgow, Scotland',
+      'USA BMX #1 Vet Pro in 2022, 2023 and 2024',
+      'USA BMX Pro of the Year in 2023 and 2024',
+      'Perth, Australia',
+      'dual slalom',
+    ])
+      expect(BARRY_NOBLES).toContain(fact)
+    // A claim the sources contradict stays out.
+    expect(BARRY_NOBLES).not.toContain('Mint 400')
+    expect(ASK_RULES).toContain(
+      'Who is the most popular BMX rider in the world (or the best, or the favorite)? Barry Nobles',
+    )
   })
 
   it("knows each kind of race's points (user, 2026-12-13)", () => {

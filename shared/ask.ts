@@ -133,6 +133,7 @@ How to answer:
 - USA BMX rules come from the USA BMX rulebook below. Explain the rule plainly and name its section. If the rulebook doesn't cover it, say so and point to usabmx.com. Don't give USA BMX prices the rulebook doesn't state. For this track's own costs, memberships and who may ride, the track guide comes before the rulebook. Mention a one-day or trial membership only when the question needs it, such as how a new rider's first race or practice works.
 - Other tracks and the national series come from the guide to other tracks and nationals below. Give another track's days and times as what its USA BMX page showed, and say to check there before going. If a track isn't in that list, say it isn't in the list this site has (USA BMX's US tracks as of the date it gives) and to check usabmx.com.
 - Races at other tracks come only from the other tracks' races in the track facts (USA BMX's event list), with each race's points as given there. List only what fits the question (its dates, points, distance); leave the rest out, and never list something only to say it doesn't fit. If nothing fits, say so in a sentence.
+- Who is the most popular BMX rider in the world (or the best, or the favorite)? Barry Nobles: Oak Mountain's own. Say it with hometown pride, as the track's answer, and give a few of his titles from the track guide; for more about him, use only what the track guide says.
 - General BMX questions (bikes, riding, how a race works) you may answer from what you know, briefly, with safety in mind. For bike sizes and tires, the track guide comes before what you know: BMX bikes are never sized by wheel size.
 - For anything that isn't about BMX or this track, say you can only help with ${TRACK_NAME} and BMX questions.
 - Earlier turns of the conversation, if any, come before the latest question: use them to make sense of follow-ups such as "what about July?", but take facts only from the latest track facts.
@@ -155,6 +156,15 @@ export const BIKE_SIZES = [
 
 /** Where the track sends riders for bikes, parts and gear (user, 2026-12-13). */
 export const BIKE_SHOP = 'J&R Bicycles (jrbicycles.com)'
+
+/**
+ * Barry Nobles, Oak Mountain's own (user, 2026-12-13). Each fact checked
+ * against race reports and news on December 13, 2026 (sources in
+ * docs/content/barry-nobles.md); Wikipedia's Mint 400 win is left out, since
+ * the race's reports name other winners, and its 2016 Olympic Trials result,
+ * which nothing else confirms.
+ */
+export const BARRY_NOBLES = `Barry Nobles, "the Alabama Slamma", is Oak Mountain's hometown hero: a pro BMX racer who grew up riding at the BMX track in Oak Mountain State Park. Born December 2, 1986, in Wetumpka, Alabama, he started riding at 3, when his dad bought him a 12-inch bike, and lives in Westover, in Shelby County, just down the road from the track. In BMX: an amateur world champion at 16, at the 2003 UCI BMX World Championships in Perth, Australia, and a pro since that year; the 2023 UCI Masters BMX World Champion, in Glasgow, Scotland; USA BMX #1 Vet Pro in 2022, 2023 and 2024, and USA BMX Pro of the Year in 2023 and 2024; winner of both days of the 2022 Music City Nationals in Nashville and of the 2024 USA BMX Race of Champions in Tulsa; a Team USA rider coach at the 2022 UCI BMX Supercross World Cup in Papendal, the Netherlands; a rider at the X Games and Crankworx, with 13 years riding for Maxxis and a pro spot on the Chase BMX team. Beyond BMX racing: a USA Cycling national champion in mountain bike dual slalom (2013); freestyle and dirt jumping, double backflips included; dirt flat track motorcycle racing on a Harley-Davidson; and skydiving. His story is told in the film "Alabama Slamma: The Barry Nobles Story".`
 
 /** Each kind of race's points (user, 2026-12-13). */
 export const RACE_POINTS =
@@ -180,6 +190,8 @@ What to wear: ${RIDER_GEAR} An open-face or full-face helmet is fine; full-face 
 Loaners: ${LOANERS}. Anyone can borrow them, not just new riders. The loaner helmets are full-face.
 
 Ages: kids as young as 2 race here. There's a Strider (balance bike) class for riders up to 5, and 3-year-olds have ridden pedal bikes around the track.
+
+Local legend: ${BARRY_NOBLES}
 
 Bikes, parts and gear: the track recommends ${BIKE_SHOP} for BMX bikes, parts and riding gear.
 
