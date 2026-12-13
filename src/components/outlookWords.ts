@@ -27,5 +27,6 @@ export const AdminOutlookWords = {
   WEATHER_GUESS: (words: string) =>
     `The weather's guess: ${words.toLowerCase()}`,
   SAVED: (day: string) => `Saved the forecast for ${day}.`,
-  NOTE: "Riders see these days on the front page. Set a planned work day, or a day you know better than the weather. It's only a forecast: it never changes the track's status.",
+  LEAD: "These change only the forecast riders see on the front page, never the track's status.",
+  NOTE: 'Set a planned work day, or a day you know better than the weather.',
 } as const

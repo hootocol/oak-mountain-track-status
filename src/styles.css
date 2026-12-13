@@ -3721,8 +3721,12 @@ body:has(.admin-app) {
 }
 
 .forecast-days__title {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.25rem;
   font-size: 1rem;
+}
+
+.forecast-days__lead {
+  margin: 0 0 0.75rem;
 }
 
 .forecast-days__list {
@@ -3778,9 +3782,25 @@ body:has(.admin-app) {
   border-radius: 0.6rem;
 }
 
-.weather-check__ask p {
-  margin: 0 0 0.6rem;
+.weather-check__question {
+  margin: 0 0 0.75rem;
   font-weight: 700;
+}
+
+/* Two equal choices, side by side when there's room, else stacked. */
+.weather-check__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.weather-check__choices .button {
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.weather-check__ask .admin-card__note {
+  margin: 0.6rem 0 0;
 }
 
 .weather-check__alerts {

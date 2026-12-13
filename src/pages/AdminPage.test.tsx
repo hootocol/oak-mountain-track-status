@@ -1225,6 +1225,12 @@ describe('the weather check (D32)', () => {
       await inCard().findByRole('list', { name: 'Next 7 days' }),
     ).getAllByRole('combobox')
     expect(days).toHaveLength(7)
+    // Said up front: these change the forecast, never the status.
+    expect(
+      inCard().getByText(
+        "These change only the forecast riders see on the front page, never the track's status.",
+      ),
+    ).toBeVisible()
     const forDay = (name: string) =>
       inCard().getByRole('combobox', { name: `Forecast for ${name}` })
     // Today is the real status: the days start tomorrow.
@@ -1302,10 +1308,16 @@ describe('the weather check (D32)', () => {
     })
     expect(
       await inCard().findByText(
-        "The weather says it's probably wet, but the track isn't marked closed for wet.",
+        "Today looks wet, but the track isn't closed for wet.",
       ),
     ).toBeVisible()
-    await user.click(inCard().getByRole('button', { name: 'Close it: wet' }))
+    // What each choice does, and that it's about today, not the forecast.
+    expect(
+      inCard().getByText(
+        "Close today changes the status riders see now, and alerts them. Leave the status changes nothing: you won't be asked again today.",
+      ),
+    ).toBeVisible()
+    await user.click(inCard().getByRole('button', { name: 'Close today: wet' }))
     await waitFor(() => {
       expect(site.calls).toContainEqual({
         method: 'POST',
@@ -1315,23 +1327,25 @@ describe('the weather check (D32)', () => {
       expect(site.status?.status).toBe(TrackStatus.CLOSED_WET)
     })
     expect(
-      await inCard().findByText('Noted: you closed it for wet today.'),
+      await inCard().findByText('Closed for wet today: riders see it now.'),
     ).toBeVisible()
-    expect(inCard().queryByRole('button', { name: 'Close it: wet' })).toBeNull()
+    expect(
+      inCard().queryByRole('button', { name: 'Close today: wet' }),
+    ).toBeNull()
     // A real change: riders may want to hear it.
     expect(screen.getByText('Tell riders?')).toBeVisible()
   })
 
-  it('takes "fine as it is" for an answer', async () => {
+  it('takes "leave the status" for an answer', async () => {
     const user = await open({
       status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
       weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
     })
     await user.click(
-      await inCard().findByRole('button', { name: "It's fine as it is" }),
+      await inCard().findByRole('button', { name: 'Leave the status' }),
     )
     expect(
-      await inCard().findByText('Noted: fine as it is today.'),
+      await inCard().findByText('Left the status as it is today.'),
     ).toBeVisible()
     expect(site.calls).toContainEqual({
       method: 'POST',
@@ -1348,12 +1362,12 @@ describe('the weather check (D32)', () => {
     })
     site.failNext.set(WEATHER_CHECK_PATH, 'Something went wrong.')
     await user.click(
-      await inCard().findByRole('button', { name: "It's fine as it is" }),
+      await inCard().findByRole('button', { name: 'Leave the status' }),
     )
     expect(await screen.findByText(/Something went wrong/)).toBeVisible()
-    expect(inCard().queryByText('Noted: fine as it is today.')).toBeNull()
+    expect(inCard().queryByText('Left the status as it is today.')).toBeNull()
     expect(
-      inCard().getByRole('button', { name: "It's fine as it is" }),
+      inCard().getByRole('button', { name: 'Leave the status' }),
     ).toBeVisible()
   })
 
@@ -1363,7 +1377,7 @@ describe('the weather check (D32)', () => {
     })
     site.failNext.set(WEATHER_CHECK_PATH, 'Something went wrong.')
     await user.click(
-      await inCard().findByRole('button', { name: 'Close it: wet' }),
+      await inCard().findByRole('button', { name: 'Close today: wet' }),
     )
     expect(await screen.findByText(/Something went wrong/)).toBeVisible()
     expect(site.status?.status).toBe(TrackStatus.CLOSED_WET)
@@ -1376,7 +1390,7 @@ describe('the weather check (D32)', () => {
     })
     site.failNext.set('/admin/api/status', 'Something went wrong.')
     await user.click(
-      await inCard().findByRole('button', { name: 'Close it: wet' }),
+      await inCard().findByRole('button', { name: 'Close today: wet' }),
     )
     expect(await screen.findByText(/Something went wrong/)).toBeVisible()
     expect(
@@ -1385,7 +1399,7 @@ describe('the weather check (D32)', () => {
       ),
     ).toBe(false)
     expect(
-      inCard().getByRole('button', { name: 'Close it: wet' }),
+      inCard().getByRole('button', { name: 'Close today: wet' }),
     ).toBeVisible()
   })
 
@@ -1400,15 +1414,20 @@ describe('the weather check (D32)', () => {
     })
     expect(
       await inCard().findByText(
-        "The weather says it's probably dry, but the track is marked closed for wet.",
+        'Today looks dry, but the track is closed for wet.',
       ),
     ).toBeVisible()
     expect(
       inCard().getByRole('button', { name: 'Keep it closed' }),
     ).toBeVisible()
-    await user.click(inCard().getByRole('button', { name: 'Reopen it' }))
     expect(
-      await inCard().findByText('Noted: you reopened it today.'),
+      inCard().getByText(
+        "Reopen today changes the status riders see now, and alerts them. Keep it closed changes nothing: you won't be asked again today.",
+      ),
+    ).toBeVisible()
+    await user.click(inCard().getByRole('button', { name: 'Reopen today' }))
+    expect(
+      await inCard().findByText('Reopened today: riders see it now.'),
     ).toBeVisible()
     expect(site.status?.status).toBe(TrackStatus.OPEN)
   })

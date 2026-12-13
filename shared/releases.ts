@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.1',
+    date: '2026-12-13',
+    title: 'Clearer choices for the track staff',
+    fixed: [
+      {
+        what: "For the track staff: the weather question now says it's about today's status, and what each choice does, so the status riders see is only changed on purpose.",
+      },
+    ],
+  },
+  {
     version: '1.6.0',
     date: '2026-12-13',
     title: 'The week ahead at the track, and why',

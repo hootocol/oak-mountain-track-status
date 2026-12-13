@@ -72,6 +72,9 @@ export function ForecastDays({
       <h3 id={headingId} className="forecast-days__title">
         {AdminOutlookWords.HEADING}
       </h3>
+      <p className="admin-card__note forecast-days__lead">
+        {AdminOutlookWords.LEAD}
+      </p>
       <ul className="forecast-days__list" aria-labelledby={headingId}>
         {shown.map((day, i) => {
           const name = formatTrackDate(day.date)

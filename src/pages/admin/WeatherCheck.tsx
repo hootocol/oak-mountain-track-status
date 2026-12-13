@@ -23,16 +23,26 @@ const WeatherWords = {
   FAILED: "Couldn't load the track forecast.",
   NO_WEATHER: "The weather can't be had just now.",
   NOTE: 'From the rain and temperatures at the park, by your rules of thumb. An estimate: you know the track.',
+  /**
+   * About today and the status riders see, never the forecast (user,
+   * 2026-12-13: it wasn't clear which a choice changed).
+   */
   ASK: {
     [WeatherQuestion.CLOSE]:
-      "The weather says it's probably wet, but the track isn't marked closed for wet.",
+      "Today looks wet, but the track isn't closed for wet.",
     [WeatherQuestion.REOPEN]:
-      "The weather says it's probably dry, but the track is marked closed for wet.",
+      'Today looks dry, but the track is closed for wet.',
+  },
+  WHAT_EACH_DOES: {
+    [WeatherQuestion.CLOSE]:
+      "Close today changes the status riders see now, and alerts them. Leave the status changes nothing: you won't be asked again today.",
+    [WeatherQuestion.REOPEN]:
+      "Reopen today changes the status riders see now, and alerts them. Keep it closed changes nothing: you won't be asked again today.",
   },
   NOTED: {
-    [WeatherAnswer.FINE]: 'Noted: fine as it is today.',
-    [WeatherAnswer.CLOSED]: 'Noted: you closed it for wet today.',
-    [WeatherAnswer.OPENED]: 'Noted: you reopened it today.',
+    [WeatherAnswer.FINE]: 'Left the status as it is today.',
+    [WeatherAnswer.CLOSED]: 'Closed for wet today: riders see it now.',
+    [WeatherAnswer.OPENED]: 'Reopened today: riders see it now.',
   },
   ALERTS_ON: 'Weather alerts are on for this phone.',
   ALERTS_OFF: 'Weather alerts are off for this phone.',
@@ -53,15 +63,15 @@ const CHOICES: Record<
 > = {
   [WeatherQuestion.CLOSE]: [
     {
-      label: 'Close it: wet',
+      label: 'Close today: wet',
       status: TrackStatus.CLOSED_WET,
       answer: WeatherAnswer.CLOSED,
     },
-    { label: "It's fine as it is", status: null, answer: WeatherAnswer.FINE },
+    { label: 'Leave the status', status: null, answer: WeatherAnswer.FINE },
   ],
   [WeatherQuestion.REOPEN]: [
     {
-      label: 'Reopen it',
+      label: 'Reopen today',
       status: TrackStatus.OPEN,
       answer: WeatherAnswer.OPENED,
     },
@@ -157,14 +167,16 @@ export function WeatherCheck({
             })}
             {check.question && (
               <div className="weather-check__ask">
-                <p>{WeatherWords.ASK[check.question]}</p>
-                <div className="pills">
+                <p className="weather-check__question">
+                  {WeatherWords.ASK[check.question]}
+                </p>
+                <div className="weather-check__choices">
                   {CHOICES[check.question].map((choice) => (
                     <button
                       key={choice.label}
                       type="button"
                       className={
-                        choice.status ? 'button button--plate' : 'pill'
+                        choice.status ? 'button button--plate' : 'button'
                       }
                       disabled={busy}
                       onClick={() => void settle(choice.status, choice.answer)}
@@ -173,6 +185,9 @@ export function WeatherCheck({
                     </button>
                   ))}
                 </div>
+                <p className="admin-card__note">
+                  {WeatherWords.WHAT_EACH_DOES[check.question]}
+                </p>
               </div>
             )}
             {check.answer && (
