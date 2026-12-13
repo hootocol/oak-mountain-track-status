@@ -42,7 +42,7 @@ describe('the admin app on a phone', () => {
     }
   })
 
-  it('makes the page the admin app while the admin is open, then puts it back', () => {
+  it('leaves the page as it came while the admin is open, then puts back the riders’ app', () => {
     document.head.innerHTML = `
       <link rel="manifest" href="/manifest.webmanifest" />
       <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -57,11 +57,13 @@ describe('the admin app on a phone', () => {
       document
         .querySelector('meta[name="apple-mobile-web-app-title"]')!
         .getAttribute('content')
+    // Safari reads the manifest as the page loads: switching the icon and
+    // name later would show one app and add another.
     const { unmount } = renderHook(() => useAdminApp())
     expect([manifest(), icon(), title()]).toEqual([
-      ADMIN_APP.manifest,
-      ADMIN_APP.icon,
-      ADMIN_APP.title,
+      '/manifest.webmanifest',
+      '/apple-touch-icon.png',
+      'Oak Mtn BMX',
     ])
     unmount()
     expect([manifest(), icon(), title()]).toEqual([

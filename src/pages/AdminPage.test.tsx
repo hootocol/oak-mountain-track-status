@@ -77,9 +77,8 @@ async function openRace(
 }
 
 describe('the admin section', () => {
-  it('is added to a Home Screen as the admin app, not the riders’ one', async () => {
-    document.head.innerHTML =
-      '<link rel="manifest" href="/manifest.webmanifest" />'
+  it('keeps the page as the admin app’s, as the Worker sends it', async () => {
+    document.head.innerHTML = `<link rel="manifest" href="${ADMIN_APP.manifest}" />`
     await open()
     expect(
       document.querySelector('link[rel="manifest"]')!.getAttribute('href'),
