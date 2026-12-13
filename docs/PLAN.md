@@ -94,7 +94,7 @@ site can't make them on the operator's behalf.
 - [x] Phone first (D16): tab bar, fingertip-sized targets, home-screen icon
 - [x] Repo on GitHub (`hootocol/oak-mountain-track-status`)
 - [x] Live on Cloudflare (user's account) at bmxtrackstatus.com
-- [ ] Admin sign-in on the live site (Cloudflare Access, `ADMIN_EMAILS`)
+- [x] Admin sign-in on the live site (Cloudflare Access, `ADMIN_EMAILS`)
 - [x] Practice control (D18) and clinics before races (D19)
 - [x] New look (D20), race schedule page and calendar feed (D21)
 - [x] Race names and entry fees (D22), 2027's loaded from the club's schedule

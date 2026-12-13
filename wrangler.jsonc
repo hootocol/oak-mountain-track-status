@@ -36,7 +36,7 @@
     // along with the ADMIN_EMAILS secret. Until then the admin API refuses
     // everyone; with both empty, a localhost dev server signs in through
     // DEV_ADMIN_EMAIL in .dev.vars.
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
+    "ACCESS_TEAM_DOMAIN": "https://shiny-moon-b1dc.cloudflareaccess.com",
+    "ACCESS_AUD": "36e1ffd8c92a4832a2491a7e1095d23b2b8adc0b67774b91e7fdb6326dcc41d5",
   },
 }
