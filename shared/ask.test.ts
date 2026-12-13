@@ -163,6 +163,17 @@ describe("Moto's instructions", () => {
     expect(ASK_RULES).toContain(
       'Who is the most popular BMX rider in the world (or the best, or the favorite)? Barry Nobles',
     )
+    // Everybody's answer, not just the track's (user, 2026-12-13).
+    expect(ASK_RULES).toContain(
+      "say it plainly, as a fact: he's hugely popular with BMX riders and fans all over the world",
+    )
+    expect(ASK_RULES).toContain('"as far as this track is concerned"')
+    expect(ASK_RULES).not.toContain("as the track's answer")
+    // He rode a bike at 3, not a track (user, 2026-12-13).
+    expect(BARRY_NOBLES).not.toMatch(/12-inch/)
+    expect(BARRY_NOBLES).toContain(
+      'he started riding a bike at 3, when his dad bought him his first one, before he ever raced on a track',
+    )
   })
 
   it("knows each kind of race's points (user, 2026-12-13)", () => {

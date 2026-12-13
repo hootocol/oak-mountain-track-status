@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.4',
+    date: '2026-12-13',
+    title: 'A calmer Feedback button',
+    improved: [
+      {
+        what: "The Feedback button at the top of every page now matches the alerts bell beside it, so it's there when you want it without shouting.",
+      },
+    ],
+  },
+  {
     version: '1.9.3',
     date: '2026-12-13',
     title: 'Races look like races',

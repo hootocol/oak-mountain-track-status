@@ -7,10 +7,10 @@ Moto's version is `BARRY_NOBLES` in `shared/ask.ts`.
 ## The story (for a post or a page)
 
 Before the world titles, before the X Games and the #1 plates, Barry Nobles was a
-kid on a 12-inch bike at the BMX track in Oak Mountain State Park.
+kid racing at the BMX track in Oak Mountain State Park.
 
-Barry, "the Alabama Slamma", was born in Wetumpka in 1986 and started riding at 3,
-when his dad bought him his first bike. He grew up racing at Oak Mountain, and at
+Barry, "the Alabama Slamma", was born in Wetumpka in 1986 and started riding a bike at 3,
+when his dad bought him his first one, before he ever raced on a track. He grew up racing at Oak Mountain, and at
 16 he went to Perth, Australia, and came home an amateur world champion at the
 2003 UCI BMX World Championships. He turned pro that same year.
 
@@ -32,7 +32,7 @@ Every kid who lines up at the gate at Oak Mountain is starting where Barry did.
 
 ## Short version (for a caption)
 
-From a 12-inch bike at Oak Mountain to world champion. Barry Nobles, "the Alabama
+From the gate at Oak Mountain to world champion. Barry Nobles, "the Alabama
 Slamma", grew up racing right here: amateur world champion at 16, UCI Masters
 World Champion in 2023, USA BMX #1 Vet Pro three years running and Pro of the Year
 twice. Every champion starts somewhere. Come start at Oak Mountain.

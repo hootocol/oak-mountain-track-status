@@ -335,8 +335,8 @@ a {
 }
 
 /* Feedback about the site (user, 2026-12-13). */
-/* Send feedback, a white pill beside the bell at the top of every page
-   (user, 2026-12-13): easy to see on the dark green. */
+/* Send feedback, a pill beside the bell at the top of every page
+   (user, 2026-12-13). */
 .site-header__actions {
   display: flex;
   align-items: center;
@@ -349,17 +349,19 @@ a {
   gap: 0.35rem;
   min-height: 2.75rem;
   padding: 0 0.85rem;
-  border: 0;
+  /* Outlined like the bell beside it, so it belongs to the header rather
+     than shouting over it (user, 2026-12-13). */
+  border: 2px solid rgb(255 255 255 / 0.22);
   border-radius: 999px;
-  background: var(--paper);
-  color: var(--pine-deep);
+  background: transparent;
+  color: var(--paper);
   font: 700 0.95rem/1 var(--body);
   white-space: nowrap;
   cursor: pointer;
 }
 
 .feedback-pill:hover {
-  background: var(--plate);
+  border-color: var(--plate);
 }
 
 .feedback-pill .icon {
@@ -4076,6 +4078,10 @@ body:has(.admin-app) {
   .site-header:not(.admin-header) .site-nav a {
     padding: 0 0.35rem;
     font-size: 0.9rem;
+  }
+
+  .site-header:not(.admin-header) .feedback-pill {
+    padding: 0 0.6rem;
   }
 }
 
