@@ -38,15 +38,15 @@ export function HomePage() {
           error={error}
           now={now}
         />
-        <Scene rider={rider} />
-        <UpcomingRaces races={races} today={today} />
-      </div>
-      <div className="home">
         <TrackOutlook
           weather={weather}
           today={today}
           planned={reply?.planned ?? []}
         />
+        <Scene rider={rider} />
+        <UpcomingRaces races={races} today={today} />
+      </div>
+      <div className="home">
         {races?.some((race) => race.clinic && isRaceOn(race)) && <NewRiders />}
         <WeatherPanel weather={weather} today={today} />
         <div>

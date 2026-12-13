@@ -6,6 +6,7 @@ import {
   readWeather,
   weatherLabel,
   weatherSky,
+  WEATHER_MODELS,
   weatherUrl,
 } from './weather'
 
@@ -66,6 +67,8 @@ describe('the weather at the track', () => {
     // A week back, for how wet the track still is (D32).
     expect(url.searchParams.get('past_days')).toBe('7')
     expect(url.searchParams.get('daily')).toContain('precipitation_sum')
+    // Three models, so one running dry doesn't hide rain (user, 2026-12-13).
+    expect(url.searchParams.get('models')).toBe(WEATHER_MODELS.join(','))
   })
 
   it('reads the conditions now, rounded', () => {
@@ -188,6 +191,84 @@ describe('the weather at the track', () => {
     gappy.hourly.precipitation[24 + 3] = null // 3 AM on the 19th
     const days = readWeather(gappy)!.rainDays
     expect(days.find((d: any) => d.date === '2026-12-19')?.nightRain).toBeNull()
+  })
+
+  describe('with several models, as the site asks for (user, 2026-12-13)', () => {
+    /** The reply as Open-Meteo sends it for three models: each reading named for its model. */
+    function models() {
+      const one = reply()
+      const named = (block: Record<string, unknown>, model: string) =>
+        Object.fromEntries(
+          Object.entries(block)
+            .filter(([key]) => key !== 'time')
+            .map(([key, value]) => [`${key}_${model}`, value]),
+        )
+      const daily = {
+        ...one.daily,
+        precipitation_sum: [1.2, 0.1, 0, 0, 0, 0.3, 0.8],
+      }
+      return {
+        current: one.current,
+        hourly: {
+          time: one.hourly.time,
+          ...named(one.hourly, 'best_match'),
+          // Twice the rain, and nothing known after noon on the 19th.
+          precipitation_ecmwf_ifs025: one.hourly.precipitation.map(
+            (r) => r * 2,
+          ),
+          precipitation_icon_seamless: one.hourly.precipitation.map((r, i) =>
+            i < 36 ? r * 3 : null,
+          ),
+        },
+        daily: {
+          time: daily.time,
+          ...named(daily, 'best_match'),
+          precipitation_probability_max_ecmwf_ifs025: [
+            100, 80, 50, 0, 5, 90, 80,
+          ],
+          precipitation_sum_ecmwf_ifs025: [1.5, 0.4, 0.3, 0, 0, 0.6, null],
+          precipitation_probability_max_icon_seamless: [
+            80,
+            60,
+            50,
+            3,
+            5,
+            null,
+            null,
+          ],
+          precipitation_sum_icon_seamless: [0.9, 0.1, 0.3, 0, 0, null, null],
+        },
+      }
+    }
+
+    it("averages the models' rain chance and amount for each day", () => {
+      const days = readWeather(models())!.rainDays
+      // 20, 50 and 50%: 40%. 0, 0.3 and 0.3 in: 0.2 in.
+      expect(days[2]).toMatchObject({ chance: 40, rain: 0.2 })
+      // Only two models go that far.
+      expect(days[5]).toMatchObject({ chance: 75, rain: 0.45 })
+      expect(days[6]).toMatchObject({ chance: 80, rain: 0.8 })
+    })
+
+    it("shows the averaged chance in the days ahead, and the main model's sky and warmth", () => {
+      const days = readWeather(models())!.days
+      expect(days[1]).toMatchObject({
+        date: '2026-12-20',
+        rainChance: 40,
+        high: 60,
+        label: 'Cloudy',
+      })
+    })
+
+    it('averages the rain each hour, for the last 24 hours and each night', () => {
+      const weather = readWeather(models())!
+      // 0.1 in (1, 2 and 3 times over) every hour until noon on the 18th, and
+      // 0.05 in at 1 and 2 pm on the 19th, when one model knows nothing more.
+      expect(weather.rainLast24h).toBe(0.15)
+      expect(
+        weather.rainDays.find((d) => d.date === '2026-12-19')!.nightRain,
+      ).toBe(0)
+    })
   })
 
   it("gives up on a reply it can't read", () => {

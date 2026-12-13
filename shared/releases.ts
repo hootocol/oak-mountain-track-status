@@ -31,6 +31,30 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.0',
+    date: '2026-12-13',
+    title: 'The week ahead at the track, and why',
+    newThings: [
+      {
+        what: 'Tap any day in the Track forecast to see why it says what it does: the chance of rain, how much, the high, or that the track set that day itself.',
+        how: 'On the front page, tap a day under Track forecast. Tap it again, or the X, to close it.',
+      },
+    ],
+    improved: [
+      {
+        what: 'The Track forecast now sits right under the track status, so the week ahead is the first thing you see.',
+      },
+    ],
+    fixed: [
+      {
+        what: 'The Track forecast could miss rain the Weather Service expected. It now goes by the average of three weather forecasts, so rainy days, and the drying days after them, show up.',
+      },
+      {
+        what: "The rain chances in the weather's next 5 days use the same average, so they match the Track forecast.",
+      },
+    ],
+  },
+  {
     version: '1.5.1',
     date: '2026-12-13',
     title: 'Checking the forecast',

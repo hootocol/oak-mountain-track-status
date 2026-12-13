@@ -12,6 +12,17 @@ const FORECAST_DAYS = 5
 /** Days ahead the rain is read for the track forecast: "next weekend" (D32). */
 const RAIN_DAYS_AHEAD = 10
 
+/**
+ * The forecast models asked for (user, 2026-12-13): the rain chance and amount
+ * are their average, since one alone can miss rain the others and the
+ * National Weather Service all see; the sky and warmth are the first's.
+ */
+export const WEATHER_MODELS = [
+  'best_match',
+  'ecmwf_ifs025',
+  'icon_seamless',
+] as const
+
 export function weatherUrl(): string {
   const url = new URL('https://api.open-meteo.com/v1/forecast')
   const params = {
@@ -29,6 +40,7 @@ export function weatherUrl(): string {
     // still is (D32).
     past_days: '7',
     forecast_days: String(RAIN_DAYS_AHEAD + 1),
+    models: WEATHER_MODELS.join(','),
   }
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value)
@@ -92,6 +104,42 @@ const isReading = (v: unknown): v is number | null => v === null || isNumber(v)
 const listOf = <T>(v: unknown, is: (x: unknown) => x is T): T[] | null =>
   Array.isArray(v) && v.every(is) ? v : null
 
+/**
+ * A reading's list: as named, or (with several models) the first model's.
+ * Readings Open-Meteo names for each model when asked for several.
+ */
+function firstOf(
+  block: Record<string, unknown> | undefined,
+  name: string,
+): unknown {
+  return block?.[name] ?? block?.[`${name}_${WEATHER_MODELS[0]}`]
+}
+
+/**
+ * A reading averaged over the models that have it, at each point; null where
+ * none does. As named when there's only the one.
+ */
+function averaged(
+  block: Record<string, unknown> | undefined,
+  name: string,
+  places: number,
+): (number | null)[] | null {
+  const lists = [
+    block?.[name],
+    ...WEATHER_MODELS.map((model) => block?.[`${name}_${model}`]),
+  ]
+    .filter((list) => list !== undefined)
+    .map((list) => listOf(list, isReading))
+  if (lists.length === 0 || lists.some((list) => list === null)) return null
+  const scale = 10 ** places
+  return (lists as (number | null)[][])[0].map((_, i) => {
+    const known = lists.map((list) => list![i]).filter(isNumber)
+    if (known.length === 0) return null
+    const mean = known.reduce((sum, n) => sum + n, 0) / known.length
+    return Math.round(mean * scale) / scale
+  })
+}
+
 /** Open-Meteo's reply (requested by `weatherUrl`), or null if it can't be read. */
 export function readWeather(reply: unknown): Weather | null {
   if (typeof reply !== 'object' || reply === null) return null
@@ -109,13 +157,14 @@ export function readWeather(reply: unknown): Weather | null {
   }
   const dayDates = listOf(daily?.time, isText)
   // Open-Meteo sends null for a reading it doesn't have.
-  const codes = listOf(daily?.weather_code, isReading)
-  const highs = listOf(daily?.temperature_2m_max, isReading)
-  const lows = listOf(daily?.temperature_2m_min, isReading)
-  const chances = listOf(daily?.precipitation_probability_max, isReading)
+  const codes = listOf(firstOf(daily, 'weather_code'), isReading)
+  const highs = listOf(firstOf(daily, 'temperature_2m_max'), isReading)
+  const lows = listOf(firstOf(daily, 'temperature_2m_min'), isReading)
+  const chances = averaged(daily, 'precipitation_probability_max', 0)
   if (!dayDates || !codes || !highs || !lows || !chances) return null
-  const sums = listOf(daily?.precipitation_sum, isReading) ?? []
-  const nights = nightRain(hourly)
+  const sums = averaged(daily, 'precipitation_sum', 3) ?? []
+  const hourlyRain = averaged(hourly, 'precipitation', 4)
+  const nights = nightRain(hourly, hourlyRain)
 
   const today = current.time.slice(0, 10)
   const days: WeatherDay[] = []
@@ -138,7 +187,7 @@ export function readWeather(reply: unknown): Weather | null {
       label: weatherLabel(current.weather_code),
       windMph: Math.round(current.wind_speed_10m),
     },
-    rainLast24h: rainBefore(current.time, hourly),
+    rainLast24h: rainBefore(current.time, hourly, hourlyRain),
     days: days.slice(0, FORECAST_DAYS),
     rainDays: dayDates.map((date, i) => ({
       date,
@@ -163,9 +212,9 @@ const dayBefore = (date: string) =>
 /** Rain the night before a date, 7 PM to 8 AM; null unless every hour is known. */
 function nightRain(
   hourly: Record<string, unknown> | undefined,
+  rain: (number | null)[] | null,
 ): (date: string) => number | null {
   const hours = listOf(hourly?.time, isText)
-  const rain = listOf(hourly?.precipitation, isReading)
   if (!hours || !rain) return () => null
   const at = new Map(hours.map((hour, i) => [hour, rain[i]]))
   return (date) => {
@@ -184,9 +233,9 @@ function nightRain(
 function rainBefore(
   now: string,
   hourly: Record<string, unknown> | undefined,
+  rain: (number | null)[] | null,
 ): number | null {
   const hours = listOf(hourly?.time, isText)
-  const rain = listOf(hourly?.precipitation, isReading)
   if (!hours || !rain) return null
   const end = hours.indexOf(`${now.slice(0, 13)}:00`)
   if (end < 23 || end >= rain.length) return null

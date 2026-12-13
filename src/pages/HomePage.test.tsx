@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RaceState, TrackStatus } from '../../shared/track'
 import { MEMBERSHIP_NOTE } from '../../shared/races'
@@ -465,6 +466,84 @@ describe('the 7-day track forecast (user, 2026-12-13)', () => {
       'Monday, December 21: Likely closed: wet track',
     )
     expect(days[0]).toHaveTextContent('Sunday, December 20: No forecast yet')
+  })
+})
+
+describe('why the forecast says what it does (user, 2026-12-13)', () => {
+  /** A dry week but for 0.6 in of rain, at an 80% chance, on Monday the 21st. */
+  function rainyMonday() {
+    const weather = dryWeek()
+    const i = weather.daily.time.indexOf('2026-12-21')
+    weather.daily.precipitation_probability_max[i] = 80
+    weather.daily.precipitation_sum[i] = 0.6
+    weather.daily.temperature_2m_max[i] = 57.6
+    return weather
+  }
+  const dayButton = (name: string) =>
+    within(screen.getByRole('region', { name: 'Track forecast' })).getByRole(
+      'button',
+      { name },
+    )
+
+  it("opens a day's rain chance, rain, high and the reason, and closes it", async () => {
+    fakeSite({ weather: rainyMonday() })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<HomePage />)
+    await screen.findByText('68°')
+    const monday = dayButton('Monday, December 21: Likely closed: wet track')
+    expect(monday).toHaveAttribute('aria-expanded', 'false')
+    await user.click(monday)
+    expect(monday).toHaveAttribute('aria-expanded', 'true')
+    const pane = screen.getByRole('region', {
+      name: 'Monday, December 21: Likely closed: wet track',
+    })
+    expect(
+      within(pane)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Chance of rain: 80%', 'Rain: about 0.6 in', 'High: 58°F'])
+    expect(pane).toHaveTextContent(
+      'Why: Rain is forecast that day (80% chance, about 0.6 in).',
+    )
+    await user.click(monday)
+    expect(monday).toHaveAttribute('aria-expanded', 'false')
+    expect(pane).not.toBeInTheDocument()
+  })
+
+  it('says the track set a day, and what the weather alone says', async () => {
+    fakeSite({
+      weather: rainyMonday(),
+      planned: [{ date: '2026-12-24', forecast: PlannedForecast.WORK }],
+    })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<HomePage />)
+    await screen.findByText('68°')
+    await user.click(dayButton('Thursday, December 24: Closed for track work'))
+    const pane = screen.getByRole('region', {
+      name: 'Thursday, December 24: Closed for track work',
+    })
+    expect(pane).toHaveTextContent(
+      'The track set this day: closed for track work.',
+    )
+    expect(pane).toHaveTextContent('The weather alone says: likely open.')
+    expect(pane).toHaveTextContent('Chance of rain: 0%')
+  })
+
+  it("shows one day at a time, and says when the weather doesn't reach a day", async () => {
+    fakeSite({ weather: rainyMonday() })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<HomePage />)
+    await screen.findByText('68°')
+    await user.click(dayButton('Monday, December 21: Likely closed: wet track'))
+    await user.click(dayButton('Saturday, December 26: No forecast yet'))
+    expect(
+      screen.queryByRole('region', { name: /Monday, December 21/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('region', {
+        name: 'Saturday, December 26: No forecast yet',
+      }),
+    ).toHaveTextContent("The weather forecast doesn't reach this day yet.")
   })
 })
 
