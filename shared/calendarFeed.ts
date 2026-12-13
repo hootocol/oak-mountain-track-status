@@ -1,6 +1,12 @@
 import { SITE_DOMAIN, TRACK_NAME, TRACK_PLACE } from './place'
-import { NEW_RIDERS_INVITE, entryPhrase, raceDayPhrases } from './races'
-import type { Race } from './track'
+import {
+  NEW_RIDERS_INVITE,
+  RaceOffWord,
+  entryPhrase,
+  raceDayPhrases,
+  raceOff,
+} from './races'
+import { RaceState, type Race } from './track'
 import { TRACK_TIME_ZONE, shiftClock } from './trackTime'
 
 /**
@@ -77,15 +83,23 @@ function summary(race: Race): string {
   const what = race.name
     ? `${race.name} at ${TRACK_NAME}`
     : 'BMX race at Oak Mountain'
+  // A race that's off says so first: "Cancelled: ..." (D27).
+  if (race.state !== RaceState.ON) return `${RaceOffWord[race.state]}: ${what}`
   return race.clinic ? `${what}, free clinic first` : what
 }
 
 function event(race: Race, site: string, at: Date): string[] {
   const start = race.clinic?.start ?? race.practiceStart
+  // A race that's off gives only why: no times, fee or invitation (D27).
+  const off = raceOff(race)
   const details = [
-    ...raceDayPhrases(race).map((phrase) => `${phrase}.`),
-    ...(race.fee === null ? [] : [`${entryPhrase(race.fee)}.`]),
-    ...(race.clinic ? ['', NEW_RIDERS_INVITE] : []),
+    ...(off
+      ? [`${off}.`]
+      : [
+          ...raceDayPhrases(race).map((phrase) => `${phrase}.`),
+          ...(race.fee === null ? [] : [`${entryPhrase(race.fee)}.`]),
+          ...(race.clinic ? ['', NEW_RIDERS_INVITE] : []),
+        ]),
     '',
     `Track status and schedule: ${site}`,
   ]
@@ -93,6 +107,8 @@ function event(race: Race, site: string, at: Date): string[] {
     'BEGIN:VEVENT',
     `UID:race-${race.date}@${SITE_DOMAIN}`,
     `DTSTAMP:${stamp(at)}`,
+    // Calendars show a race that's off struck through, or drop it.
+    ...(off ? ['STATUS:CANCELLED'] : []),
     `DTSTART;TZID=${TRACK_TIME_ZONE}:${local(race.date, start)}`,
     `DTEND;TZID=${TRACK_TIME_ZONE}:${local(race.date, shiftClock(race.practiceEnd, RACING_HOURS * 60))}`,
     `SUMMARY:${text(summary(race))}`,

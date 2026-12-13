@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { raceCalendar, raceCalendarPath } from './calendarFeed'
-import type { Race } from './track'
+import { RaceState, type Race } from './track'
 
 const SITE = 'https://bmxtrackstatus.com'
 const STAMP = new Date('2026-12-12T15:30:00Z')
@@ -11,6 +11,8 @@ const RACE: Race = {
   clinic: null,
   name: null,
   fee: null,
+  state: RaceState.ON,
+  postponedTo: null,
 }
 const WITH_CLINIC: Race = { ...RACE, clinic: { start: '08:00', end: '09:00' } }
 
@@ -65,6 +67,43 @@ describe('the race calendar riders subscribe to', () => {
     expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toBe(
       `DESCRIPTION:Practice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\n\\nTrack status and schedule: ${SITE}`,
     )
+  })
+
+  it("keeps a race that's off, marked cancelled, saying why", () => {
+    const [cancelled, postponed] = events(
+      raceCalendar(
+        [
+          { ...RACE, state: RaceState.CANCELLED },
+          {
+            ...RACE,
+            date: '2026-12-26',
+            name: 'Gold Cup',
+            state: RaceState.POSTPONED,
+            postponedTo: '2027-01-09',
+          },
+        ],
+        SITE,
+        STAMP,
+      ),
+    )
+    expect(cancelled).toEqual(
+      expect.arrayContaining([
+        'STATUS:CANCELLED',
+        'SUMMARY:Cancelled: BMX race at Oak Mountain',
+      ]),
+    )
+    expect(postponed).toEqual(
+      expect.arrayContaining([
+        'STATUS:CANCELLED',
+        'SUMMARY:Postponed: Gold Cup at Oak Mountain BMX',
+      ]),
+    )
+    expect(postponed.find((l) => l.startsWith('DESCRIPTION:'))).toBe(
+      `DESCRIPTION:Postponed to Saturday\\, January 9.\\n\\nTrack status and schedule: ${SITE}`,
+    )
+    // A race that's on says nothing about it.
+    const [on] = events(raceCalendar([RACE], SITE, STAMP))
+    expect(on.some((l) => l.startsWith('STATUS:'))).toBe(false)
   })
 
   it('starts with the clinic when there is one, and invites new riders', () => {

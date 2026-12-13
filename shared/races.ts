@@ -1,5 +1,11 @@
-import type { Race } from './track'
-import { clockWindow, isClockTime, practiceWindow } from './trackTime'
+import { RaceState, type Race } from './track'
+import {
+  clockWindow,
+  formatTrackDate,
+  isClockTime,
+  isTrackDate,
+  practiceWindow,
+} from './trackTime'
 
 /** Who runs the free clinics (D19). */
 export const CLINIC_COACH = 'Coach Donna'
@@ -18,6 +24,40 @@ export const RaceWords = {
   RACING: 'Racing',
   RACING_AFTER: 'Racing starts right after',
 } as const
+
+/** What's wrong with moving the race on `date` to `postponedTo`, if anything: it has to be later than both (D27). */
+export function postponedToProblem(
+  date: string,
+  postponedTo: unknown,
+  today: string,
+): RaceProblem | null {
+  return isTrackDate(postponedTo) && postponedTo > today && postponedTo > date
+    ? null
+    : RaceProblem.POSTPONED_TO
+}
+
+/** What a race that's off is called (D27). */
+export const RaceOffWord = {
+  [RaceState.POSTPONED]: 'Postponed',
+  [RaceState.CANCELLED]: 'Cancelled',
+} as const
+
+/**
+ * Why a race is off, wherever it's shown: `'Cancelled'`, `'Postponed to
+ * Saturday, January 9'` or `'Postponed, new date to come'`; null when it's on.
+ */
+export function raceOff(race: Race): string | null {
+  switch (race.state) {
+    case RaceState.ON:
+      return null
+    case RaceState.CANCELLED:
+      return RaceOffWord[race.state]
+    case RaceState.POSTPONED:
+      return race.postponedTo === null
+        ? `${RaceOffWord[race.state]}, new date to come`
+        : `${RaceOffWord[race.state]} to ${formatTrackDate(race.postponedTo)}`
+  }
+}
 
 /** A race day in order, one phrase each, for posts and the calendar. */
 export function raceDayPhrases(race: Race): string[] {
@@ -52,6 +92,7 @@ export const RaceProblem = {
     'The clinic has to end by the time practice & registration starts.',
   NAME: `Give the race a name of ${MAX_NAME} letters at most, or leave it empty.`,
   FEE: `Enter the entry fee in whole dollars, up to $${MAX_FEE}, or leave it empty.`,
+  POSTPONED_TO: 'Postpone a race to a later date, after today.',
 } as const
 export type RaceProblem = (typeof RaceProblem)[keyof typeof RaceProblem]
 

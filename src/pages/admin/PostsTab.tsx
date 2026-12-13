@@ -1,6 +1,6 @@
 import { nextRacePost, statusPost } from '../../../shared/facebook'
-import { trackView } from '../../../shared/track'
-import { trackTimeOfDay } from '../../../shared/trackTime'
+import { nextRace, trackView } from '../../../shared/track'
+import { addDays, trackTimeOfDay } from '../../../shared/trackTime'
 import { FacebookPost } from '../../components/FacebookPost'
 import type { AdminTools } from './tools'
 
@@ -11,7 +11,8 @@ export function PostsTab({ tools }: { tools: AdminTools }) {
   const practice = reply.practice?.date === today ? reply.practice : null
   const status = reply.status?.status ?? null
   const view = trackView(status, races, today, practice, trackTimeOfDay(now))
-  const nextRace = races.find((r) => r.date > today)
+  // Today's race is in the status post: this one is the race after it.
+  const comingRace = nextRace(races, addDays(today, 1))
   return (
     <section className="panel" aria-labelledby="facebook">
       <h2 id="facebook">Posts for Facebook</h2>
@@ -20,11 +21,11 @@ export function PostsTab({ tools }: { tools: AdminTools }) {
         copyLabel="Copy the status post"
         text={statusPost(view, window.location.origin)}
       />
-      {nextRace && (
+      {comingRace && (
         <FacebookPost
           label="Post about the next race"
           copyLabel="Copy the race post"
-          text={nextRacePost(nextRace, window.location.origin)}
+          text={nextRacePost(comingRace, window.location.origin)}
         />
       )}
     </section>

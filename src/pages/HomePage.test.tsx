@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TrackStatus } from '../../shared/track'
+import { RaceState, TrackStatus } from '../../shared/track'
 import { fakeSite } from '../test/fakeApi'
 import { HomePage } from './HomePage'
 
@@ -13,6 +13,8 @@ const RACE = {
   clinic: null,
   name: null,
   fee: null,
+  state: RaceState.ON,
+  postponedTo: null,
 }
 const CLINIC = { start: '08:00', end: '09:00' }
 
@@ -110,6 +112,33 @@ describe('the track status', () => {
     expect(region).not.toHaveTextContent('Updated')
   })
 
+  it("isn't race day when today's race is off, and says so", async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-01T13:42:00Z' },
+      races: [
+        {
+          date: '2026-12-19',
+          ...RACE,
+          state: RaceState.POSTPONED,
+          postponedTo: '2027-01-09',
+        },
+        { date: '2027-01-09', ...RACE },
+      ],
+    })
+    render(<HomePage />)
+    const region = await status()
+    expect(
+      await within(region).findByRole('heading', {
+        name: /^Track status: ?Open$/,
+      }),
+    ).toBeInTheDocument()
+    const [today, later] = await racesComingUp()
+    expect(today).toHaveTextContent('Postponed to Saturday, January 9')
+    // No times for a race that isn't happening.
+    expect(today).not.toHaveTextContent('Practice & registration')
+    expect(later).toHaveTextContent('Sat, Jan 9')
+  })
+
   it('keeps a closure on a race day', async () => {
     fakeSite({
       status: {
@@ -202,6 +231,8 @@ describe('coming up', () => {
           clinic: null,
           name: null,
           fee: null,
+          state: RaceState.ON,
+          postponedTo: null,
         },
       ],
     })
@@ -217,6 +248,20 @@ describe('coming up', () => {
     ).toHaveAttribute('href', '/schedule')
   })
 
+  it('says when a later race is cancelled', async () => {
+    fakeSite({
+      races: [
+        { date: '2026-12-26', ...RACE },
+        { date: '2027-01-09', ...RACE, state: RaceState.CANCELLED },
+      ],
+    })
+    render(<HomePage />)
+    const [, later] = await racesComingUp()
+    expect(later).toHaveTextContent('Sat, Jan 9')
+    expect(later).toHaveTextContent('Cancelled')
+    expect(later).not.toHaveTextContent('Practice')
+  })
+
   it("names the races and says what entry costs, when they're set", async () => {
     fakeSite({
       races: [
@@ -229,6 +274,22 @@ describe('coming up', () => {
     expect(races[0]).toHaveTextContent('Gold Cup')
     expect(races[0]).toHaveTextContent('Entry $35')
     expect(races[1]).toHaveTextContent('Race For Life')
+  })
+
+  it("doesn't invite new riders to a clinic that's off", async () => {
+    fakeSite({
+      races: [
+        {
+          date: '2026-12-26',
+          ...RACE,
+          clinic: CLINIC,
+          state: RaceState.CANCELLED,
+        },
+      ],
+    })
+    render(<HomePage />)
+    await racesComingUp()
+    expect(screen.queryByRole('region', { name: 'New to BMX?' })).toBeNull()
   })
 
   it('lists a free clinic before a race, and invites new riders', async () => {

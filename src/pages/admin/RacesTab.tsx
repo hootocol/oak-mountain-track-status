@@ -3,11 +3,13 @@ import {
   CLINIC_COACH,
   MAX_NAME,
   USUAL_RACE,
+  postponedToProblem,
   raceDetailsProblem,
+  raceOff,
   raceTimesProblem,
 } from '../../../shared/races'
 import type { Race, RaceSetup } from '../../../shared/track'
-import { raceSetup } from '../../../shared/track'
+import { RaceState, raceSetup } from '../../../shared/track'
 import {
   addDays,
   formatTrackDate,
@@ -122,14 +124,58 @@ export function RacesTab({
       const day = formatTrackDate(race.date)
       return {
         text: `Removed the race on ${day}.`,
+        // As it was: details, and whether it was on.
         undo: () =>
-          void schedule(
-            [race.date],
-            `Put back the race on ${day}.`,
-            raceSetup(race),
-          ),
+          void change(async () => {
+            let back = (await api.scheduleRaces([race.date], raceSetup(race)))
+              .races
+            if (race.state !== RaceState.ON) {
+              back = (
+                await api.setRaceState(race.date, race.state, race.postponedTo)
+              ).races
+            }
+            setRaces(back)
+            return { text: `Put back the race on ${day}.` }
+          }),
       }
     })
+
+  /** Puts a race on, postponed or cancelled (D27). */
+  const setState = async (
+    race: Race,
+    state: RaceState,
+    postponedTo: string | null = null,
+  ): Promise<boolean> => {
+    if (postponedTo !== null) {
+      const problem = postponedToProblem(race.date, postponedTo, today)
+      if (problem) return refuse(problem)
+    }
+    return change(async () => {
+      setRaces((await api.setRaceState(race.date, state, postponedTo)).races)
+      const day = formatTrackDate(race.date)
+      switch (state) {
+        case RaceState.ON:
+          return {
+            text:
+              race.postponedTo === null
+                ? `The race on ${day} is back on.`
+                : `The race on ${day} is back on. The make-up race on ${formatTrackDate(race.postponedTo)} is taken off.`,
+          }
+        case RaceState.CANCELLED:
+          return {
+            text: `Cancelled the race on ${day}.`,
+            undo: () => void setState(race, RaceState.ON),
+          }
+        case RaceState.POSTPONED:
+          return {
+            text:
+              postponedTo === null
+                ? `Postponed the race on ${day}. Set the new date when it's known.`
+                : `Postponed the race on ${day} to ${formatTrackDate(postponedTo)}.`,
+          }
+      }
+    })
+  }
 
   const monthName = month.title.split(' ')[0]
   const addSaturdays = () => {
@@ -201,7 +247,11 @@ export function RacesTab({
                         {formatTrackDate(race.date)}
                       </span>
                     )}
-                    <span className="coming-up__line">{raceLine(race)}</span>
+                    <span
+                      className={`coming-up__line${raceOff(race) ? ' race-off' : ''}`}
+                    >
+                      {raceOff(race) ?? raceLine(race)}
+                    </span>
                   </span>
                   <span className="coming-up__open" aria-hidden="true">
                     ›
@@ -237,6 +287,11 @@ export function RacesTab({
             onClose={closeSheet}
             onSave={(_, setup) => void fromSheet(save(sheet.race, setup))}
             onRemove={() => void fromSheet(remove(sheet.race))}
+            race={sheet.race}
+            today={today}
+            onSetState={(state, postponedTo) =>
+              void fromSheet(setState(sheet.race, state, postponedTo))
+            }
           />
         ) : (
           <RaceSheet
@@ -270,6 +325,8 @@ function RaceSheet({
   onClose,
   onSave,
   onRemove,
+  race,
+  onSetState,
 }: {
   heading: string
   subheading?: string
@@ -284,6 +341,9 @@ function RaceSheet({
   onClose: () => void
   onSave: (date: string, setup: RaceSetup) => void
   onRemove?: () => void
+  /** A race already on the schedule, to postpone or cancel. */
+  race?: Race
+  onSetState?: (state: RaceState, postponedTo?: string | null) => void
 }) {
   const id = useId()
   const [date, setDate] = useState(newOn ?? '')
@@ -470,6 +530,14 @@ function RaceSheet({
           )}
         </div>
       </div>
+      {race && onSetState && today && (
+        <RaceStateControls
+          race={race}
+          today={today}
+          busy={busy}
+          onSetState={onSetState}
+        />
+      )}
       <div className="race-form__actions">
         <button
           type="button"
@@ -491,5 +559,91 @@ function RaceSheet({
         )}
       </div>
     </Sheet>
+  )
+}
+
+/** Postpone or cancel a race, or put it back on (D27). Each takes effect at once. */
+function RaceStateControls({
+  race,
+  today,
+  busy,
+  onSetState,
+}: {
+  race: Race
+  today: string
+  busy: boolean
+  onSetState: (state: RaceState, postponedTo?: string | null) => void
+}) {
+  const id = useId()
+  const postponed = race.state === RaceState.POSTPONED
+  const [postponing, setPostponing] = useState(postponed)
+  const [newDate, setNewDate] = useState(race.postponedTo ?? '')
+  const off = raceOff(race)
+
+  return (
+    <section className="race-state" aria-labelledby={`${id}-heading`}>
+      <h3 id={`${id}-heading`} className="race-state__heading">
+        Postponed or cancelled?
+      </h3>
+      {off && <p className="race-off">{off}</p>}
+      {postponing && (
+        <div className="race-state__postpone">
+          <label>
+            <span>
+              New date{' '}
+              <span className="race-form__hint">(empty if not known yet)</span>
+            </span>
+            <input
+              type="date"
+              value={newDate}
+              min={addDays(today, 1)}
+              onChange={(e) => setNewDate(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="button button--dark"
+            disabled={busy}
+            onClick={() =>
+              onSetState(RaceState.POSTPONED, newDate === '' ? null : newDate)
+            }
+          >
+            {postponed ? 'Set the new date' : 'Postpone the race'}
+          </button>
+        </div>
+      )}
+      <div className="race-state__actions">
+        {race.state === RaceState.ON && (
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={() => setPostponing(!postponing)}
+          >
+            {postponing ? "Don't postpone" : 'Postpone…'}
+          </button>
+        )}
+        {race.state !== RaceState.CANCELLED && (
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={() => onSetState(RaceState.CANCELLED)}
+          >
+            Cancel the race
+          </button>
+        )}
+        {race.state !== RaceState.ON && (
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={() => onSetState(RaceState.ON)}
+          >
+            It's back on
+          </button>
+        )}
+      </div>
+    </section>
   )
 }

@@ -1,6 +1,11 @@
 import { vi } from 'vitest'
 import type { Closure } from '../../shared/closures'
-import type { Practice, Race, StatusChange } from '../../shared/track'
+import {
+  RaceState,
+  type Practice,
+  type Race,
+  type StatusChange,
+} from '../../shared/track'
 import { trackDate } from '../../shared/trackTime'
 import type { VisitCounts } from '../../shared/visits'
 
@@ -99,8 +104,12 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           return reply({ practice: site.practice })
         case 'POST /admin/api/races':
           for (const date of body.dates) {
+            // Like the API: saving a race's details keeps whether it's on.
+            const was = site.races.find((r) => r.date === date)
             site.races = site.races.filter((r) => r.date !== date)
             site.races.push({
+              state: was?.state ?? RaceState.ON,
+              postponedTo: was?.postponedTo ?? null,
               date,
               practiceStart: body.practiceStart,
               practiceEnd: body.practiceEnd,
@@ -110,6 +119,25 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             })
           }
           return reply({ races: byDate() })
+      }
+      const stateChange = /^\/admin\/api\/races\/(.+)\/state$/.exec(
+        url.pathname,
+      )
+      if (method === 'POST' && stateChange) {
+        // Like the API, without moving a postponed race to its new date.
+        site.races = site.races.map((r) =>
+          r.date === stateChange[1]
+            ? {
+                ...r,
+                state: body.state,
+                postponedTo:
+                  body.state === RaceState.POSTPONED
+                    ? (body.postponedTo ?? null)
+                    : null,
+              }
+            : r,
+        )
+        return reply({ races: byDate() })
       }
       const removal = /^\/admin\/api\/races\/(.+)$/.exec(url.pathname)
       if (method === 'DELETE' && removal) {

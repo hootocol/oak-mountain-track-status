@@ -1,9 +1,18 @@
 import { CALENDAR_PATH, raceCalendar } from '../shared/calendarFeed'
 import { closureLog } from '../shared/closures'
 import { practiceTimesProblem } from '../shared/practice'
-import { raceDetailsProblem, raceTimesProblem } from '../shared/races'
+import {
+  postponedToProblem,
+  raceDetailsProblem,
+  raceTimesProblem,
+} from '../shared/races'
 import type { Clinic, Practice, Race, StatusChange } from '../shared/track'
-import { TrackStatus, isTrackStatus } from '../shared/track'
+import {
+  RaceState,
+  TrackStatus,
+  isRaceState,
+  isTrackStatus,
+} from '../shared/track'
 import { addDays, isTrackDate, trackDate } from '../shared/trackTime'
 import {
   VISIT_PATH,
@@ -30,6 +39,8 @@ export const ApiProblem = {
   DATES: 'Pick at least one date for the races.',
   PAST: 'Races can only go on today or later.',
   NO_RACE: 'There is no race on that date.',
+  RACE_STATE: `A race has to be one of: ${Object.values(RaceState).join(', ')}.`,
+  TAKEN: 'There is already a race on that date.',
   PRACTICE: 'Say whether practice is on.',
   NOT_FOUND: 'Nothing here.',
   METHOD: 'That method is not allowed here.',
@@ -106,6 +117,7 @@ async function admin(
 ): Promise<Response> {
   if (request.method !== 'GET') guardChange(request)
   const raceRoute = /^\/races\/([^/]+)$/.exec(route)
+  const stateRoute = /^\/races\/([^/]+)\/state$/.exec(route)
 
   if (route === '/me') {
     if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
@@ -215,6 +227,15 @@ async function admin(
     )
     return reply({ races: await races(env, today) })
   }
+  if (stateRoute) {
+    if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+    const { state, postponedTo } = await body(request)
+    if (!isRaceState(state)) throw new Problem(400, ApiProblem.RACE_STATE)
+    const race = await raceOn(env, stateRoute[1])
+    if (!race) throw new Problem(404, ApiProblem.NO_RACE)
+    await setRaceState(env, race, state, postponedTo ?? null, trackDate(now))
+    return reply({ races: await races(env, trackDate(now)) })
+  }
   if (raceRoute) {
     if (request.method !== 'DELETE') throw new Problem(405, ApiProblem.METHOD)
     const result = await env.DB.prepare('DELETE FROM race WHERE race_date = ?')
@@ -224,6 +245,73 @@ async function admin(
     return reply({ races: await races(env, trackDate(now)) })
   }
   throw new Problem(404, ApiProblem.NOT_FOUND)
+}
+
+/**
+ * Puts a race on, postponed or cancelled (D27). Postponing it to a date moves
+ * it there: a make-up race with the same details goes on the new date, linked
+ * back by `makeup_for`. The make-up, and any make-up of it, goes away when the
+ * race moves elsewhere or isn't postponed any more; a race that only happens
+ * to be on that date never does.
+ */
+async function setRaceState(
+  env: Env,
+  race: Race,
+  state: RaceState,
+  postponedTo: unknown,
+  today: string,
+) {
+  const moveTo = state === RaceState.POSTPONED ? postponedTo : null
+  if (moveTo !== null) {
+    const problem = postponedToProblem(race.date, moveTo, today)
+    if (problem) throw new Problem(400, problem)
+  }
+  const makeup = await env.DB.prepare(
+    'SELECT race_date FROM race WHERE makeup_for = ?',
+  )
+    .bind(race.date)
+    .first<{ race_date: string }>()
+  const keepMakeup = makeup !== null && makeup.race_date === moveTo
+  const addMakeup = typeof moveTo === 'string' && !keepMakeup
+  if (addMakeup && (await raceOn(env, moveTo))) {
+    throw new Problem(409, ApiProblem.TAKEN)
+  }
+  const statements = []
+  if (makeup && !keepMakeup) {
+    statements.push(
+      env.DB.prepare(
+        `DELETE FROM race WHERE race_date IN (
+           WITH RECURSIVE chain (day) AS (
+             SELECT ? UNION SELECT race_date FROM race JOIN chain ON makeup_for = day
+           )
+           SELECT day FROM chain
+         )`,
+      ).bind(makeup.race_date),
+    )
+  }
+  statements.push(
+    env.DB.prepare(
+      'UPDATE race SET state = ?, postponed_to = ? WHERE race_date = ?',
+    ).bind(state, moveTo, race.date),
+  )
+  if (addMakeup) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, makeup_for)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        moveTo,
+        race.practiceStart,
+        race.practiceEnd,
+        race.clinic?.start ?? null,
+        race.clinic?.end ?? null,
+        race.name,
+        race.fee,
+        race.date,
+      ),
+    )
+  }
+  await env.DB.batch(statements)
 }
 
 /**
@@ -373,7 +461,7 @@ async function calendar(
 }
 
 const RACE_COLUMNS =
-  'race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee'
+  'race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, state, postponed_to'
 
 interface RaceRow {
   race_date: string
@@ -383,6 +471,8 @@ interface RaceRow {
   clinic_end: string | null
   name: string | null
   fee: number | null
+  state: RaceState
+  postponed_to: string | null
 }
 
 function toRace(r: RaceRow): Race {
@@ -396,6 +486,8 @@ function toRace(r: RaceRow): Race {
         : null,
     name: r.name,
     fee: r.fee,
+    state: r.state,
+    postponedTo: r.postponed_to,
   }
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TrackStatus, TrackView } from '../shared/track'
+import { RaceState, TrackStatus, TrackView } from '../shared/track'
 import { Rider, Tone, heroLook } from './look'
 
 const RACE = {
@@ -9,6 +9,8 @@ const RACE = {
   clinic: null,
   name: null,
   fee: null,
+  state: RaceState.ON,
+  postponedTo: null,
 }
 const PRACTICE = { date: '2026-12-19', start: '17:00', end: '19:00' }
 

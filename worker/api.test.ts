@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { PracticeProblem } from '../shared/practice'
 import { RaceProblem } from '../shared/races'
-import { TrackStatus } from '../shared/track'
+import { RaceState, TrackStatus } from '../shared/track'
 import { ApiProblem, handle, type Env } from './api'
 import { fakeD1 } from './testing/fakeD1'
 
@@ -37,6 +37,8 @@ async function json(response: Response | Promise<Response>): Promise<any> {
 }
 
 const times = { practiceStart: '09:00', practiceEnd: '10:30' }
+/** A race that's on, as the API gives it back. */
+const ON = { state: RaceState.ON, postponedTo: null }
 
 describe('the public track status', () => {
   it('has no status before the operator sets one', async () => {
@@ -83,8 +85,16 @@ describe('the public track status', () => {
         clinic: null,
         name: null,
         fee: null,
+        ...ON,
       },
-      { date: '2027-01-09', ...times, clinic: null, name: null, fee: null },
+      {
+        date: '2027-01-09',
+        ...times,
+        clinic: null,
+        name: null,
+        fee: null,
+        ...ON,
+      },
     ])
   })
 
@@ -216,7 +226,7 @@ describe('scheduling races', () => {
       }),
     )
     expect(races).toEqual([
-      { date: '2026-12-19', ...times, clinic, name: null, fee: null },
+      { date: '2026-12-19', ...times, clinic, name: null, fee: null, ...ON },
     ])
     expect((await json(call('GET', '/api/track'))).races[0].clinic).toEqual(
       clinic,
@@ -257,7 +267,7 @@ describe('scheduling races', () => {
     const again = await json(
       call('POST', '/admin/api/races', { dates: ['2026-12-19'], ...times }),
     )
-    expect(again.races[0]).toMatchObject({ name: null, fee: null })
+    expect(again.races[0]).toMatchObject({ name: null, fee: null, ...ON })
   })
 
   it('keeps free entry as free, not as no fee', async () => {
@@ -318,8 +328,22 @@ describe('scheduling races', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
       races: [
-        { date: '2026-12-19', ...times, clinic: null, name: null, fee: null },
-        { date: '2027-01-02', ...times, clinic: null, name: null, fee: null },
+        {
+          date: '2026-12-19',
+          ...times,
+          clinic: null,
+          name: null,
+          fee: null,
+          ...ON,
+        },
+        {
+          date: '2027-01-02',
+          ...times,
+          clinic: null,
+          name: null,
+          fee: null,
+          ...ON,
+        },
       ],
     })
   })
@@ -341,6 +365,7 @@ describe('scheduling races', () => {
         clinic: null,
         name: null,
         fee: null,
+        ...ON,
       },
     ])
   })
@@ -384,7 +409,14 @@ describe('scheduling races', () => {
       ).status,
     ).toBe(200)
     expect((await json(send('GET', '/api/track'))).races).toEqual([
-      { date: '2026-12-18', ...times, clinic: null, name: null, fee: null },
+      {
+        date: '2026-12-18',
+        ...times,
+        clinic: null,
+        name: null,
+        fee: null,
+        ...ON,
+      },
     ])
   })
 
@@ -418,7 +450,14 @@ describe('scheduling races', () => {
     const response = await call('DELETE', '/admin/api/races/2026-12-19')
     expect(await response.json()).toEqual({
       races: [
-        { date: '2026-12-26', ...times, clinic: null, name: null, fee: null },
+        {
+          date: '2026-12-26',
+          ...times,
+          clinic: null,
+          name: null,
+          fee: null,
+          ...ON,
+        },
       ],
     })
   })
@@ -691,5 +730,224 @@ describe('counting visits', () => {
   it('shows the counts only to the operator', async () => {
     env = { DB: env.DB }
     expect((await call('GET', '/admin/api/visits')).status).toBe(403)
+  })
+})
+
+describe('postponing and cancelling races', () => {
+  const GOLD_CUP = {
+    ...times,
+    clinic: { start: '08:00', end: '09:00' },
+    name: 'Gold Cup',
+    fee: 35,
+  }
+  const setState = (date: string, body: unknown) =>
+    call('POST', `/admin/api/races/${date}/state`, body)
+  const races = async () => (await json(call('GET', '/api/track'))).races
+
+  beforeEach(async () => {
+    await call('POST', '/admin/api/races', {
+      dates: ['2026-12-19'],
+      ...GOLD_CUP,
+    })
+  })
+
+  it('cancels a race, and puts it back on', async () => {
+    const cancelled = await json(
+      setState('2026-12-19', { state: RaceState.CANCELLED }),
+    )
+    expect(cancelled.races).toEqual([
+      {
+        date: '2026-12-19',
+        ...GOLD_CUP,
+        state: RaceState.CANCELLED,
+        postponedTo: null,
+      },
+    ])
+    await setState('2026-12-19', { state: RaceState.ON })
+    expect(await races()).toEqual([{ date: '2026-12-19', ...GOLD_CUP, ...ON }])
+  })
+
+  it('postpones a race to a new date, moving it there', async () => {
+    await setState('2026-12-19', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-09',
+    })
+    expect(await races()).toEqual([
+      {
+        date: '2026-12-19',
+        ...GOLD_CUP,
+        state: RaceState.POSTPONED,
+        postponedTo: '2027-01-09',
+      },
+      { date: '2027-01-09', ...GOLD_CUP, ...ON },
+    ])
+  })
+
+  it('postpones a race before the new date is known, then sets it', async () => {
+    await setState('2026-12-19', { state: RaceState.POSTPONED })
+    expect(await races()).toEqual([
+      {
+        date: '2026-12-19',
+        ...GOLD_CUP,
+        state: RaceState.POSTPONED,
+        postponedTo: null,
+      },
+    ])
+    await setState('2026-12-19', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-09',
+    })
+    expect((await races()).map((r: { date: string }) => r.date)).toEqual([
+      '2026-12-19',
+      '2027-01-09',
+    ])
+  })
+
+  it('moves the make-up race when the new date changes', async () => {
+    await setState('2026-12-19', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-09',
+    })
+    await setState('2026-12-19', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-16',
+    })
+    expect((await races()).map((r: { date: string }) => r.date)).toEqual([
+      '2026-12-19',
+      '2027-01-16',
+    ])
+  })
+
+  it('takes the make-up race away when the race is back on, or cancelled', async () => {
+    for (const state of [RaceState.ON, RaceState.CANCELLED]) {
+      await setState('2026-12-19', {
+        state: RaceState.POSTPONED,
+        postponedTo: '2027-01-09',
+      })
+      await setState('2026-12-19', { state })
+      expect(await races()).toEqual([
+        { date: '2026-12-19', ...GOLD_CUP, state, postponedTo: null },
+      ])
+    }
+  })
+
+  const postpone = (date: string, postponedTo: string | null) =>
+    setState(date, { state: RaceState.POSTPONED, postponedTo })
+  const dates = async () =>
+    (await races()).map((r: { date: string; name: string | null }) =>
+      [r.date, r.name].join(' '),
+    )
+
+  it('puts back a removed make-up when the same new date is set again', async () => {
+    await postpone('2026-12-19', '2027-01-09')
+    await call('DELETE', '/admin/api/races/2027-01-09')
+    expect((await postpone('2026-12-19', '2027-01-09')).status).toBe(200)
+    expect(await dates()).toEqual([
+      '2026-12-19 Gold Cup',
+      '2027-01-09 Gold Cup',
+    ])
+    // Setting it again with the make-up there keeps the make-up as it is.
+    await call('POST', '/admin/api/races', {
+      dates: ['2027-01-09'],
+      ...GOLD_CUP,
+      fee: 25,
+    })
+    expect((await postpone('2026-12-19', '2027-01-09')).status).toBe(200)
+    expect(await dates()).toHaveLength(2)
+    expect((await races())[1].fee).toBe(25)
+  })
+
+  it("never takes away a race that isn't the make-up", async () => {
+    await postpone('2026-12-19', '2027-01-09')
+    await call('DELETE', '/admin/api/races/2027-01-09')
+    await call('POST', '/admin/api/races', {
+      dates: ['2027-01-09'],
+      ...times,
+      name: 'Race For Life',
+    })
+    await setState('2026-12-19', { state: RaceState.ON })
+    expect(await dates()).toEqual([
+      '2026-12-19 Gold Cup',
+      '2027-01-09 Race For Life',
+    ])
+  })
+
+  it('keeps the make-up when the new date is refused', async () => {
+    await postpone('2026-12-19', '2027-01-09')
+    await call('POST', '/admin/api/races', { dates: ['2027-01-16'], ...times })
+    expect((await postpone('2026-12-19', '2027-01-16')).status).toBe(409)
+    expect(await dates()).toEqual([
+      '2026-12-19 Gold Cup',
+      '2027-01-09 Gold Cup',
+      '2027-01-16 ',
+    ])
+    expect((await races())[0].postponedTo).toBe('2027-01-09')
+  })
+
+  it("takes away a make-up's own make-up too", async () => {
+    await postpone('2026-12-19', '2027-01-09')
+    await postpone('2027-01-09', '2027-01-16')
+    await setState('2026-12-19', { state: RaceState.ON })
+    expect(await dates()).toEqual(['2026-12-19 Gold Cup'])
+  })
+
+  it('cancels a postponed race, taking its make-up away', async () => {
+    await postpone('2026-12-19', '2027-01-09')
+    await setState('2026-12-19', { state: RaceState.CANCELLED })
+    expect(await races()).toEqual([
+      {
+        date: '2026-12-19',
+        ...GOLD_CUP,
+        state: RaceState.CANCELLED,
+        postponedTo: null,
+      },
+    ])
+  })
+
+  it('keeps a race off when its details change', async () => {
+    await setState('2026-12-19', { state: RaceState.CANCELLED })
+    await call('POST', '/admin/api/races', {
+      dates: ['2026-12-19'],
+      ...GOLD_CUP,
+      fee: 25,
+    })
+    expect((await races())[0]).toMatchObject({
+      fee: 25,
+      state: RaceState.CANCELLED,
+    })
+  })
+
+  it('refuses a new date that is past, the same, or already has a race', async () => {
+    await call('POST', '/admin/api/races', { dates: ['2027-01-09'], ...times })
+    for (const [postponedTo, status, error] of [
+      ['2026-12-18', 400, RaceProblem.POSTPONED_TO],
+      ['2026-12-19', 400, RaceProblem.POSTPONED_TO],
+      ['2026-02-30', 400, RaceProblem.POSTPONED_TO],
+      ['2027-01-09', 409, ApiProblem.TAKEN],
+    ] as const) {
+      const response = await setState('2026-12-19', {
+        state: RaceState.POSTPONED,
+        postponedTo,
+      })
+      expect(response.status, postponedTo).toBe(status)
+      expect(await response.json()).toEqual({ error })
+    }
+    expect((await races())[0]).toMatchObject({ state: RaceState.ON })
+    // Nor earlier than the race itself, even after today.
+    await call('POST', '/admin/api/races', { dates: ['2027-02-06'], ...times })
+    const earlier = await postpone('2027-02-06', '2027-01-30')
+    expect(earlier.status).toBe(400)
+  })
+
+  it('needs a state it knows, and a race on the date', async () => {
+    const unknown = await setState('2026-12-19', { state: 'rained out' })
+    expect(unknown.status).toBe(400)
+    expect(await unknown.json()).toEqual({ error: ApiProblem.RACE_STATE })
+    const missing = await setState('2026-12-26', { state: RaceState.CANCELLED })
+    expect(missing.status).toBe(404)
+    expect(await missing.json()).toEqual({ error: ApiProblem.NO_RACE })
+    expect(
+      (await call('GET', '/admin/api/races/2026-12-19/state')).status,
+    ).toBe(405)
   })
 })

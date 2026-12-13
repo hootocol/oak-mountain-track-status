@@ -5,7 +5,7 @@ import {
   practiceWhen,
 } from '../../../shared/practice'
 import type { Practice } from '../../../shared/track'
-import { TrackStatus } from '../../../shared/track'
+import { TrackStatus, nextRace } from '../../../shared/track'
 import {
   clockWindow,
   formatTrackDate,
@@ -84,7 +84,7 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
   const practiceQuestion = `Practice ${practiceWhen({ start: practiceStartsAt })}?`
   const status = reply.status?.status ?? null
   const shown = STATUS_CHOICES.find((c) => c.status === status)
-  const nextRace = reply.races.find((r) => r.date >= today)
+  const coming = nextRace(reply.races, today)
 
   const setStatus = async (choice: (typeof STATUS_CHOICES)[number]) => {
     const done = await change(async () => {
@@ -257,18 +257,18 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
         </div>
       )}
 
-      {nextRace && (
+      {coming && (
         <Link to={Path.ADMIN_RACES} className="admin-card next-card">
-          <DatePlate date={nextRace.date} month />
+          <DatePlate date={coming.date} month />
           <span className="next-card__what">
             <span className="next-card__when">
-              {nextRaceWhen(today, nextRace.date)}
+              {nextRaceWhen(today, coming.date)}
             </span>
-            <span className="sr-only">{formatTrackDate(nextRace.date)}</span>
-            {nextRace.name && (
-              <span className="next-card__name">{nextRace.name}</span>
+            <span className="sr-only">{formatTrackDate(coming.date)}</span>
+            {coming.name && (
+              <span className="next-card__name">{coming.name}</span>
             )}
-            <span className="next-card__line">{raceLine(nextRace)}</span>
+            <span className="next-card__line">{raceLine(coming)}</span>
           </span>
         </Link>
       )}

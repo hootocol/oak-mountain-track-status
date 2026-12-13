@@ -2,6 +2,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RaceState } from '../../shared/track'
 import { DIRECTIONS } from '../directions'
 import { fakeSite } from '../test/fakeApi'
 import { SchedulePage } from './SchedulePage'
@@ -14,6 +15,8 @@ const RACE = {
   clinic: null,
   name: null,
   fee: null,
+  state: RaceState.ON,
+  postponedTo: null,
 }
 const CLINIC = { start: '08:00', end: '09:00' }
 const RACES = [
@@ -77,6 +80,42 @@ describe('the race schedule', () => {
     )
     const details = screen.getByRole('dialog', { name: 'Gold Cup' })
     expect(details).toHaveTextContent('Entry $35')
+  })
+
+  it('says which races are off, in the list and on the month', async () => {
+    fakeSite({
+      races: [
+        { ...RACES[0], name: 'Gold Cup', fee: 35, state: RaceState.CANCELLED },
+        {
+          ...RACES[1],
+          state: RaceState.POSTPONED,
+          postponedTo: null,
+        },
+      ],
+    })
+    render(<SchedulePage />)
+    const december = await screen.findByRole('list', {
+      name: 'Races in December 2026',
+    })
+    expect(december).toHaveTextContent('Cancelled')
+    // Its name still, but no entry fee for a race that isn't happening.
+    expect(december).toHaveTextContent('Gold Cup')
+    expect(december).not.toHaveTextContent('Entry')
+    expect(december).not.toHaveTextContent('Free clinic with Coach Donna')
+    expect(
+      screen.getByRole('list', { name: 'Races in January 2027' }),
+    ).toHaveTextContent('Postponed, new date to come')
+    const user = await showCalendar()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Saturday, December 19, race: Gold Cup with a free clinic (cancelled)',
+      }),
+    )
+    const details = screen.getByRole('dialog', { name: 'Gold Cup' })
+    expect(details).toHaveTextContent('Cancelled')
+    expect(
+      within(details).queryByRole('link', { name: 'Add to my calendar' }),
+    ).toBeNull()
   })
 
   it('shows a month at a time, and a race day opens its times', async () => {

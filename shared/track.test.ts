@@ -6,10 +6,18 @@ import {
   RaceProblem,
   entryPhrase,
   raceDetailsProblem,
+  raceOff,
   raceTimesProblem,
 } from './races'
 import type { Practice, Race } from './track'
-import { TrackStatus, TrackView, isTrackStatus, trackView } from './track'
+import {
+  RaceState,
+  TrackStatus,
+  TrackView,
+  isTrackStatus,
+  nextRace,
+  trackView,
+} from './track'
 
 const race: Race = {
   date: '2026-12-19',
@@ -18,6 +26,8 @@ const race: Race = {
   clinic: null,
   name: null,
   fee: null,
+  state: RaceState.ON,
+  postponedTo: null,
 }
 const goldCup: Race = { ...race, name: 'Gold Cup', fee: 35 }
 const withClinic: Race = { ...race, clinic: { start: '08:00', end: '09:00' } }
@@ -57,6 +67,14 @@ describe('what the front page shows', () => {
     expect(trackView(TrackStatus.OPEN, [race], '2026-12-18').kind).toBe(
       TrackView.OPEN,
     )
+  })
+
+  it("doesn't make a postponed or cancelled race a race day", () => {
+    for (const state of [RaceState.POSTPONED, RaceState.CANCELLED]) {
+      expect(
+        trackView(TrackStatus.OPEN, [{ ...race, state }], '2026-12-19').kind,
+      ).toBe(TrackView.OPEN)
+    }
   })
 
   it('keeps a closure on a race day', () => {
@@ -309,5 +327,32 @@ describe('posts for Facebook', () => {
     expect(nextRacePost(race, URL)).toBe(
       'Next race at Oak Mountain BMX: Saturday, December 19! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after.\n\nTrack status: https://example.org',
     )
+  })
+})
+
+describe('races that are off', () => {
+  const off = { ...race, state: RaceState.CANCELLED }
+  const later = { ...race, date: '2027-01-09' }
+
+  it('finds the next race that is on, from a date', () => {
+    expect(nextRace([off, later], '2026-12-12')).toBe(later)
+    expect(nextRace([race, later], '2026-12-19')).toBe(race)
+    expect(nextRace([race, later], '2026-12-20')).toBe(later)
+    expect(nextRace([off], '2026-12-12')).toBeUndefined()
+  })
+
+  it('says why a race is off, and where a postponed one went', () => {
+    expect(raceOff(race)).toBeNull()
+    expect(raceOff(off)).toBe('Cancelled')
+    expect(raceOff({ ...race, state: RaceState.POSTPONED })).toBe(
+      'Postponed, new date to come',
+    )
+    expect(
+      raceOff({
+        ...race,
+        state: RaceState.POSTPONED,
+        postponedTo: '2027-01-09',
+      }),
+    ).toBe('Postponed to Saturday, January 9')
   })
 })

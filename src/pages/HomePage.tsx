@@ -1,4 +1,4 @@
-import { trackView } from '../../shared/track'
+import { isRaceOn, trackView } from '../../shared/track'
 import { trackDate, trackTimeOfDay } from '../../shared/trackTime'
 import { Contact } from '../components/Contact'
 import { NewRiders } from '../components/NewRiders'
@@ -41,7 +41,7 @@ export function HomePage() {
         <UpcomingRaces races={races} today={today} />
       </div>
       <div className="home">
-        {races?.some((race) => race.clinic) && <NewRiders />}
+        {races?.some((race) => race.clinic && isRaceOn(race)) && <NewRiders />}
         <WeatherPanel weather={weather} today={today} />
         <div>
           <PracticeNote />

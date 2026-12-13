@@ -32,6 +32,18 @@ export interface Clinic {
   end: string
 }
 
+/** Whether a race is still on (D27). */
+export const RaceState = {
+  ON: 'on',
+  POSTPONED: 'postponed',
+  CANCELLED: 'cancelled',
+} as const
+export type RaceState = (typeof RaceState)[keyof typeof RaceState]
+
+export function isRaceState(value: unknown): value is RaceState {
+  return Object.values(RaceState).includes(value as RaceState)
+}
+
 /** A race day (D6): racing starts right after practice & registration ends. */
 export interface Race {
   /** The track's date, `YYYY-MM-DD`. */
@@ -44,10 +56,23 @@ export interface Race {
   name: string | null
   /** Entry, in whole dollars (0 is free); null when not set. */
   fee: number | null
+  state: RaceState
+  /** Where a postponed race moved to, once that's known. */
+  postponedTo: string | null
 }
 
-/** Everything about a race but its date: what the admin sets for one or more dates. */
-export type RaceSetup = Omit<Race, 'date'>
+/** Everything about a race the admin sets for one or more dates. */
+export type RaceSetup = Omit<Race, 'date' | 'state' | 'postponedTo'>
+
+export const isRaceOn = (race: Race) => race.state === RaceState.ON
+
+/** The first race that's on, `from` (`YYYY-MM-DD`) on. */
+export function nextRace(
+  races: readonly Race[],
+  from: string,
+): Race | undefined {
+  return races.find((race) => race.date >= from && isRaceOn(race))
+}
 
 /** A race's setup, without its date. */
 export function raceSetup(race: Race): RaceSetup {
@@ -89,8 +114,8 @@ export type TrackViewState =
  * The status the operator set, made race day when the track is open on a race
  * date (D4), or practice when today's practice is announced or cancelled
  * (D18), until practice ends at `time` (`HH:MM`, track time). A closure wins
- * over race day, and race day over practice; before any status is set the
- * track is open.
+ * over race day, and race day over practice. A postponed or cancelled race
+ * isn't race day (D27). Before any status is set the track is open.
  */
 export function trackView(
   status: TrackStatus | null,
@@ -102,7 +127,7 @@ export function trackView(
   if (status !== null && status !== TrackStatus.OPEN) {
     return { kind: TrackView.CLOSED, reason: status }
   }
-  const race = races.find((r) => r.date === today)
+  const race = races.find((r) => r.date === today && isRaceOn(r))
   if (race) return { kind: TrackView.RACE_DAY, race }
   if (practice?.date === today && time < practice.end) {
     return practice.isOn

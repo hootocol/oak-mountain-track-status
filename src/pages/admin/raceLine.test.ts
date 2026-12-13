@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { RaceState } from '../../../shared/track'
 import { nextRaceWhen, raceLine } from './raceLine'
 
 describe('when the next race is', () => {
@@ -30,6 +31,8 @@ describe('a race at a glance', () => {
     clinic: null,
     name: null,
     fee: null,
+    state: RaceState.ON,
+    postponedTo: null,
   }
 
   it('gives practice, and the entry fee when there is one', () => {

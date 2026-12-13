@@ -1,10 +1,11 @@
 import type { Closure } from '../shared/closures'
-import type {
-  Practice,
-  Race,
-  RaceSetup,
-  StatusChange,
-  TrackStatus,
+import {
+  RaceState,
+  type Practice,
+  type Race,
+  type RaceSetup,
+  type StatusChange,
+  type TrackStatus,
 } from '../shared/track'
 import type { VisitCounts } from '../shared/visits'
 
@@ -64,6 +65,15 @@ export const api = {
     call<{ practice: Practice }>(
       '/admin/api/practice',
       send('POST', { isOn, start, end }),
+    ),
+  /** Puts a race on, postponed (to a date, once known) or cancelled. */
+  setRaceState: (date: string, state: RaceState, postponedTo?: string | null) =>
+    call<{ races: Race[] }>(
+      `/admin/api/races/${date}/state`,
+      send(
+        'POST',
+        state === RaceState.POSTPONED ? { state, postponedTo } : { state },
+      ),
     ),
   removeRace: (date: string) =>
     call<{ races: Race[] }>(`/admin/api/races/${date}`, send('DELETE')),

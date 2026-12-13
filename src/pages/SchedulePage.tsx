@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CALENDAR_PATH, raceCalendarPath } from '../../shared/calendarFeed'
 import { NEW_RIDERS_INVITE, entryPhrase } from '../../shared/races'
-import type { Race } from '../../shared/track'
+import { isRaceOn, type Race } from '../../shared/track'
 import { formatMonth, formatTrackDate, trackDate } from '../../shared/trackTime'
 import { CalendarIcon } from '../components/icons'
 import { TimeSlots } from '../components/TimeSlots'
@@ -14,6 +14,7 @@ import {
   NoRacesYet,
   PracticeNote,
   RaceAbout,
+  RaceOffNote,
 } from '../components/UpcomingRaces'
 import { DIRECTIONS } from '../directions'
 import { useNow } from '../useNow'
@@ -42,11 +43,15 @@ function RaceList({ races }: { races: Race[] }) {
                 <div>
                   <h3>
                     {formatTrackDate(race.date)}
-                    {race.clinic && <ClinicTag />}
+                    {race.clinic && isRaceOn(race) && <ClinicTag />}
                   </h3>
                   <RaceAbout race={race} />
                 </div>
-                <TimeSlots slots={raceSlots(race)} label="Times" />
+                {isRaceOn(race) ? (
+                  <TimeSlots slots={raceSlots(race)} label="Times" />
+                ) : (
+                  <RaceOffNote race={race} />
+                )}
               </li>
             ))}
           </ol>
@@ -64,14 +69,23 @@ function RaceDetails({ race, onClose }: { race: Race; onClose: () => void }) {
       subheading={formatTrackDate(race.date)}
       onClose={onClose}
     >
-      <TimeSlots slots={raceSlots(race)} label="Times" />
-      {race.fee !== null && (
-        <p className="sheet__entry">{entryPhrase(race.fee)}</p>
+      {isRaceOn(race) ? (
+        <>
+          <TimeSlots slots={raceSlots(race)} label="Times" />
+          {race.fee !== null && (
+            <p className="sheet__entry">{entryPhrase(race.fee)}</p>
+          )}
+          {race.clinic && <p className="sheet__invite">{NEW_RIDERS_INVITE}</p>}
+          <a
+            className="button button--plate"
+            href={raceCalendarPath(race.date)}
+          >
+            Add to my calendar
+          </a>
+        </>
+      ) : (
+        <RaceOffNote race={race} />
       )}
-      {race.clinic && <p className="sheet__invite">{NEW_RIDERS_INVITE}</p>}
-      <a className="button button--plate" href={raceCalendarPath(race.date)}>
-        Add to my calendar
-      </a>
       <a className="button" href={DIRECTIONS}>
         Directions to the track
       </a>

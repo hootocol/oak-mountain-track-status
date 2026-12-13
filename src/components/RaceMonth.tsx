@@ -1,11 +1,13 @@
-import type { Race } from '../../shared/track'
+import { raceOff } from '../../shared/races'
+import { isRaceOn, type Race } from '../../shared/track'
 import { formatTrackDate } from '../../shared/trackTime'
 import { WEEKDAYS, type Month } from '../useMonth'
 import { MonthHead } from './MonthHead'
 
-/** `'Saturday, December 19, race: Gold Cup with a free clinic'` */
+/** `'Saturday, December 19, race: Gold Cup with a free clinic'`, and `' (cancelled)'` when it's off. */
 function raceDayLabel(race: Race): string {
-  return `${formatTrackDate(race.date)}, race${race.name ? `: ${race.name}` : ''}${race.clinic ? ' with a free clinic' : ''}`
+  const off = raceOff(race)
+  return `${formatTrackDate(race.date)}, race${race.name ? `: ${race.name}` : ''}${race.clinic ? ' with a free clinic' : ''}${off ? ` (${off[0].toLowerCase()}${off.slice(1)})` : ''}`
 }
 
 /**
@@ -59,7 +61,7 @@ export function RaceMonth({
               <button
                 key={date}
                 type="button"
-                className={`month__day month__day--race${race.clinic ? ' month__day--clinic' : ''}${markNamed && race.name ? ' month__day--named' : ''}${isToday}`}
+                className={`month__day month__day--race${isRaceOn(race) ? '' : ' month__day--off'}${race.clinic ? ' month__day--clinic' : ''}${markNamed && race.name ? ' month__day--named' : ''}${isToday}`}
                 aria-label={raceDayLabel(race)}
                 disabled={busy}
                 onClick={() => onOpen(race)}

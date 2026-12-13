@@ -1,6 +1,6 @@
 import { USUAL_PRACTICE } from '../../shared/practice'
-import { entryPhrase } from '../../shared/races'
-import type { Race } from '../../shared/track'
+import { entryPhrase, raceOff } from '../../shared/races'
+import { isRaceOn, type Race } from '../../shared/track'
 import {
   clockWindow,
   datePlate,
@@ -47,14 +47,21 @@ export function ClinicTag() {
   )
 }
 
-/** A race's name and what entry costs, when they're set. */
+/** Why a race is off, in place of its times (D27). */
+export function RaceOffNote({ race }: { race: Race }) {
+  const off = raceOff(race)
+  return off && <p className="race-off">{off}</p>
+}
+
+/** A race's name and what entry costs, when they're set; no fee for a race that's off. */
 export function RaceAbout({ race }: { race: Race }) {
-  if (race.name === null && race.fee === null) return null
+  const fee = isRaceOn(race) ? race.fee : null
+  if (race.name === null && fee === null) return null
   return (
     <p className="race-card__about">
       {race.name && <strong>{race.name}</strong>}
-      {race.name && race.fee !== null && ' '}
-      {race.fee !== null && <span>{entryPhrase(race.fee)}</span>}
+      {race.name && fee !== null && ' '}
+      {fee !== null && <span>{entryPhrase(fee)}</span>}
     </p>
   )
 }
@@ -65,6 +72,27 @@ export function NoRacesYet({ races }: { races: Race[] | null }) {
   return races.length === 0 ? (
     <p className="muted">No races on the schedule yet.</p>
   ) : null
+}
+
+/** A race after the next one: its date and name, then its practice or why it's off. */
+function LaterRace({ race }: { race: Race }) {
+  const off = raceOff(race)
+  return (
+    <li className="next-race__later">
+      <span className="next-race__date">
+        {formatShortDate(race.date)}
+        {race.name && <span className="next-race__name"> {race.name}</span>}
+      </span>
+      {off ? (
+        <span className="next-race__times race-off">{off}</span>
+      ) : (
+        <span className="next-race__times">
+          {race.clinic && <ClinicTag />}
+          Practice {practiceWindow(race)}
+        </span>
+      )}
+    </li>
+  )
 }
 
 export function UpcomingRaces({
@@ -91,21 +119,14 @@ export function UpcomingRaces({
                 </h3>
                 <RaceAbout race={next} />
               </div>
-              <TimeSlots slots={raceSlots(next)} label="Times" />
+              {isRaceOn(next) ? (
+                <TimeSlots slots={raceSlots(next)} label="Times" />
+              ) : (
+                <RaceOffNote race={next} />
+              )}
             </li>
             {later.map((race) => (
-              <li key={race.date} className="next-race__later">
-                <span className="next-race__date">
-                  {formatShortDate(race.date)}
-                  {race.name && (
-                    <span className="next-race__name"> {race.name}</span>
-                  )}
-                </span>
-                <span className="next-race__times">
-                  {race.clinic && <ClinicTag />}
-                  Practice {practiceWindow(race)}
-                </span>
-              </li>
+              <LaterRace key={race.date} race={race} />
             ))}
           </ol>
         </>

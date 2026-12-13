@@ -1296,7 +1296,8 @@ a {
 }
 
 input[type='time'],
-.race-form input {
+.race-form input,
+.race-state input {
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
@@ -1725,6 +1726,67 @@ body:has(.admin-app) {
 .coming-up__line {
   font-size: 0.88rem;
   color: var(--muted);
+}
+
+/* A race that's off (D27): said in place of its times, struck on the month. */
+.race-off {
+  margin: 0;
+  font-weight: 700;
+  color: var(--problem);
+}
+
+.month__day--off {
+  text-decoration: line-through;
+}
+
+.month__day--off .month__race {
+  background: var(--muted);
+}
+
+/* Postpone or cancel, in the race sheet. */
+.race-state {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.race-state__heading {
+  margin: 0 0 0.6rem;
+  font-family: var(--body);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 1rem;
+  text-transform: none;
+  color: var(--ink);
+}
+
+.race-state .race-off {
+  margin-bottom: 0.6rem;
+}
+
+.race-state__postpone {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.race-state__postpone label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.race-state__postpone .button {
+  margin-top: 0;
+}
+
+.race-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.race-state__actions .pill {
+  padding: 0 1.1rem;
 }
 
 /* Visitors: three rows of counts. */
