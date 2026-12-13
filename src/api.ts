@@ -6,6 +6,7 @@ import type {
   StatusChange,
   TrackStatus,
 } from '../shared/track'
+import type { VisitCounts } from '../shared/visits'
 
 export interface TrackReply {
   status: StatusChange | null
@@ -47,6 +48,7 @@ export const api = {
   track: () => call<TrackReply>('/api/track'),
   closures: () => call<{ closures: Closure[] }>('/api/closures'),
   me: () => call<{ email: string }>('/admin/api/me'),
+  visits: () => call<VisitCounts>('/admin/api/visits'),
   setStatus: (status: TrackStatus) =>
     call<StatusChange>('/admin/api/status', send('POST', { status })),
   /** Puts races on the dates, or replaces what's set for them. */

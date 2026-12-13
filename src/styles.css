@@ -1727,6 +1727,41 @@ body:has(.admin-app) {
   color: var(--muted);
 }
 
+/* Visitors: three rows of counts. */
+.visitors__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.visitors__table th,
+.visitors__table td {
+  padding: 0.4rem 0;
+  text-align: right;
+}
+
+.visitors__table thead th {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.visitors__table tbody th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.visitors__table tbody td {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  color: var(--ink);
+}
+
+.visitors__table tbody tr + tr {
+  border-top: 1px solid var(--rule);
+}
+
 /* Races: the month in a card, race days as plates. */
 .admin-card .month {
   margin: 0;

@@ -55,7 +55,14 @@ export function fakeD1(): D1Database {
       db.exec('BEGIN')
       try {
         const results = []
-        for (const statement of statements) results.push(await statement.run())
+        for (const statement of statements) {
+          // Like D1, a SELECT in a batch gives back its rows.
+          results.push(
+            /^\s*SELECT/i.test(statement.sql)
+              ? await statement.all()
+              : await statement.run(),
+          )
+        }
         db.exec('COMMIT')
         return results
       } catch (error) {

@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import type { Closure } from '../../shared/closures'
 import type { Practice, Race, StatusChange } from '../../shared/track'
 import { trackDate } from '../../shared/trackTime'
+import type { VisitCounts } from '../../shared/visits'
 
 export interface FakeSite {
   status: StatusChange | null
@@ -9,6 +10,8 @@ export interface FakeSite {
   /** Today's practice, if announced. */
   practice: Practice | null
   closures: Closure[]
+  /** What the admin's visitor counts say. */
+  visits: VisitCounts
   /** What Open-Meteo answers; null fails the request. */
   weather: unknown
   /** Every call the page made to the site's API, in order. */
@@ -26,6 +29,11 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     races: [],
     practice: null,
     closures: [],
+    visits: {
+      today: { visits: 0, visitors: 0 },
+      week: { visits: 0, visitors: 0 },
+      month: { visits: 0, visitors: 0 },
+    },
     weather: null,
     calls: [],
     failNext: new Map(),
@@ -68,6 +76,8 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         }
         case 'GET /api/closures':
           return reply({ closures: site.closures })
+        case 'GET /admin/api/visits':
+          return reply(site.visits)
         case 'GET /admin/api/me':
           return reply({ email: 'operator@example.com' })
         case 'POST /admin/api/status':

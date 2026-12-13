@@ -23,6 +23,7 @@ import { Path } from '../../navigation'
 import { Link } from '../../router'
 import { nextRaceWhen, raceLine } from './raceLine'
 import type { AdminTools } from './tools'
+import { VisitorsCard } from './VisitorsCard'
 
 /** Each status: its button, the word on the card, and how the Saved message names it. */
 const STATUS_CHOICES: {
@@ -271,6 +272,8 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
           </span>
         </Link>
       )}
+
+      <VisitorsCard />
     </>
   )
 }

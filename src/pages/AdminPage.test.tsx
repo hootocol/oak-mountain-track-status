@@ -216,6 +216,47 @@ describe('today: setting the status', () => {
   })
 })
 
+describe('today: visitors', () => {
+  it('shows visits and visitors for today, the week and the month', async () => {
+    await open({
+      visits: {
+        today: { visits: 12, visitors: 9 },
+        week: { visits: 140, visitors: 96 },
+        month: { visits: 610, visitors: 402 },
+      },
+    })
+    expect(
+      await screen.findByRole('heading', { name: 'Visitors' }),
+    ).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: 'Visitors' })
+    const row = (name: string) =>
+      within(table)
+        .getByRole('rowheader', { name })
+        .closest('tr') as HTMLElement
+    await waitFor(() => expect(row('Today')).toHaveTextContent('Today129'))
+    expect(row('Last 7 days')).toHaveTextContent('Last 7 days14096')
+    expect(row('Last 30 days')).toHaveTextContent('Last 30 days610402')
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Visits', 'Visitors'])
+  })
+
+  it("says so when the counts can't load", async () => {
+    window.history.pushState(null, '', Path.ADMIN)
+    site = fakeSite()
+    site.failNext.set('/admin/api/visits', 'Sign in to the admin page first.')
+    render(<AdminPage />)
+    expect(
+      await screen.findByText("Couldn't load the visitor counts."),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Visitors' }),
+    ).toBeInTheDocument()
+  })
+})
+
 describe('today: practice', () => {
   const practiceTime = async (
     user: ReturnType<typeof userEvent.setup>,

@@ -579,3 +579,117 @@ describe('routes', () => {
     expect((await call('GET', '/admin/api/status')).status).toBe(405)
   })
 })
+
+describe('counting visits', () => {
+  const PHONE =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'
+  const LAPTOP =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36'
+
+  const visit = (
+    ip: string,
+    agent = PHONE,
+    at = NOW,
+    headers: Record<string, string> = {},
+  ) =>
+    handle(
+      new Request(SITE + '/api/visit', {
+        method: 'POST',
+        headers: { 'CF-Connecting-IP': ip, 'User-Agent': agent, ...headers },
+      }),
+      env,
+      { now: () => at },
+    )
+
+  const counts = () => json(call('GET', '/admin/api/visits'))
+
+  it('counts every visit, and each visitor once a day', async () => {
+    expect((await visit('203.0.113.7')).status).toBe(204)
+    await visit('203.0.113.7')
+    // Another phone, and another browser on the first one's connection.
+    await visit('198.51.100.2')
+    await visit('203.0.113.7', LAPTOP)
+    expect((await counts()).today).toEqual({ visits: 4, visitors: 3 })
+  })
+
+  it('counts a visitor again on another day', async () => {
+    await visit('203.0.113.7', PHONE, new Date('2026-12-17T18:00:00Z'))
+    await visit('203.0.113.7')
+    const { today, week } = await counts()
+    expect(today).toEqual({ visits: 1, visitors: 1 })
+    expect(week).toEqual({ visits: 2, visitors: 2 })
+  })
+
+  it("gives the same visitor a new code each day, so days can't be joined", async () => {
+    await visit('203.0.113.7', PHONE, new Date('2026-12-17T18:00:00Z'))
+    await visit('203.0.113.7')
+    const { results } = await env.DB.prepare(
+      'SELECT visitor FROM visitor_day ORDER BY visit_date',
+    ).all<{ visitor: string }>()
+    expect(results).toHaveLength(2)
+    expect(results[0].visitor).not.toBe(results[1].visitor)
+  })
+
+  it("keeps no address, and forgets each day's key", async () => {
+    await visit('203.0.113.7', PHONE, new Date('2026-12-17T18:00:00Z'))
+    await visit('203.0.113.7')
+    const kept = JSON.stringify([
+      await env.DB.prepare('SELECT * FROM visitor_day').all(),
+      await env.DB.prepare('SELECT * FROM visit_salt').all(),
+    ])
+    expect(kept).not.toContain('203.0.113.7')
+    expect(kept).not.toContain('iPhone')
+    const salts = await env.DB.prepare(
+      'SELECT visit_date FROM visit_salt',
+    ).all()
+    expect(salts.results).toEqual([{ visit_date: '2026-12-18' }])
+  })
+
+  it('leaves out search engines and link previews', async () => {
+    await visit('66.249.66.1', 'Mozilla/5.0 (compatible; Googlebot/2.1)')
+    expect((await counts()).today).toEqual({ visits: 0, visitors: 0 })
+  })
+
+  it("won't count visits sent from another site", async () => {
+    const response = await visit('203.0.113.7', PHONE, NOW, {
+      Origin: 'https://elsewhere.example',
+    })
+    expect(response.status).toBe(403)
+    expect((await counts()).today).toEqual({ visits: 0, visitors: 0 })
+  })
+
+  it('only takes visits', async () => {
+    expect((await call('GET', '/api/visit')).status).toBe(405)
+  })
+
+  it('adds up today, the last 7 days and the last 30, in track time', async () => {
+    const day = (date: string, visitor: string, visits: number) =>
+      env.DB.prepare('INSERT INTO visitor_day VALUES (?, ?, ?)').bind(
+        date,
+        visitor,
+        visits,
+      )
+    await env.DB.batch([
+      day('2026-12-18', 'a', 3),
+      day('2026-12-18', 'b', 1),
+      // 6 days back is in the week; 7 is not.
+      day('2026-12-12', 'a', 2),
+      day('2026-12-11', 'a', 5),
+      // 29 days back is in the 30; 30 is not.
+      day('2026-11-19', 'c', 4),
+      day('2026-11-18', 'c', 100),
+      // Tomorrow, by a clock that runs ahead, isn't counted yet.
+      day('2026-12-19', 'd', 100),
+    ])
+    expect(await counts()).toEqual({
+      today: { visits: 4, visitors: 2 },
+      week: { visits: 6, visitors: 3 },
+      month: { visits: 15, visitors: 5 },
+    })
+  })
+
+  it('shows the counts only to the operator', async () => {
+    env = { DB: env.DB }
+    expect((await call('GET', '/admin/api/visits')).status).toBe(403)
+  })
+})

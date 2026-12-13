@@ -5,6 +5,12 @@ import { raceDetailsProblem, raceTimesProblem } from '../shared/races'
 import type { Clinic, Practice, Race, StatusChange } from '../shared/track'
 import { TrackStatus, isTrackStatus } from '../shared/track'
 import { addDays, isTrackDate, trackDate } from '../shared/trackTime'
+import {
+  VISIT_PATH,
+  isBot,
+  type VisitCount,
+  type VisitCounts,
+} from '../shared/visits'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 
 export interface Env extends AuthEnv {
@@ -67,6 +73,12 @@ export async function handle(
       }
       return await calendar(request, env, now(), raceFile?.[1] ?? null)
     }
+    if (pathname === VISIT_PATH) {
+      if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+      guardOrigin(request)
+      await countVisit(request, env, trackDate(now()))
+      return new Response(null, { status: 204 })
+    }
     if (request.method !== 'GET') {
       if (pathname === '/api/track' || pathname === '/api/closures') {
         throw new Problem(405, ApiProblem.METHOD)
@@ -98,6 +110,10 @@ async function admin(
   if (route === '/me') {
     if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
     return reply({ email })
+  }
+  if (route === '/visits') {
+    if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
+    return reply(await visitCounts(env, trackDate(now)))
   }
   if (route === '/status') {
     if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
@@ -215,14 +231,74 @@ async function admin(
  * another site can't send them while the operator is signed in.
  */
 function guardChange(request: Request) {
-  const origin = request.headers.get('Origin')
-  if (origin !== null && origin !== new URL(request.url).origin) {
-    throw new Problem(403, ApiProblem.ORIGIN)
-  }
+  guardOrigin(request)
   if (request.method === 'DELETE') return
   const type = request.headers.get('Content-Type') ?? ''
   if (!type.startsWith('application/json'))
     throw new Problem(415, ApiProblem.JSON)
+}
+
+function guardOrigin(request: Request) {
+  const origin = request.headers.get('Origin')
+  if (origin !== null && origin !== new URL(request.url).origin) {
+    throw new Problem(403, ApiProblem.ORIGIN)
+  }
+}
+
+/**
+ * One page load (D26). The visitor is a one-way code from their address,
+ * browser and today's random key; neither the address nor the browser is
+ * stored. An earlier day's key is deleted by the first visit of a later day.
+ */
+async function countVisit(request: Request, env: Env, today: string) {
+  const agent = request.headers.get('User-Agent') ?? ''
+  if (isBot(agent)) return
+  // One batch, so a visit can't read a key another visit is replacing.
+  const [, , keys] = await env.DB.batch<{ salt: string }>([
+    env.DB.prepare('DELETE FROM visit_salt WHERE visit_date <> ?').bind(today),
+    env.DB.prepare(
+      'INSERT INTO visit_salt (visit_date, salt) VALUES (?, ?) ON CONFLICT DO NOTHING',
+    ).bind(today, crypto.randomUUID()),
+    env.DB.prepare('SELECT salt FROM visit_salt WHERE visit_date = ?').bind(
+      today,
+    ),
+  ])
+  const salt = keys.results[0]?.salt
+  if (salt === undefined) throw new Error("Today's visit key wasn't saved.")
+  const address = request.headers.get('CF-Connecting-IP') ?? ''
+  const visitor = await oneWayCode(`${salt}|${address}|${agent}`)
+  await env.DB.prepare(
+    `INSERT INTO visitor_day (visit_date, visitor, visits) VALUES (?, ?, 1)
+     ON CONFLICT (visit_date, visitor) DO UPDATE SET visits = visits + 1`,
+  )
+    .bind(today, visitor)
+    .run()
+}
+
+async function oneWayCode(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(text),
+  )
+  return [...new Uint8Array(digest).slice(0, 16)]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+}
+
+async function visitCounts(env: Env, today: string): Promise<VisitCounts> {
+  const since = (days: number) =>
+    env.DB.prepare(
+      `SELECT COALESCE(SUM(visits), 0) AS visits, COUNT(*) AS visitors
+       FROM visitor_day WHERE visit_date BETWEEN ? AND ?`,
+    )
+      .bind(addDays(today, -(days - 1)), today)
+      .first<VisitCount>()
+  const [day, week, month] = await Promise.all([since(1), since(7), since(30)])
+  const count = (row: VisitCount | null): VisitCount => ({
+    visits: row?.visits ?? 0,
+    visitors: row?.visitors ?? 0,
+  })
+  return { today: count(day), week: count(week), month: count(month) }
 }
 
 async function body(request: Request): Promise<Record<string, unknown>> {
