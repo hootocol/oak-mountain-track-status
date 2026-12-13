@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { ASK_RULES, DECLINED, TRACK_GUIDE } from '../shared/ask'
+import { ASK_RULES, DECLINED, TRACK_GUIDE, type Turn } from '../shared/ask'
 import { BMX_GUIDE } from '../shared/bmxTracks'
 
 /** Small and quick: questions are lookups in a short schedule and a rulebook (D31). */
@@ -20,6 +20,8 @@ export interface Question {
   question: string
   /** The USA BMX rulebook's text, or null when it hasn't been loaded. */
   rulebook: string | null
+  /** The conversation so far, oldest first; Moto's answers are checked as its own. */
+  history: Turn[]
 }
 
 /** Answers one question; throws when no answer comes back. */
@@ -34,7 +36,7 @@ export function claudeClient(apiKey: string): Claude {
 }
 
 export function claudeAsker(claude: Claude): Asker {
-  return async ({ facts, question, rulebook }) => {
+  return async ({ facts, question, rulebook, history }) => {
     const reply = await claude.messages.create({
       model: ASK_MODEL,
       max_tokens: MAX_TOKENS,
@@ -56,6 +58,13 @@ export function claudeAsker(claude: Claude): Asker {
         },
       ],
       messages: [
+        ...history.flatMap((turn) => [
+          {
+            role: 'user' as const,
+            content: `<question>\n${turn.question}\n</question>`,
+          },
+          { role: 'assistant' as const, content: turn.answer },
+        ]),
         {
           role: 'user',
           content: `<track_facts>\n${facts}\n</track_facts>\n\n<question>\n${question}\n</question>`,

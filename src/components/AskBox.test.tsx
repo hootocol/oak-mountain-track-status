@@ -5,11 +5,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ASK_PATH,
   AskProblem,
+  HEAR_PATH,
+  HearProblem,
   SPEAK_PATH,
   SpeakProblem,
 } from '../../shared/ask'
+import { startRecording, type Recording } from '../listen'
 import { AskBox } from './AskBox'
 import { AskWords } from './askWords'
+
+// The mic and the sound itself can't be had here: recordings are stood in for.
+vi.mock('../listen', async (real) => ({
+  ...(await real<typeof import('../listen')>()),
+  canRecord: () => true,
+  startRecording: vi.fn(),
+}))
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -85,7 +95,10 @@ describe('asking a question', () => {
       ASK_PATH,
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ question: "When's the next race?" }),
+        body: JSON.stringify({
+          question: "When's the next race?",
+          history: [],
+        }),
       }),
     )
     // Ready for the next one.
@@ -331,6 +344,14 @@ describe('hearing the answer', () => {
     return speak
   }
 
+  /** The audio players told to play, in order. */
+  const players: HTMLMediaElement[] = []
+  /** Moto's answer, playing, comes to its end. */
+  const finishPlaying = () =>
+    act(() => {
+      players.at(-1)!.dispatchEvent(new Event('ended'))
+    })
+
   /**
    * What each audio player was playing when told to play, and pauses. An
    * iPhone may refuse Moto's audio, or leave it waiting for ever, once the tap
@@ -344,6 +365,7 @@ describe('hearing the answer', () => {
       this: HTMLMediaElement,
     ) {
       played.push(this.src)
+      players.push(this)
       if (!this.src.startsWith('blob:') || answer === 'plays') {
         return Promise.resolve()
       }
@@ -528,5 +550,304 @@ describe('hearing the answer', () => {
     await userEvent.type(question(), 'And after?')
     await userEvent.click(askButton())
     expect(pause).toHaveBeenCalled()
+  })
+
+  describe('talking with Moto', () => {
+    /** Recordings, one each time Moto listens; each says what it was told to. */
+    function fakeRecordings({
+      mic = 'allowed' as 'allowed' | 'blocked' | 'broken',
+    } = {}) {
+      vi.stubGlobal(
+        'AudioContext',
+        class {
+          resume = vi.fn(async () => {})
+          close = vi.fn(async () => {})
+        },
+      )
+      const recordings: (Recording & { say(audio: string | null): void })[] = []
+      vi.mocked(startRecording).mockImplementation(async () => {
+        if (mic === 'blocked') throw new DOMException('No.', 'NotAllowedError')
+        if (mic === 'broken') throw new Error('Sound is paused.')
+        let say: (audio: string | null) => void = () => {}
+        const done = new Promise<string | null>((resolve) => (say = resolve))
+        const recording = {
+          done,
+          say: (audio: string | null) => act(() => say(audio)),
+          finish: vi.fn(() => say('UklGRfinished')),
+          cancel: vi.fn(() => say(null)),
+        }
+        recordings.push(recording)
+        return recording
+      })
+      return recordings
+    }
+
+    const heardText = (text: string) => Response.json({ text })
+    const talkButton = () => screen.getByRole('button', { name: AskWords.TALK })
+    const sent = (fetch: ReturnType<typeof fakeAnswers>, call: number) => {
+      const [path, init] = fetch.mock.calls[call] as unknown as [
+        string,
+        RequestInit,
+      ]
+      return { path, body: JSON.parse(init.body as string) }
+    }
+
+    it('listens, answers out loud, then listens again, remembering the conversation', async () => {
+      fakePlayer()
+      const recordings = fakeRecordings()
+      const fetch = fakeAnswers(
+        heardText('When is the next race?'),
+        answered('Saturday.'),
+        mp3(),
+        heardText('What about July?'),
+        answered('July 10.'),
+        mp3(),
+      )
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      expect(await screen.findByText(AskWords.TALK_LISTENING)).toBeVisible()
+      await waitFor(() => expect(recordings).toHaveLength(1))
+      recordings[0].say('UklGRfirst')
+      expect(await screen.findByText('Saturday.')).toBeVisible()
+      await screen.findByText(AskWords.TALK_SPEAKING)
+      expect(sent(fetch, 0)).toEqual({
+        path: HEAR_PATH,
+        body: { audio: 'UklGRfirst' },
+      })
+      expect(sent(fetch, 1)).toEqual({
+        path: ASK_PATH,
+        body: { question: 'When is the next race?', history: [] },
+      })
+      expect(sent(fetch, 2).path).toBe(SPEAK_PATH)
+      finishPlaying()
+      await waitFor(() => expect(recordings).toHaveLength(2))
+      recordings[1].say('UklGRsecond')
+      expect(await screen.findByText('July 10.')).toBeVisible()
+      expect(sent(fetch, 4).body).toEqual({
+        question: 'What about July?',
+        history: [{ question: 'When is the next race?', answer: 'Saturday.' }],
+      })
+      // The whole conversation stays on screen.
+      expect(screen.getByText('Saturday.')).toBeVisible()
+    })
+
+    it('says what it does with what a rider says, before they start', () => {
+      fakeRecordings()
+      render(<AskBox />)
+      expect(screen.getByText(AskWords.TALK_NOTE)).toBeVisible()
+    })
+
+    it('sends what was said when the rider says they are done', async () => {
+      fakePlayer()
+      const recordings = fakeRecordings()
+      fakeAnswers(heardText('Open?'), answered('Yes.'), mp3())
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      await userEvent.click(
+        await screen.findByRole('button', { name: AskWords.TALK_DONE }),
+      )
+      expect(recordings[0].finish).toHaveBeenCalled()
+      expect(await screen.findByText('Yes.')).toBeVisible()
+    })
+
+    it('stops Moto and listens when the rider talks over Moto', async () => {
+      const { pause } = fakePlayer()
+      const recordings = fakeRecordings()
+      fakeAnswers(heardText('Open?'), answered('Yes.'), mp3())
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      await waitFor(() => expect(recordings).toHaveLength(1))
+      recordings[0].say('UklGRfirst')
+      await userEvent.click(
+        await screen.findByRole('button', { name: AskWords.TALK_OVER }),
+      )
+      expect(pause).toHaveBeenCalled()
+      await waitFor(() => expect(recordings).toHaveLength(2))
+    })
+
+    it('ends the conversation, letting go of the mic', async () => {
+      fakePlayer()
+      const recordings = fakeRecordings()
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      await userEvent.click(
+        await screen.findByRole('button', { name: AskWords.TALK_END }),
+      )
+      expect(recordings[0].cancel).toHaveBeenCalled()
+      expect(talkButton()).toBeEnabled()
+      expect(
+        screen.queryByText(AskWords.TALK_LISTENING),
+      ).not.toBeInTheDocument()
+    })
+
+    it('lets go of the mic when the pane closes', async () => {
+      fakePlayer()
+      const recordings = fakeRecordings()
+      const { unmount } = render(<AskBox />)
+      await userEvent.click(talkButton())
+      await waitFor(() => expect(recordings).toHaveLength(1))
+      unmount()
+      expect(recordings[0].cancel).toHaveBeenCalled()
+    })
+
+    it('stops, and says so, when nothing was said', async () => {
+      fakePlayer()
+      const recordings = fakeRecordings()
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      await waitFor(() => expect(recordings).toHaveLength(1))
+      recordings[0].say(null)
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        AskWords.TALK_NOTHING,
+      )
+      expect(talkButton()).toBeEnabled()
+    })
+
+    it("says why when what was said couldn't be heard", async () => {
+      fakePlayer()
+      const recordings = fakeRecordings()
+      fakeAnswers(refused(HearProblem.NOTHING, 422))
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      await waitFor(() => expect(recordings).toHaveLength(1))
+      recordings[0].say('UklGRmumble')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        HearProblem.NOTHING,
+      )
+    })
+
+    it("shows the answer, and stops, when Moto's voice can't be had", async () => {
+      fakePlayer()
+      const recordings = fakeRecordings()
+      fakeAnswers(
+        heardText('Open?'),
+        answered('Yes.'),
+        refused(SpeakProblem.LIMIT, 429),
+      )
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      await waitFor(() => expect(recordings).toHaveLength(1))
+      recordings[0].say('UklGRfirst')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        AskWords.TALK_NO_VOICE,
+      )
+      expect(screen.getByText('Yes.')).toBeVisible()
+      expect(recordings).toHaveLength(1)
+    })
+
+    it("says so when listening can't start for another reason", async () => {
+      fakePlayer()
+      fakeRecordings({ mic: 'broken' })
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        AskWords.MIC_FAILED,
+      )
+    })
+
+    it('listens again when the rider talks over Moto before Moto starts', async () => {
+      fakePlayer({ answer: 'waits' })
+      const recordings = fakeRecordings()
+      fakeAnswers(heardText('Open?'), answered('Yes.'), mp3())
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      await waitFor(() => expect(recordings).toHaveLength(1))
+      recordings[0].say('UklGRfirst')
+      await userEvent.click(
+        await screen.findByRole('button', { name: AskWords.TALK_OVER }),
+      )
+      await waitFor(() => expect(recordings).toHaveLength(2))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it("listens again when Moto's answer stops partway", async () => {
+      fakePlayer()
+      const recordings = fakeRecordings()
+      fakeAnswers(heardText('Open?'), answered('Yes.'), mp3())
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      await waitFor(() => expect(recordings).toHaveLength(1))
+      recordings[0].say('UklGRfirst')
+      await screen.findByText(AskWords.TALK_SPEAKING)
+      act(() => {
+        players.at(-1)!.dispatchEvent(new Event('error'))
+      })
+      await waitFor(() => expect(recordings).toHaveLength(2))
+    })
+
+    it('waits for the mic when the rider is done before it is on', async () => {
+      fakePlayer()
+      let micOn: () => void = () => {}
+      const recordings = fakeRecordings()
+      const real = vi.mocked(startRecording).getMockImplementation()!
+      vi.mocked(startRecording).mockImplementation(
+        (context) =>
+          new Promise((resolve) => (micOn = () => resolve(real(context)))),
+      )
+      fakeAnswers(heardText('Open?'), answered('Yes.'), mp3())
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      await userEvent.click(
+        await screen.findByRole('button', { name: AskWords.TALK_DONE }),
+      )
+      await act(async () => micOn())
+      await waitFor(() => expect(recordings[0].finish).toHaveBeenCalled())
+    })
+
+    it('keeps typed questions out of the way while talking', async () => {
+      fakePlayer()
+      fakeRecordings()
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      expect(askButton()).toBeDisabled()
+      expect(question()).toBeDisabled()
+    })
+
+    it('says how to allow the mic when it is blocked', async () => {
+      fakePlayer()
+      fakeRecordings({ mic: 'blocked' })
+      render(<AskBox />)
+      await userEvent.click(talkButton())
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        AskWords.MIC_BLOCKED,
+      )
+    })
+  })
+
+  it("starts the conversation afresh when the old one can't go on", async () => {
+    const fetch = fakeAnswers(
+      answered('Saturday.'),
+      refused(AskProblem.HISTORY, 400),
+      answered('July 10.'),
+    )
+    render(<AskBox />)
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    await userEvent.type(question(), 'And July?')
+    await userEvent.click(askButton())
+    expect(await screen.findByText('July 10.')).toBeVisible()
+    const [, init] = fetch.mock.calls[2] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({
+      question: 'And July?',
+      history: [],
+    })
+    expect(screen.queryByText('Saturday.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('remembers the conversation for typed follow-ups too', async () => {
+    const fetch = fakeAnswers(answered('Saturday.'), answered('July 10.'))
+    render(<AskBox />)
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    await userEvent.type(question(), 'And July?')
+    await userEvent.click(askButton())
+    await screen.findByText('July 10.')
+    const [, init] = fetch.mock.calls[1] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).history).toEqual([
+      { question: 'Next race?', answer: 'Saturday.' },
+    ])
   })
 })

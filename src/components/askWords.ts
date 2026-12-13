@@ -21,5 +21,19 @@ export const AskWords = {
   PLAY: "Play Moto's answer",
   READ_FAILED: "Couldn't read it aloud just now.",
   READ_AGAIN: "Tap Read it to me again to hear it in the phone's own voice.",
+  TALK: 'Talk to Moto',
+  TALK_NOTE:
+    "What you say is turned into text by Cloudflare's AI and the recording thrown away; the text goes to Moto as your question.",
+  TALK_LISTENING: 'Listening…',
+  TALK_THINKING: 'Moto is thinking…',
+  TALK_SPEAKING: 'Moto is talking.',
+  TALK_DONE: 'Done talking',
+  TALK_OVER: 'Talk over Moto',
+  TALK_END: 'End the conversation',
+  TALK_NOTHING: "Moto didn't hear anything. Tap Talk to Moto to try again.",
+  TALK_NO_VOICE:
+    "Moto's voice isn't available right now, so the answer is written here.",
+  TALK_HELD:
+    "The phone held Moto's voice back. Tap Read it to me to hear it, or Talk to Moto to go on.",
   NOTE: "Answers are written by AI from this site, the track's own answers, USA BMX's track list and schedule, and the USA BMX rulebook. They can be wrong, so check anything important with the track.",
 } as const

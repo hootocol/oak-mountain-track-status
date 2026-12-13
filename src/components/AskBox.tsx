@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { MAX_QUESTION, questionProblem } from '../../shared/ask'
+import {
+  AskProblem,
+  MAX_HISTORY,
+  MAX_QUESTION,
+  questionProblem,
+  type Turn,
+} from '../../shared/ask'
 import { askTrack, speakAnswer } from '../ask'
+import { canRecord } from '../listen'
 import { AskWords } from './askWords'
-import { MicIcon, SpeakerIcon } from './icons'
+import { CloseIcon, MicIcon, SpeakerIcon } from './icons'
+import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
+import { Talk, useTalk } from './useTalk'
 
 const LANGUAGE = 'en-US'
 
@@ -40,29 +49,6 @@ const CANT_LISTEN: Record<string, string> = {
 /** Errors that only mean nothing was said, or listening was stopped. */
 const QUIET = new Set(['no-speech', 'aborted'])
 
-/**
- * A tenth of a second of silence (8 kHz, 8-bit WAV), played in the tap itself:
- * a phone only lets audio play from a tap, and this lets the answer play after
- * the wait for Moto's voice.
- */
-const SILENCE =
-  'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
-
-/** How long a voice gets to start before the page takes it as held back. */
-const START_WAIT_MS = 3000
-
-/** Whether playing starts in time: an iPhone can leave it waiting for ever. */
-const startsInTime = (play: Promise<void>) =>
-  Promise.race([
-    play.then(
-      () => true,
-      () => false,
-    ),
-    new Promise<boolean>((resolve) =>
-      setTimeout(() => resolve(false), START_WAIT_MS),
-    ),
-  ])
-
 /** Where reading an answer aloud has got to. */
 const Reading = {
   IDLE: 'idle',
@@ -72,6 +58,13 @@ const Reading = {
   HELD: 'held',
 } as const
 type Reading = (typeof Reading)[keyof typeof Reading]
+
+const TALK_STATUS: Record<Talk, string> = {
+  [Talk.OFF]: '',
+  [Talk.LISTENING]: AskWords.TALK_LISTENING,
+  [Talk.THINKING]: AskWords.TALK_THINKING,
+  [Talk.SPEAKING]: AskWords.TALK_SPEAKING,
+}
 
 const READ_BUTTON: Record<Reading, string> = {
   [Reading.IDLE]: AskWords.READ,
@@ -91,9 +84,10 @@ export function AskBox() {
     latest.current = words
     setQuestion(words)
   }
-  const [answer, setAnswer] = useState<{ asked: string; text: string } | null>(
-    null,
-  )
+  // The conversation so far; the ref has it at once, for talking's loop.
+  const [turns, setTurns] = useState<Turn[]>([])
+  const conversation = useRef<Turn[]>([])
+  const answer = turns.at(-1)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [listening, setListening] = useState(false)
@@ -122,29 +116,53 @@ export function AskBox() {
     [],
   )
 
-  async function ask(text: string) {
-    if (asking.current) return
+  /** Asks Moto, with the conversation so far: the answer, or null with why shown. */
+  async function ask(text: string): Promise<string | null> {
+    if (asking.current) return null
     stopReading()
     const asked = text.trim()
     const wrong = questionProblem(asked)
     if (wrong) {
       setProblem(wrong)
-      return
+      return null
     }
     asking.current = true
     setBusy(true)
     setProblem(null)
-    const reply = await askTrack(asked)
+    let reply = await askTrack(asked, conversation.current.slice(-MAX_HISTORY))
+    if ('error' in reply && reply.error === AskProblem.HISTORY) {
+      // Too old to go on (past midnight, say): start the conversation afresh.
+      conversation.current = []
+      setTurns([])
+      reply = await askTrack(asked)
+    }
     asking.current = false
     setBusy(false)
-    if ('answer' in reply) {
-      setAnswer({ asked, text: reply.answer })
-      // Anything typed since is the next question: it stays.
-      write(latest.current.trim() === asked ? '' : latest.current)
-    } else {
+    if (!('answer' in reply)) {
       setProblem(reply.error)
+      return null
     }
+    conversation.current = [
+      ...conversation.current,
+      { question: asked, answer: reply.answer },
+    ]
+    setTurns(conversation.current)
+    // Anything typed since is the next question: it stays.
+    write(latest.current.trim() === asked ? '' : latest.current)
+    return reply.answer
   }
+
+  const talking = useTalk({
+    ask,
+    stopped: setProblem,
+    starting: () => {
+      stopReading()
+      recognition.current?.abort()
+      setProblem(null)
+    },
+  })
+  // While talking, typed questions wait: one conversation at a time.
+  const isTalking = talking.talk !== Talk.OFF
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -292,6 +310,7 @@ export function AskBox() {
             placeholder={AskWords.PLACEHOLDER}
             value={question}
             onChange={(event) => write(event.target.value)}
+            disabled={isTalking}
           />
           {Listener && (
             <button
@@ -300,7 +319,7 @@ export function AskBox() {
               aria-pressed={listening}
               aria-label={listening ? AskWords.MIC_STOP : AskWords.MIC}
               onClick={listen}
-              disabled={busy}
+              disabled={busy || isTalking}
             >
               <MicIcon />
             </button>
@@ -309,7 +328,7 @@ export function AskBox() {
         <button
           type="submit"
           className="button button--plate ask__send"
-          disabled={busy}
+          disabled={busy || isTalking}
         >
           {busy ? AskWords.THINKING : AskWords.ASK}
         </button>
@@ -319,12 +338,61 @@ export function AskBox() {
           {problem}
         </p>
       )}
+      {canRecord() && (
+        <div className="ask__talk">
+          {talking.talk === Talk.OFF ? (
+            <>
+              <button
+                type="button"
+                className="button button--quiet ask__talk-start"
+                disabled={busy}
+                onClick={() => void talking.start()}
+              >
+                <MicIcon /> {AskWords.TALK}
+              </button>
+              <p className="ask__talk-note">{AskWords.TALK_NOTE}</p>
+            </>
+          ) : (
+            <div className="ask__talking">
+              <p className="ask__talk-status" aria-live="polite">
+                {TALK_STATUS[talking.talk]}
+              </p>
+              {talking.talk !== Talk.THINKING && (
+                <button
+                  type="button"
+                  className="button button--plate"
+                  onClick={talking.next}
+                >
+                  {talking.talk === Talk.LISTENING
+                    ? AskWords.TALK_DONE
+                    : AskWords.TALK_OVER}
+                </button>
+              )}
+              <button
+                type="button"
+                className="ask__talk-end"
+                aria-label={AskWords.TALK_END}
+                onClick={talking.end}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {/* Earlier in the conversation, oldest first. */}
+      {turns.slice(0, -1).map((turn, i) => (
+        <div className="ask__answer ask__answer--earlier" key={i}>
+          <p className="ask__asked">{turn.question}</p>
+          <p className="ask__text">{turn.answer}</p>
+        </div>
+      ))}
       {/* The answer is read out by screen readers as it arrives. */}
       <div aria-live="polite">
         {answer && (
           <div className="ask__answer">
-            <p className="ask__asked">{answer.asked}</p>
-            <p className="ask__text">{answer.text}</p>
+            <p className="ask__asked">{answer.question}</p>
+            <p className="ask__text">{answer.answer}</p>
             <button
               type="button"
               className="button button--quiet ask__read"
@@ -332,7 +400,7 @@ export function AskBox() {
               onClick={() =>
                 reading === Reading.HELD
                   ? void playHeld()
-                  : void readAloud(answer.text)
+                  : void readAloud(answer.answer)
               }
             >
               <SpeakerIcon /> {READ_BUTTON[reading]}

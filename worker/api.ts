@@ -14,9 +14,14 @@ import {
 import {
   ASK_PATH,
   AskProblem,
+  HEAR_PATH,
+  HearProblem,
+  MAX_HEAR,
+  MAX_HISTORY,
   MAX_SPEAK,
   SPEAK_PATH,
   SpeakProblem,
+  type Turn,
   questionProblem,
   trackFacts,
 } from '../shared/ask'
@@ -45,6 +50,7 @@ import {
 import { readWeather, weatherUrl, type Weather } from '../shared/weather'
 import { alertStatements, siteKey } from './alerts'
 import { claudeAsker, claudeClient, type Asker } from './ask'
+import { aiHearer, type Hearer } from './hear'
 import { aiSpeaker, type AiRunner, type Speaker } from './speak'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import { isBrowserKey, publicKeyOf } from './webPush'
@@ -68,6 +74,8 @@ export interface Deps {
   weather?: () => Promise<Weather | null>
   /** Reads answers aloud; Moto's voice on Workers AI, when it's bound. */
   speak?: Speaker
+  /** Turns what a rider said into text; Whisper on Workers AI, when it's bound. */
+  hear?: Hearer
 }
 
 /** Questions a day (D31), each visitor's and the whole site's, to keep the bill small. */
@@ -95,6 +103,18 @@ const QUESTIONS: DailyUse = {
   siteLimit: AskProblem.SITE_LIMIT,
 }
 
+/** Times a rider talks to Moto a day (D31); a fraction of a cent each. */
+export const HEAR_LIMITS = { visitor: 40, site: 400 } as const
+
+const HEARS: DailyUse = {
+  table: 'hear_count',
+  date: 'hear_date',
+  count: 'hears',
+  limits: HEAR_LIMITS,
+  visitorLimit: HearProblem.LIMIT,
+  siteLimit: HearProblem.LIMIT,
+}
+
 const READS: DailyUse = {
   table: 'read_count',
   date: 'read_date',
@@ -120,7 +140,11 @@ export const ApiProblem = {
   PRACTICE: 'Say whether practice is on.',
   NOT_FOUND: 'Nothing here.',
   METHOD: 'That method is not allowed here.',
+  TOO_BIG: 'That is too much to send at once.',
 } as const
+
+/** The most any request body may be, but a recording's (D31). */
+const MAX_BODY = 64 * 1024
 
 /** One race's calendar file: `/calendar/2026-12-19.ics`. */
 const RACE_CALENDAR = /^\/calendar\/(\d{4}-\d{2}-\d{2})\.ics$/
@@ -152,6 +176,7 @@ export async function handle(
     ask,
     weather = forecast,
     speak,
+    hear,
   }: Deps = {},
 ): Promise<Response> {
   try {
@@ -183,6 +208,13 @@ export async function handle(
       return reply({
         answer: await answer(request, env, now(), asker, weather),
       })
+    }
+    if (pathname === HEAR_PATH) {
+      if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+      guardChange(request)
+      const hearer = hear ?? (env.AI ? aiHearer(env.AI) : null)
+      if (hearer === null) throw new Problem(503, HearProblem.OFF)
+      return reply({ text: await listenTo(request, env, now(), hearer) })
     }
     if (pathname === SPEAK_PATH) {
       if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
@@ -653,10 +685,11 @@ async function answer(
   ask: Asker,
   weather: () => Promise<Weather | null>,
 ): Promise<string> {
-  const { question } = await body(request)
+  const { question, history } = await body(request)
   const problem = questionProblem(question)
   if (problem) throw new Problem(400, problem)
   const today = trackDate(now)
+  const turns = await conversation(env, today, history)
   await countUse(QUESTIONS, request, env, today)
   const [track, raceList, statusChanges, forecastNow, rulebook] =
     await Promise.all([
@@ -676,7 +709,12 @@ async function answer(
   })
   let reply: string
   try {
-    reply = await ask({ facts, question: String(question).trim(), rulebook })
+    reply = await ask({
+      facts,
+      question: String(question).trim(),
+      rulebook,
+      history: turns,
+    })
   } catch (error) {
     // The reason only: the question stays out of the logs.
     console.error(
@@ -687,6 +725,65 @@ async function answer(
   }
   await rememberAnswer(env, today, reply)
   return reply
+}
+
+/**
+ * The conversation a question brings with it (D31): the last few turns, each
+ * answer one Moto gave, so nobody can put words in Moto's mouth.
+ */
+async function conversation(
+  env: Env,
+  today: string,
+  history: unknown,
+): Promise<Turn[]> {
+  if (history === undefined) return []
+  const wrong = () => new Problem(400, AskProblem.HISTORY)
+  if (!Array.isArray(history) || history.length > MAX_HISTORY) throw wrong()
+  const turns = history.map((turn: unknown) => {
+    const { question, answer } = (turn ?? {}) as Record<string, unknown>
+    if (questionProblem(question) || typeof answer !== 'string') throw wrong()
+    return { question: String(question).trim(), answer: answer.trim() }
+  })
+  const known = await Promise.all(
+    turns.map((turn) => isMotosAnswer(env, today, turn.answer)),
+  )
+  if (!known.every(Boolean)) throw wrong()
+  return turns
+}
+
+/**
+ * What a rider said, as text (D31). The recording is only passed on to be
+ * turned into text, never stored or logged, as a child's voice must not be.
+ */
+async function listenTo(
+  request: Request,
+  env: Env,
+  now: Date,
+  hear: Hearer,
+): Promise<string> {
+  const { audio } = await body(request, MAX_HEAR + 1024)
+  // "UklGR" is how a WAV file's "RIFF" starts, in base64.
+  if (
+    typeof audio !== 'string' ||
+    !audio.startsWith('UklGR') ||
+    audio.length > MAX_HEAR
+  ) {
+    throw new Problem(400, HearProblem.AUDIO)
+  }
+  await countUse(HEARS, request, env, trackDate(now))
+  let text: string
+  try {
+    text = await hear(audio)
+  } catch (error) {
+    // The reason only: what was said stays out of the logs.
+    console.error(
+      "Couldn't hear a rider:",
+      error instanceof Error ? error.message : error,
+    )
+    throw new Problem(502, HearProblem.FAILED)
+  }
+  if (text === '') throw new Problem(422, HearProblem.NOTHING)
+  return text
 }
 
 /** A one-way code for an answer, so it can be known again without keeping it. */
@@ -869,9 +966,18 @@ async function visitCounts(env: Env, today: string): Promise<VisitCounts> {
   }
 }
 
-async function body(request: Request): Promise<Record<string, unknown>> {
+/** The JSON sent, turned away unread when it's bigger than any real one. */
+async function body(
+  request: Request,
+  limit = MAX_BODY,
+): Promise<Record<string, unknown>> {
+  if (Number(request.headers.get('Content-Length') ?? 0) > limit) {
+    throw new Problem(413, ApiProblem.TOO_BIG)
+  }
+  const text = await request.text()
+  if (text.length > limit) throw new Problem(413, ApiProblem.TOO_BIG)
   try {
-    const value: unknown = await request.json()
+    const value: unknown = JSON.parse(text)
     if (typeof value === 'object' && value !== null) {
       return value as Record<string, unknown>
     }

@@ -14,6 +14,7 @@ const QUESTION: Question = {
   facts: 'Races from today on:\n- Saturday, December 19, 2026',
   question: "When's the next race?",
   rulebook: 'II. Membership. Every rider needs a membership.',
+  history: [],
 }
 
 function fakeClaude(reply: Partial<Anthropic.Message>) {
@@ -47,6 +48,27 @@ describe('asking Claude', () => {
     expect(message.role).toBe('user')
     expect(message.content).toContain(QUESTION.facts)
     expect(message.content).toContain(QUESTION.question)
+  })
+
+  it('sends the conversation so far as earlier turns, before the facts', async () => {
+    const { create, asker } = fakeClaude({ content: [text('July 10.')] })
+    await asker({
+      ...QUESTION,
+      question: 'What about July?',
+      history: [{ question: "When's the next race?", answer: 'June 5.' }],
+    })
+    const [request] = create.mock.calls[0] as unknown as [
+      Anthropic.MessageCreateParams,
+    ]
+    expect(request.messages.map((m) => m.role)).toEqual([
+      'user',
+      'assistant',
+      'user',
+    ])
+    expect(request.messages[0].content).toContain("When's the next race?")
+    expect(request.messages[1].content).toBe('June 5.')
+    expect(request.messages[2].content).toContain(QUESTION.facts)
+    expect(request.messages[2].content).toContain('What about July?')
   })
 
   it('says the rulebook is missing when it is', async () => {

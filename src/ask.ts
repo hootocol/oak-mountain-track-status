@@ -1,4 +1,11 @@
-import { ASK_PATH, AskProblem, SPEAK_PATH } from '../shared/ask'
+import {
+  ASK_PATH,
+  AskProblem,
+  HEAR_PATH,
+  HearProblem,
+  SPEAK_PATH,
+  type Turn,
+} from '../shared/ask'
 
 /** Set on a rider's phone once they've opened Moto or hidden its hello. */
 export const MOTO_MET_KEY = 'moto-met'
@@ -20,10 +27,10 @@ export function meetMoto(): void {
   }
 }
 
-/** An answer read aloud in Moto's voice (D31), or null when it can't be. */
 /** How long to wait for Moto's voice before using the phone's own. */
 export const SPEAK_TIMEOUT_MS = 15_000
 
+/** An answer read aloud in Moto's voice (D31), or null when it can't be. */
 export async function speakAnswer(text: string): Promise<Blob | null> {
   try {
     const response = await fetch(SPEAK_PATH, {
@@ -40,22 +47,50 @@ export async function speakAnswer(text: string): Promise<Blob | null> {
 
 export type AskReply = { answer: string } | { error: string }
 
-/** A rider's question to the site (D31): its answer, or why there isn't one. */
-export async function askTrack(question: string): Promise<AskReply> {
+/**
+ * A rider's question to the site (D31), with the conversation so far: its
+ * answer, or why there isn't one.
+ */
+export async function askTrack(
+  question: string,
+  history: Turn[] = [],
+): Promise<AskReply> {
+  const reply = await post(ASK_PATH, { question, history }, 'answer')
+  return 'value' in reply
+    ? { answer: reply.value }
+    : { error: reply.error ?? AskProblem.FAILED }
+}
+
+export type HearReply = { text: string } | { error: string }
+
+/** What a rider said to Moto (D31), as text, or why it couldn't be heard. */
+export async function hearSpeech(audio: string): Promise<HearReply> {
+  const reply = await post(HEAR_PATH, { audio }, 'text')
+  return 'value' in reply
+    ? { text: reply.value }
+    : { error: reply.error ?? HearProblem.FAILED }
+}
+
+/** Posts to the site and reads back one text field, or the site's reason why not. */
+async function post(
+  path: string,
+  sent: unknown,
+  field: string,
+): Promise<{ value: string } | { error: string | null }> {
   try {
-    const response = await fetch(ASK_PATH, {
+    const response = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(sent),
     })
     const reply: unknown = await response.json()
     if (typeof reply === 'object' && reply !== null) {
-      const { answer, error } = reply as Record<string, unknown>
-      if (response.ok && typeof answer === 'string') return { answer }
+      const { [field]: value, error } = reply as Record<string, unknown>
+      if (response.ok && typeof value === 'string') return { value }
       if (typeof error === 'string') return { error }
     }
   } catch {
     // Falls through: the site couldn't be reached or read.
   }
-  return { error: AskProblem.FAILED }
+  return { error: null }
 }
