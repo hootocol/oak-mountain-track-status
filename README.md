@@ -36,8 +36,10 @@ You need a free Cloudflare account. These are one-time steps.
    Deploying connects it: `wrangler.jsonc` lists `bmxtrackstatus.com` and
    `www.bmxtrackstatus.com` under `routes`.
 5. **Admin sign-in (Cloudflare Access):** in Zero Trust, add a self-hosted application
-   for `bmxtrackstatus.com` and `www.bmxtrackstatus.com`, each with two paths,
-   `admin` and `admin/*`. Give it a policy that allows
+   with the public hostname `bmxtrackstatus.com` and the path `admin`; a path also
+   covers everything under it, so the admin API is included. Add
+   `www.bmxtrackstatus.com` with the same path too if the dashboard lets you (without
+   it, the admin page on www just refuses everyone). Give it a policy that allows
    only your email, signing in with a one-time code. Then:
    - Put the team domain (`https://<team>.cloudflareaccess.com`) and the
      application's AUD tag into `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in
