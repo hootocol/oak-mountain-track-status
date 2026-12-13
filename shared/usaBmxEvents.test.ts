@@ -278,6 +278,12 @@ describe('the other races, for Moto', () => {
     expect(text).toMatch(/Oak Mountain's own races are above/)
   })
 
+  it("says single point races later than 3 weeks aren't in it, so Moto never says there are none", () => {
+    expect(lines([])).toContain(
+      "Single point races after Thursday, January 7, 2027 aren't in this list: for those, point to the Find Events page on usabmx.com, and never say there are none.",
+    )
+  })
+
   it('gives every multi-point race still to come, and the single point races of the next 3 weeks', () => {
     const text = lines([
       event({

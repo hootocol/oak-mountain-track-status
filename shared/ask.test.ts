@@ -135,6 +135,13 @@ describe("Moto's instructions", () => {
     )
   })
 
+  it('gives only what fits the question, never a list of what doesn\'t (user, 2026-12-13: "This is a bad answer")', () => {
+    expect(ASK_RULES).toContain(
+      "List only what fits the question (its dates, points, distance); leave the rest out, and never list something only to say it doesn't fit. If nothing fits, say so in a sentence.",
+    )
+    expect(ASK_RULES).toMatch(/races at other tracks come only from/i)
+  })
+
   it("knows each kind of race's points (user, 2026-12-13)", () => {
     expect(TRACK_GUIDE).toContain(RACE_POINTS)
     expect(RACE_POINTS).toContain(

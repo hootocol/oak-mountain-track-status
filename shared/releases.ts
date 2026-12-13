@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.7.1',
+    date: '2026-12-13',
+    title: 'Straighter race answers',
+    fixed: [
+      {
+        what: 'Ask Moto about races at other tracks and it now lists only the races that fit your question, and for single point races more than 3 weeks out it points you to usabmx.com instead of guessing.',
+        how: 'Tap Moto and ask: Where can I race a multi-point race this weekend?',
+      },
+    ],
+  },
+  {
     version: '1.7.0',
     date: '2026-12-13',
     title: 'Races at other tracks',

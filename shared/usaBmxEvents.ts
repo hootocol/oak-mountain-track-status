@@ -281,7 +281,7 @@ export function otherRaceLines(
         a.event.id - b.event.id,
     )
   return [
-    `Other tracks' races, from USA BMX's event list (usabmx.com), read ${withYear(races.readOn)}, for ${EVENT_STATES.join(', ')}: every multi-point race still to come, and the single point races of the next 3 weeks. Oak Mountain's own races are above, from the track's schedule. Miles are from Oak Mountain in a straight line; by road is farther. Tracks change plans: tell riders to check the track's page or usabmx.com before they go.`,
+    `Other tracks' races, from USA BMX's event list (usabmx.com), read ${withYear(races.readOn)}, for ${EVENT_STATES.join(', ')}: every multi-point race still to come, and the single point races of the next 3 weeks. Oak Mountain's own races are above, from the track's schedule. Single point races after ${withYear(lastSingle)} aren't in this list: for those, point to the Find Events page on usabmx.com, and never say there are none. Miles are from Oak Mountain in a straight line; by road is farther. Tracks change plans: tell riders to check the track's page or usabmx.com before they go.`,
     ...(shown.length
       ? shown.map(({ event }) => otherRaceLine(event))
       : ['- None on the list.']),
