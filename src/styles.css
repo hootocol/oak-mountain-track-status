@@ -1512,9 +1512,13 @@ input[type='time'],
     grid-template-columns: repeat(4, 1fr);
     gap: 0;
     padding-bottom: env(safe-area-inset-bottom);
-    background: var(--paper);
-    border-top: 1px solid var(--rule);
+    /* Dark pine with a number-plate edge, so the bar reads as the menu
+       against the white page, not as part of it. */
+    background: var(--pine-deep);
+    border-top: 3px solid var(--plate);
+    box-shadow: 0 -6px 18px rgb(0 0 0 / 0.18);
     font-size: 0.72rem;
+    font-weight: 600;
     line-height: 1.15;
   }
 
@@ -1525,32 +1529,37 @@ input[type='time'],
     min-height: 4rem;
     padding: 0.35rem 0.2rem;
     border-radius: 0;
-    color: var(--muted);
+    color: rgb(255 255 255 / 0.8);
     text-align: center;
   }
 
   .site-nav a .icon {
+    box-sizing: content-box;
     width: 1.5rem;
     height: 1.5rem;
+    padding: 0.15rem 0.85rem;
+    border-radius: 999px;
   }
 
   .site-nav a:hover {
-    color: var(--ink);
+    color: var(--paper);
   }
 
-  /* Dark text on the white bar; inside the edge so it isn't cut off. */
+  /* Inside the edge so it isn't cut off. */
   .site-nav a:focus-visible {
-    outline-color: var(--wet);
+    outline-color: var(--plate);
     outline-offset: -4px;
   }
 
+  /* The page you're on: its icon in a number-plate pill. */
   .site-nav a[aria-current='page'] {
     background: none;
-    color: var(--ink);
+    color: var(--plate);
   }
 
   .site-nav a[aria-current='page'] .icon {
-    color: var(--clay);
+    background: var(--plate);
+    color: var(--pine-deep);
   }
 
   .page {
