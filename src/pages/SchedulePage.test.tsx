@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RaceState } from '../../shared/track'
 import { DIRECTIONS } from '../directions'
 import { fakeSite } from '../test/fakeApi'
-import { SchedulePage } from './SchedulePage'
+import { RaceWords } from '../../shared/races'
+import { CLINIC_DAY, SchedulePage } from './SchedulePage'
 
 // 10:00 am at the track on Saturday, December 12, 2026.
 const NOW = new Date('2026-12-12T16:00:00Z')
@@ -55,6 +56,27 @@ describe('the race schedule', () => {
     expect(
       screen.getByRole('list', { name: 'Races in January 2027' }),
     ).toHaveTextContent('12:00 pmPractice & registrationUntil 1:30 pm')
+  })
+
+  it('marks a clinic day plainly: a band across the race, and its time picked out', async () => {
+    fakeSite({ races: RACES })
+    render(<SchedulePage />)
+    const december = await screen.findByRole('list', {
+      name: 'Races in December 2026',
+    })
+    const [clinicDay] = within(december).getAllByRole('listitem')
+    expect(clinicDay).toHaveClass('race-card--clinic')
+    expect(within(clinicDay).getByText(CLINIC_DAY)).toBeInTheDocument()
+    const times = within(clinicDay).getByRole('list', { name: 'Times' })
+    const [clinic, practice] = within(times).getAllByRole('listitem')
+    expect(clinic).toHaveTextContent(RaceWords.CLINIC)
+    expect(clinic).toHaveClass('slots__slot--clinic')
+    expect(practice).not.toHaveClass('slots__slot--clinic')
+    // A race without one has neither.
+    const january = screen.getByRole('list', { name: 'Races in January 2027' })
+    const [plain] = within(january).getAllByRole('listitem')
+    expect(plain).not.toHaveClass('race-card--clinic')
+    expect(within(plain).queryByText(CLINIC_DAY)).toBeNull()
   })
 
   it("names the races and says what entry costs, when they're set", async () => {

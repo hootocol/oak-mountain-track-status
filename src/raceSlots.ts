@@ -7,6 +7,8 @@ export interface Slot {
   time: string
   what: string
   note: string
+  /** The free clinic, picked out from the rest. */
+  isClinic?: boolean
 }
 
 /** A race day in order: the clinic if there is one, practice, then racing. */
@@ -18,6 +20,7 @@ export function raceSlots(race: Race): Slot[] {
             time: race.clinic.start,
             what: RaceWords.CLINIC,
             note: `Until ${formatClock(race.clinic.end)}`,
+            isClinic: true,
           },
         ]
       : []),

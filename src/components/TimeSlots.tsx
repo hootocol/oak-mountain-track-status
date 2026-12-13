@@ -24,7 +24,12 @@ export function TimeSlots({
   return (
     <ol className={tiles ? 'slots slots--tiles' : 'slots'} aria-label={label}>
       {slots.map((slot) => (
-        <li key={slot.what} className="slots__slot">
+        <li
+          key={slot.what}
+          className={
+            slot.isClinic ? 'slots__slot slots__slot--clinic' : 'slots__slot'
+          }
+        >
           <Clock time={slot.time} />
           <span className="slots__text">
             <span className="slots__what">{slot.what}</span>

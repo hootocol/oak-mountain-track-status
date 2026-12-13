@@ -3,13 +3,12 @@ import { CALENDAR_PATH, raceCalendarPath } from '../../shared/calendarFeed'
 import { NEW_RIDERS_INVITE, entryPhrase } from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
 import { formatMonth, formatTrackDate, trackDate } from '../../shared/trackTime'
-import { CalendarIcon } from '../components/icons'
+import { BikeIcon, CalendarIcon } from '../components/icons'
 import { TimeSlots } from '../components/TimeSlots'
 import { raceSlots } from '../raceSlots'
 import { RaceMonth } from '../components/RaceMonth'
 import { Sheet } from '../components/Sheet'
 import {
-  ClinicTag,
   DatePlate,
   NoRacesYet,
   PracticeNote,
@@ -20,6 +19,9 @@ import { DIRECTIONS } from '../directions'
 import { useNow } from '../useNow'
 import { useMonth } from '../useMonth'
 import { useTrack } from '../useTrack'
+
+/** Across the top of a race with a free clinic first (D19). */
+export const CLINIC_DAY = 'Free clinic day for new riders'
 
 const View = { LIST: 'list', CALENDAR: 'calendar' } as const
 type View = (typeof View)[keyof typeof View]
@@ -37,23 +39,32 @@ function RaceList({ races }: { races: Race[] }) {
         <section key={name}>
           <h2 className="race-schedule__month">{name}</h2>
           <ol className="race-schedule__races" aria-label={`Races in ${name}`}>
-            {inMonth.map((race) => (
-              <li key={race.date} className="race-schedule__race race-card">
-                <DatePlate date={race.date} />
-                <div>
-                  <h3>
-                    {formatTrackDate(race.date)}
-                    {race.clinic && isRaceOn(race) && <ClinicTag />}
-                  </h3>
-                  <RaceAbout race={race} />
-                </div>
-                {isRaceOn(race) ? (
-                  <TimeSlots slots={raceSlots(race)} label="Times" />
-                ) : (
-                  <RaceOffNote race={race} />
-                )}
-              </li>
-            ))}
+            {inMonth.map((race) => {
+              const isClinicDay = race.clinic !== null && isRaceOn(race)
+              return (
+                <li
+                  key={race.date}
+                  className={`race-schedule__race race-card${isClinicDay ? ' race-card--clinic' : ''}`}
+                >
+                  {isClinicDay && (
+                    <p className="race-card__clinic">
+                      <BikeIcon />
+                      {CLINIC_DAY}
+                    </p>
+                  )}
+                  <DatePlate date={race.date} />
+                  <div>
+                    <h3>{formatTrackDate(race.date)}</h3>
+                    <RaceAbout race={race} />
+                  </div>
+                  {isRaceOn(race) ? (
+                    <TimeSlots slots={raceSlots(race)} label="Times" />
+                  ) : (
+                    <RaceOffNote race={race} />
+                  )}
+                </li>
+              )
+            })}
           </ol>
         </section>
       ))}

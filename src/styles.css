@@ -572,14 +572,6 @@ a {
   color: var(--ink);
 }
 
-.next-race .race-card__about {
-  color: rgb(255 255 255 / 0.72);
-}
-
-.next-race .race-card__about strong {
-  color: var(--plate);
-}
-
 .next-race__name {
   display: block;
   font-weight: 400;
@@ -2345,6 +2337,24 @@ body:has(.admin-app) {
   }
 
   .next-race h2,
+  /* On the dark card beside the status. */
+  .next-race .race-card__about {
+    color: rgb(255 255 255 / 0.72);
+  }
+
+  .next-race .race-card__about strong {
+    color: var(--plate);
+  }
+
+  .next-race .slots__slot--clinic {
+    background: rgb(61 220 132 / 0.14);
+    box-shadow: inset 4px 0 0 var(--open-bright);
+  }
+
+  .next-race .slots__slot--clinic .slots__what {
+    color: var(--open-bright);
+  }
+
   .next-race h3,
   .next-race .next-race__date,
   .next-race .slots__clock {
@@ -2616,4 +2626,54 @@ body:has(.admin-app) {
   .sheet--reveal {
     padding-right: 3rem;
   }
+}
+
+/* A clinic day (D19), plain to see in the schedule: a green card with a band. */
+.race-schedule__race.race-card--clinic {
+  margin: 0.5rem 0;
+  padding: 0 1rem 1rem;
+  border: 2px solid var(--open);
+  border-radius: var(--radius);
+  background: #f2faf5;
+  overflow: hidden;
+}
+
+.race-card__clinic {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 -1rem 0.25rem;
+  padding: 0.6rem 1rem;
+  background: var(--open);
+  color: var(--paper);
+  font:
+    italic 900 1.35rem/1 var(--display),
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* The clinic's own time, picked out wherever race times are listed. */
+.slots__slot--clinic {
+  margin: 0.15rem -0.6rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  background: rgb(29 122 70 / 0.12);
+  box-shadow: inset 4px 0 0 var(--open);
+}
+
+.slots__slot--clinic .slots__what {
+  color: var(--open);
+}
+
+.slots--tiles .slots__slot--clinic {
+  margin: 0;
+  border-color: var(--open-bright);
+  background: rgb(61 220 132 / 0.14);
+  box-shadow: none;
+}
+
+.slots--tiles .slots__slot--clinic .slots__what {
+  color: var(--open-bright);
 }
