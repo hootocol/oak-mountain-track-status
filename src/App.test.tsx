@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RELEASES } from '../shared/releases'
+import { formatTrackDate } from '../shared/trackTime'
 import { App } from './App'
+import { RELEASE_SEEN_KEY, WhatsNewWords } from './components/whatsNewWords'
 import { Path } from './navigation'
+import { MOTO_MET_KEY } from './ask'
 import { AskWords } from './components/askWords'
 import { fakeSite } from './test/fakeApi'
 import { fakePush } from './test/fakePush'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   history.pushState({}, '', Path.HOME)
 })
 
@@ -57,5 +62,139 @@ describe('asking Moto', () => {
     render(<App />)
     await screen.findByRole('region', { name: /track status/i })
     expect(screen.queryByRole('textbox', { name: AskWords.LABEL })).toBeNull()
+  })
+})
+
+describe("what's new (user, 2026-12-13)", () => {
+  const [newest, older] = RELEASES
+  const notice = () =>
+    screen.queryByRole('region', { name: WhatsNewWords.NOTICE_LABEL })
+  const start = () => {
+    fakeSite()
+    fakePush()
+    render(<App />)
+  }
+
+  // Riders who've met Moto, so its hello isn't over the notice.
+  beforeEach(() => {
+    localStorage.clear()
+    localStorage.setItem(MOTO_MET_KEY, '1')
+  })
+
+  it("waits until the rider has met Moto, so Moto's hello isn't over it", async () => {
+    localStorage.removeItem(MOTO_MET_KEY)
+    start()
+    await screen.findByRole('region', { name: /track status/i })
+    expect(notice()).toBeNull()
+    await userEvent.click(
+      within(screen.getByRole('banner')).getByRole('button', {
+        name: AskWords.BUTTON,
+      }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(await screen.findByText(WhatsNewWords.NOTICE)).toBeVisible()
+  })
+
+  it("never shows on a phone that can't remember it was seen", async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+    start()
+    await screen.findByRole('region', { name: /track status/i })
+    expect(notice()).toBeNull()
+  })
+
+  it('goes back to the top of the page, not the footer, once read', async () => {
+    start()
+    await userEvent.click(
+      await screen.findByRole('button', { name: WhatsNewWords.SEE }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    const footer = screen.getByRole('contentinfo')
+    expect(footer.contains(document.activeElement)).toBe(false)
+    expect(screen.getByRole('main').contains(document.activeElement)).toBe(true)
+  })
+
+  it('says lightly that something is new, once per release', async () => {
+    start()
+    expect(await screen.findByText(WhatsNewWords.NOTICE)).toBeVisible()
+    // A pulsing icon draws the eye to it, without a banner (user, 2026-12-13).
+    expect(notice()!.querySelector('.whats-new__icon svg')).not.toBeNull()
+    await userEvent.click(
+      within(notice()!).getByRole('button', { name: WhatsNewWords.DISMISS }),
+    )
+    expect(notice()).toBeNull()
+    cleanup()
+    start()
+    // Seen on this phone: not again until the next release.
+    await screen.findByRole('region', { name: /track status/i })
+    expect(notice()).toBeNull()
+    cleanup()
+    localStorage.setItem(RELEASE_SEEN_KEY, older.version)
+    start()
+    expect(await screen.findByText(WhatsNewWords.NOTICE)).toBeVisible()
+  })
+
+  it('shows what changed, newest first, with earlier releases to scroll through', async () => {
+    start()
+    await userEvent.click(
+      await screen.findByRole('button', { name: WhatsNewWords.SEE }),
+    )
+    const pane = screen.getByRole('dialog', { name: WhatsNewWords.HEADING })
+    const releases = within(pane).getAllByRole('article')
+    expect(releases).toHaveLength(RELEASES.length)
+    expect(
+      within(releases[0]).getByRole('heading', { level: 3 }),
+    ).toHaveTextContent(newest.title)
+    expect(releases[0]).toHaveTextContent(`Version ${newest.version}`)
+    // When it was released, plainly.
+    expect(within(releases[0]).getByText(/^Released /)).toHaveTextContent(
+      `Released ${formatTrackDate(newest.date)}, ${newest.date.slice(0, 4)}`,
+    )
+    expect(
+      within(releases.at(-1)!).getByText(
+        'Released Saturday, December 12, 2026',
+      ),
+    ).toBeVisible()
+    expect(releases[0]).toHaveTextContent(newest.newThings![0])
+    expect(releases.at(-1)).toHaveTextContent('Version 1.0.0')
+    // Opening it counts as seen.
+    await userEvent.click(within(pane).getByRole('button', { name: 'Close' }))
+    expect(notice()).toBeNull()
+  })
+
+  it('can always be opened from the footer, with the version', async () => {
+    localStorage.setItem(RELEASE_SEEN_KEY, newest.version)
+    start()
+    const footer = screen.getByRole('contentinfo')
+    await userEvent.click(
+      within(footer).getByRole('button', {
+        name: `What's new, version ${newest.version}`,
+      }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: WhatsNewWords.HEADING }),
+    ).toBeVisible()
+  })
+
+  it("names each kind of change, and leaves out kinds a release hasn't", async () => {
+    start()
+    await userEvent.click(
+      await screen.findByRole('button', { name: WhatsNewWords.SEE }),
+    )
+    const pane = screen.getByRole('dialog', { name: WhatsNewWords.HEADING })
+    const shown = within(pane).getAllByRole('article')
+    RELEASES.forEach((release, i) => {
+      const kinds = (['newThings', 'improved', 'fixed'] as const).filter(
+        (kind) => release[kind],
+      )
+      expect(
+        within(shown[i])
+          .queryAllByRole('heading', { level: 4 })
+          .map((h) => h.textContent),
+      ).toEqual(kinds.map((kind) => WhatsNewWords.KINDS[kind]))
+    })
+    // Some release leaves a kind out, so leaving out is tested.
+    expect(RELEASES.some((r) => !r.fixed)).toBe(true)
   })
 })

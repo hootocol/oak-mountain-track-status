@@ -20,6 +20,31 @@ and tick checklist items as they land.
   the track's local `YYYY-MM-DD` and `HH:MM`.
 - TDD for `shared/`, the Worker and the weather reading.
 
+## Releases
+
+Every deploy is a release with notes riders read (user, 2026-12-13; PLAN D34):
+
+- Add it at the top of `RELEASES` in `shared/releases.ts` and set the same version in
+  `package.json` (and the two root entries of `package-lock.json`), in the commit you
+  deploy.
+- Claude picks the version: the last number for fixes and small changes, the middle
+  for something new riders can use, the first only for a rebuild. Admin-only changes
+  are releases too, noted in a line for the track staff.
+- Notes say the **value**: what each change means for riders and families, not what
+  was built (user, 2026-12-13). A short title, then New / Improved / Fixed, one plain
+  line each. Admin features go in when riders feel them (a heads-up to the operator
+  means a status that's right sooner); staff-only polish riders never feel can stay
+  out, but every release says something. No technical words, no USA BMX trial
+  membership (D19). Each release has its date.
+- `npm run deploy` refuses a version already released from another commit, or
+  uncommitted changes, then tags the commit `vX.Y.Z` and pushes the tag **before**
+  building and deploying, so every live release can be rolled back to.
+- Rolling back: `npx wrangler rollback` puts the Worker back to the version before,
+  at once. To go back to a release by its tag: `git checkout vX.Y.Z`, then
+  `CI=1 npm run deploy` (a tagged commit may be deployed again), then
+  `git checkout main`. Neither undoes a database migration, so migrations only add
+  (never drop or rename) and older code still runs on the newer database.
+
 ## Repo
 
 - `github.com/hootocol/oak-mountain-track-status` (public), branch `main` only.

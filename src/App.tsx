@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { AlertsBell } from './components/AlertsBell'
 import { AskMoto } from './components/AskMoto'
+import { WhatsNew } from './components/WhatsNew'
 import { LogIcon, MapIcon, ScheduleIcon, StatusIcon } from './components/icons'
 import { AdminPage } from './pages/AdminPage'
 import { ClosuresPage } from './pages/ClosuresPage'
@@ -43,34 +44,45 @@ export function App() {
   const path = usePath().replace(/\/+$/, '') || Path.HOME
   // The admin has its own header and menu.
   if (isAdminPath(path)) return <AdminPage />
+  return <RiderSite path={path} />
+}
+
+function RiderSite({ path }: { path: string }) {
   return (
-    <>
-      <header className="site-header">
-        <Link to={Path.HOME} className="site-header__logo">
-          <img
-            src="/logo.svg"
-            alt="Oak Mountain BMX"
-            width="1474"
-            height="942"
-          />
-        </Link>
-        <nav className="site-nav" aria-label="Site">
-          {PAGES.map((page) => (
-            <Link key={page.path} to={page.path}>
-              {page.icon}
-              {page.name}
+    <WhatsNew>
+      {(whatsNew) => (
+        <>
+          <header className="site-header">
+            <Link to={Path.HOME} className="site-header__logo">
+              <img
+                src="/logo.svg"
+                alt="Oak Mountain BMX"
+                width="1474"
+                height="942"
+              />
             </Link>
-          ))}
-        </nav>
-        <AskMoto />
-        <AlertsBell />
-      </header>
-      <main>
-        <Page path={path} />
-      </main>
-      <footer className="site-footer">
-        <p>Oak Mountain BMX, Oak Mountain State Park, Pelham, Alabama</p>
-      </footer>
-    </>
+            <nav className="site-nav" aria-label="Site">
+              {PAGES.map((page) => (
+                <Link key={page.path} to={page.path}>
+                  {page.icon}
+                  {page.name}
+                </Link>
+              ))}
+            </nav>
+            <AskMoto />
+            <AlertsBell />
+          </header>
+          <main>
+            {whatsNew.notice}
+            <Page path={path} />
+          </main>
+          <footer className="site-footer">
+            <p>Oak Mountain BMX, Oak Mountain State Park, Pelham, Alabama</p>
+            <p>{whatsNew.link}</p>
+          </footer>
+          {whatsNew.sheet}
+        </>
+      )}
+    </WhatsNew>
   )
 }

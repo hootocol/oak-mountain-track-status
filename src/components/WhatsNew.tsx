@@ -1,0 +1,154 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { MOTO_MET_EVENT, hasMetMoto } from '../ask'
+import { RELEASES, isNewerVersion, type Release } from '../../shared/releases'
+import { formatTrackDate } from '../../shared/trackTime'
+import { SparkleIcon } from './icons'
+import { Sheet } from './Sheet'
+import { RELEASE_SEEN_KEY, WhatsNewWords } from './whatsNewWords'
+
+const NEWEST = RELEASES[0]
+const KINDS = Object.keys(
+  WhatsNewWords.KINDS,
+) as (keyof typeof WhatsNewWords.KINDS)[]
+
+/**
+ * Whether this phone hasn't seen the newest release. A phone that can't
+ * remember seeing it never shows it, or it would show on every visit.
+ */
+function isUnseen(): boolean {
+  try {
+    const seen = localStorage.getItem(RELEASE_SEEN_KEY)
+    if (seen !== null && !isNewerVersion(NEWEST.version, seen)) return false
+    localStorage.setItem(RELEASE_SEEN_KEY, seen ?? '')
+    if (seen === null) localStorage.removeItem(RELEASE_SEEN_KEY)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function markSeen() {
+  try {
+    localStorage.setItem(RELEASE_SEEN_KEY, NEWEST.version)
+  } catch {
+    // No storage (a private window): nothing to remember it in.
+  }
+}
+
+function ReleaseNotes({ release }: { release: Release }) {
+  return (
+    <article className="release">
+      <p className="release__version">
+        {WhatsNewWords.VERSION(release.version)}
+      </p>
+      <h3 className="release__title">{release.title}</h3>
+      <p className="release__date">
+        {WhatsNewWords.RELEASED(
+          `${formatTrackDate(release.date)}, ${release.date.slice(0, 4)}`,
+        )}
+      </p>
+      {KINDS.map((kind) => {
+        const lines = release[kind]
+        return lines ? (
+          <section key={kind} className="release__kind">
+            <h4>{WhatsNewWords.KINDS[kind]}</h4>
+            <ul>
+              {lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null
+      })}
+    </article>
+  )
+}
+
+/**
+ * Riders' "What's new" (user, 2026-12-13): a light notice at the top of the
+ * page once per release, a link in the footer, and the release notes,
+ * newest first, in a pane over the page.
+ */
+export interface WhatsNewParts {
+  notice: ReactNode
+  link: ReactNode
+  sheet: ReactNode
+}
+
+/** Hands the page its parts, for it to place: `{(parts) => …}`. */
+export function WhatsNew({
+  children,
+}: {
+  children: (parts: WhatsNewParts) => ReactNode
+}) {
+  const [unseen, setUnseen] = useState(isUnseen)
+  // Not while Moto's hello is up: it would sit over the notice.
+  const [metMoto, setMetMoto] = useState(hasMetMoto)
+  const [isOpen, setOpen] = useState(false)
+  // Where focus goes back to when the notice that opened the notes is gone.
+  const spot = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const met = () => setMetMoto(true)
+    window.addEventListener(MOTO_MET_EVENT, met)
+    return () => window.removeEventListener(MOTO_MET_EVENT, met)
+  }, [])
+  const seen = () => {
+    markSeen()
+    setUnseen(false)
+  }
+  const open = () => {
+    seen()
+    setOpen(true)
+  }
+
+  return children({
+    notice: (
+      <div ref={spot} tabIndex={-1} className="whats-new-spot">
+        {unseen && metMoto && (
+          <section
+            className="whats-new"
+            aria-label={WhatsNewWords.NOTICE_LABEL}
+          >
+            {/* It pulses, to draw the eye without a banner (user, 2026-12-13). */}
+            <span className="whats-new__icon" aria-hidden="true">
+              <SparkleIcon />
+            </span>
+            <p>
+              {WhatsNewWords.NOTICE}{' '}
+              <button type="button" className="whats-new__see" onClick={open}>
+                {WhatsNewWords.SEE}
+              </button>
+            </p>
+            <button
+              type="button"
+              className="whats-new__dismiss"
+              aria-label={WhatsNewWords.DISMISS}
+              onClick={seen}
+            >
+              ×
+            </button>
+          </section>
+        )}
+      </div>
+    ),
+    link: (
+      <button type="button" className="site-footer__whats-new" onClick={open}>
+        {WhatsNewWords.FOOTER(NEWEST.version)}
+      </button>
+    ),
+    sheet: isOpen && (
+      <Sheet
+        heading={WhatsNewWords.HEADING}
+        returnFocus={spot}
+        onClose={() => setOpen(false)}
+      >
+        <div className="releases">
+          {RELEASES.map((release) => (
+            <ReleaseNotes key={release.version} release={release} />
+          ))}
+        </div>
+      </Sheet>
+    ),
+  })
+}

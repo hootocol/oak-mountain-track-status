@@ -202,6 +202,148 @@ a {
   margin: 0;
 }
 
+/* What's new (user, 2026-12-13): a quiet line once per release, not a banner. */
+.whats-new {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 44rem;
+  margin: 0.75rem auto 0;
+  padding: 0.3rem 0.4rem 0.3rem 1.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.whats-new p {
+  flex: 1;
+  margin: 0;
+}
+
+/* A small yellow sparkle that pulses, like Moto's ring, to draw the eye. */
+.whats-new__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--plate);
+  color: var(--pine-deep);
+  animation: whats-new-pulse 2s ease-out infinite;
+}
+
+.whats-new__icon .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+@keyframes whats-new-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 210 63 / 0.75);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 0.6rem rgb(255 210 63 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whats-new__icon {
+    animation: none;
+  }
+}
+
+.whats-new__see,
+.site-footer__whats-new {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.whats-new__see {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--open);
+  font-weight: 600;
+}
+
+.whats-new-spot:focus {
+  outline: none;
+}
+
+.whats-new__dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.whats-new__dismiss:hover {
+  background: var(--mist);
+}
+
+.site-footer__whats-new {
+  margin-top: 0.6rem;
+  min-height: 2.75rem;
+  color: #9fb8ad;
+}
+
+.releases {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.release + .release {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.release__version {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.release__date {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.release__title {
+  margin: 0.15rem 0 0.2rem;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.release__kind h4 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.release__kind ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.release__kind li + li {
+  margin-top: 0.3rem;
+}
+
 /* Pages and sections */
 
 .page {

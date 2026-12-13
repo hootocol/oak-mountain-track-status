@@ -11,6 +11,8 @@ import {
 
 /** Set on a rider's phone once they've opened Moto or hidden its hello. */
 export const MOTO_MET_KEY = 'moto-met'
+/** Sent on the window when a rider meets Moto, for what waits on that. */
+export const MOTO_MET_EVENT = 'moto-met'
 
 /** Whether this phone has met Moto. Without storage, it says hello each visit. */
 export function hasMetMoto(): boolean {
@@ -27,6 +29,7 @@ export function meetMoto(): void {
   } catch {
     // No storage (a private window): the hello comes back next visit.
   }
+  window.dispatchEvent(new Event(MOTO_MET_EVENT))
 }
 
 /** How long to wait for Moto's voice before using the phone's own. */
