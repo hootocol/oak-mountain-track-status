@@ -1366,12 +1366,13 @@ describe('the weather check (D32)', () => {
       status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
       weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
     })
+    // Loaded first: the load and the answer share a path, and the failure
+    // is for the answer.
+    const leave = await statusArea().findByRole('button', {
+      name: 'Leave it as it is today',
+    })
     site.failNext.set(WEATHER_CHECK_PATH, 'Something went wrong.')
-    await user.click(
-      await statusArea().findByRole('button', {
-        name: 'Leave it as it is today',
-      }),
-    )
+    await user.click(leave)
     expect(await screen.findByText(/Something went wrong/)).toBeVisible()
     expect(statusArea().queryByText('Left as it is today.')).toBeNull()
     expect(
