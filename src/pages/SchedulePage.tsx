@@ -21,7 +21,7 @@ import { useMonth } from '../useMonth'
 import { useTrack } from '../useTrack'
 
 /** Across the top of a race with a free clinic first (D19). */
-export const CLINIC_DAY = 'Free clinic day for new riders'
+export const CLINIC_DAY = 'Free clinic, all riders welcome'
 
 const View = { LIST: 'list', CALENDAR: 'calendar' } as const
 type View = (typeof View)[keyof typeof View]
