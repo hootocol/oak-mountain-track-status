@@ -50,6 +50,49 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   return (await registration?.pushManager.getSubscription()) ?? null
 }
 
+/** Why this browser can't take alerts, if it can't. */
+function browserProblem(): AlertsMode | null {
+  // An iPhone shows alerts only from the Home Screen, so that comes first,
+  // whatever Safari itself seems to offer.
+  if (isAppleMobile() && !inHomeScreenApp()) return AlertsMode.INSTALL
+  if (!isSupported()) return AlertsMode.UNSUPPORTED
+  if (Notification.permission === 'denied') return AlertsMode.BLOCKED
+  return null
+}
+
+/** Asks permission; null once it's given, or what to show instead. */
+async function permission(): Promise<AlertsState | null> {
+  const answer = await Notification.requestPermission()
+  if (answer === 'denied') return { mode: AlertsMode.BLOCKED }
+  if (answer !== 'granted') {
+    return { mode: AlertsMode.OFF, note: AlertsNote.ALLOW }
+  }
+  return null
+}
+
+/** This browser's subscription under the site's current key, made if need be. */
+async function subscribedBrowser(): Promise<PushSubscription> {
+  await navigator.serviceWorker.register(SERVICE_WORKER)
+  const registration = await navigator.serviceWorker.ready
+  const siteKey = fromBase64Url((await api.pushKey()).key)
+  let subscription = await registration.pushManager.getSubscription()
+  // One made under an earlier site key no longer gets anything: start again.
+  if (
+    subscription &&
+    !sameBytes(subscription.options.applicationServerKey, siteKey)
+  ) {
+    await subscription.unsubscribe()
+    subscription = null
+  }
+  return (
+    subscription ??
+    (await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: siteKey,
+    }))
+  )
+}
+
 /** Where this browser stands, for the panel to start from. */
 export async function alertsNow(): Promise<AlertsState> {
   try {
@@ -57,11 +100,8 @@ export async function alertsNow(): Promise<AlertsState> {
   } catch {
     return { mode: AlertsMode.HIDDEN }
   }
-  // An iPhone shows alerts only from the Home Screen, so that comes first,
-  // whatever Safari itself seems to offer.
-  if (isAppleMobile() && !inHomeScreenApp()) return { mode: AlertsMode.INSTALL }
-  if (!isSupported()) return { mode: AlertsMode.UNSUPPORTED }
-  if (Notification.permission === 'denied') return { mode: AlertsMode.BLOCKED }
+  const problem = browserProblem()
+  if (problem) return { mode: problem }
   const subscription = await currentSubscription()
   if (subscription) {
     const { topics } = await api.alertTopics(subscription.endpoint)
@@ -75,27 +115,9 @@ export async function alertsNow(): Promise<AlertsState> {
  * Call it straight from their tap: browsers ask only in answer to one.
  */
 export async function turnOnAlerts(topics: AlertTopic[]): Promise<AlertsState> {
-  const answer = await Notification.requestPermission()
-  if (answer === 'denied') return { mode: AlertsMode.BLOCKED }
-  if (answer !== 'granted') {
-    return { mode: AlertsMode.OFF, note: AlertsNote.ALLOW }
-  }
-  await navigator.serviceWorker.register(SERVICE_WORKER)
-  const registration = await navigator.serviceWorker.ready
-  const siteKey = fromBase64Url((await api.pushKey()).key)
-  let subscription = await registration.pushManager.getSubscription()
-  // One made under an earlier site key no longer gets anything: start again.
-  if (
-    subscription &&
-    !sameBytes(subscription.options.applicationServerKey, siteKey)
-  ) {
-    await subscription.unsubscribe()
-    subscription = null
-  }
-  subscription ??= await registration.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: siteKey,
-  })
+  const refused = await permission()
+  if (refused) return refused
+  const subscription = await subscribedBrowser()
   const saved = await api.saveAlerts(subscription.toJSON(), topics)
   return { mode: AlertsMode.ON, topics: saved.topics }
 }
@@ -109,10 +131,43 @@ export async function changeAlerts(
   return (await api.saveAlerts(subscription.toJSON(), topics)).topics
 }
 
-/** Stops alerts: the site forgets this browser, then it unsubscribes. */
+/**
+ * Stops alerts: the site forgets this browser's topics. The browser stays
+ * subscribed, since an admin's weather alerts may go to it too (D32); with
+ * no topics left, the site forgets it and sends it nothing.
+ */
 export async function turnOffAlerts(): Promise<void> {
   const subscription = await currentSubscription()
   if (subscription === null) return
   await api.saveAlerts(subscription.toJSON(), [])
-  await subscription.unsubscribe()
+}
+
+/** Where this browser stands with admin alerts (D32). */
+export async function adminAlertsNow(): Promise<AlertsState> {
+  try {
+    await api.pushKey()
+  } catch {
+    return { mode: AlertsMode.HIDDEN }
+  }
+  const problem = browserProblem()
+  if (problem) return { mode: problem }
+  const subscription = await currentSubscription()
+  if (subscription === null) return { mode: AlertsMode.OFF }
+  const { on } = await api.adminAlerts(subscription.toJSON())
+  return { mode: on ? AlertsMode.ON : AlertsMode.OFF }
+}
+
+/** Turns on admin alerts here; call it straight from the admin's tap. */
+export async function turnOnAdminAlerts(): Promise<AlertsState> {
+  const refused = await permission()
+  if (refused) return refused
+  const subscription = await subscribedBrowser()
+  const { on } = await api.adminAlerts(subscription.toJSON(), true)
+  return { mode: on ? AlertsMode.ON : AlertsMode.OFF }
+}
+
+export async function turnOffAdminAlerts(): Promise<AlertsState> {
+  const subscription = await currentSubscription()
+  if (subscription) await api.adminAlerts(subscription.toJSON(), false)
+  return { mode: AlertsMode.OFF }
 }

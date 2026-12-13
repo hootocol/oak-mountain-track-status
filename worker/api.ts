@@ -28,6 +28,7 @@ import {
   trackFacts,
 } from '../shared/ask'
 import { CALENDAR_PATH, raceCalendar } from '../shared/calendarFeed'
+import { WeatherProblem } from '../shared/weatherCheck'
 import { closureLog, type Closure } from '../shared/closures'
 import { practiceTimesProblem } from '../shared/practice'
 import {
@@ -60,6 +61,12 @@ import {
   type Speaker,
 } from './speak'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
+import {
+  adminAlerts,
+  answerWeather,
+  forgetIfUnused,
+  weatherCard,
+} from './trackDays'
 import { isBrowserKey, publicKeyOf } from './webPush'
 
 export interface Env extends AuthEnv {
@@ -191,7 +198,14 @@ export async function handle(
     if (pathname.startsWith('/admin/api/')) {
       const email = await adminEmail(request, env, keysFor)
       if (email === null) throw new Problem(403, ApiProblem.SIGN_IN)
-      return await admin(request, env, email, now(), pathname.slice(10))
+      return await admin(
+        request,
+        env,
+        email,
+        now(),
+        pathname.slice(10),
+        weather,
+      )
     }
     const raceFile = RACE_CALENDAR.exec(pathname)
     if (pathname === CALENDAR_PATH || raceFile) {
@@ -273,8 +287,23 @@ async function admin(
   email: string,
   now: Date,
   route: string,
+  weather: () => Promise<Weather | null>,
 ): Promise<Response> {
   if (request.method !== 'GET') guardChange(request)
+  if (route === '/weather') {
+    if (request.method === 'GET')
+      return reply(await weatherCard(env, now, weather))
+    if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+    const answer = await answerWeather(env, now, await body(request))
+    if (answer === null) throw new Problem(400, WeatherProblem.ANSWER)
+    return reply({ answer })
+  }
+  if (route === '/alerts') {
+    if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+    const state = await adminAlerts(env, now, await body(request))
+    if (state === null) throw new Problem(400, PushProblem.SUBSCRIPTION)
+    return reply(state)
+  }
   const raceRoute = /^\/races\/([^/]+)$/.exec(route)
   const stateRoute = /^\/races\/([^/]+)\/state$/.exec(route)
 
@@ -597,13 +626,13 @@ async function pushRoute(
     if (!(await isBrowserKey(keys.p256dh))) {
       throw new Problem(400, PushProblem.SUBSCRIPTION)
     }
+    // Only riders' topics: an admin's alerts on the same phone stay (D32).
+    const riderTopics = env.DB.prepare(
+      `DELETE FROM push_topic WHERE endpoint = ? AND topic IN (${RIDER_TOPICS.map(() => '?').join(', ')})`,
+    ).bind(endpoint, ...RIDER_TOPICS)
     await env.DB.batch(
       topics.length === 0
-        ? [
-            env.DB.prepare(
-              'DELETE FROM push_subscription WHERE endpoint = ?',
-            ).bind(endpoint),
-          ]
+        ? [riderTopics, forgetIfUnused(env, endpoint)]
         : [
             env.DB.prepare(
               `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
@@ -611,9 +640,7 @@ async function pushRoute(
                ON CONFLICT (endpoint) DO UPDATE SET
                  p256dh = excluded.p256dh, auth = excluded.auth`,
             ).bind(endpoint, keys.p256dh, keys.auth, now.toISOString()),
-            env.DB.prepare('DELETE FROM push_topic WHERE endpoint = ?').bind(
-              endpoint,
-            ),
+            riderTopics,
             ...topics.map((topic) =>
               env.DB.prepare(
                 'INSERT INTO push_topic (topic, endpoint) VALUES (?, ?)',
@@ -624,6 +651,8 @@ async function pushRoute(
   }
   return reply({ topics: await topicsOf(env, endpoint) })
 }
+
+const RIDER_TOPICS = ALERT_TOPICS.map((t) => t.topic)
 
 /** A subscription's topics, in the order riders see them. */
 async function topicsOf(env: Env, endpoint: string): Promise<AlertTopic[]> {
@@ -1012,7 +1041,7 @@ async function rulebookText(env: Env): Promise<string | null> {
 const WEATHER_TIMEOUT_MS = 3000
 
 /** The weather at the track (D7), or null when Open-Meteo can't be read. */
-async function forecast(): Promise<Weather | null> {
+export async function forecast(): Promise<Weather | null> {
   try {
     const response = await fetch(weatherUrl(), {
       signal: AbortSignal.timeout(WEATHER_TIMEOUT_MS),

@@ -1,0 +1,281 @@
+import {
+  ADMIN_ALERT_TOPIC,
+  subscriptionProblem,
+  pushAddress,
+} from '../shared/alerts'
+import { ADMIN_PATH } from '../shared/adminApp'
+import { OpenChance, openChances } from '../shared/trackDrying'
+import {
+  WeatherAnswer,
+  WeatherQuestion,
+  type WeatherCard,
+} from '../shared/weatherCheck'
+import { TrackStatus } from '../shared/track'
+import { addDays, trackDate, trackTimeOfDay } from '../shared/trackTime'
+import type { Weather } from '../shared/weather'
+import type { Env } from './api'
+import { siteKey } from './alerts'
+import { isBrowserKey } from './webPush'
+
+/**
+ * The daily weather check (D32): each morning, yesterday's rain and today's
+ * estimate go in the log (`track_day`), and the admins are alerted when the
+ * estimate and the track's status disagree; at noon, a heads-up when
+ * tomorrow looks wet. Run by the every-minute job; each check runs once a day.
+ */
+export const MORNING_CHECK = '06:00'
+/** A morning check run late (the weather wouldn't come) logs, but alerts no one. */
+export const MORNING_ALERT_UNTIL = '12:00'
+/** The look at tomorrow: at noon, with time to act on it (user, 2026-12-13). */
+export const AHEAD_CHECK = '12:00'
+/** One run later than this (the weather wouldn't come) alerts no one. */
+export const AHEAD_ALERT_UNTIL = '20:00'
+
+type GetWeather = () => Promise<Weather | null>
+
+/** Whether to ask, from today's estimate and the track's status. */
+export function questionFor(
+  chance: OpenChance | undefined,
+  status: TrackStatus | null,
+): WeatherQuestion | null {
+  if (chance === OpenChance.LIKELY_CLOSED && status !== TrackStatus.CLOSED_WET)
+    return WeatherQuestion.CLOSE
+  if (chance === OpenChance.LIKELY_OPEN && status === TrackStatus.CLOSED_WET)
+    return WeatherQuestion.REOPEN
+  return null
+}
+
+const ANSWERS = new Set<string>(Object.values(WeatherAnswer))
+
+const ALERT_TITLE: Record<WeatherQuestion, string> = {
+  close: 'The track may be wet today',
+  reopen: 'The track may be dry today',
+}
+const ALERT_ASK: Record<WeatherQuestion, string> = {
+  close: "It isn't marked closed for wet. Close it?",
+  reopen: "It's marked closed for wet. Reopen it?",
+}
+
+async function latestStatus(env: Env): Promise<TrackStatus | null> {
+  const row = await env.DB.prepare(
+    'SELECT status FROM status_change ORDER BY id DESC LIMIT 1',
+  ).first<{ status: TrackStatus }>()
+  return row?.status ?? null
+}
+
+/** An admin alert to go out on the next run; none until alerts are set up. */
+function adminAlert(
+  env: Env,
+  now: Date,
+  tag: string,
+  title: string,
+  body: string,
+): D1PreparedStatement[] {
+  if (siteKey(env) === null) return []
+  return [
+    env.DB.prepare(
+      `INSERT INTO push_alert (tag, topic, was, message, send_after)
+       VALUES (?, ?, '', ?, ?)`,
+    ).bind(
+      tag,
+      ADMIN_ALERT_TOPIC,
+      JSON.stringify({ title, body, url: ADMIN_PATH, tag }),
+      now.toISOString(),
+    ),
+  ]
+}
+
+/** The every-minute job's part: the morning check and the look at tomorrow, when due. */
+export async function runTrackDays(
+  env: Env,
+  {
+    now = () => new Date(),
+    weather,
+  }: { now?: () => Date; weather: GetWeather },
+): Promise<void> {
+  const at = now()
+  const today = trackDate(at)
+  const clock = trackTimeOfDay(at)
+  if (clock < MORNING_CHECK) return
+  const done = await env.DB.prepare(
+    'SELECT morning_at, ahead_at FROM track_day WHERE day_date = ?',
+  )
+    .bind(today)
+    .first<{ morning_at: string | null; ahead_at: string | null }>()
+  const morningDue = !done?.morning_at
+  const aheadDue = clock >= AHEAD_CHECK && !done?.ahead_at
+  if (!morningDue && !aheadDue) return
+  // Not had: tried again next minute.
+  const forecast = await weather()
+  if (forecast === null) return
+  const chances = openChances(forecast.rainDays, today)
+  const todays = chances.find((c) => c.date === today)
+  const tomorrows = chances.find((c) => c.date === addDays(today, 1))
+  const statements: D1PreparedStatement[] = []
+
+  if (morningDue) {
+    const yesterday = forecast.rainDays.filter((d) => d.date < today).at(-1)
+    if (yesterday) {
+      statements.push(
+        env.DB.prepare(
+          `INSERT INTO track_day (day_date, rain_in, night_rain_in, high_f)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT (day_date) DO UPDATE SET rain_in = excluded.rain_in,
+             night_rain_in = excluded.night_rain_in, high_f = excluded.high_f`,
+        ).bind(
+          yesterday.date,
+          yesterday.rain,
+          yesterday.nightRain,
+          yesterday.high,
+        ),
+      )
+    }
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO track_day (day_date, chance, why, morning_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT (day_date) DO UPDATE SET chance = excluded.chance,
+           why = excluded.why, morning_at = excluded.morning_at`,
+      ).bind(
+        today,
+        todays?.chance ?? null,
+        todays?.why ?? null,
+        at.toISOString(),
+      ),
+    )
+    const question = questionFor(todays?.chance, await latestStatus(env))
+    if (question && todays && clock < MORNING_ALERT_UNTIL) {
+      statements.push(
+        ...adminAlert(
+          env,
+          at,
+          `admin-weather-${today}`,
+          ALERT_TITLE[question],
+          `${todays.why} ${ALERT_ASK[question]}`,
+        ),
+      )
+    }
+  }
+
+  if (aheadDue) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO track_day (day_date, ahead_at) VALUES (?, ?)
+         ON CONFLICT (day_date) DO UPDATE SET ahead_at = excluded.ahead_at`,
+      ).bind(today, at.toISOString()),
+    )
+    if (
+      tomorrows?.chance === OpenChance.LIKELY_CLOSED &&
+      clock < AHEAD_ALERT_UNTIL
+    ) {
+      statements.push(
+        ...adminAlert(
+          env,
+          at,
+          `admin-weather-${tomorrows.date}-ahead`,
+          'Tomorrow may be wet',
+          tomorrows.why,
+        ),
+      )
+    }
+  }
+  await env.DB.batch(statements)
+}
+
+/** The admin page's weather card: the chances, and what to ask. */
+export async function weatherCard(
+  env: Env,
+  now: Date,
+  weather: GetWeather,
+): Promise<WeatherCard> {
+  const today = trackDate(now)
+  const [forecast, status, row] = await Promise.all([
+    weather(),
+    latestStatus(env),
+    env.DB.prepare('SELECT answer FROM track_day WHERE day_date = ?')
+      .bind(today)
+      .first<{ answer: WeatherAnswer | null }>(),
+  ])
+  const chances = forecast ? openChances(forecast.rainDays, today) : []
+  const answer = row?.answer ?? null
+  const todays = chances.find((c) => c.date === today)
+  return {
+    chances,
+    question: answer ? null : questionFor(todays?.chance, status),
+    answer,
+  }
+}
+
+/** Keeps the operator's answer to today's question. */
+export async function answerWeather(
+  env: Env,
+  now: Date,
+  input: Record<string, unknown>,
+): Promise<WeatherAnswer | null> {
+  const { answer } = input
+  if (typeof answer !== 'string' || !ANSWERS.has(answer)) return null
+  await env.DB.prepare(
+    `INSERT INTO track_day (day_date, answer) VALUES (?, ?)
+     ON CONFLICT (day_date) DO UPDATE SET answer = excluded.answer`,
+  )
+    .bind(trackDate(now), answer)
+    .run()
+  return answer as WeatherAnswer
+}
+
+/**
+ * Admin alerts for this phone (D32): `on` true or false turns them on or
+ * off; left out, just says. Rider topics on the same phone are left alone.
+ * Gives back null for a subscription that isn't a browser's.
+ */
+export async function adminAlerts(
+  env: Env,
+  now: Date,
+  input: Record<string, unknown>,
+): Promise<{ on: boolean } | null> {
+  if (subscriptionProblem({ ...input, topics: [] }) !== null) return null
+  const { keys, on } = input as {
+    keys: { p256dh: string; auth: string }
+    on?: unknown
+  }
+  if (!(await isBrowserKey(keys.p256dh))) return null
+  const endpoint = pushAddress(input.endpoint as string)
+  if (on === true) {
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT (endpoint) DO UPDATE SET
+           p256dh = excluded.p256dh, auth = excluded.auth`,
+      ).bind(endpoint, keys.p256dh, keys.auth, now.toISOString()),
+      env.DB.prepare(
+        `INSERT INTO push_topic (topic, endpoint) VALUES (?, ?)
+         ON CONFLICT DO NOTHING`,
+      ).bind(ADMIN_ALERT_TOPIC, endpoint),
+    ])
+  } else if (on === false) {
+    await env.DB.batch([
+      env.DB.prepare(
+        'DELETE FROM push_topic WHERE topic = ? AND endpoint = ?',
+      ).bind(ADMIN_ALERT_TOPIC, endpoint),
+      forgetIfUnused(env, endpoint),
+    ])
+  }
+  const row = await env.DB.prepare(
+    'SELECT 1 AS yes FROM push_topic WHERE topic = ? AND endpoint = ?',
+  )
+    .bind(ADMIN_ALERT_TOPIC, endpoint)
+    .first()
+  return { on: row !== null }
+}
+
+/** Forgets a browser that no longer has any alerts. */
+export function forgetIfUnused(
+  env: Env,
+  endpoint: string,
+): D1PreparedStatement {
+  return env.DB.prepare(
+    `DELETE FROM push_subscription WHERE endpoint = ?1
+     AND NOT EXISTS (SELECT 1 FROM push_topic WHERE endpoint = ?1)`,
+  ).bind(endpoint)
+}

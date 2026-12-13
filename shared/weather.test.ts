@@ -60,6 +60,8 @@ describe('the weather at the track', () => {
     expect(url.searchParams.get('timezone')).toBe('America/Chicago')
     expect(url.searchParams.get('temperature_unit')).toBe('fahrenheit')
     expect(url.searchParams.get('precipitation_unit')).toBe('inch')
+    // Today and 10 days ahead, so "next weekend" can be estimated (user, 2026-12-13).
+    expect(url.searchParams.get('forecast_days')).toBe('11')
     expect(url.searchParams.get('wind_speed_unit')).toBe('mph')
     // A week back, for how wet the track still is (D32).
     expect(url.searchParams.get('past_days')).toBe('7')

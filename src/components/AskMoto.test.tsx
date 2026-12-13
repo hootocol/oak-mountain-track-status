@@ -85,6 +85,16 @@ describe('saying hi now and then', () => {
     expect(hi()).toBeInTheDocument()
   })
 
+  it('keeps its hi up 7 seconds, long enough to read (user, 2026-12-13)', () => {
+    vi.useFakeTimers()
+    met()
+    render(<AskMoto />)
+    wait(HI_FIRST_MS + 6_999)
+    expect(hi()).toBeInTheDocument()
+    wait(1)
+    expect(hi()).toBeNull()
+  })
+
   it("doesn't say hi while Moto's pane is open", () => {
     vi.useFakeTimers()
     met()

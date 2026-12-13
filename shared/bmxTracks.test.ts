@@ -15,7 +15,7 @@ describe('the guide to other tracks and the nationals', () => {
       (n) => n.name === 'Dixieland Nationals',
     )
     expect(dixieland && nationalLine(dixieland)).toBe(
-      'Dixieland Nationals: Fri, Apr 30 to Sun, May 2, 2027, Cobb County BMX, Powder Springs, GA',
+      "Dixieland Nationals: Fri, Apr 30 to Sun, May 2, 2027, Cobb County BMX, Powder Springs, GA, about 2.5 hours' drive",
     )
   })
 
@@ -40,6 +40,40 @@ describe('the guide to other tracks and the nationals', () => {
       'High Springs BMX',
     ])
       expect(BMX_GUIDE).toContain(track)
+  })
+
+  it("gives each national's rough drive and says which are indoor", () => {
+    for (const national of NATIONALS_2027)
+      expect(national.driveHours).toBeGreaterThan(0)
+    const blueRidge = NATIONALS_2027.find(
+      (n) => n.name === 'Blue Ridge Nationals',
+    )!
+    expect(nationalLine(blueRidge)).toContain(', indoor')
+    const indoor = NATIONALS_2027.filter((n) => n.indoor).map((n) => n.name)
+    expect(indoor).toEqual([
+      'Blue Ridge Nationals',
+      'Show Me State Nationals',
+      'So-Cal Nationals',
+      'Cajun Nationals',
+      'Great Northwest Nationals',
+      'Vegas Nationals',
+      'Race of Champions',
+      'Grand Nationals',
+    ])
+    // Within 7 hours: what a rider asking "no more than seven hours" hears.
+    expect(
+      NATIONALS_2027.filter((n) => n.driveHours <= 7).map((n) => n.name),
+    ).toEqual([
+      'Cajun Nationals',
+      'Carolina Nationals',
+      'Dixieland Nationals',
+      'Music City Nationals',
+      'Hoosier Nationals',
+      'Derby City Nationals',
+    ])
+    expect(BMX_GUIDE).toContain('drive times are rough')
+    // From the rider's own town, when they name one (user, 2026-12-13).
+    expect(BMX_GUIDE).toContain("When a rider names the town they'd start from")
   })
 
   it('says when it was looked up, so answers say to check the track', () => {

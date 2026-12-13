@@ -180,7 +180,10 @@ describe('getting alerts', () => {
     expect(
       await within(alerts).findByText('Alerts are off for this phone.'),
     ).toBeInTheDocument()
-    expect(push.subscription).toBeNull()
+    // The site forgets the rider's topics; the phone keeps its subscription,
+    // which may carry an admin's weather alerts too (D32).
+    expect(push.subscription).not.toBeNull()
+    expect(push.unsubscribed).toBe(0)
     expect(site.alerts.size).toBe(0)
     expect(
       within(alerts).getByRole('button', { name: 'Turn on alerts' }),

@@ -27,6 +27,7 @@ import {
   BMX_EXAMPLES,
   EXAMPLES,
   EXAMPLES_SHOWN,
+  MOTO_TOPICS,
   TRACK_EXAMPLES,
 } from './askWords'
 
@@ -153,6 +154,43 @@ function fakeRecordings({
 
 const heardText = (text: string) => Response.json({ text })
 
+describe('the topics Moto knows', () => {
+  const topics = () => screen.getByRole('list', { name: AskWords.TOPICS })
+
+  it('lists them for ideas, including the ones the user named', () => {
+    render(<AskBox />)
+    const shown = within(topics())
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+    expect(shown).toEqual([...MOTO_TOPICS])
+    for (const topic of [
+      'Track closed forecast',
+      'USA BMX rules',
+      'The track schedule',
+      'Gold Cup locations',
+      'Races within a drive',
+    ])
+      expect(shown).toContain(topic)
+  })
+
+  it('scrolls by with a second copy that screen readers skip', () => {
+    const { container } = render(<AskBox />)
+    const strip = container.querySelector('.ask__topics-strip')!
+    const lists = strip.querySelectorAll('ul')
+    expect(lists).toHaveLength(2)
+    expect(lists[1].getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('goes once a question is asked, with the examples', async () => {
+    fakeAnswers(answered('Saturday.'))
+    render(<AskBox />)
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    expect(screen.queryByRole('list', { name: AskWords.TOPICS })).toBeNull()
+  })
+})
+
 describe('example questions', () => {
   const examples = () =>
     within(screen.getByRole('list', { name: AskWords.TRY })).getAllByRole(
@@ -195,6 +233,13 @@ describe('example questions', () => {
       /track/,
     ])
       expect(wider).toMatch(topic)
+  })
+
+  it("suggests the user's own: races within a drive, and planning nationals", () => {
+    expect(BMX_EXAMPLES).toContain("Which BMX races are within 3 hours' drive?")
+    expect(BMX_EXAMPLES).toContain(
+      "Where should I go race nationals next year? I really want to race probably six of them. I'm leaning toward indoor nationals, but I don't wanna drive more than seven hours.",
+    )
   })
 
   it('suggests different ones on different openings', () => {
@@ -1142,6 +1187,20 @@ describe('hearing the answer', () => {
     },
   )
 
+  it("reads a list in the phone's own voice as sentences", async () => {
+    const phone = fakePhoneVoice()
+    fakePlayer()
+    fakeAnswers(
+      answered('Two:\n- Cajun\n- Carolina'),
+      refused(SpeakProblem.LIMIT, 429),
+    )
+    await askThenRead()
+    await waitFor(() => expect(phone).toHaveBeenCalled())
+    expect(phone.mock.calls[0][0]).toMatchObject({
+      text: 'Two: Cajun. Carolina.',
+    })
+  })
+
   it("says so when the phone's own voice doesn't start either", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
@@ -1466,6 +1525,69 @@ describe('hearing the answer', () => {
     })
     expect(screen.queryByText('Saturday.')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the newest answer first, each under the question asked', async () => {
+    fakeAnswers(answered('Saturday.'), answered('July 10.'), answered('$10.'))
+    render(<AskBox />)
+    for (const [asked, said] of [
+      ['Next race?', 'Saturday.'],
+      ['And July?', 'July 10.'],
+      ['What does it cost?', '$10.'],
+    ]) {
+      await userEvent.type(question(), asked)
+      await userEvent.click(askButton())
+      await screen.findByText(said)
+    }
+    const inOrder = [
+      'What does it cost?',
+      '$10.',
+      'And July?',
+      'July 10.',
+      'Next race?',
+      'Saturday.',
+    ].map((text) => screen.getByText(text))
+    inOrder
+      .slice(1)
+      .forEach((later, i) =>
+        expect(
+          inOrder[i].compareDocumentPosition(later) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy(),
+      )
+    // Read it to me goes with the newest, at the top.
+    const read = screen.getByRole('button', { name: /Read it to me/ })
+    expect(
+      read.compareDocumentPosition(screen.getByText('And July?')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('shows a list in an answer as a bulleted list (user, 2026-12-13)', async () => {
+    fakeAnswers(
+      answered(
+        'Within 7 hours:\n- Cajun Nationals, West Monroe\n- Music City Nationals\nWatch the site.',
+      ),
+      answered('Thanks!'),
+    )
+    render(<AskBox />)
+    await userEvent.type(question(), 'Nationals near me?')
+    await userEvent.click(askButton())
+    const list = await screen.findByRole('list')
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Cajun Nationals, West Monroe', 'Music City Nationals'])
+    expect(screen.getByText('Within 7 hours:')).toBeVisible()
+    expect(screen.getByText('Watch the site.')).toBeVisible()
+    // Still a list once it's an earlier answer.
+    await userEvent.type(question(), 'Thanks')
+    await userEvent.click(askButton())
+    await screen.findByText('Thanks!')
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(
+      ['Cajun Nationals, West Monroe', 'Music City Nationals'],
+    )
   })
 
   it('remembers the conversation for typed follow-ups too', async () => {

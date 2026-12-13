@@ -9,6 +9,12 @@ import {
   type TrackStatus,
 } from '../shared/track'
 import type { VisitCounts } from '../shared/visits'
+import {
+  ADMIN_ALERTS_PATH,
+  WEATHER_CHECK_PATH,
+  type WeatherAnswer,
+  type WeatherCard,
+} from '../shared/weatherCheck'
 
 export interface TrackReply {
   status: StatusChange | null
@@ -64,6 +70,23 @@ export const api = {
     call<{ topics: AlertTopic[] }>(PushPath.TOPICS, send('POST', { endpoint })),
   closures: () => call<{ closures: Closure[] }>('/api/closures'),
   me: () => call<{ email: string }>('/admin/api/me'),
+  /** The weather check (D32): today's and the coming days' chances. */
+  weatherCheck: () => call<WeatherCard>(WEATHER_CHECK_PATH),
+  answerWeather: (answer: WeatherAnswer) =>
+    call<{ answer: WeatherAnswer }>(
+      WEATHER_CHECK_PATH,
+      send('POST', { answer }),
+    ),
+  /** Admin alerts for this browser: on, off, or (left out) just say. */
+  adminAlerts: (subscription: PushSubscriptionJSON, on?: boolean) =>
+    call<{ on: boolean }>(
+      ADMIN_ALERTS_PATH,
+      send('POST', {
+        endpoint: subscription.endpoint,
+        keys: subscription.keys,
+        on,
+      }),
+    ),
   visits: () => call<VisitCounts>('/admin/api/visits'),
   setStatus: (status: TrackStatus) =>
     call<StatusChange>('/admin/api/status', send('POST', { status })),

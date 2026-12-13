@@ -13,6 +13,12 @@ export const AlertTopic = {
 } as const
 export type AlertTopic = (typeof AlertTopic)[keyof typeof AlertTopic]
 
+/**
+ * Admin alerts (D32): the weather check, for signed-in admins only. Never one
+ * of riders' topics, so the public routes can't pick it.
+ */
+export const ADMIN_ALERT_TOPIC = 'admin'
+
 /** The topics as riders choose them, in order. */
 export const ALERT_TOPICS: readonly { topic: AlertTopic; label: string }[] = [
   { topic: AlertTopic.TRACK, label: 'The track closes or opens' },

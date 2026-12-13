@@ -24,6 +24,7 @@ import { Link } from '../../router'
 import { nextRaceWhen, raceLine } from './raceLine'
 import type { AdminTools } from './tools'
 import { VisitorsCard } from './VisitorsCard'
+import { WeatherCheck } from './WeatherCheck'
 
 /** Each status: its button, the word on the card, and how the Saved message names it. */
 const STATUS_CHOICES: {
@@ -173,6 +174,8 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
           ))}
         </div>
       </section>
+
+      <WeatherCheck tools={tools} onStatusChanged={() => setTellRiders(true)} />
 
       <section className="admin-card" aria-labelledby="practice">
         <h2 id="practice" className="admin-card__title">

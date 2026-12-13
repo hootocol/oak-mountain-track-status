@@ -9,6 +9,7 @@ export const AskWords = {
   LABEL: 'Your question',
   PLACEHOLDER: "When's the next clinic?",
   TRY: 'Try asking',
+  TOPICS: 'Ask Moto about',
   ASK: 'Ask',
   THINKING: 'Thinking…',
   MIC: 'Ask out loud',
@@ -75,10 +76,32 @@ export const BMX_EXAMPLES = [
   "When is Oak Mountain's Gold Cup qualifier?",
   'When and where is the Southeast Gold Cup?',
   "Where's the nearest other BMX track?",
+  "Which BMX races are within 3 hours' drive?",
+  "Where should I go race nationals next year? I really want to race probably six of them. I'm leaning toward indoor nationals, but I don't wanna drive more than seven hours.",
   'What BMX tracks are in Georgia?',
 ] as const
 
 export const EXAMPLES = [...TRACK_EXAMPLES, ...BMX_EXAMPLES] as const
+
+/** What Moto can answer, scrolling by slowly for ideas (user, 2026-12-13). */
+export const MOTO_TOPICS = [
+  'Track closed forecast',
+  'Is the track open today',
+  'The track schedule',
+  'Free clinics for new riders',
+  'Race costs',
+  'What to wear',
+  'Loaner bikes and helmets',
+  'The Strider class',
+  'Weather at the track',
+  'USA BMX rules',
+  'Classes and moving up',
+  'The 2027 nationals',
+  'Gold Cup locations',
+  'Races within a drive',
+  'Other BMX tracks',
+  'Directions to the track',
+] as const
 
 /** How many examples show at once: half about the track, half about BMX. */
 export const EXAMPLES_SHOWN = 4

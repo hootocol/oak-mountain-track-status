@@ -10,7 +10,8 @@ import {
 import { askTrack, speakAnswer, voiceStatus } from '../ask'
 import { inHomeScreenApp } from '../homeScreen'
 import { canRecord } from '../listen'
-import { AskWords, someExamples } from './askWords'
+import { answerParts, spokenText } from '../../shared/answerText'
+import { AskWords, MOTO_TOPICS, someExamples } from './askWords'
 import { CloseIcon, MicIcon, SpeakerIcon } from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
 import { Aloud, useAskAloud } from './useAskAloud'
@@ -51,6 +52,23 @@ const CANT_LISTEN: Record<string, string> = {
 
 /** Errors that only mean nothing was said, or listening was stopped. */
 const QUIET = new Set(['no-speech', 'aborted'])
+
+/** An answer's text, its lines of "- " items as a bulleted list (user, 2026-12-13). */
+function AnswerText({ text }: { text: string }) {
+  return answerParts(text).map((part, i) =>
+    Array.isArray(part) ? (
+      <ul key={i} className="ask__list">
+        {part.map((item, j) => (
+          <li key={j}>{item}</li>
+        ))}
+      </ul>
+    ) : (
+      <p key={i} className="ask__text">
+        {part}
+      </p>
+    ),
+  )
+}
 
 /** Where reading an answer aloud has got to. */
 const Reading = {
@@ -105,6 +123,7 @@ export function AskBox() {
   // What to suggest asking, until something is asked.
   const [examples] = useState(someExamples)
   const tryId = useId()
+  const topicsId = useId()
   // Set at once, unlike `busy`, so a second ask in the same moment is turned away.
   const asking = useRef(false)
   const Listener = recognitionClass()
@@ -351,7 +370,7 @@ export function AskBox() {
       setProblem(AskWords.READ_FAILED)
       return
     }
-    const speech = new SpeechSynthesisUtterance(text)
+    const speech = new SpeechSynthesisUtterance(spokenText(text))
     speech.lang = LANGUAGE
     const heldBack = inTap ? AskWords.READ_FAILED : AskWords.READ_AGAIN
     const wait = setTimeout(() => setProblem(heldBack), START_WAIT_MS)
@@ -456,6 +475,30 @@ export function AskBox() {
         </div>
       )}
       {turns.length === 0 && !busy && !isTalking && (
+        <div className="ask__topics">
+          <p className="ask__try-label" id={topicsId}>
+            {AskWords.TOPICS}
+          </p>
+          {/* Two copies end to end, so the strip scrolls round without a gap. */}
+          <div className="ask__topics-window">
+            <div className="ask__topics-strip">
+              {[false, true].map((copy) => (
+                <ul
+                  key={String(copy)}
+                  className="ask__topics-list"
+                  aria-labelledby={copy ? undefined : topicsId}
+                  aria-hidden={copy || undefined}
+                >
+                  {MOTO_TOPICS.map((topic) => (
+                    <li key={topic}>{topic}</li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {turns.length === 0 && !busy && !isTalking && (
         <div className="ask__try">
           <p className="ask__try-label" id={tryId}>
             {AskWords.TRY}
@@ -479,19 +522,12 @@ export function AskBox() {
           </ul>
         </div>
       )}
-      {/* Earlier in the conversation, oldest first. */}
-      {turns.slice(0, -1).map((turn, i) => (
-        <div className="ask__answer ask__answer--earlier" key={i}>
-          <p className="ask__asked">{turn.question}</p>
-          <p className="ask__text">{turn.answer}</p>
-        </div>
-      ))}
       {/* The answer is read out by screen readers as it arrives. */}
       <div aria-live="polite">
         {answer && (
           <div className="ask__answer">
             <p className="ask__asked">{answer.question}</p>
-            <p className="ask__text">{answer.answer}</p>
+            <AnswerText text={answer.answer} />
             <button
               type="button"
               className="button button--quiet ask__read"
@@ -508,6 +544,19 @@ export function AskBox() {
           </div>
         )}
       </div>
+      {/* Earlier in the conversation, newest first, under the newest. */}
+      {turns
+        .slice(0, -1)
+        .reverse()
+        .map((turn, i) => (
+          <div
+            className="ask__answer ask__answer--earlier"
+            key={turns.length - 2 - i}
+          >
+            <p className="ask__asked">{turn.question}</p>
+            <AnswerText text={turn.answer} />
+          </div>
+        ))}
       <p className="ask__note">{AskWords.NOTE}</p>
     </div>
   )

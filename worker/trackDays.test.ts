@@ -1,0 +1,406 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { ADMIN_ALERT_TOPIC, AlertTopic, PushPath } from '../shared/alerts'
+import { toBase64Url } from '../shared/base64url'
+import { OpenChance } from '../shared/trackDrying'
+import { TrackStatus } from '../shared/track'
+import type { RainDay, Weather } from '../shared/weather'
+import { handle, type Env } from './api'
+import { fakeD1 } from './testing/fakeD1'
+import { WeatherAnswer, WeatherQuestion } from '../shared/weatherCheck'
+import { runTrackDays } from './trackDays'
+
+const SITE = 'http://localhost:5173'
+/** Track time is UTC-6 in December: 6 AM at the track on Wed, Dec 16. */
+const at = (clock: string, date = '2026-12-16') => {
+  const [h, m] = clock.split(':').map(Number)
+  return new Date(Date.UTC(2026, 11, Number(date.slice(8)), h + 6, m))
+}
+const TODAY = '2026-12-16'
+
+let siteKey: JsonWebKey
+const KEYS = { p256dh: '', auth: toBase64Url(new Uint8Array(16).fill(7)) }
+const endpoint = (id: string) => `https://fcm.googleapis.com/fcm/send/${id}`
+
+beforeAll(async () => {
+  const pair = (await crypto.subtle.generateKey(
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    true,
+    ['sign'],
+  )) as CryptoKeyPair
+  siteKey = (await crypto.subtle.exportKey(
+    'jwk',
+    pair.privateKey,
+  )) as JsonWebKey
+  const browser = (await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    ['deriveBits'],
+  )) as CryptoKeyPair
+  KEYS.p256dh = toBase64Url(
+    new Uint8Array(
+      (await crypto.subtle.exportKey('raw', browser.publicKey)) as ArrayBuffer,
+    ),
+  )
+})
+
+let env: Env
+/** Rain by days from today; dry and mild otherwise. */
+let rain: Record<number, Partial<RainDay>>
+let fetched: number
+let weatherFails: boolean
+
+const dayFrom = (n: number) =>
+  new Date(Date.parse(`${TODAY}T12:00:00Z`) + n * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+
+const weather = async (): Promise<Weather | null> => {
+  fetched++
+  if (weatherFails) return null
+  return {
+    now: { temperature: 50, label: 'Clear', windMph: 2 },
+    rainLast24h: 0,
+    days: [],
+    rainDays: Array.from({ length: 13 }, (_, i) => ({
+      date: dayFrom(i - 7),
+      rain: 0,
+      high: 65,
+      chance: 0,
+      nightRain: 0,
+      ...rain[i - 7],
+    })),
+  }
+}
+
+beforeEach(() => {
+  env = {
+    DB: fakeD1(),
+    DEV_ADMIN_EMAIL: 'operator@example.com',
+    VAPID_KEY: JSON.stringify(siteKey),
+  }
+  rain = {}
+  fetched = 0
+  weatherFails = false
+})
+
+const run = (when: Date) => runTrackDays(env, { now: () => when, weather })
+
+const call = (
+  method: string,
+  path: string,
+  body?: unknown,
+  when = at('09:00'),
+) =>
+  handle(
+    new Request(SITE + path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    env,
+    { now: () => when, weather },
+  )
+
+// The card's reply, checked by the assertions themselves.
+// oxlint-disable-next-line typescript/no-explicit-any
+const card = async (): Promise<any> =>
+  (await call('GET', '/admin/api/weather')).json()
+
+const setStatus = (status: TrackStatus) =>
+  call('POST', '/admin/api/status', { status }, at('05:00'))
+
+const day = (date: string) =>
+  env.DB.prepare('SELECT * FROM track_day WHERE day_date = ?')
+    .bind(date)
+    .first<Record<string, unknown>>()
+
+const queued = async () =>
+  (
+    await env.DB.prepare(
+      'SELECT tag, topic, message, send_after FROM push_alert WHERE topic = ? ORDER BY id',
+    )
+      .bind(ADMIN_ALERT_TOPIC)
+      .all<{
+        tag: string
+        topic: string
+        message: string
+        send_after: string
+      }>()
+  ).results.map((a) => ({ ...a, message: JSON.parse(a.message) }))
+
+describe('the morning weather check (D32)', () => {
+  it('waits until 6 AM at the track', async () => {
+    await run(at('05:59'))
+    expect(fetched).toBe(0)
+    expect(await day(TODAY)).toBeNull()
+  })
+
+  it("keeps yesterday's rain and today's estimate, once a day", async () => {
+    rain = { [-1]: { rain: 0.7, high: 61.4, nightRain: 0.05 } }
+    await run(at('06:00'))
+    expect(await day(dayFrom(-1))).toMatchObject({
+      rain_in: 0.7,
+      high_f: 61.4,
+      night_rain_in: 0.05,
+    })
+    expect(await day(TODAY)).toMatchObject({
+      chance: OpenChance.LIKELY_CLOSED,
+      answer: null,
+    })
+    expect((await day(TODAY))?.why).toContain('0.7 in of rain')
+    await run(at('06:01'))
+    await run(at('11:30'))
+    expect(fetched).toBe(1)
+  })
+
+  it('tries again next minute when the weather can’t be had', async () => {
+    weatherFails = true
+    await run(at('06:00'))
+    expect(await day(TODAY)).toBeNull()
+    weatherFails = false
+    await run(at('06:01'))
+    expect(await day(TODAY)).not.toBeNull()
+  })
+
+  it("alerts the admins when it's likely wet and not marked closed", async () => {
+    await setStatus(TrackStatus.OPEN)
+    rain = { [-1]: { rain: 1.5 } }
+    await run(at('06:00'))
+    const [alert] = await queued()
+    expect(alert).toMatchObject({
+      topic: ADMIN_ALERT_TOPIC,
+      tag: `admin-weather-${TODAY}`,
+      send_after: at('06:00').toISOString(),
+    })
+    expect(alert.message.title).toBe('The track may be wet today')
+    expect(alert.message.body).toContain('1.5 in of rain')
+    expect(alert.message.body).toContain('Close it?')
+    expect(alert.message.url).toBe('/admin')
+  })
+
+  it("logs a late morning check but doesn't alert after noon", async () => {
+    await setStatus(TrackStatus.OPEN)
+    rain = { [-1]: { rain: 1.5 } }
+    await run(at('12:00'))
+    expect(await day(TODAY)).not.toBeNull()
+    expect(await queued()).toEqual([])
+  })
+
+  it('never takes another day for today', async () => {
+    rain = { [-1]: { rain: 1.5 } }
+    const lateWeather = weather
+    // A reply that starts tomorrow: nothing to say about today.
+    await runTrackDays(env, {
+      now: () => at('06:00'),
+      weather: async () => {
+        const w = (await lateWeather())!
+        return { ...w, rainDays: w.rainDays.filter((d) => d.date > TODAY) }
+      },
+    })
+    expect(await day(TODAY)).toMatchObject({ chance: null })
+    expect(await queued()).toEqual([])
+  })
+
+  it("doesn't when it's already closed for wet", async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    rain = { [-1]: { rain: 1.5 } }
+    await run(at('06:00'))
+    expect(await queued()).toEqual([])
+  })
+
+  it('asks about reopening when it looks dry but is closed for wet', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(at('06:00'))
+    const [alert] = await queued()
+    expect(alert.message.title).toBe('The track may be dry today')
+    expect(alert.message.body).toContain('Reopen it?')
+  })
+
+  it('says nothing when the weather and the track agree', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await run(at('06:00'))
+    expect(await queued()).toEqual([])
+  })
+
+  it('keeps the log without alerts until alerts are set up', async () => {
+    delete env.VAPID_KEY
+    rain = { [-1]: { rain: 1.5 } }
+    await run(at('06:00'))
+    expect(await day(TODAY)).not.toBeNull()
+    expect(await queued()).toEqual([])
+  })
+})
+
+describe('the noon heads-up about tomorrow (D32)', () => {
+  it('warns the admins at noon when tomorrow looks wet, once', async () => {
+    // Noon, not 7 PM: there's time to act on it (user, 2026-12-13).
+    rain = { 1: { rain: 0.8, chance: 80 } }
+    await run(at('06:00'))
+    await run(at('11:59'))
+    expect(await queued()).toEqual([])
+    await run(at('12:00'))
+    await run(at('12:01'))
+    const alerts = await queued()
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].tag).toBe(`admin-weather-${dayFrom(1)}-ahead`)
+    expect(alerts[0].message.title).toBe('Tomorrow may be wet')
+    expect(alerts[0].message.body).toContain('80%')
+    expect(fetched).toBe(2)
+  })
+
+  it('checks once even when tomorrow looks fine', async () => {
+    await run(at('12:00'))
+    await run(at('12:05'))
+    expect(await queued()).toEqual([])
+    expect(fetched).toBe(1)
+  })
+
+  it("doesn't wake anyone when the weather only comes back late", async () => {
+    rain = { 1: { rain: 0.8, chance: 80 } }
+    await run(at('20:00'))
+    expect(await queued()).toEqual([])
+    expect(await day(TODAY)).not.toBeNull()
+  })
+})
+
+describe("the admin page's weather card (D32)", () => {
+  it('gives the chances and asks when the weather and the track disagree', async () => {
+    await setStatus(TrackStatus.OPEN)
+    rain = { [-1]: { rain: 1.5 } }
+    const shown = await card()
+    expect(shown.chances[0]).toMatchObject({
+      date: TODAY,
+      chance: OpenChance.LIKELY_CLOSED,
+    })
+    expect(shown.question).toBe(WeatherQuestion.CLOSE)
+    expect(shown.answer).toBeNull()
+  })
+
+  it('asks about reopening when it looks dry but is closed for wet', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    const shown = await card()
+    expect(shown.question).toBe(WeatherQuestion.REOPEN)
+  })
+
+  it('keeps the answer, and stops asking today', async () => {
+    await setStatus(TrackStatus.OPEN)
+    rain = { [-1]: { rain: 1.5 } }
+    const answered = await call('POST', '/admin/api/weather', {
+      answer: WeatherAnswer.FINE,
+    })
+    expect(answered.status).toBe(200)
+    expect((await day(TODAY))?.answer).toBe(WeatherAnswer.FINE)
+    const shown = await card()
+    expect(shown.question).toBeNull()
+    expect(shown.answer).toBe(WeatherAnswer.FINE)
+  })
+
+  it('takes only the answers it offers', async () => {
+    const wrong = await call('POST', '/admin/api/weather', { answer: 'maybe' })
+    expect(wrong.status).toBe(400)
+  })
+
+  it("says so when the weather can't be read", async () => {
+    weatherFails = true
+    const shown = await card()
+    expect(shown).toMatchObject({ chances: [], question: null })
+  })
+})
+
+describe('admin alerts on the operator’s phone (D32)', () => {
+  const adminAlerts = (id: string, on?: boolean) =>
+    call('POST', '/admin/api/alerts', {
+      endpoint: endpoint(id),
+      keys: KEYS,
+      on,
+    })
+  const topics = async (id: string) =>
+    (
+      await env.DB.prepare(
+        'SELECT topic FROM push_topic WHERE endpoint = ? ORDER BY topic',
+      )
+        .bind(endpoint(id))
+        .all<{ topic: string }>()
+    ).results.map((r) => r.topic)
+  const rider = (id: string, chosen: string[]) =>
+    handle(
+      new Request(SITE + PushPath.SUBSCRIPTION, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          endpoint: endpoint(id),
+          keys: KEYS,
+          topics: chosen,
+        }),
+      }),
+      env,
+      { now: () => at('09:00') },
+    )
+
+  const subscribed = async (id: string) =>
+    (await env.DB.prepare(
+      'SELECT 1 AS yes FROM push_subscription WHERE endpoint = ?',
+    )
+      .bind(endpoint(id))
+      .first()) !== null
+
+  it('forgets a phone once it has no alerts of either kind', async () => {
+    await adminAlerts('a', true)
+    await adminAlerts('a', false)
+    expect(await subscribed('a')).toBe(false)
+    await rider('b', [AlertTopic.TRACK])
+    await rider('b', [])
+    expect(await subscribed('b')).toBe(false)
+    await rider('c', [AlertTopic.TRACK])
+    await adminAlerts('c', true)
+    await rider('c', [])
+    expect(await subscribed('c')).toBe(true)
+  })
+
+  it('turns them on and off for a signed-in admin', async () => {
+    expect(await (await adminAlerts('a')).json()).toEqual({ on: false })
+    expect(await (await adminAlerts('a', true)).json()).toEqual({ on: true })
+    expect(await topics('a')).toEqual([ADMIN_ALERT_TOPIC])
+    expect(await (await adminAlerts('a')).json()).toEqual({ on: true })
+    expect(await (await adminAlerts('a', false)).json()).toEqual({ on: false })
+    expect(await topics('a')).toEqual([])
+  })
+
+  it("keeps a phone's rider alerts and admin alerts apart", async () => {
+    await rider('a', [AlertTopic.TRACK])
+    await adminAlerts('a', true)
+    await rider('a', [AlertTopic.RACES])
+    expect(await topics('a')).toEqual([ADMIN_ALERT_TOPIC, AlertTopic.RACES])
+    // Turning rider alerts off leaves the admin's.
+    await rider('a', [])
+    expect(await topics('a')).toEqual([ADMIN_ALERT_TOPIC])
+    await adminAlerts('a', false)
+    await rider('a', [AlertTopic.TRACK])
+    expect(await topics('a')).toEqual([AlertTopic.TRACK])
+    // And turning admin alerts off leaves the rider's.
+    await adminAlerts('a', true)
+    await adminAlerts('a', false)
+    expect(await topics('a')).toEqual([AlertTopic.TRACK])
+  })
+
+  it("never lets a rider's browser pick admin alerts", async () => {
+    const asked = await rider('b', [ADMIN_ALERT_TOPIC])
+    expect(asked.status).toBe(400)
+    expect(await topics('b')).toEqual([])
+  })
+
+  it('needs a real subscription', async () => {
+    const bad = await call('POST', '/admin/api/alerts', {
+      endpoint: 'https://example.com/push/1',
+      keys: KEYS,
+      on: true,
+    })
+    expect(bad.status).toBe(400)
+  })
+
+  it('is for signed-in admins only', async () => {
+    delete env.DEV_ADMIN_EMAIL
+    expect((await adminAlerts('a', true)).status).toBe(403)
+    expect((await call('GET', '/admin/api/weather')).status).toBe(403)
+  })
+})

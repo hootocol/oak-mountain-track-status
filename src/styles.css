@@ -794,13 +794,29 @@ a {
 
 .ask__asked {
   margin: 0 0 0.4rem;
-  color: var(--muted);
+  font-weight: 800;
+  color: var(--text);
 }
 
 .ask__text {
   margin: 0;
   font-size: 1.1rem;
   color: var(--text);
+}
+
+.ask__list {
+  margin: 0.4rem 0 0.4rem 1.25rem;
+  padding: 0;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.ask__list li + li {
+  margin-top: 0.2rem;
+}
+
+.ask__text + .ask__text {
+  margin-top: 0.4rem;
 }
 
 .ask__read {
@@ -834,6 +850,77 @@ a {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* What Moto knows, scrolling by slowly (user, 2026-12-13). */
+.ask__topics {
+  margin-top: 1rem;
+}
+
+/* The strip's window: it fades at the edges, the label above it doesn't. */
+.ask__topics-window {
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 8%,
+    #000 92%,
+    transparent
+  );
+}
+
+.ask__topics-strip {
+  display: flex;
+  width: max-content;
+  animation: ask-topics 70s linear infinite;
+}
+
+.ask__topics:hover .ask__topics-strip {
+  animation-play-state: paused;
+}
+
+.ask__topics-list {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 0.5rem 0 0;
+  list-style: none;
+}
+
+.ask__topics-list li {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--plate);
+  color: #1d1d1d;
+  font-weight: 700;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+@keyframes ask-topics {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Without motion, the topics simply wrap, all in view. */
+@media (prefers-reduced-motion: reduce) {
+  .ask__topics-window {
+    mask-image: none;
+  }
+
+  .ask__topics-strip {
+    width: auto;
+    animation: none;
+  }
+
+  .ask__topics-list {
+    flex-wrap: wrap;
+  }
+
+  .ask__topics-list[aria-hidden='true'] {
+    display: none;
+  }
 }
 
 .ask__example {
@@ -911,7 +998,8 @@ a {
   opacity: 0.8;
 }
 
-.ask__answer--earlier .ask__text {
+.ask__answer--earlier .ask__text,
+.ask__answer--earlier .ask__list {
   font-size: 1rem;
 }
 
@@ -3211,4 +3299,33 @@ body:has(.admin-app) {
   margin: 0.75rem 0 1rem;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+/* The weather check on the admin page (D32). */
+.weather-check__day + .weather-check__day {
+  margin-top: 0.5rem;
+}
+
+.weather-check__chance {
+  margin: 0;
+  font-weight: 800;
+}
+
+.weather-check__ask {
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  border: 2px solid var(--plate);
+  border-radius: 0.6rem;
+}
+
+.weather-check__ask p {
+  margin: 0 0 0.6rem;
+  font-weight: 700;
+}
+
+.weather-check__alerts {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid currentColor;
+  border-top-color: rgb(127 127 127 / 0.3);
 }

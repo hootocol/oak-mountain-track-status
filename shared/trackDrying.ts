@@ -1,3 +1,4 @@
+import { addDays } from './trackTime'
 import type { RainDay } from './weather'
 
 /**
@@ -54,6 +55,8 @@ export const LIKELY_RAIN_PERCENT = 60
 export const FAIR_RAIN_PERCENT = 30
 /** Most of the way dry: it may be rideable. */
 const NEARLY_DRY = 0.6
+/** The most drying any rain needs: rain not known from longer ago can't matter. */
+const LONGEST_DRYING = 4
 
 const warmthOf = (high: number | null): Warmth =>
   high === null
@@ -112,6 +115,8 @@ export function openChances(
   const chances: DayChance[] = []
   let wet: Wet | null = null
   const warmths: Warmth[] = []
+  let before: RainDay | null = null
+  let unknown: string | null = null
   for (const day of days) {
     const warmth = warmthOf(day.high)
     if (wets(day, today)) {
@@ -122,8 +127,11 @@ export function openChances(
       wet.dried += 1 / DRYING_DAYS[heavinessOf(wet.total)][warmth]
       warmths.push(warmth)
     }
-    if (day.date >= today) chances.push(chanceOn(day, today, wet, warmths))
+    if (day.date >= today)
+      chances.push(chanceOn(day, today, wet, warmths, before, unknown))
     if (wet && wet.dried >= 1) wet = null
+    if (day.rain === null) unknown = day.date
+    before = day
   }
   return chances
 }
@@ -133,17 +141,27 @@ function chanceOn(
   today: string,
   wet: Wet | null,
   warmths: readonly Warmth[],
+  before: RainDay | null,
+  unknown: string | null,
 ): DayChance {
   const { date } = day
   const warmth = warmthOf(day.high)
   const said = (chance: OpenChance, why: string) => ({ date, chance, why })
   const ahead = date > today ? 'forecast' : 'expected'
 
-  if (date === today && day.nightRain !== null) {
-    if (day.nightRain >= WETTING_IN[warmth])
+  if (day.nightRain !== null && day.nightRain >= WETTING_IN[warmth]) {
+    const overnight = `${inches(day.nightRain)} of rain overnight, on a ${warmth} day`
+    // Last night's has fallen; a night ahead's is only as likely as forecast.
+    const likely = Math.max(before?.chance ?? 0, day.chance ?? 0)
+    if (date === today || likely >= LIKELY_RAIN_PERCENT)
       return said(
         OpenChance.LIKELY_CLOSED,
-        `${inches(day.nightRain)} of rain overnight, on a ${warmth} day: that's enough to wet the track.`,
+        `${overnight}${date === today ? '' : ` is forecast (${likely}% chance)`}: that's enough to wet the track.`,
+      )
+    if (likely >= FAIR_RAIN_PERCENT)
+      return said(
+        OpenChance.UNSURE,
+        `${overnight} is forecast, at a ${likely}% chance: it may be wet.`,
       )
   }
   if (wet && wet.last === date)
@@ -172,6 +190,11 @@ function chanceOn(
     return said(
       OpenChance.UNSURE,
       `A ${day.chance}% chance of rain ${ahead === 'forecast' ? 'is forecast' : 'today'}.`,
+    )
+  if (unknown !== null && unknown >= addDays(date, -LONGEST_DRYING))
+    return said(
+      OpenChance.UNSURE,
+      `The rain for ${dayName(unknown)} isn't known, so it may still be wet.`,
     )
   return said(
     OpenChance.LIKELY_OPEN,

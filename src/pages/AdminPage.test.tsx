@@ -15,12 +15,21 @@ import { RaceProblem, USUAL_RACE } from '../../shared/races'
 import type { Race } from '../../shared/track'
 import { RaceState, TrackStatus } from '../../shared/track'
 import { Path } from '../navigation'
+import { OpenChance } from '../../shared/trackDrying'
+import {
+  WEATHER_CHECK_PATH,
+  WeatherAnswer,
+  WeatherQuestion,
+} from '../../shared/weatherCheck'
 import { fakeSite, type FakeSite } from '../test/fakeApi'
+import { FAKE_ENDPOINT, fakePush } from '../test/fakePush'
 import { AdminPage } from './AdminPage'
 
 // 8:00 am at the track on Friday, December 11, 2026.
 const NOW = new Date('2026-12-11T14:00:00Z')
 /** What the admin sends for a race. */
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
 const SETUP = {
   practiceStart: '09:00',
   practiceEnd: '10:30',
@@ -1171,5 +1180,210 @@ describe('posts for Facebook', () => {
       (screen.getByLabelText('Post about the next race') as HTMLTextAreaElement)
         .value,
     ).toContain('Saturday, December 19!')
+  })
+})
+
+describe('the weather check (D32)', () => {
+  const card = () =>
+    screen.getByRole('region', { name: 'Track closed forecast' })
+  const inCard = () => within(card())
+  const TODAY = '2026-12-11'
+  const chances = [
+    {
+      date: TODAY,
+      chance: OpenChance.LIKELY_CLOSED,
+      why: '1.5 in of rain by Thu, Dec 10.',
+    },
+    {
+      date: '2026-12-12',
+      chance: OpenChance.UNSURE,
+      why: 'A 40% chance of rain is forecast.',
+    },
+    { date: '2026-12-13', chance: OpenChance.LIKELY_OPEN, why: 'Dry.' },
+  ]
+
+  it("gives today's and tomorrow's chances, and why", async () => {
+    await open({ weatherCheck: { chances, question: null, answer: null } })
+    expect(await inCard().findByText('Today: likely closed')).toBeVisible()
+    expect(inCard().getByText('1.5 in of rain by Thu, Dec 10.')).toBeVisible()
+    expect(inCard().getByText('Tomorrow: could go either way')).toBeVisible()
+    expect(inCard().queryByText('Dry.')).toBeNull()
+  })
+
+  it("asks, when it's likely wet but not closed, and closes it", async () => {
+    const user = await open({
+      weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
+    })
+    expect(
+      await inCard().findByText(
+        "The weather says it's probably wet, but the track isn't marked closed for wet.",
+      ),
+    ).toBeVisible()
+    await user.click(inCard().getByRole('button', { name: 'Close it: wet' }))
+    await waitFor(() => {
+      expect(site.calls).toContainEqual({
+        method: 'POST',
+        path: WEATHER_CHECK_PATH,
+        body: { answer: WeatherAnswer.CLOSED },
+      })
+      expect(site.status?.status).toBe(TrackStatus.CLOSED_WET)
+    })
+    expect(
+      await inCard().findByText('Noted: you closed it for wet today.'),
+    ).toBeVisible()
+    expect(inCard().queryByRole('button', { name: 'Close it: wet' })).toBeNull()
+    // A real change: riders may want to hear it.
+    expect(screen.getByText('Tell riders?')).toBeVisible()
+  })
+
+  it('takes "fine as it is" for an answer', async () => {
+    const user = await open({
+      status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
+      weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
+    })
+    await user.click(
+      await inCard().findByRole('button', { name: "It's fine as it is" }),
+    )
+    expect(
+      await inCard().findByText('Noted: fine as it is today.'),
+    ).toBeVisible()
+    expect(site.calls).toContainEqual({
+      method: 'POST',
+      path: WEATHER_CHECK_PATH,
+      body: { answer: WeatherAnswer.FINE },
+    })
+    expect(site.status?.status).toBe(TrackStatus.OPEN)
+  })
+
+  it("says so, and keeps asking, when the answer can't be saved", async () => {
+    const user = await open({
+      status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
+      weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
+    })
+    site.failNext.set(WEATHER_CHECK_PATH, 'Something went wrong.')
+    await user.click(
+      await inCard().findByRole('button', { name: "It's fine as it is" }),
+    )
+    expect(await screen.findByText(/Something went wrong/)).toBeVisible()
+    expect(inCard().queryByText('Noted: fine as it is today.')).toBeNull()
+    expect(
+      inCard().getByRole('button', { name: "It's fine as it is" }),
+    ).toBeVisible()
+  })
+
+  it('offers to tell riders even when only the answer failed to save', async () => {
+    const user = await open({
+      weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
+    })
+    site.failNext.set(WEATHER_CHECK_PATH, 'Something went wrong.')
+    await user.click(
+      await inCard().findByRole('button', { name: 'Close it: wet' }),
+    )
+    expect(await screen.findByText(/Something went wrong/)).toBeVisible()
+    expect(site.status?.status).toBe(TrackStatus.CLOSED_WET)
+    expect(screen.getByText('Tell riders?')).toBeVisible()
+  })
+
+  it("keeps asking when closing it didn't work", async () => {
+    const user = await open({
+      weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
+    })
+    site.failNext.set('/admin/api/status', 'Something went wrong.')
+    await user.click(
+      await inCard().findByRole('button', { name: 'Close it: wet' }),
+    )
+    expect(await screen.findByText(/Something went wrong/)).toBeVisible()
+    expect(
+      site.calls.some(
+        (c) => c.path === WEATHER_CHECK_PATH && c.method === 'POST',
+      ),
+    ).toBe(false)
+    expect(
+      inCard().getByRole('button', { name: 'Close it: wet' }),
+    ).toBeVisible()
+  })
+
+  it('asks about reopening when it looks dry but is closed for wet', async () => {
+    const user = await open({
+      status: { status: TrackStatus.CLOSED_WET, changedAt: NOW.toISOString() },
+      weatherCheck: {
+        chances: [{ ...chances[2], date: TODAY }],
+        question: WeatherQuestion.REOPEN,
+        answer: null,
+      },
+    })
+    expect(
+      await inCard().findByText(
+        "The weather says it's probably dry, but the track is marked closed for wet.",
+      ),
+    ).toBeVisible()
+    expect(
+      inCard().getByRole('button', { name: 'Keep it closed' }),
+    ).toBeVisible()
+    await user.click(inCard().getByRole('button', { name: 'Reopen it' }))
+    expect(
+      await inCard().findByText('Noted: you reopened it today.'),
+    ).toBeVisible()
+    expect(site.status?.status).toBe(TrackStatus.OPEN)
+  })
+
+  it('names the days by their dates, not their places', async () => {
+    await open({
+      weatherCheck: {
+        chances: chances.slice(1),
+        question: null,
+        answer: null,
+      },
+    })
+    expect(
+      await inCard().findByText('Tomorrow: could go either way'),
+    ).toBeVisible()
+    expect(inCard().queryByText(/^Today:/)).toBeNull()
+  })
+
+  it("says so when the weather can't be had", async () => {
+    await open({ weatherCheck: { chances: [], question: null, answer: null } })
+    expect(
+      await inCard().findByText("The weather can't be had just now."),
+    ).toBeVisible()
+  })
+
+  it("says so when it can't be loaded", async () => {
+    await open({ failWeatherCheck: true })
+    expect(
+      await inCard().findByText("Couldn't load the track closed forecast."),
+    ).toBeVisible()
+  })
+
+  it('turns weather alerts on and off for this phone', async () => {
+    fakePush({ permission: 'granted' })
+    const user = await open()
+    await user.click(
+      await inCard().findByRole('button', { name: 'Turn on weather alerts' }),
+    )
+    expect(
+      await inCard().findByText('Weather alerts are on for this phone.'),
+    ).toBeVisible()
+    expect(site.adminAlerts.has(FAKE_ENDPOINT)).toBe(true)
+    await user.click(
+      inCard().getByRole('button', { name: 'Turn off weather alerts' }),
+    )
+    expect(
+      await inCard().findByText('Weather alerts are off for this phone.'),
+    ).toBeVisible()
+    expect(site.adminAlerts.has(FAKE_ENDPOINT)).toBe(false)
+  })
+
+  it('tells an iPhone to add the admin page to the Home Screen first', async () => {
+    fakePush({ userAgent: IPHONE })
+    await open()
+    expect(
+      await inCard().findByText(
+        'On an iPhone, weather alerts work once this admin page is on your Home Screen: tap Share, then Add to Home Screen, and open it from there.',
+      ),
+    ).toBeVisible()
+    expect(
+      inCard().queryByRole('button', { name: 'Turn on weather alerts' }),
+    ).toBeNull()
   })
 })

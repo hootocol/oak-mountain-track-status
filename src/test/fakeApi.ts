@@ -3,12 +3,19 @@ import { PushPath, PushProblem } from '../../shared/alerts'
 import type { Closure } from '../../shared/closures'
 import {
   RaceState,
+  TrackStatus,
   type Practice,
   type Race,
   type StatusChange,
 } from '../../shared/track'
 import { trackDate } from '../../shared/trackTime'
 import type { VisitCounts } from '../../shared/visits'
+import {
+  ADMIN_ALERTS_PATH,
+  WEATHER_CHECK_PATH,
+  WeatherQuestion,
+  type WeatherCard,
+} from '../../shared/weatherCheck'
 
 export interface FakeSite {
   status: StatusChange | null
@@ -32,6 +39,11 @@ export interface FakeSite {
   pushKey: string | null
   /** Each subscribed browser's alert topics, by its push address. */
   alerts: Map<string, string[]>
+  /** The admin page's weather check (D32). */
+  weatherCheck: WeatherCard
+  failWeatherCheck: boolean
+  /** Browsers getting admin alerts, by push address. */
+  adminAlerts: Set<string>
 }
 
 /** A made-up public key for alerts, as the site would give it. */
@@ -58,6 +70,9 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     holdSubscription: null,
     pushKey: PUSH_KEY,
     alerts: new Map(),
+    weatherCheck: { chances: [], question: null, answer: null },
+    failWeatherCheck: false,
+    adminAlerts: new Set(),
     ...start,
   }
   const reply = (body: unknown, status = 200) =>
@@ -112,6 +127,21 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           if (site.holdTrack) await site.holdTrack
           return reply(body)
         }
+        case `GET ${WEATHER_CHECK_PATH}`:
+          return site.failWeatherCheck
+            ? reply({ error: 'Nothing here.' }, 500)
+            : reply(site.weatherCheck)
+        case `POST ${WEATHER_CHECK_PATH}`:
+          site.weatherCheck = {
+            ...site.weatherCheck,
+            question: null,
+            answer: body.answer,
+          }
+          return reply({ answer: body.answer })
+        case `POST ${ADMIN_ALERTS_PATH}`:
+          if (body.on === true) site.adminAlerts.add(body.endpoint)
+          if (body.on === false) site.adminAlerts.delete(body.endpoint)
+          return reply({ on: site.adminAlerts.has(body.endpoint) })
         case 'GET /api/closures':
           return reply({ closures: site.closures })
         case 'GET /admin/api/visits':
@@ -123,6 +153,14 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             status: body.status,
             changedAt: new Date().toISOString(),
           }
+          // Like the API: the question goes once the status answers it.
+          if (
+            (site.weatherCheck.question === WeatherQuestion.CLOSE &&
+              body.status === TrackStatus.CLOSED_WET) ||
+            (site.weatherCheck.question === WeatherQuestion.REOPEN &&
+              body.status === TrackStatus.OPEN)
+          )
+            site.weatherCheck = { ...site.weatherCheck, question: null }
           return reply(site.status)
         case 'DELETE /admin/api/practice':
           site.practice = null

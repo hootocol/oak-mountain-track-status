@@ -270,7 +270,7 @@ describe('the facts sent with a question', () => {
         rainDays,
       },
     })
-    expect(text).toContain('Chances the track is open, from the rain')
+    expect(text).toContain('Track closed forecast')
     expect(text).toContain(
       '- Friday, December 18, 2026: likely closed. 1.5 in of rain by Thu, Dec 17',
     )
@@ -280,7 +280,35 @@ describe('the facts sent with a question', () => {
   it('tells Moto how to give the chances', () => {
     expect(ASK_RULES).toContain('estimate')
     expect(ASK_RULES).toContain("the track's status set today comes first")
-    expect(ASK_RULES).toContain('watch the site')
+  })
+
+  it('answers for days ahead, less sure further out (user, 2026-12-13)', () => {
+    expect(ASK_RULES).toMatch(/Thursday this week/)
+    expect(ASK_RULES).toMatch(/next weekend/)
+    expect(ASK_RULES).toContain('less sure')
+  })
+
+  it('ends every forecast with a reminder that it may change (user, 2026-12-13)', () => {
+    expect(ASK_RULES).toContain("it's only a forecast, not set in stone")
+    expect(ASK_RULES).toContain(
+      'keep an eye on this site for real-time updates',
+    )
+    expect(ASK_RULES).toMatch(/End every answer that forecasts/)
+  })
+
+  it('lists three or more things as a bulleted list (user, 2026-12-13)', () => {
+    expect(ASK_RULES).toContain('each on its own line starting with "- "')
+    expect(ASK_RULES).not.toContain('No markdown, lists,')
+    // So the reminder isn't what's cut to keep it short.
+    expect(ASK_RULES).toContain(
+      "the list and a forecast's reminder don't count toward the sentences",
+    )
+  })
+
+  it('may give times from a town a rider names, without asking for it', () => {
+    expect(ASK_RULES).toContain(
+      "giving rough times from a town a rider names isn't asking",
+    )
   })
 
   it("says so when the weather can't be read", () => {

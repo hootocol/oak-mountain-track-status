@@ -138,11 +138,30 @@ describe('the chances the track is open (D32)', () => {
     expect(on(chances, 2).chance).toBe(OpenChance.LIKELY_OPEN)
   })
 
-  it('takes a day with no readings as dry and mild', () => {
+  it("won't call it open when recent rain isn't known", () => {
     const unknown = week({ [-1]: { rain: null, high: null } })
-    expect(on(openChances(unknown, TODAY), 0).chance).toBe(
+    const today = on(openChances(unknown, TODAY), 0)
+    expect(today.chance).toBe(OpenChance.UNSURE)
+    expect(today.why).toContain("isn't known")
+    // Long enough ago that even heavy rain would have dried by now.
+    const longAgo = week({ [-6]: { rain: null } })
+    expect(on(openChances(longAgo, TODAY), 0).chance).toBe(
       OpenChance.LIKELY_OPEN,
     )
     expect(openChances([], TODAY)).toEqual([])
+  })
+
+  it('reads rain forecast for the night before a day ahead', () => {
+    // Tonight's rain closes tomorrow, as last night's closes today.
+    const tonight = week({ 1: { nightRain: 0.3 }, 0: { chance: 70 } })
+    const tomorrow = on(openChances(tonight, TODAY), 1)
+    expect(tomorrow.chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(tomorrow.why).toContain('0.3 in of rain overnight')
+    const maybe = week({ 1: { nightRain: 0.3 }, 0: { chance: 40 } })
+    expect(on(openChances(maybe, TODAY), 1).chance).toBe(OpenChance.UNSURE)
+    const unlikely = week({ 1: { nightRain: 0.3 }, 0: { chance: 10 } })
+    expect(on(openChances(unlikely, TODAY), 1).chance).toBe(
+      OpenChance.LIKELY_OPEN,
+    )
   })
 })

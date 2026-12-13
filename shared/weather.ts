@@ -7,7 +7,10 @@ export const WEATHER_CREDIT = {
   url: 'https://open-meteo.com/',
 }
 
+/** Days ahead the site shows. */
 const FORECAST_DAYS = 5
+/** Days ahead the rain is read for the track closed forecast: "next weekend" (D32). */
+const RAIN_DAYS_AHEAD = 10
 
 export function weatherUrl(): string {
   const url = new URL('https://api.open-meteo.com/v1/forecast')
@@ -25,7 +28,7 @@ export function weatherUrl(): string {
     // The last week, for the rain in the last 24 hours and how wet the track
     // still is (D32).
     past_days: '7',
-    forecast_days: String(FORECAST_DAYS + 1),
+    forecast_days: String(RAIN_DAYS_AHEAD + 1),
   }
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value)

@@ -1,3 +1,5 @@
+import { spokenText } from '../shared/answerText'
+
 /** Moto's voice (D31): Deepgram's Aura-2 on Cloudflare's Workers AI. */
 export const SPEAK_MODEL = '@cf/deepgram/aura-2-en'
 
@@ -25,7 +27,7 @@ export const isAllowanceUsedUp = (error: unknown) =>
 export function aiSpeaker(ai: AiRunner): Speaker {
   return async (text) => {
     const audio = await ai.run(SPEAK_MODEL, {
-      text,
+      text: spokenText(text),
       speaker: MOTO_VOICE,
       encoding: 'mp3',
     })

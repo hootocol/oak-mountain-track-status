@@ -58,7 +58,8 @@ describe('the alerts bubble', () => {
     expect(getAlerts()).toBeNull()
     await wait(1)
     expect(getAlerts()).toBeInTheDocument()
-    expect(ALERTS_SHOW_MS).toBeGreaterThan(HI_SHOW_MS)
+    // A few seconds longer than Moto's hi (user, 2026-12-13).
+    expect(ALERTS_SHOW_MS - HI_SHOW_MS).toBeGreaterThanOrEqual(3_000)
     await wait(ALERTS_SHOW_MS - 1)
     expect(getAlerts()).toBeInTheDocument()
     await wait(1)

@@ -18,6 +18,13 @@ export interface National {
   to: string
   track: string
   where: string
+  /** Rough hours' drive from Oak Mountain, by the usual interstate routes. */
+  driveHours: number
+  /**
+   * Indoors: USA BMX says so (Blue Ridge, Show Me State), or it's in an arena
+   * or expo hall by its venue.
+   */
+  indoor?: boolean
 }
 
 /** The 2027 USA BMX national series, in date order. */
@@ -28,6 +35,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-01-10',
     track: 'Black Mountain BMX',
     where: 'Phoenix, AZ',
+    driveHours: 24,
   },
   {
     name: 'Sunshine State Nationals',
@@ -35,6 +43,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-01-17',
     track: 'Okeeheelee BMX',
     where: 'West Palm Beach, FL',
+    driveHours: 10.5,
   },
   {
     name: 'Blue Ridge Nationals',
@@ -42,6 +51,8 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-01-31',
     track: 'Virginia Horse Center',
     where: 'Lexington, VA',
+    driveHours: 8.5,
+    indoor: true,
   },
   {
     name: 'Show Me State Nationals',
@@ -49,6 +60,8 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-02-14',
     track: 'Wilson Logistics Arena',
     where: 'Springfield, MO',
+    driveHours: 8.5,
+    indoor: true,
   },
   {
     name: 'So-Cal Nationals',
@@ -56,6 +69,8 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-02-28',
     track: 'Industry Hills Expo Center',
     where: 'City of Industry, CA',
+    driveHours: 28,
+    indoor: true,
   },
   {
     name: 'Cajun Nationals',
@@ -63,6 +78,8 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-03-14',
     track: 'Ike Hamilton Expo Center',
     where: 'West Monroe, LA',
+    driveHours: 6,
+    indoor: true,
   },
   {
     name: 'Golden State Nationals',
@@ -70,6 +87,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-03-21',
     track: 'Grand Prix BMX',
     where: 'Perris, CA',
+    driveHours: 28,
   },
   {
     name: 'Carolina Nationals',
@@ -77,6 +95,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-04-04',
     track: 'Rock Hill BMX Supercross Track',
     where: 'Rock Hill, SC',
+    driveHours: 6,
   },
   {
     name: 'Great Northwest Nationals',
@@ -84,6 +103,8 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-04-11',
     track: 'First Interstate Bank Center',
     where: 'Redmond, OR',
+    driveHours: 38,
+    indoor: true,
   },
   {
     name: 'Lone Star Nationals',
@@ -91,6 +112,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-04-18',
     track: 'H-Town BMX',
     where: 'Houston, TX',
+    driveHours: 9.5,
   },
   {
     name: 'Legacy Nationals',
@@ -98,6 +120,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-04-25',
     track: 'Hardesty National BMX Stadium',
     where: 'Tulsa, OK',
+    driveHours: 9.5,
   },
   {
     name: 'Dixieland Nationals',
@@ -105,6 +128,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-05-02',
     track: 'Cobb County BMX',
     where: 'Powder Springs, GA',
+    driveHours: 2.5,
   },
   {
     name: "Land O' Lakes Nationals",
@@ -112,6 +136,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-05-16',
     track: 'Pineview Park BMX',
     where: 'Saint Cloud, MN',
+    driveHours: 16,
   },
   {
     name: 'Music City Nationals',
@@ -119,6 +144,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-05-30',
     track: 'Music City BMX',
     where: 'Nashville, TN',
+    driveHours: 3.25,
   },
   {
     name: 'Spring Nationals',
@@ -126,6 +152,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-06-06',
     track: 'Duke City BMX',
     where: 'Albuquerque, NM',
+    driveHours: 18.5,
   },
   {
     name: 'Midwest Nationals',
@@ -133,6 +160,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-06-20',
     track: 'Rockford BMX',
     where: 'Rockford, IL',
+    driveHours: 11,
   },
   {
     name: 'Vegas Nationals',
@@ -140,6 +168,8 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-06-27',
     track: 'Orleans Hotel & Casino',
     where: 'Las Vegas, NV',
+    driveHours: 26,
+    indoor: true,
   },
   {
     name: 'Stars N Stripes Nationals',
@@ -147,6 +177,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-07-04',
     track: 'South Park BMX',
     where: 'South Park, PA',
+    driveHours: 11.5,
   },
   {
     name: 'Mount Rushmore Nationals',
@@ -154,6 +185,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-07-11',
     track: 'Rapid City BMX',
     where: 'Rapid City, SD',
+    driveHours: 21,
   },
   {
     name: 'Jet City Nationals',
@@ -161,6 +193,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-07-18',
     track: 'SeaTac BMX',
     where: 'SeaTac, WA',
+    driveHours: 39,
   },
   {
     name: 'Empire Nationals',
@@ -168,6 +201,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-08-01',
     track: 'Tri-City BMX',
     where: 'Schenectady, NY',
+    driveHours: 16,
   },
   {
     name: 'Great Salt Lake Nationals',
@@ -175,6 +209,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-08-08',
     track: 'Rad Canyon BMX',
     where: 'South Jordan, UT',
+    driveHours: 27,
   },
   {
     name: 'Cornhusker Nationals',
@@ -182,6 +217,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-08-15',
     track: 'Star City BMX',
     where: 'Lincoln, NE',
+    driveHours: 14,
   },
   {
     name: 'Hoosier Nationals',
@@ -189,6 +225,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-09-05',
     track: 'Burdette Park BMX',
     where: 'Evansville, IN',
+    driveHours: 5.5,
   },
   {
     name: 'Gator Nationals',
@@ -196,6 +233,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-10-10',
     track: 'Sarasota BMX',
     where: 'Sarasota, FL',
+    driveHours: 9,
   },
   {
     name: 'Derby City Nationals',
@@ -203,6 +241,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-10-17',
     track: 'Derby City BMX',
     where: 'Louisville, KY',
+    driveHours: 6,
   },
   {
     name: 'Battlefield Nationals',
@@ -210,6 +249,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-10-24',
     track: 'NOVA BMX',
     where: 'Woodbridge, VA',
+    driveHours: 11,
   },
   {
     name: 'Fall Nationals',
@@ -217,6 +257,7 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-10-31',
     track: 'Metro BMX',
     where: 'Bakersfield, CA',
+    driveHours: 28,
   },
   {
     name: 'Race of Champions',
@@ -224,6 +265,8 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-11-26',
     track: 'SageNet Center',
     where: 'Tulsa, OK',
+    driveHours: 9.5,
+    indoor: true,
   },
   {
     name: 'Grand Nationals',
@@ -231,6 +274,8 @@ export const NATIONALS_2027: readonly National[] = [
     to: '2027-11-28',
     track: 'SageNet Center',
     where: 'Tulsa, OK',
+    driveHours: 9.5,
+    indoor: true,
   },
 ]
 
@@ -248,8 +293,10 @@ export function nationalLine({
   to,
   track,
   where,
+  driveHours,
+  indoor,
 }: National): string {
-  return `${name}: ${day(from)} to ${day(to)}, ${to.slice(0, 4)}, ${track}, ${where}`
+  return `${name}: ${day(from)} to ${day(to)}, ${to.slice(0, 4)}, ${track}, ${where}, about ${driveHours} hours' drive${indoor ? ', indoor' : ''}`
 }
 
 /** Every US track, one line a state. */
@@ -277,7 +324,7 @@ Other tracks near Oak Mountain:
 
 The 2027 USA BMX national series (from USA BMX's schedule; most run Friday to Sunday). None is in Alabama; the nearest are the Dixieland Nationals at Cobb County BMX in Powder Springs, GA (about 2.5 hours) and the Music City Nationals in Nashville (about 3 hours 15 minutes). 2027 is USA BMX's 50th year. The 2026 national season ended with the Grand Nationals at Thanksgiving, so a rider asking about this year's or the next national means these 2027 dates.
 ${NATIONALS_2027.map(nationalLine).join('\n')}
-The Derby City Nationals move from their usual Labor Day weekend to October in 2027.
+The Derby City Nationals move from their usual Labor Day weekend to October in 2027. The drive times are rough, from Oak Mountain by the usual interstate routes: say so, and add stops for a long drive. The miles to the Gold Cup qualifiers are from Oak Mountain too. When a rider names the town they'd start from, estimate times or miles from there instead, as rough figures from what you know, and say so; otherwise say they're from Oak Mountain, and that they can name their own town for times from there. Indoor means USA BMX calls it indoor (Blue Ridge, Show Me State) or it's in an arena or expo hall; the rest are outdoor tracks. To plan a season of nationals, pick from these by drive time, dates and indoor or not, and say which fall on the same weekend.
 
 The 2027 USA BMX Gold Cup series (from USA BMX's Gold Cup schedule, Oct 9, 2026): through the season riders race Gold Cup qualifiers in their region, then the region's Gold Cup Finals in September. For who can race the finals and how qualifying works, go by the rulebook. Oak Mountain BMX is in the Southeast region, and USA BMX's Gold Cup schedule lists its qualifier on Saturday, May 22, 2027; for what that day's race is called here, its times and fee, the track's own schedule above comes first. Only the tracks listed here are 2027 Gold Cup qualifiers: never call another track one. Rough driving miles from Oak Mountain to the other Southeast qualifiers and the finals at High Springs, closest first (Noonday is in Marietta, GA, Bradley in Cleveland, TN, Mag Ridge in Ridgeland, MS, Shelby Farms in Memphis); say they're rough: ${Object.entries(
   SOUTHEAST_MILES,

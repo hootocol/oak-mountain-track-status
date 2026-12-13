@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react'
 export const BUBBLE_EVERY_MS = 120_000
 /** Moto's hi: a little after the page opens, for a few seconds. */
 export const HI_FIRST_MS = 5_000
-export const HI_SHOW_MS = 4_000
+export const HI_SHOW_MS = 7_000
 /** The alerts invitation: a minute after Moto's hi, and up a few seconds longer. */
 export const ALERTS_FIRST_MS = HI_FIRST_MS + 60_000
-export const ALERTS_SHOW_MS = 7_000
+export const ALERTS_SHOW_MS = 10_000
 
 /** What holds the header's floor: while anything does, no other bubble shows. */
 const floor = new Set<symbol>()
