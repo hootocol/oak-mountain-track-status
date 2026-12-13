@@ -1,6 +1,7 @@
 import { isRaceOn, trackView } from '../../shared/track'
 import { trackDate, trackTimeOfDay } from '../../shared/trackTime'
 import { Contact } from '../components/Contact'
+import { LastChecked } from '../components/LastChecked'
 import { NewRiders } from '../components/NewRiders'
 import { Scene } from '../components/Scene'
 import { StatusHero } from '../components/StatusHero'
@@ -13,7 +14,8 @@ import { useTrack } from '../useTrack'
 import { useWeather } from '../useWeather'
 
 export function HomePage() {
-  const { reply, error } = useTrack()
+  // A phone that loses signal still has the last status it saw today.
+  const { reply, error, checkedAt } = useTrack({ remember: true })
   const weather = useWeather()
   const now = useNow()
   const today = trackDate(now)
@@ -38,6 +40,7 @@ export function HomePage() {
           error={error}
           now={now}
         />
+        <LastChecked error={error} checkedAt={checkedAt} now={now} />
         <TrackOutlook
           weather={weather}
           today={today}

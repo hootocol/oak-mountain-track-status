@@ -581,6 +581,23 @@ a {
   box-shadow: 0 0 0 4px rgb(255 210 63 / 0.25);
 }
 
+/* What a phone showed last, when it can't refresh (user, 2026-12-13). */
+.last-checked {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.85rem;
+  border-left: 4px solid var(--plate);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--paper);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.page .last-checked {
+  background: #fff3d6;
+  color: #5c3d00;
+}
+
 .hero__word {
   margin: 0.75rem 0 0.35rem;
   font-size: clamp(5rem, 27vw, 7rem);

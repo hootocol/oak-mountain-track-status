@@ -22,6 +22,8 @@ const RACE = {
 const CLINIC = { start: '08:00', end: '09:00' }
 
 beforeEach(() => {
+  // A clean phone: no status remembered from another test.
+  localStorage.clear()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
 })

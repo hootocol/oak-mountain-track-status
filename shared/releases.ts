@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.7',
+    date: '2026-12-13',
+    title: 'The status, even on weak signal',
+    fixed: [
+      {
+        what: "With weak signal at the park, the site now shows the last track status your phone saw that day, and when, instead of only saying it can't load.",
+      },
+    ],
+  },
+  {
     version: '1.6.6',
     date: '2026-12-13',
     title: 'Moto has more to say',

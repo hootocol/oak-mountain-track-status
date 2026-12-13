@@ -19,6 +19,7 @@ import {
 } from '../components/UpcomingRaces'
 import { DIRECTIONS } from '../directions'
 import { useNow } from '../useNow'
+import { LastChecked } from '../components/LastChecked'
 import { useMonth } from '../useMonth'
 import { useTrack } from '../useTrack'
 
@@ -141,8 +142,9 @@ function Subscribe() {
 
 /** Every race ahead, as a list or a month calendar. */
 export function SchedulePage() {
-  const { reply, error } = useTrack()
-  const today = trackDate(useNow())
+  const { reply, error, checkedAt } = useTrack({ remember: true })
+  const now = useNow()
+  const today = trackDate(now)
   const [view, setView] = useState<View>(View.LIST)
   const [open, setOpen] = useState<Race | null>(null)
   const month = useMonth(today)
@@ -171,6 +173,7 @@ export function SchedulePage() {
         </div>
       </div>
       <div className="page">
+        <LastChecked error={error} checkedAt={checkedAt} now={now} />
         {error && races === null ? (
           <p role="alert">{error}</p>
         ) : (

@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RELEASES } from '../shared/releases'
+import { TrackStatus } from '../shared/track'
 import { formatTrackDate } from '../shared/trackTime'
 import { App } from './App'
 import { RELEASE_SEEN_KEY, WhatsNewWords } from './components/whatsNewWords'
@@ -218,5 +219,35 @@ describe("what's new (user, 2026-12-13)", () => {
     })
     // Some release leaves a kind out, so leaving out is tested.
     expect(RELEASES.some((r) => !r.fixed)).toBe(true)
+  })
+})
+
+describe('a phone that loses signal (user, 2026-12-13)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    localStorage.setItem(MOTO_MET_KEY, '1')
+  })
+
+  it('shows the last status it saw today, and says when, rather than nothing', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: new Date().toISOString() },
+    })
+    fakePush()
+    render(<App />)
+    await screen.findByRole('heading', { level: 1, name: /Open$/ })
+    cleanup()
+
+    const site = fakeSite()
+    site.failNext.set('/api/track', 'offline')
+    fakePush()
+    render(<App />)
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Open$/ }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /^Can't refresh right now: last checked today at .+\. Check again before you go\.$/,
+      ),
+    ).toBeVisible()
   })
 })
