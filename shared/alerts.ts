@@ -55,6 +55,8 @@ export const AlertTag = {
   raceDay: (date: string) => `race-day-${date}`,
   /** One tag for all releases: a newer one replaces an older one unread. */
   release: () => 'release',
+  /** One tag for all feedback: a burst sends one alert (user, 2026-12-13). */
+  feedback: () => 'feedback',
 } as const
 
 export const PushProblem = {

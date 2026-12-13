@@ -1,4 +1,6 @@
+import { ADMIN_PATH } from '../shared/adminApp'
 import {
+  ADMIN_ALERT_TOPIC,
   AlertTopic,
   EARLIEST_REMINDER,
   raceDayAlert,
@@ -57,6 +59,50 @@ export interface AlertChange {
   is: string
   /** What to say about the new state. */
   alert: Alert
+}
+
+/**
+ * An admin alert, opening `url` (the admin page, by default); none until
+ * alerts are set up. It goes on the next run, or with `waitMinutes`, that
+ * many minutes on (to the minute): an alert about the same thing queued
+ * while it waits goes at its time instead, and only the newest of them is
+ * sent, so a burst sends one alert.
+ */
+export function adminAlert(
+  env: Env,
+  now: Date,
+  tag: string,
+  title: string,
+  body: string,
+  {
+    url = ADMIN_PATH,
+    waitMinutes = 0,
+  }: { url?: string; waitMinutes?: number } = {},
+): D1PreparedStatement[] {
+  if (siteKey(env) === null) return []
+  const message = JSON.stringify({ title, body, url, tag })
+  if (waitMinutes === 0)
+    return [
+      env.DB.prepare(
+        `INSERT INTO push_alert (tag, topic, was, message, send_after)
+         VALUES (?, ?, '', ?, ?)`,
+      ).bind(tag, ADMIN_ALERT_TOPIC, message, now.toISOString()),
+    ]
+  const minute = Math.floor(now.getTime() / 60_000) * 60_000
+  return [
+    env.DB.prepare(
+      `INSERT INTO push_alert (tag, topic, was, message, send_after)
+       VALUES (?1, ?2, '', ?3, COALESCE(
+         (SELECT MIN(send_after) FROM push_alert
+          WHERE tag = ?1 AND sent_to IS NULL AND is_done = 0),
+         ?4))`,
+    ).bind(
+      tag,
+      ADMIN_ALERT_TOPIC,
+      message,
+      new Date(minute + waitMinutes * 60_000).toISOString(),
+    ),
+  ]
 }
 
 /** The site's own key (VAPID), set as a secret; null until it is. */

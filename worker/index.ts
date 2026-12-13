@@ -1,6 +1,7 @@
 import { runAlerts } from './alerts'
 import { forecast } from './api'
 import { forgetOldQuestions } from './questions'
+import { forgetOldFeedback } from './feedback'
 import { runTrackDays } from './trackDays'
 import { EVERY_MINUTE_CRON } from './schedules'
 import { EVENT_READ_CRON, runEventReads } from './usaBmx'
@@ -15,13 +16,24 @@ export default {
   scheduled: (controller, env, context) => {
     if (controller.cron === EVENT_READ_CRON)
       // Its own schedule: other tracks' races, from USA BMX's event list.
+      // Also the nightly clean-up of year-old feedback, which has room
+      // here that the every-minute run doesn't.
       context.waitUntil(
-        runEventReads(env, { now: () => new Date() }).catch((error: unknown) =>
-          console.error(
-            "USA BMX's event list wasn't read:",
-            (error as Error).message,
+        Promise.all([
+          runEventReads(env, { now: () => new Date() }).catch(
+            (error: unknown) =>
+              console.error(
+                "USA BMX's event list wasn't read:",
+                (error as Error).message,
+              ),
           ),
-        ),
+          forgetOldFeedback(env, new Date()).catch((error: unknown) =>
+            console.error(
+              "Old feedback wasn't deleted:",
+              (error as Error).message,
+            ),
+          ),
+        ]),
       )
     else if (controller.cron === EVERY_MINUTE_CRON)
       context.waitUntil(

@@ -169,6 +169,15 @@ export function QuestionIcon() {
   )
 }
 
+export function FeedbackIcon() {
+  return (
+    <Icon>
+      <path d="M5 5h14v10H10l-4 4v-4H5z" />
+      <path d="M9 9h6M9 12h4" />
+    </Icon>
+  )
+}
+
 export function PostIcon() {
   return (
     <Icon>

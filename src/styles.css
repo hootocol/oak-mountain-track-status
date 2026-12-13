@@ -334,6 +334,84 @@ a {
   color: #9fb8ad;
 }
 
+/* Feedback about the site (user, 2026-12-13). */
+.site-footer__feedback {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #9fb8ad;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.feedback {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.feedback p {
+  margin: 0;
+}
+
+.feedback__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.feedback__kind {
+  padding: 0 0.9rem;
+}
+
+.feedback label {
+  font-weight: 700;
+}
+
+.feedback textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 1.05rem;
+  color: var(--text);
+  background: var(--paper);
+  padding: 0.6rem 0.9rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  resize: vertical;
+}
+
+.feedback__private {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.feedback__error {
+  color: var(--problem);
+  font-weight: 700;
+}
+
+.feedback-spot:focus {
+  outline: none;
+}
+
+.feedback-ask p {
+  margin: 0 0 0.75rem;
+}
+
+.feedback-ask__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.feedback-note {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+}
+
 .releases {
   display: grid;
   gap: 1.5rem;

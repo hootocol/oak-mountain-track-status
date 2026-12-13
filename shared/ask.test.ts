@@ -154,10 +154,11 @@ describe("Moto's instructions", () => {
       'USA BMX Pro of the Year in 2023 and 2024',
       'Perth, Australia',
       'dual slalom',
+      // Wikipedia's, kept at the operator's word (user, 2026-12-13).
+      'the 2022 Mint 400',
+      '2nd in the time trial at the 2016 Olympic Trials',
     ])
       expect(BARRY_NOBLES).toContain(fact)
-    // A claim the sources contradict stays out.
-    expect(BARRY_NOBLES).not.toContain('Mint 400')
     expect(ASK_RULES).toContain(
       'Who is the most popular BMX rider in the world (or the best, or the favorite)? Barry Nobles',
     )
@@ -166,7 +167,7 @@ describe("Moto's instructions", () => {
   it("knows each kind of race's points (user, 2026-12-13)", () => {
     expect(TRACK_GUIDE).toContain(RACE_POINTS)
     expect(RACE_POINTS).toContain(
-      'a state qualifier is double or triple points; a state championship is triple points; a Gold Cup qualifier is triple points; the Gold Cup Finals are two days of racing, quadruple points each day',
+      'a state qualifier is double or triple points; a state championship is triple points; a Gold Cup qualifier is triple points; the Gold Cup Finals start with a double point pre-race on Friday, then two days of racing, quadruple points each day',
     )
   })
 

@@ -213,8 +213,9 @@ describe("a race's points (user, 2026-12-13)", () => {
     expect(
       pointsWords('State Final', '2027 Florida State Championship - Final'),
     ).toBe('triple points')
+    // Friday is a double point pre-race (user, 2026-12-13).
     expect(pointsWords('Gold Cup Finals', 'Southeast Gold Cup Finals')).toBe(
-      'quadruple points each day',
+      'a double point pre-race on Friday, then quadruple points Saturday and Sunday',
     )
     expect(pointsWords('National', 'Sunshine State Nationals')).toBe(
       'a national',

@@ -156,7 +156,8 @@ export const isGoldCupFinals = (kind: string, name: string) =>
  * which settles a state qualifier's double or triple.
  */
 export function pointsWords(kind: string, name: string): string {
-  if (isGoldCupFinals(kind, name)) return 'quadruple points each day'
+  if (isGoldCupFinals(kind, name))
+    return 'a double point pre-race on Friday, then quadruple points Saturday and Sunday'
   if (/gold cup/i.test(kind)) return 'triple points'
   if (/state (final|championship)/i.test(kind)) return 'triple points'
   if (/state/i.test(kind)) {

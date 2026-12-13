@@ -43,6 +43,8 @@ BMX racing:
 
 - 2003: amateur world champion at 16, UCI BMX World Championships, Perth, Australia
   (sources 1, 2, 3); turned pro the same year (1).
+- 2016: 2nd in the time trial at the Olympic Trials (Wikipedia; kept at the
+  operator's word, 2026-12-13).
 - 2022: won both days of the USA BMX Music City Nationals, Nashville (4); USA BMX #1
   Vet Pro (5).
 - 2022: Team USA rider coach, UCI BMX Supercross World Cup, Papendal, the
@@ -58,15 +60,17 @@ Other sports:
 
 - Mountain bike: USA Cycling national champion, dual slalom, 2013 (9).
 - Freestyle and dirt jumping, double backflips included (1, 8).
-- Motorcycles: dirt flat track racing on a modified Harley-Davidson (8).
+- Motorcycles: dirt flat track racing on a modified Harley-Davidson (8); a win at
+  the 2022 Mint 400, the desert off-road race near Las Vegas, on a Harley-Davidson
+  Pan America (Wikipedia; kept at the operator's word, 2026-12-13).
 - Skydiving (10).
 
 ## Left out, on purpose
 
-- A 2022 Mint 400 motorcycle win, on Wikipedia: the race's own reports name other
-  winners (Dalton Shirey and David Kamo for the motorcycles).
-- 2nd in the time trial at the 2016 Olympic Trials, on Wikipedia only: nothing else
-  found confirms it. Worth asking Barry; add it if he confirms.
+- Nothing now. The 2022 Mint 400 win and 2nd in the 2016 Olympic Trials time
+  trial were left out at first (Wikipedia only; the Mint 400's own reports name
+  other overall motorcycle winners, so it's worded "a win at"), and put in at the
+  operator's word (2026-12-13).
 - Wikipedia's 2003 class is "Junior Men"; a 2003 news report says the 17 and over
   Challenge class, and Barry calls it his "first amateur world championship".
   "Amateur world champion" is true either way.

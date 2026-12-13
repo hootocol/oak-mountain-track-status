@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { AlertsBell } from './components/AlertsBell'
+import { FeedbackButton } from './components/Feedback'
 import { AskMoto } from './components/AskMoto'
 import { WhatsNew } from './components/WhatsNew'
 import { LogIcon, MapIcon, ScheduleIcon, StatusIcon } from './components/icons'
@@ -78,6 +79,9 @@ function RiderSite({ path }: { path: string }) {
           <footer className="site-footer">
             <p>Oak Mountain BMX, Oak Mountain State Park, Pelham, Alabama</p>
             <p>{whatsNew.link}</p>
+            <p>
+              <FeedbackButton page={path} />
+            </p>
           </footer>
           <AskMoto />
           {whatsNew.sheet}

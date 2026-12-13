@@ -3,7 +3,6 @@ import {
   subscriptionProblem,
   pushAddress,
 } from '../shared/alerts'
-import { ADMIN_PATH } from '../shared/adminApp'
 import { OutlookKind, outlookDays } from '../shared/outlook'
 import { OpenChance, openChances, type DayChance } from '../shared/trackDrying'
 import {
@@ -15,7 +14,7 @@ import { TrackStatus } from '../shared/track'
 import { addDays, trackDate, trackTimeOfDay } from '../shared/trackTime'
 import type { Weather } from '../shared/weather'
 import type { Env } from './api'
-import { siteKey } from './alerts'
+import { adminAlert } from './alerts'
 import { isBrowserKey } from './webPush'
 
 /**
@@ -62,28 +61,6 @@ async function latestStatus(env: Env): Promise<TrackStatus | null> {
     'SELECT status FROM status_change ORDER BY id DESC LIMIT 1',
   ).first<{ status: TrackStatus }>()
   return row?.status ?? null
-}
-
-/** An admin alert to go out on the next run; none until alerts are set up. */
-function adminAlert(
-  env: Env,
-  now: Date,
-  tag: string,
-  title: string,
-  body: string,
-): D1PreparedStatement[] {
-  if (siteKey(env) === null) return []
-  return [
-    env.DB.prepare(
-      `INSERT INTO push_alert (tag, topic, was, message, send_after)
-       VALUES (?, ?, '', ?, ?)`,
-    ).bind(
-      tag,
-      ADMIN_ALERT_TOPIC,
-      JSON.stringify({ title, body, url: ADMIN_PATH, tag }),
-      now.toISOString(),
-    ),
-  ]
 }
 
 /** The every-minute job's part: the morning check and the look at tomorrow, when due. */

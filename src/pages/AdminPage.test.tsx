@@ -113,6 +113,7 @@ describe('the admin section', () => {
       ['Posts', Path.ADMIN_POSTS],
       ['Questions', Path.ADMIN_QUESTIONS],
       ['Forecast', Path.ADMIN_FORECAST],
+      ['Feedback', Path.ADMIN_FEEDBACK],
     ])
     expect(screen.getByRole('link', { name: 'View site' })).toHaveAttribute(
       'href',

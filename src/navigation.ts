@@ -1,16 +1,16 @@
 import { useSyncExternalStore } from 'react'
 import { ADMIN_PATH, isAdminPath } from '../shared/adminApp'
+import { FEEDBACK_PAGE } from '../shared/feedback'
+import { SitePath } from '../shared/sitePages'
 
 export const Path = {
-  HOME: '/',
-  SCHEDULE: '/schedule',
-  FIND: '/finding-the-track',
-  CLOSURES: '/closures',
+  ...SitePath,
   ADMIN: ADMIN_PATH,
   ADMIN_RACES: `${ADMIN_PATH}/races`,
   ADMIN_POSTS: `${ADMIN_PATH}/posts`,
   ADMIN_QUESTIONS: `${ADMIN_PATH}/questions`,
   ADMIN_FORECAST: `${ADMIN_PATH}/forecast`,
+  ADMIN_FEEDBACK: FEEDBACK_PAGE,
 } as const
 
 const NAVIGATE = 'track:navigate'

@@ -62,9 +62,18 @@ import {
   type Speaker,
 } from './speak'
 import { QUESTIONS_PATH } from '../shared/questionLog'
+import {
+  FEEDBACK_ADMIN_PATH,
+  FEEDBACK_LIMITS,
+  FEEDBACK_PATH,
+  FeedbackProblem,
+  feedbackProblem,
+  type FeedbackKind,
+} from '../shared/feedback'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import { readPlanned, setPlanned } from './outlook'
 import { keepQuestion, questionLog } from './questions'
+import { feedbackLog, keepFeedback } from './feedback'
 import { readAccuracy } from './accuracy'
 import { otherRaces } from './usaBmx'
 import { ACCURACY_PATH } from '../shared/forecastAccuracy'
@@ -122,6 +131,15 @@ const QUESTIONS: DailyUse = {
   limits: ASK_LIMITS,
   visitorLimit: AskProblem.VISITOR_LIMIT,
   siteLimit: AskProblem.SITE_LIMIT,
+}
+
+const FEEDBACKS: DailyUse = {
+  table: 'feedback_count',
+  date: 'feedback_date',
+  count: 'sends',
+  limits: FEEDBACK_LIMITS,
+  visitorLimit: FeedbackProblem.VISITOR_LIMIT,
+  siteLimit: FeedbackProblem.SITE_LIMIT,
 }
 
 /** Times a rider talks to Moto a day (D31); a fraction of a cent each. */
@@ -250,6 +268,23 @@ export async function handle(
         answer: await answer(request, env, now(), asker, weather),
       })
     }
+    if (pathname === FEEDBACK_PATH) {
+      if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+      guardChange(request)
+      const { message, kind, page } = await body(request)
+      const problem = feedbackProblem(message, kind)
+      if (problem) throw new Problem(400, problem)
+      const at = now()
+      await countUse(FEEDBACKS, request, env, trackDate(at))
+      await keepFeedback(
+        env,
+        at,
+        String(message),
+        (kind ?? null) as FeedbackKind | null,
+        page,
+      )
+      return reply({ sent: true })
+    }
     if (pathname === HEAR_PATH) {
       if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
       guardChange(request)
@@ -290,6 +325,8 @@ export async function handle(
 
 /** The questions' admin route, under /admin/api. */
 const QUESTIONS_ROUTE = QUESTIONS_PATH.slice('/admin/api'.length)
+/** Feedback's admin route, under /admin/api (user, 2026-12-13). */
+const FEEDBACK_ROUTE = FEEDBACK_ADMIN_PATH.slice('/admin/api'.length)
 /** Forecast accuracy's admin route, under /admin/api (D36). */
 const ACCURACY_ROUTE = ACCURACY_PATH.slice('/admin/api'.length)
 /** The 7-day forecast's admin route, under /admin/api. */
@@ -338,6 +375,10 @@ async function admin(
     return reply({
       planned: await readPlanned(env, addDays(trackDate(now), 1)),
     })
+  }
+  if (route === FEEDBACK_ROUTE) {
+    if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
+    return reply(await feedbackLog(env, now))
   }
   if (route === QUESTIONS_ROUTE) {
     if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)

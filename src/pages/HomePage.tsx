@@ -1,6 +1,7 @@
 import { isRaceOn, trackView } from '../../shared/track'
 import { trackDate, trackTimeOfDay } from '../../shared/trackTime'
 import { Contact } from '../components/Contact'
+import { FeedbackAsk } from '../components/Feedback'
 import { CantReach } from '../components/CantReach'
 import { NewRiders } from '../components/NewRiders'
 import { Scene } from '../components/Scene'
@@ -9,6 +10,7 @@ import { TrackOutlook } from '../components/TrackOutlook'
 import { heroLook } from '../look'
 import { PracticeNote, UpcomingRaces } from '../components/UpcomingRaces'
 import { WeatherPanel } from '../components/WeatherPanel'
+import { Path } from '../navigation'
 import { useNow } from '../useNow'
 import { useTrack } from '../useTrack'
 import { useWeather } from '../useWeather'
@@ -59,6 +61,7 @@ export function HomePage() {
         <WeatherPanel weather={weather} today={today} />
         <div>
           <PracticeNote />
+          <FeedbackAsk today={today} page={Path.HOME} />
           <Contact />
         </div>
       </div>

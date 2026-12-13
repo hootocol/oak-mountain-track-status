@@ -31,13 +31,31 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
-    version: '1.7.2',
+    version: '1.8.0',
     date: '2026-12-13',
-    title: 'Our hometown hero',
+    title: 'Tell us what you think',
+    newThings: [
+      {
+        what: "Tell the track what you'd like added to the site, what's not working, or what you like. It goes straight to the track, and nothing about who sent it is kept.",
+        how: 'Tap Send feedback at the bottom of any page, write a few words, and send it.',
+      },
+    ],
     improved: [
       {
-        what: 'Moto now knows all about Barry Nobles, the Alabama Slamma, who grew up racing at Oak Mountain and went on to win world titles.',
-        how: 'Tap Moto and ask: Who is the most popular BMX rider in the world?',
+        what: 'Ask Moto about the Gold Cup Finals and it now knows Friday is a double point pre-race, before quadruple points Saturday and Sunday.',
+      },
+      {
+        what: 'For track staff: each piece of feedback sends an alert that opens the new Feedback page in the admin center.',
+      },
+    ],
+  },
+  {
+    version: '1.7.2',
+    date: '2026-12-13',
+    title: 'Moto knows the track better',
+    improved: [
+      {
+        what: "Moto now knows more about Oak Mountain's history and the riders who got their start here.",
       },
     ],
   },

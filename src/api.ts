@@ -17,6 +17,12 @@ import {
 import type { VisitCounts } from '../shared/visits'
 import { QUESTIONS_PATH, type QuestionLog } from '../shared/questionLog'
 import {
+  FEEDBACK_ADMIN_PATH,
+  FEEDBACK_PATH,
+  type FeedbackKind,
+  type FeedbackLog,
+} from '../shared/feedback'
+import {
   ADMIN_ALERTS_PATH,
   WEATHER_CHECK_PATH,
   type WeatherAnswer,
@@ -105,6 +111,11 @@ export const api = {
   visits: () => call<VisitCounts>('/admin/api/visits'),
   /** Moto's questions, the last 30 days (user, 2026-12-13). */
   questions: () => call<QuestionLog>(QUESTIONS_PATH),
+  /** Feedback about the site, from a rider (user, 2026-12-13). */
+  sendFeedback: (message: string, kind: FeedbackKind | null, page: string) =>
+    call<{ sent: true }>(FEEDBACK_PATH, send('POST', { message, kind, page })),
+  /** The feedback kept, for the admin page. */
+  feedback: () => call<FeedbackLog>(FEEDBACK_ADMIN_PATH),
   /** How the track forecast did, a year back (D36). */
   accuracy: () => call<AccuracyReply>(ACCURACY_PATH),
   setStatus: (status: TrackStatus) =>
