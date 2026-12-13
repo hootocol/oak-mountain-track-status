@@ -103,12 +103,12 @@ describe('saying hi now and then', () => {
     expect(new Set(lines)).toEqual(new Set(MOTO_LINES))
   })
 
-  it('says a line every 35 seconds, so riders see more than the hi (user, 2026-12-13)', () => {
+  it('says a line every 15 seconds, so riders see more than the hi (user, 2026-12-13)', () => {
     vi.useFakeTimers()
     met()
     render(<AskMoto />)
     wait(HI_FIRST_MS + HI_SHOW_MS)
-    wait(35_000 - HI_SHOW_MS - 1)
+    wait(15_000 - HI_SHOW_MS - 1)
     expect(said()).toBeNull()
     wait(1)
     expect(MOTO_LINES).toContain(said())

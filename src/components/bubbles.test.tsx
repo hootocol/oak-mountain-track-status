@@ -212,12 +212,13 @@ describe("Moto's lines and the alerts invitation together (user, 2026-12-13)", (
     await header()
     let invites = 0
     let showing = false
-    for (let at = 0; at < 10 * BUBBLE_EVERY_MS; at += 500) {
-      await wait(500)
+    // Each second: the invitation is up for 10, so none is missed.
+    for (let at = 0; at < 6 * BUBBLE_EVERY_MS; at += 1000) {
+      await wait(1000)
       const now = getAlerts() !== null
       if (now && !showing) invites++
       showing = now
     }
-    expect(invites).toBe(10)
+    expect(invites).toBe(6)
   })
 })
