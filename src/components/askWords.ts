@@ -27,6 +27,8 @@ export const AskWords = {
   TALK: 'Talk to Moto',
   VOICE_NOTE:
     "Asked out loud or talking, what you say is turned into text by Cloudflare's AI and the recording thrown away; the text goes to Moto as your question.",
+  TALK_NOTE:
+    "Talking to Moto, what you say is turned into text by Cloudflare's AI and the recording thrown away; the text goes to Moto as your question.",
   TALK_LISTENING: 'Listening…',
   TALK_THINKING: 'Moto is thinking…',
   TALK_SPEAKING: 'Moto is talking.',

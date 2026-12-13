@@ -32,6 +32,10 @@ interface RecognitionEvent {
 }
 type RecognitionClass = new () => Recognition
 
+/** Opened from an iPhone's Home Screen, where speech recognition hears nothing. */
+const inHomeScreenApp = () =>
+  (navigator as { standalone?: boolean }).standalone === true
+
 function recognitionClass(): RecognitionClass | null {
   const found = globalThis as {
     SpeechRecognition?: RecognitionClass
@@ -153,9 +157,11 @@ export function AskBox() {
     return reply.answer
   }
 
-  // The mic records on the page where it can, as Talk to Moto does; the
-  // browser's own speech recognition is only for where it can't (D31).
-  const records = canRecord()
+  // Talking records on the page. The mic uses the browser's own speech
+  // recognition, which costs nothing, except in an iPhone Home Screen app,
+  // which hears nothing with it: there it records as talking does (D31).
+  const canTalk = canRecord()
+  const records = canTalk && (inHomeScreenApp() || !Listener)
   // One sound for the page, shared by the mic and talking: phones allow few.
   const context = useRef<AudioContext | null>(null)
   const sound = () => (context.current ??= new AudioContext())
@@ -369,7 +375,7 @@ export function AskBox() {
           {problem}
         </p>
       )}
-      {records && (
+      {canTalk && (
         <div className="ask__talk">
           {talking.talk === Talk.OFF ? (
             <button
@@ -406,8 +412,9 @@ export function AskBox() {
               </button>
             </div>
           )}
-          {/* Both the mic and talking send what's said to be heard. */}
-          <p className="ask__talk-note">{AskWords.VOICE_NOTE}</p>
+          <p className="ask__talk-note">
+            {records ? AskWords.VOICE_NOTE : AskWords.TALK_NOTE}
+          </p>
         </div>
       )}
       {/* Earlier in the conversation, oldest first. */}

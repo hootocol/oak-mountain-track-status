@@ -199,6 +199,31 @@ describe('asking a question', () => {
   })
 })
 
+describe('asking out loud in the browser', () => {
+  it("uses the browser's own speech recognition, which costs nothing", async () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
+    const recordings = fakeRecordings()
+    render(<AskBox />)
+    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    expect(FakeRecognition.last!.started).toBe(true)
+    expect(recordings).toHaveLength(0)
+  })
+
+  it('says only talking sends what is said to be heard', () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
+    render(<AskBox />)
+    expect(screen.getByText(AskWords.TALK_NOTE)).toBeVisible()
+    expect(screen.queryByText(AskWords.VOICE_NOTE)).toBeNull()
+  })
+
+  it("records where the browser can't recognise speech", async () => {
+    const recordings = fakeRecordings()
+    render(<AskBox />)
+    await userEvent.click(screen.getByRole('button', { name: AskWords.MIC }))
+    await waitFor(() => expect(recordings).toHaveLength(1))
+  })
+})
+
 describe("asking out loud where the browser can't record", () => {
   beforeEach(() => {
     vi.mocked(canRecord).mockReturnValue(false)
@@ -371,15 +396,33 @@ describe("asking out loud where the browser can't record", () => {
   })
 })
 
-describe('asking out loud', () => {
-  // The phone may offer speech recognition too, as an iPhone Home Screen app
-  // does that then hears nothing: the page's own recording is used instead.
+/** As an iPhone says when the site is opened from its Home Screen. */
+function inHomeScreenApp() {
+  Object.defineProperty(navigator, 'standalone', {
+    value: true,
+    configurable: true,
+  })
+}
+
+afterEach(() => {
+  delete (navigator as { standalone?: boolean }).standalone
+})
+
+describe('asking out loud in the iPhone Home Screen app', () => {
+  // The app offers speech recognition, which then hears nothing: the page's
+  // own recording is used instead.
   beforeEach(() => {
+    inHomeScreenApp()
     FakeRecognition.last = null
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
   })
   afterEach(() => {
     expect(FakeRecognition.last).toBeNull()
+  })
+
+  it('says what happens to the recording', () => {
+    render(<AskBox />)
+    expect(screen.getByText(AskWords.VOICE_NOTE)).toBeVisible()
   })
 
   const micButton = () => screen.getByRole('button', { name: AskWords.MIC })
