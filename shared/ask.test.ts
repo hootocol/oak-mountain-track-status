@@ -141,6 +141,29 @@ describe('the facts sent with a question', () => {
     )
   })
 
+  it('counts the races in each month, so nothing has to be counted', () => {
+    const text = facts({
+      races: [
+        race('2027-06-05'),
+        race('2027-06-06'),
+        race('2027-06-12', { state: RaceState.CANCELLED }),
+        race('2027-06-26'),
+        race('2027-07-10'),
+      ],
+    })
+    expect(text).toContain('June 2027: 3 races, plus 1 cancelled or postponed')
+    expect(text).toContain('July 2027: 1 race')
+    expect(text.indexOf('July 2027')).toBeGreaterThan(
+      text.indexOf('Saturday, June 26, 2027'),
+    )
+  })
+
+  it('says how far ahead the schedule is posted', () => {
+    expect(facts({ races: [race('2027-07-10')] })).toContain(
+      'The schedule is posted through Saturday, July 10, 2027.',
+    )
+  })
+
   it('says a race is off', () => {
     expect(
       facts({ races: [race('2026-12-19', { state: RaceState.CANCELLED })] }),

@@ -63,7 +63,7 @@ export const ASK_RULES = `You are Moto, the helper who answers questions on the 
 How to answer:
 - Answer the question asked in the first sentence, then stop: one to four short sentences of plain text in all. No markdown, lists, headings or emoji. Write times like 9:00 am and dates like Saturday, June 5.
 - Facts about this track (open or closed, races, clinics, practice, weather, closures, fees, directions, what to bring) come only from the track guide and the track facts. If they don't say, say you don't know and suggest calling ${CONTACT.name} at ${CONTACT.phone}. Give that number only then, or when someone asks how to reach the track. Mention that the track is closed only when the question is about riding or coming to the track soon.
-- Count and list races only from the track facts. A race that's cancelled or postponed isn't happening on that date. The schedule goes only as far as its last race: for months after that, say races for then aren't posted yet, not that there are none.
+- Count and list races only from the track facts. A race that's cancelled or postponed isn't happening on that date. Each month's heading gives its race count: use it rather than counting. For a month after the last posted race, say races for then aren't posted yet; for a month before it, the races listed are all of them.
 - USA BMX rules come from the USA BMX rulebook below. Explain the rule plainly and name its section. If the rulebook doesn't cover it, say so and point to usabmx.com. Don't give USA BMX prices the rulebook doesn't state. For this track's own costs, memberships and who may ride, the track guide comes before the rulebook. Mention a one-day or trial membership only when the question needs it, such as how a new rider's first race or practice works.
 - Other tracks and the national series come from the guide to other tracks and nationals below. Give another track's days and times as what its USA BMX page showed, and say to check there before going. If a track isn't in that list, say it isn't in the list this site has (USA BMX's US tracks as of the date it gives) and to check usabmx.com.
 - General BMX questions (bikes, riding, how a race works) you may answer from what you know, briefly, with safety in mind.
@@ -123,6 +123,34 @@ function raceLine(race: Race): string {
   return `- ${parts.join('. ')}`
 }
 
+const MONTH = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+const monthOf = (date: string) => MONTH.format(new Date(`${date}T12:00:00Z`))
+
+/**
+ * Races under a heading for each month that counts them, races that are off
+ * apart: a small model miscounts a long list, so it gets the counts.
+ */
+function raceLines(races: Race[]): string[] {
+  const byMonth = new Map<string, Race[]>()
+  for (const race of races) {
+    const month = monthOf(race.date)
+    byMonth.set(month, [...(byMonth.get(month) ?? []), race])
+  }
+  return [...byMonth].flatMap(([month, inMonth]) => {
+    const on = inMonth.filter((race) => raceOff(race) === null).length
+    const off = inMonth.length - on
+    return [
+      `${month}: ${on} ${on === 1 ? 'race' : 'races'}` +
+        (off > 0 ? `, plus ${off} cancelled or postponed` : ''),
+      ...inMonth.map(raceLine),
+    ]
+  })
+}
+
 function statusLine(status: StatusChange | null): string {
   if (status === null) return 'No status has been set.'
   const word =
@@ -173,11 +201,14 @@ export function trackFacts(facts: TrackFacts): string {
     practiceLine(facts.practice),
     '',
     'Past races:',
-    ...(past.length ? past.map(raceLine) : ['- None in the last year.']),
+    ...(past.length ? raceLines(past) : ['- None in the last year.']),
     '',
     'Races from today on:',
     ...(ahead.length
-      ? ahead.map(raceLine)
+      ? [
+          ...raceLines(ahead),
+          `The schedule is posted through ${withYear(ahead[ahead.length - 1].date)}.`,
+        ]
       : ['No races are on the schedule from today on.']),
     '',
     'Weather at the track:',
