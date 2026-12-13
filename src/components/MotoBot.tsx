@@ -1,9 +1,60 @@
+import { useId } from 'react'
+
+const EDGE = '#7d8a91'
+const PINE = '#0b241c'
+const PLATE = '#ffd23f'
+
+/** One of Moto's arms, from its shoulder, with a round hand. */
+function Arm({
+  side,
+  path,
+  hand,
+  shell,
+}: {
+  side: 'left' | 'right'
+  path: string
+  hand: [number, number]
+  shell: string
+}) {
+  return (
+    <g className={`moto-bot__arm moto-bot__arm--${side}`}>
+      <path
+        d={path}
+        fill="none"
+        stroke={EDGE}
+        strokeWidth="8"
+        strokeLinecap="round"
+      />
+      <path
+        d={path}
+        fill="none"
+        stroke="#e3e8eb"
+        strokeWidth="5.4"
+        strokeLinecap="round"
+      />
+      <circle
+        cx={hand[0]}
+        cy={hand[1]}
+        r="4.4"
+        fill={shell}
+        stroke={EDGE}
+        strokeWidth="1.3"
+      />
+    </g>
+  )
+}
+
 /**
- * Moto as a little floating figure (user, 2026-12-13): the yellow number-plate
- * face, with depth and arms. The CSS floats it, swings the arms, blinks, and
- * turns it by `--turn`, shifting the face and its edge apart so it looks 3D.
+ * Moto as a little floating robot (user, 2026-12-13): glossy off-white in a
+ * BMX helmet, a dark face screen with glowing yellow eyes and smile, and the
+ * track's yellow number plate on its chest with Moto's M. Its own character,
+ * not a copy of YallBot. The CSS floats it, swings the arms, blinks, and
+ * turns it by `--turn`, sliding the face that way so it looks 3D.
  */
 export function MotoBot() {
+  // Its own ids, so two Motos on a page (the corner and the pane) don't clash.
+  const id = `moto${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const shell = `url(#${id}-shell)`
   return (
     <svg
       className="moto-bot"
@@ -12,120 +63,119 @@ export function MotoBot() {
       focusable="false"
     >
       <defs>
-        <linearGradient id="moto-bot-plate" x1="0" y1="0" x2="0.35" y2="1">
-          <stop offset="0" stopColor="#ffe68a" />
-          <stop offset="0.55" stopColor="#ffd23f" />
-          <stop offset="1" stopColor="#f0b417" />
-        </linearGradient>
-        <radialGradient id="moto-bot-glove" cx="0.35" cy="0.3" r="0.8">
-          <stop offset="0" stopColor="#fff" />
-          <stop offset="1" stopColor="#d5e2dc" />
+        <radialGradient id={`${id}-shell`} cx="0.35" cy="0.25" r="0.85">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.5" stopColor="#e8ecee" />
+          <stop offset="1" stopColor="#aab5bb" />
         </radialGradient>
+        <linearGradient id={`${id}-screen`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#24333a" />
+          <stop offset="1" stopColor="#060c0f" />
+        </linearGradient>
+        <filter id={`${id}-glow`} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="1.3" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
       </defs>
-      {/* The arms, behind the plate: light, edged dark, so they show on the
-          dark band and on white alike; white gloves at the ends. */}
-      <g className="moto-bot__arm moto-bot__arm--left">
+      {/* The arms and body behind the head. */}
+      <Arm
+        side="left"
+        path="M25 50Q17 53 15 60"
+        hand={[14.5, 61.5]}
+        shell={shell}
+      />
+      <Arm
+        side="right"
+        path="M55 50Q63 53 65 60"
+        hand={[65.5, 61.5]}
+        shell={shell}
+      />
+      <path
+        d="M28 40H52a5 5 0 0 1 5 5V58a17 17 0 0 1-34 0V45a5 5 0 0 1 5-5z"
+        fill={shell}
+        stroke={EDGE}
+        strokeWidth="1.4"
+      />
+      {/* The track's number plate, with Moto's M. */}
+      <path
+        d="M32 51.5Q40 47.5 48 51.5V60a3 3 0 0 1-3 3H35a3 3 0 0 1-3-3z"
+        fill={PLATE}
+        stroke={PINE}
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M36 60V53.5L40 57.5L44 53.5V60"
+        fill="none"
+        stroke={PINE}
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* The head: a BMX helmet with a yellow stripe and a peak. */}
+      <rect
+        x="15"
+        y="4"
+        width="50"
+        height="40"
+        rx="19"
+        fill={shell}
+        stroke={EDGE}
+        strokeWidth="1.4"
+      />
+      <path
+        d="M35.5 4.6Q40 4 44.5 4.6L43.5 13Q40 12.6 36.5 13z"
+        fill={PLATE}
+        stroke="#b88f00"
+        strokeWidth="0.8"
+      />
+      <path
+        d="M18.5 18Q40 9.5 61.5 18L60 21Q40 13.5 20 21z"
+        fill="#d4dbde"
+        stroke={EDGE}
+        strokeWidth="1"
+        strokeLinejoin="round"
+      />
+      {/* A shine on the shell, as on a glossy toy. */}
+      <ellipse
+        cx="25"
+        cy="12.5"
+        rx="5"
+        ry="2.6"
+        fill="#fff"
+        fillOpacity="0.85"
+        transform="rotate(-28 25 12.5)"
+      />
+      <g className="moto-bot__face">
+        <rect
+          x="21"
+          y="19.5"
+          width="38"
+          height="21"
+          rx="9"
+          fill={`url(#${id}-screen)`}
+        />
         <path
-          d="M22 41Q12 43 9.5 51"
+          d="M25.5 23.5Q30.5 21 37 21"
           fill="none"
-          stroke="#0b241c"
-          strokeWidth="7"
+          stroke="#fff"
+          strokeOpacity="0.22"
+          strokeWidth="1.6"
           strokeLinecap="round"
         />
-        <path
-          d="M22 41Q12 43 9.5 51"
-          fill="none"
-          stroke="#e3eee8"
-          strokeWidth="3.4"
-          strokeLinecap="round"
-        />
-        <circle
-          cx="9"
-          cy="54"
-          r="5"
-          fill="url(#moto-bot-glove)"
-          stroke="#0b241c"
-          strokeWidth="2.2"
-        />
-      </g>
-      <g className="moto-bot__arm moto-bot__arm--right">
-        <path
-          d="M58 41Q68 43 70.5 51"
-          fill="none"
-          stroke="#0b241c"
-          strokeWidth="7"
-          strokeLinecap="round"
-        />
-        <path
-          d="M58 41Q68 43 70.5 51"
-          fill="none"
-          stroke="#e3eee8"
-          strokeWidth="3.4"
-          strokeLinecap="round"
-        />
-        <circle
-          cx="71"
-          cy="54"
-          r="5"
-          fill="url(#moto-bot-glove)"
-          stroke="#0b241c"
-          strokeWidth="2.2"
-        />
-      </g>
-      <g className="moto-bot__body">
-        {/* Its edge, showing below and to the side it turns away from. */}
-        <path
-          className="moto-bot__side"
-          d="M19 27Q40 13 61 27V58a8 8 0 0 1-8 8H27a8 8 0 0 1-8-8z"
-          fill="#c98f0a"
-          stroke="#0b241c"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M19 23Q40 9 61 23V54a8 8 0 0 1-8 8H27a8 8 0 0 1-8-8z"
-          fill="url(#moto-bot-plate)"
-          stroke="#0b241c"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-        />
-        <g className="moto-bot__face">
-          {/* A shine across the top, as on a glossy plate. */}
-          <path
-            d="M25 24.5Q34 18.5 45 17.5"
-            fill="none"
-            stroke="#fff"
-            strokeOpacity="0.7"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-          <ellipse
-            cx="27.5"
-            cy="45"
-            rx="3.4"
-            ry="2.2"
-            fill="#f28c3a"
-            fillOpacity="0.4"
-          />
-          <ellipse
-            cx="52.5"
-            cy="45"
-            rx="3.4"
-            ry="2.2"
-            fill="#f28c3a"
-            fillOpacity="0.4"
-          />
+        <g filter={`url(#${id}-glow)`}>
           <g className="moto-bot__eyes">
-            <ellipse cx="32" cy="37" rx="3.3" ry="4.2" fill="#0b241c" />
-            <ellipse cx="48" cy="37" rx="3.3" ry="4.2" fill="#0b241c" />
-            <circle cx="33.2" cy="35.4" r="1.2" fill="#fff" />
-            <circle cx="49.2" cy="35.4" r="1.2" fill="#fff" />
+            <ellipse cx="32" cy="28.5" rx="3.2" ry="3.9" fill={PLATE} />
+            <ellipse cx="48" cy="28.5" rx="3.2" ry="3.9" fill={PLATE} />
           </g>
           <path
-            d="M33 46.5q7 6.5 14 0"
+            d="M35.5 34.5q4.5 3 9 0"
             fill="none"
-            stroke="#0b241c"
-            strokeWidth="2.8"
+            stroke={PLATE}
+            strokeWidth="1.8"
             strokeLinecap="round"
           />
         </g>

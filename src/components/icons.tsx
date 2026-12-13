@@ -274,30 +274,3 @@ export function CloseIcon() {
 }
 
 /** Moto (D31): a yellow number plate with a smile. In colour, not the text's. */
-export function MotoIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className ? `icon moto-icon ${className}` : 'icon moto-icon'}
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d="M3.5 6.5Q12 1.5 20.5 6.5V17a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4z"
-        fill="var(--plate)"
-        stroke="var(--pine-deep)"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <circle cx="9" cy="11" r="1.4" fill="var(--pine-deep)" />
-      <circle cx="15" cy="11" r="1.4" fill="var(--pine-deep)" />
-      <path
-        d="M8.3 14.6q3.7 3.4 7.4 0"
-        fill="none"
-        stroke="var(--pine-deep)"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}

@@ -3396,19 +3396,11 @@ body:has(.admin-app) {
   transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Turning, the face slides toward the way it faces and the edge away, so
-   the plate looks thick. */
-.moto-bot__face,
-.moto-bot__side {
-  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
+/* Turning, the face screen slides toward the way it faces, so the head
+   looks round. */
 .moto-bot__face {
-  transform: translateX(calc(var(--turn, 0) * 3.5px));
-}
-
-.moto-bot__side {
-  transform: translateX(calc(var(--turn, 0) * -3px));
+  transform: translateX(calc(var(--turn, 0) * 4px));
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .moto-bot__eyes {
@@ -3425,11 +3417,11 @@ body:has(.admin-app) {
 }
 
 .moto-bot__arm--left {
-  transform-origin: 22px 41px;
+  transform-origin: 25px 50px;
 }
 
 .moto-bot__arm--right {
-  transform-origin: 58px 41px;
+  transform-origin: 55px 50px;
   animation-name: moto-arm-right;
   animation-duration: 7.3s;
 }
@@ -3677,10 +3669,11 @@ body:has(.admin-app) {
   }
 }
 
-.sheet__head .moto-icon--big {
+.sheet__head .moto-badge {
+  flex: none;
   align-self: center;
-  width: 3.2rem;
-  height: 3.2rem;
+  width: 3.75rem;
+  height: 3.75rem;
 }
 
 .bell--waiting {

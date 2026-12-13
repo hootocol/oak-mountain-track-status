@@ -9,7 +9,7 @@ import {
   useFloor,
   useTurns,
 } from './bubbles'
-import { CloseIcon, MotoIcon } from './icons'
+import { CloseIcon } from './icons'
 import { MotoBot } from './MotoBot'
 import { Sheet, type RevealFrom } from './Sheet'
 import { useAlive } from './useAlive'
@@ -94,7 +94,11 @@ export function AskMoto() {
       {revealFrom && (
         <Sheet
           heading={AskWords.HEADING}
-          badge={<MotoIcon className="moto-icon--big" />}
+          badge={
+            <span className="moto-badge">
+              <MotoBot />
+            </span>
+          }
           revealFrom={revealFrom}
           returnFocus={button}
           onClose={() => setRevealFrom(null)}

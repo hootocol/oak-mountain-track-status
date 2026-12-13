@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.4',
+    date: '2026-12-13',
+    title: "Moto's new look",
+    improved: [
+      {
+        what: 'Moto is now a friendly white robot in a BMX helmet, with glowing eyes and an M on its number plate, easy to spot in the corner of every page.',
+        how: 'Tap Moto in the bottom right corner.',
+      },
+    ],
+  },
+  {
     version: '1.6.3',
     date: '2026-12-13',
     title: 'Moto comes to life',
