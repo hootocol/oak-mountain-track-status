@@ -12,6 +12,8 @@ export interface VisitCounts {
   week: VisitCount
   /** Today and the 29 days before. */
   month: VisitCount
+  /** Phones and computers with alerts on, now (D28). */
+  alerts: number
 }
 
 /** Where the site reports a page load. */

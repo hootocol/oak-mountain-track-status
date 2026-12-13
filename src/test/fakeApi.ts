@@ -49,6 +49,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       today: { visits: 0, visitors: 0 },
       week: { visits: 0, visitors: 0 },
       month: { visits: 0, visitors: 0 },
+      alerts: 0,
     },
     weather: null,
     calls: [],

@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import type { VisitCount, VisitCounts } from '../../../shared/visits'
 import { api } from '../../api'
 
-const ROWS: { key: keyof VisitCounts; label: string }[] = [
+const ROWS: { key: Exclude<keyof VisitCounts, 'alerts'>; label: string }[] = [
   { key: 'today', label: 'Today' },
   { key: 'week', label: 'Last 7 days' },
   { key: 'month', label: 'Last 30 days' },
@@ -57,10 +57,17 @@ export function VisitorsCard() {
           </tbody>
         </table>
       )}
+      {!failed && (
+        <p className="visitors__alerts">
+          <span>Getting alerts</span>
+          <strong>{counts ? number.format(counts.alerts) : '…'}</strong>
+        </p>
+      )}
       <p className="admin-card__note">
         A visit is one look at the site. Visitors are people, counted once a
         day, so someone who comes back on another day counts again. Your admin
-        pages aren't counted.
+        pages aren't counted. Getting alerts is the phones and computers with
+        alerts turned on right now.
       </p>
     </section>
   )

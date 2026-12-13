@@ -566,12 +566,24 @@ async function visitCounts(env: Env, today: string): Promise<VisitCounts> {
     )
       .bind(addDays(today, -(days - 1)), today)
       .first<VisitCount>()
-  const [day, week, month] = await Promise.all([since(1), since(7), since(30)])
+  const [day, week, month, alerts] = await Promise.all([
+    since(1),
+    since(7),
+    since(30),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM push_subscription').first<{
+      n: number
+    }>(),
+  ])
   const count = (row: VisitCount | null): VisitCount => ({
     visits: row?.visits ?? 0,
     visitors: row?.visitors ?? 0,
   })
-  return { today: count(day), week: count(week), month: count(month) }
+  return {
+    today: count(day),
+    week: count(week),
+    month: count(month),
+    alerts: alerts?.n ?? 0,
+  }
 }
 
 async function body(request: Request): Promise<Record<string, unknown>> {

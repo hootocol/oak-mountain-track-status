@@ -656,6 +656,21 @@ describe('counting visits', () => {
     expect((await counts()).today).toEqual({ visits: 4, visitors: 3 })
   })
 
+  it('counts the phones getting alerts, with the visits', async () => {
+    expect((await counts()).alerts).toBe(0)
+    for (const endpoint of [
+      'https://fcm.googleapis.com/a',
+      'https://web.push.apple.com/b',
+    ]) {
+      await env.DB.prepare(
+        `INSERT INTO push_subscription VALUES (?, 'key', 'auth', '2026-12-18T17:00:00Z')`,
+      )
+        .bind(endpoint)
+        .run()
+    }
+    expect((await counts()).alerts).toBe(2)
+  })
+
   it('counts a visitor again on another day', async () => {
     await visit('203.0.113.7', PHONE, new Date('2026-12-17T18:00:00Z'))
     await visit('203.0.113.7')
@@ -729,6 +744,7 @@ describe('counting visits', () => {
       today: { visits: 4, visitors: 2 },
       week: { visits: 6, visitors: 3 },
       month: { visits: 15, visitors: 5 },
+      alerts: 0,
     })
   })
 

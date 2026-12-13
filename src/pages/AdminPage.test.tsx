@@ -244,11 +244,18 @@ describe('today: visitors', () => {
         today: { visits: 12, visitors: 9 },
         week: { visits: 140, visitors: 96 },
         month: { visits: 610, visitors: 402 },
+        alerts: 37,
       },
     })
     expect(
       await screen.findByRole('heading', { name: 'Visitors' }),
     ).toBeInTheDocument()
+    expect(await screen.findByText('Getting alerts')).toHaveTextContent(
+      /^Getting alerts$/,
+    )
+    expect(screen.getByText('Getting alerts').parentElement).toHaveTextContent(
+      'Getting alerts37',
+    )
     const table = screen.getByRole('table', { name: 'Visitors' })
     const row = (name: string) =>
       within(table)
