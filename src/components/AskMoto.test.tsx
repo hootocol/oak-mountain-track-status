@@ -10,6 +10,7 @@ import {
   HI_SHOW_MS,
 } from './bubbles'
 import { AskWords } from './askWords'
+import { TURN_AFTER_MS } from './useAlive'
 
 afterEach(() => {
   localStorage.clear()
@@ -161,5 +162,50 @@ describe('saying hi now and then', () => {
     render(<AskMoto />)
     wait(HI_FIRST_MS)
     expect(hi()!.closest('[aria-hidden="true"]')).not.toBeNull()
+  })
+})
+
+describe('looking alive (user, 2026-12-13)', () => {
+  const turn = () => moto().style.getPropertyValue('--turn')
+
+  it('turns side to side now and then, and back', () => {
+    vi.useFakeTimers()
+    localStorage.setItem(MOTO_MET_KEY, '1')
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.9)
+    render(<AskMoto />)
+    expect(turn()).toBe('0')
+    act(() => vi.advanceTimersByTime(TURN_AFTER_MS.MAX))
+    expect(turn()).toBe('0.8')
+    // Facing aside, it comes back to the front about half the time.
+    random.mockReturnValue(0.2)
+    act(() => vi.advanceTimersByTime(TURN_AFTER_MS.MAX))
+    expect(turn()).toBe('0')
+    // A short wait this time, so only one more turn.
+    const shortWait =
+      TURN_AFTER_MS.MIN + 0.2 * (TURN_AFTER_MS.MAX - TURN_AFTER_MS.MIN)
+    act(() => vi.advanceTimersByTime(shortWait))
+    expect(turn()).toBe('-0.6')
+  })
+
+  it('waits a while between turns', () => {
+    vi.useFakeTimers()
+    localStorage.setItem(MOTO_MET_KEY, '1')
+    vi.spyOn(Math, 'random').mockReturnValue(0.9)
+    render(<AskMoto />)
+    act(() => vi.advanceTimersByTime(TURN_AFTER_MS.MIN - 1))
+    expect(turn()).toBe('0')
+  })
+
+  it('holds still for a rider whose phone asks for less motion', () => {
+    vi.useFakeTimers()
+    localStorage.setItem(MOTO_MET_KEY, '1')
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+    }))
+    vi.spyOn(Math, 'random').mockReturnValue(0.9)
+    render(<AskMoto />)
+    act(() => vi.advanceTimersByTime(TURN_AFTER_MS.MAX * 3))
+    expect(turn()).toBe('0')
+    vi.unstubAllGlobals()
   })
 })

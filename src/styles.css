@@ -192,7 +192,8 @@ a {
 
 .site-footer {
   margin-top: 3rem;
-  padding: 1.5rem 1.25rem 2.5rem;
+  /* Room at the end for Moto, floating in the corner. */
+  padding: 1.5rem 1.25rem 7rem;
   background: var(--pine-deep);
   color: #9fb8ad;
   text-align: center;
@@ -3316,59 +3317,178 @@ body:has(.admin-app) {
   cursor: pointer;
 }
 
-/* Moto (D31): the number-plate face beside the bell, opening the question pane. */
+/* Moto (D31), floating in the bottom right corner of every rider page, above
+   the phone menu, alive (user, 2026-12-13): bobbing, arms moving, blinking,
+   turning now and then (--turn, from -1 to 1). Its bubbles float with it.
+   A phone that asks for less motion stills it all (the rule at the top). */
 .moto-spot {
+  --moto: 4.75rem;
+  position: fixed;
+  right: max(0.6rem, env(safe-area-inset-right));
+  bottom: calc(var(--tabs) + 0.6rem);
+  z-index: 6;
+}
+
+.moto-float {
   position: relative;
-  display: flex;
-  flex: none;
-  margin-left: auto;
-  margin-right: -0.4rem;
+  animation: moto-float 3.4s ease-in-out infinite;
+}
+
+/* On the ground below, smaller and fainter as Moto rises. */
+.moto-shadow {
+  position: absolute;
+  bottom: -0.3rem;
+  left: 50%;
+  width: 2.8rem;
+  height: 0.6rem;
+  margin-left: -1.4rem;
+  border-radius: 50%;
+  background: rgb(11 36 28 / 0.3);
+  filter: blur(3px);
+  animation: moto-shadow 3.4s ease-in-out infinite;
+}
+
+@keyframes moto-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -7px;
+  }
+}
+
+@keyframes moto-shadow {
+  0%,
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+  50% {
+    scale: 0.75;
+    opacity: 0.55;
+  }
 }
 
 .moto {
-  display: grid;
-  place-items: center;
-  width: 2.9rem;
-  height: 2.9rem;
+  display: block;
+  width: var(--moto);
+  height: var(--moto);
   padding: 0;
-  border: 2px solid var(--plate);
-  border-radius: 999px;
-  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  background: none;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.moto .icon {
-  width: 1.85rem;
-  height: 1.85rem;
+.moto:focus-visible {
+  outline: 3px solid var(--pine-deep);
+  outline-offset: 2px;
 }
 
-.moto[aria-expanded='true'] .icon {
-  animation: moto-hop 0.5s ease-out;
+.moto-bot {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 5px 6px rgb(11 36 28 / 0.3));
+  transform: perspective(240px) rotateY(calc(var(--turn, 0) * 26deg));
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Moto's ring always pulses, calling for questions, except while its pane is
-   open. Until a rider first opens Moto, a hello points at it too. */
-.moto:not([aria-expanded='true']) {
-  animation: moto-call 2s ease-out infinite;
+/* Turning, the face slides toward the way it faces and the edge away, so
+   the plate looks thick. */
+.moto-bot__face,
+.moto-bot__side {
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-@keyframes moto-call {
-  0% {
-    box-shadow: 0 0 0 0 rgb(255 210 63 / 0.75);
-  }
-  70%,
+.moto-bot__face {
+  transform: translateX(calc(var(--turn, 0) * 3.5px));
+}
+
+.moto-bot__side {
+  transform: translateX(calc(var(--turn, 0) * -3px));
+}
+
+.moto-bot__eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: moto-blink 5.3s infinite;
+}
+
+/* Each arm swings from its shoulder, out of step with the other; now and
+   then the right one waves. */
+.moto-bot__arm {
+  transform-box: view-box;
+  animation: moto-arm-left 3.1s ease-in-out infinite;
+}
+
+.moto-bot__arm--left {
+  transform-origin: 22px 41px;
+}
+
+.moto-bot__arm--right {
+  transform-origin: 58px 41px;
+  animation-name: moto-arm-right;
+  animation-duration: 7.3s;
+}
+
+@keyframes moto-arm-left {
+  0%,
   100% {
-    box-shadow: 0 0 0 0.8rem rgb(255 210 63 / 0);
+    rotate: -4deg;
+  }
+  50% {
+    rotate: 18deg;
   }
 }
 
-/* Moto is 3.5rem left of the bell's far edge at every width: the hello lines
-   up with that edge, its point under Moto. */
+@keyframes moto-arm-right {
+  0%,
+  100% {
+    rotate: 4deg;
+  }
+  25% {
+    rotate: -14deg;
+  }
+  50% {
+    rotate: 2deg;
+  }
+  62% {
+    rotate: -125deg;
+  }
+  67% {
+    rotate: -100deg;
+  }
+  72% {
+    rotate: -125deg;
+  }
+  77% {
+    rotate: -100deg;
+  }
+  88% {
+    rotate: 4deg;
+  }
+}
+
+@keyframes moto-blink {
+  0%,
+  94%,
+  100% {
+    scale: 1 1;
+  }
+  97% {
+    scale: 1 0.1;
+  }
+}
+
+/* Above Moto, its point down at Moto's middle. */
 .moto-hello {
-  --to-moto: 4.95rem;
+  --to-moto: calc(var(--moto) / 2);
   position: absolute;
-  top: calc(100% + 0.9rem);
-  right: -3.5rem;
+  right: 0;
+  bottom: calc(100% + 0.6rem);
   z-index: 20;
   width: min(17rem, calc(100vw - 2.5rem));
   padding: 0.85rem 2.6rem 0.95rem 1.05rem;
@@ -3376,14 +3496,14 @@ body:has(.admin-app) {
   background: var(--plate);
   color: var(--pine-deep);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.4);
-  transform-origin: calc(100% - var(--to-moto)) 0;
+  transform-origin: calc(100% - var(--to-moto)) 100%;
   animation: moto-hello-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.8s both;
 }
 
 .moto-hello::before {
   content: '';
   position: absolute;
-  top: -0.45rem;
+  bottom: -0.45rem;
   right: calc(var(--to-moto) - 0.5rem);
   width: 1rem;
   height: 1rem;
@@ -3449,14 +3569,14 @@ body:has(.admin-app) {
   height: 1.1rem;
 }
 
-.site-header .moto-hello :focus-visible {
+.moto-hello :focus-visible {
   outline-color: var(--pine-deep);
 }
 
 .moto-hi {
   position: absolute;
-  top: 50%;
-  right: calc(100% + 0.7rem);
+  top: 45%;
+  right: calc(100% + 0.3rem);
   z-index: 20;
   margin: 0;
   padding: 0.45rem 0.8rem;
@@ -3469,7 +3589,7 @@ body:has(.admin-app) {
   font-style: italic;
   font-weight: 800;
   white-space: nowrap;
-  /* It sits over the logo or menu for a moment: taps go through to them. */
+  /* It sits over the page for a moment: taps go through to it. */
   pointer-events: none;
   translate: 0 -50%;
   transform-origin: right center;
@@ -3557,16 +3677,6 @@ body:has(.admin-app) {
   }
 }
 
-@keyframes moto-hop {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  40% {
-    transform: translateY(-4px) rotate(-6deg);
-  }
-}
-
 .sheet__head .moto-icon--big {
   align-self: center;
   width: 3.2rem;
@@ -3643,13 +3753,9 @@ body:has(.admin-app) {
 }
 
 @media (min-width: 40.0625rem) {
-  /* The menu beside Moto and the bell, at the right. */
+  /* The menu beside the bell, at the right. */
   .site-nav {
     margin-left: auto;
-  }
-
-  .moto-spot {
-    margin-left: 0;
   }
 
   .sheet--reveal {
@@ -3666,7 +3772,40 @@ body:has(.admin-app) {
   }
 }
 
-/* Narrow tablets: the menu without its icons, so Moto and the bell still fit. */
+/* A bigger Moto on a wider screen, where there's room in the margin. */
+@media (min-width: 40.0625rem) {
+  .moto-spot {
+    --moto: 5.75rem;
+    right: 1.25rem;
+    bottom: 1.25rem;
+  }
+}
+
+/* From Moto in the corner, the pane rises from the bottom (user,
+   2026-12-13): a sheet on a phone, and just above Moto on a wider screen. */
+.sheet--reveal.sheet--rise {
+  align-items: flex-end;
+}
+
+.sheet--reveal.sheet--rise .sheet__panel {
+  padding: 1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  border-top: 6px solid var(--plate);
+  border-bottom: 0;
+}
+
+@media (min-width: 40.0625rem) {
+  .sheet--reveal.sheet--rise {
+    padding: 0 1.25rem calc(100vh - var(--reveal-y) + 3rem);
+  }
+
+  .sheet--reveal.sheet--rise .sheet__panel {
+    max-height: calc(var(--reveal-y) - 4.5rem);
+    border-radius: 24px;
+  }
+}
+
+/* Narrow tablets: the menu without its icons, so the bell still fits. */
 @media (min-width: 40.0625rem) and (max-width: 54rem) {
   .site-header {
     gap: 0.6rem;
@@ -3674,10 +3813,6 @@ body:has(.admin-app) {
 
   .site-header__logo img {
     width: 8.5rem;
-  }
-
-  .moto-spot {
-    margin-right: 0;
   }
 
   .site-nav a {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { hasMetMoto, meetMoto } from '../ask'
 import { AskBox } from './AskBox'
 import { AskWords } from './askWords'
@@ -10,13 +10,15 @@ import {
   useTurns,
 } from './bubbles'
 import { CloseIcon, MotoIcon } from './icons'
+import { MotoBot } from './MotoBot'
 import { Sheet, type RevealFrom } from './Sheet'
+import { useAlive } from './useAlive'
 
 /**
- * Moto in the site header (D31), beside the alerts bell: opens the question
- * pane, growing out of the button as the bell's does. Its ring always
- * pulses; until a rider first opens it, a hello announces it too. After
- * that, it says hi now and then.
+ * Moto (D31), floating in the bottom right corner of every rider page, alive
+ * (user, 2026-12-13): bobbing, arms moving, turning now and then. It opens the
+ * question pane, growing out of Moto. Until a rider first opens it, a hello
+ * announces it; after that, it says hi now and then. Its bubbles float with it.
  */
 export function AskMoto() {
   const [revealFrom, setRevealFrom] = useState<RevealFrom | null>(null)
@@ -25,6 +27,7 @@ export function AskMoto() {
   // Hi soon after the page opens, but a good while after Moto was just used.
   const [justMet, setJustMet] = useState(false)
   const isOpen = revealFrom !== null
+  const turn = useAlive()
   // The hello and the open pane keep the header's other bubbles quiet.
   useFloor(isNew || isOpen)
   const hi = useTurns({
@@ -50,40 +53,44 @@ export function AskMoto() {
 
   return (
     <div className="moto-spot">
-      <button
-        ref={button}
-        type="button"
-        className="moto"
-        aria-label={AskWords.BUTTON}
-        aria-haspopup="dialog"
-        aria-expanded={revealFrom !== null}
-        onClick={open}
-      >
-        <MotoIcon />
-      </button>
-      {hi && (
-        // Only a greeting: taps go through it to the header, and screen
-        // readers have the Moto button.
-        <p className="moto-hi" aria-hidden="true">
-          {AskWords.HI}
-        </p>
-      )}
-      {isNew && (
-        <div className="moto-hello">
-          <button type="button" className="moto-hello__open" onClick={open}>
-            {AskWords.HELLO}
-          </button>
-          <p className="moto-hello__more">{AskWords.HELLO_MORE}</p>
-          <button
-            type="button"
-            className="moto-hello__hide"
-            aria-label={AskWords.HELLO_HIDE}
-            onClick={met}
-          >
-            <CloseIcon />
-          </button>
-        </div>
-      )}
+      <span className="moto-shadow" aria-hidden="true" />
+      <div className="moto-float">
+        <button
+          ref={button}
+          type="button"
+          className="moto"
+          aria-label={AskWords.BUTTON}
+          aria-haspopup="dialog"
+          aria-expanded={revealFrom !== null}
+          onClick={open}
+          style={{ '--turn': turn } as CSSProperties}
+        >
+          <MotoBot />
+        </button>
+        {hi && (
+          // Only a greeting: taps go through it to the page, and screen
+          // readers have the Moto button.
+          <p className="moto-hi" aria-hidden="true">
+            {AskWords.HI}
+          </p>
+        )}
+        {isNew && (
+          <div className="moto-hello">
+            <button type="button" className="moto-hello__open" onClick={open}>
+              {AskWords.HELLO}
+            </button>
+            <p className="moto-hello__more">{AskWords.HELLO_MORE}</p>
+            <button
+              type="button"
+              className="moto-hello__hide"
+              aria-label={AskWords.HELLO_HIDE}
+              onClick={met}
+            >
+              <CloseIcon />
+            </button>
+          </div>
+        )}
+      </div>
       {revealFrom && (
         <Sheet
           heading={AskWords.HEADING}

@@ -36,13 +36,16 @@ describe('the site header', () => {
 })
 
 describe('asking Moto', () => {
-  it('opens a question pane from the header, on any page', async () => {
+  it('floats in the corner, apart from the header, and opens a question pane on any page (user, 2026-12-13)', async () => {
     fakeSite()
     fakePush()
     history.pushState({}, '', Path.SCHEDULE)
     render(<App />)
     const header = screen.getByRole('banner')
-    const moto = within(header).getByRole('button', { name: AskWords.BUTTON })
+    expect(
+      within(header).queryByRole('button', { name: AskWords.BUTTON }),
+    ).toBeNull()
+    const moto = screen.getByRole('button', { name: AskWords.BUTTON })
     expect(moto).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(moto)
     const pane = screen.getByRole('dialog', { name: AskWords.HEADING })
@@ -51,9 +54,7 @@ describe('asking Moto', () => {
     ).toBeInTheDocument()
     await userEvent.click(within(pane).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(
-      within(header).getByRole('button', { name: AskWords.BUTTON }),
-    ).toHaveFocus()
+    expect(screen.getByRole('button', { name: AskWords.BUTTON })).toHaveFocus()
   })
 
   it('is the only place to ask: the front page has no box of its own', async () => {
@@ -89,11 +90,7 @@ describe("what's new (user, 2026-12-13)", () => {
     start()
     await screen.findByRole('region', { name: /track status/i })
     expect(notice()).toBeNull()
-    await userEvent.click(
-      within(screen.getByRole('banner')).getByRole('button', {
-        name: AskWords.BUTTON,
-      }),
-    )
+    await userEvent.click(screen.getByRole('button', { name: AskWords.BUTTON }))
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(await screen.findByText(WhatsNewWords.NOTICE)).toBeVisible()
   })

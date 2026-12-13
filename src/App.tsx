@@ -69,7 +69,6 @@ function RiderSite({ path }: { path: string }) {
                 </Link>
               ))}
             </nav>
-            <AskMoto />
             <AlertsBell />
           </header>
           <main>
@@ -80,6 +79,7 @@ function RiderSite({ path }: { path: string }) {
             <p>Oak Mountain BMX, Oak Mountain State Park, Pelham, Alabama</p>
             <p>{whatsNew.link}</p>
           </footer>
+          <AskMoto />
           {whatsNew.sheet}
         </>
       )}

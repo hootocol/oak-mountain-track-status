@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.3',
+    date: '2026-12-13',
+    title: 'Moto comes to life',
+    improved: [
+      {
+        what: 'Moto now floats in the bottom corner of every page, waving and looking around, so help with any BMX question is always a tap away.',
+        how: 'Tap Moto in the bottom right corner.',
+      },
+    ],
+  },
+  {
     version: '1.6.2',
     date: '2026-12-13',
     title: "Today's weather by today's status",

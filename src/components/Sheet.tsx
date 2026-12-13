@@ -15,8 +15,9 @@ export type RevealFrom = { x: number; y: number }
  * A panel over the page, from the bottom of a phone's screen. It sits outside
  * the page, and everything else on the screen is inert while it's open, so
  * neither Tab nor a screen reader can wander behind it. Escape closes it.
- * Given `revealFrom`, it drops from the top instead, spreading out in a
- * circle from that point, such as the button that opened it.
+ * Given `revealFrom`, it spreads out in a circle from that point, such as
+ * the button that opened it, dropping from the top, or rising from the
+ * bottom when the point is low on the screen.
  */
 export function Sheet({
   heading,
@@ -79,7 +80,14 @@ export function Sheet({
 
   return createPortal(
     <div
-      className={revealFrom ? 'sheet sheet--reveal' : 'sheet'}
+      className={
+        revealFrom
+          ? // From low on the screen, as Moto in the corner, it rises instead.
+            revealFrom.y > window.innerHeight / 2
+            ? 'sheet sheet--reveal sheet--rise'
+            : 'sheet sheet--reveal'
+          : 'sheet'
+      }
       style={
         revealFrom &&
         ({
