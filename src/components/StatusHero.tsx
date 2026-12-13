@@ -1,4 +1,4 @@
-import { practiceWhen } from '../../shared/practice'
+import { NO_PRACTICE_NOTE, practiceWhen } from '../../shared/practice'
 import type { StatusChange, TrackViewState } from '../../shared/track'
 import { CLOSURE_REASON, TrackView } from '../../shared/track'
 import { formatUpdated } from '../../shared/trackTime'
@@ -97,10 +97,7 @@ export function StatusHero({ view, status, error, now }: Props) {
           <p className="hero__why">
             No practice {practiceWhen(view.practice)}.
           </p>
-          <p className="hero__sub">
-            The track is still open for riding whenever Oak Mountain State Park
-            is.
-          </p>
+          <p className="hero__sub">{NO_PRACTICE_NOTE}</p>
         </>
       ) : (
         <>

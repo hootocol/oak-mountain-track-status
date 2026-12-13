@@ -23,6 +23,9 @@ export function practiceTimesProblem(
   return start < end ? null : PracticeProblem.ORDER
 }
 
+/** What riders are told when there's no practice: they can still ride. */
+export const NO_PRACTICE_NOTE = 'The track is still open for riding.'
+
 /** From 4 pm on, practice is "tonight". */
 const EVENING = '16:00'
 

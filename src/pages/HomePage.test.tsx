@@ -206,6 +206,10 @@ describe('the track status', () => {
       }),
     ).toBeInTheDocument()
     expect(region).toHaveTextContent('No practice tonight.')
+    expect(
+      within(region).getByText('The track is still open for riding.'),
+    ).toBeInTheDocument()
+    expect(region).not.toHaveTextContent(/State Park/)
     expect(region).toHaveTextContent('Updated today at 7:42 am')
   })
 

@@ -1,5 +1,5 @@
 import { fromBase64Url } from './base64url'
-import { practiceWhen } from './practice'
+import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import { raceDayPhrases } from './races'
 import { RaceState, TrackStatus, type Practice, type Race } from './track'
 import { clockWindow, formatTrackDate, shiftClock } from './trackTime'
@@ -88,7 +88,7 @@ export function practiceAlert(practice: Practice): Alert {
       }
     : {
         title: `No practice ${when}`,
-        body: 'The track is still open for riding.',
+        body: NO_PRACTICE_NOTE,
         url: '/',
         tag: AlertTag.practice(practice.date),
       }

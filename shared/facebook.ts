@@ -1,5 +1,5 @@
 import { TRACK_NAME } from './place'
-import { practiceWhen } from './practice'
+import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import { NEW_RIDERS_INVITE, entrySentence, raceDayPhrases } from './races'
 import type { Race, TrackViewState } from './track'
 import { TrackStatus, TrackView } from './track'
@@ -36,7 +36,7 @@ export function statusPost(view: TrackViewState, url: string): string {
       return `Practice is ON ${practiceWhen(practice)} at ${TRACK}! 🚴\n\n${clockWindow(practice.start, practice.end)}. See you at the track!${link(url)}`
     }
     case TrackView.NO_PRACTICE:
-      return `No practice ${practiceWhen(view.practice)} at ${TRACK}. The track is still open for riding.${link(url)}`
+      return `No practice ${practiceWhen(view.practice)} at ${TRACK}. ${NO_PRACTICE_NOTE}${link(url)}`
   }
 }
 
