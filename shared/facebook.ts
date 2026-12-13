@@ -1,29 +1,21 @@
 import { practiceWhen } from './practice'
-import { CLINIC_COACH } from './races'
+import { NEW_RIDERS_INVITE, raceDayPhrases } from './races'
 import type { Race, TrackViewState } from './track'
 import { TrackStatus, TrackView } from './track'
-import { clockWindow, formatTrackDate, practiceWindow } from './trackTime'
+import { clockWindow, formatTrackDate } from './trackTime'
 
 const TRACK = 'Oak Mountain BMX'
 
 const link = (url: string) => `\n\nTrack status: ${url}`
 
-const clinicFirst = (race: Race) =>
-  race.clinic
-    ? `Free clinic with ${CLINIC_COACH} ${clockWindow(race.clinic.start, race.clinic.end)}. `
-    : ''
-
-const raceTimes = (race: Race) =>
-  `${clinicFirst(race)}Practice & registration ${practiceWindow(race)}. Racing starts right after`
+const raceTimes = (race: Race) => raceDayPhrases(race).join('. ')
 
 /**
  * Clinics are how new riders start (D19): clinic, then race the same day, and
  * the first race is free.
  */
 const newRiders = (race: Race) =>
-  race.clinic
-    ? '\n\nNew riders: come to the free clinic, then race the same day. Your first race is free, and we have loaner bikes and helmets.'
-    : ''
+  race.clinic ? `\n\n${NEW_RIDERS_INVITE}` : ''
 
 /** A ready-to-paste post for what the front page shows (D10). */
 export function statusPost(view: TrackViewState, url: string): string {

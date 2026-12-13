@@ -1,7 +1,10 @@
+import type { ReactNode } from 'react'
+import { LogIcon, MapIcon, ScheduleIcon, StatusIcon } from './components/icons'
 import { AdminPage } from './pages/AdminPage'
 import { ClosuresPage } from './pages/ClosuresPage'
 import { FindTrackPage } from './pages/FindTrackPage'
 import { HomePage } from './pages/HomePage'
+import { SchedulePage } from './pages/SchedulePage'
 import { Path, usePath } from './navigation'
 import { Link } from './router'
 
@@ -9,6 +12,8 @@ function Page({ path }: { path: string }) {
   switch (path) {
     case Path.HOME:
       return <HomePage />
+    case Path.SCHEDULE:
+      return <SchedulePage />
     case Path.FIND:
       return <FindTrackPage />
     case Path.CLOSURES:
@@ -27,6 +32,13 @@ function Page({ path }: { path: string }) {
   }
 }
 
+const PAGES: { path: string; name: string; icon: ReactNode }[] = [
+  { path: Path.HOME, name: 'Track status', icon: <StatusIcon /> },
+  { path: Path.SCHEDULE, name: 'Race schedule', icon: <ScheduleIcon /> },
+  { path: Path.FIND, name: 'Finding the track', icon: <MapIcon /> },
+  { path: Path.CLOSURES, name: 'Closure log', icon: <LogIcon /> },
+]
+
 export function App() {
   const path = usePath().replace(/\/+$/, '') || Path.HOME
   return (
@@ -36,14 +48,17 @@ export function App() {
           <img
             src="/logo.svg"
             alt="Oak Mountain BMX"
-            width="1485"
-            height="953"
+            width="1474"
+            height="942"
           />
         </Link>
         <nav className="site-nav" aria-label="Site">
-          <Link to={Path.HOME}>Track status</Link>
-          <Link to={Path.FIND}>Finding the track</Link>
-          <Link to={Path.CLOSURES}>Closure log</Link>
+          {PAGES.map((page) => (
+            <Link key={page.path} to={page.path}>
+              {page.icon}
+              {page.name}
+            </Link>
+          ))}
         </nav>
       </header>
       <main>

@@ -1,26 +1,36 @@
 /*
- * The look borrows from the logo: thick black ink and a solid 3D drop under
- * the big words and the buttons. Each status has its own color; race day gets
- * number-plate yellow and checkered-flag edges.
+ * The look (D20): Oak Mountain's pines behind the answer, Alabama red-clay
+ * dirt in the drawing, and number-plate yellow for race day and the main
+ * buttons. Headlines are heavy slanted condensed type, for speed.
  */
 :root {
-  --ink: #1f1f1f;
+  --pine: #0f2e24;
+  --pine-deep: #0b241c;
+  --pine-2: #16402f;
+  --ink: #0f2e24;
+  --text: #1d2b26;
   --paper: #ffffff;
-  --rule: #d9ddd9;
-  --muted: #565b57;
+  --mist: #f3f6f4;
+  --rule: #e3e8e5;
+  --muted: #5d6b65;
+  --on-dark: #b9cfc6;
   --open: #1d7a46;
-  --wet: #2a5f8f;
+  --open-bright: #3ddc84;
+  --closed: #ff5a4e;
+  --wet: #2563a6;
   --work: #f2a900;
-  --plate: #ffd60a;
+  --plate: #ffd23f;
+  --clay: #a84a2a;
   --problem: #b42318;
-  --display: 'Anton', 'Impact', sans-serif;
-  --body: 'Atkinson Hyperlegible', system-ui, sans-serif;
-  --drop: 4px 4px 0 var(--ink);
-  color: var(--ink);
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body: 'Barlow', system-ui, sans-serif;
+  --drop: 0 2px 0 var(--ink);
+  --radius: 14px;
+  color: var(--text);
   background: var(--paper);
   font-family: var(--body);
   font-size: 1.0625rem;
-  line-height: 1.55;
+  line-height: 1.5;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
   /* What the tab bar takes from the bottom of the screen; on desktop, just
@@ -45,31 +55,39 @@ html {
    the notch and the home bar itself. */
 body {
   margin: 0;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--tabs)
-    env(safe-area-inset-left);
+  padding: 0 env(safe-area-inset-right) var(--tabs) env(safe-area-inset-left);
+  background: var(--paper);
 }
 
 h1,
 h2,
 h3 {
   text-wrap: balance;
-  font-family: var(--display);
-  font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: 0.01em;
   margin: 0 0 0.5rem;
+  color: var(--ink);
+}
+
+h1,
+h2 {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  line-height: 0.95;
+  text-transform: uppercase;
 }
 
 h1 {
-  font-size: 2.75rem;
+  font-size: 3rem;
 }
 
 h2 {
-  font-size: 1.9rem;
+  font-size: 2rem;
 }
 
 h3 {
-  font-size: 1.4rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
   margin-top: 1.5rem;
 }
 
@@ -104,52 +122,84 @@ a {
   color: var(--muted);
 }
 
+.icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+
 /* Header and footer */
 
 .site-header {
-  padding: 1.25rem 1rem 0.75rem;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: calc(env(safe-area-inset-top) + 1rem) 1.25rem 0.5rem;
+  background: var(--pine-deep);
 }
 
 .site-header__logo {
-  display: inline-block;
+  display: block;
+  border-radius: 8px;
 }
 
 .site-header__logo img {
   display: block;
-  width: min(380px, 78vw);
+  width: 9.5rem;
   height: auto;
+}
+
+.site-header :focus-visible,
+.top :focus-visible,
+.page-top :focus-visible,
+.new-riders :focus-visible,
+.subscribe :focus-visible {
+  outline-color: var(--plate);
 }
 
 .site-nav {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 1.25rem;
-  margin-top: 0.75rem;
-  font-weight: 700;
+  gap: 0.25rem;
+  font-weight: 600;
 }
 
 .site-nav a {
   display: inline-flex;
   align-items: center;
+  gap: 0.4rem;
   min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  color: #cfe3da;
   text-decoration: none;
 }
 
+.site-nav a .icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.site-nav a:hover {
+  color: var(--paper);
+}
+
 .site-nav a[aria-current='page'] {
-  text-decoration: underline;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 6px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--paper);
 }
 
 .site-footer {
   margin-top: 3rem;
-  padding: 1.5rem 1rem 2.5rem;
-  border-top: 3px solid var(--ink);
+  padding: 1.5rem 1.25rem 2.5rem;
+  background: var(--pine-deep);
+  color: #9fb8ad;
   text-align: center;
-  color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
+}
+
+.site-footer p {
+  margin: 0;
 }
 
 /* Pages and sections */
@@ -157,172 +207,55 @@ a {
 .page {
   max-width: 44rem;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 0;
+  padding: 1.75rem 1.25rem 0;
 }
 
 .panel {
-  margin-top: 2.25rem;
-  padding-top: 1rem;
-  border-top: 3px solid var(--ink);
+  margin-top: 2.5rem;
 }
 
-/* The status: the answer, big enough to read from the parking lot */
-
-.status {
-  --face: var(--paper);
-  color: var(--paper);
-  background: var(--band, var(--ink));
-  padding: 2.5rem 1.25rem 2.25rem;
-  text-align: center;
+.panel > h2 {
+  margin-bottom: 0.9rem;
 }
 
-.status__inner {
+/* A dark band across the top of a page, under the header. */
+.page-top {
+  padding: 1.25rem 1.25rem 1.75rem;
+  background: linear-gradient(180deg, var(--pine-deep), var(--pine));
+  color: var(--on-dark);
+}
+
+.page-top > * {
   max-width: 44rem;
-  margin: 0 auto;
+  margin-inline: auto;
 }
 
-.status__word {
-  /* vh too: on a phone turned sideways the word still fits the screen. */
-  font-size: clamp(4rem, min(24vw, 30vh), 10.5rem);
-  line-height: 0.95;
-  margin: 0 0 1rem;
-  color: var(--face);
-  -webkit-text-stroke: 3px var(--ink);
-  paint-order: stroke fill;
-  text-shadow:
-    1px 1px 0 var(--ink),
-    2px 2px 0 var(--ink),
-    3px 3px 0 var(--ink),
-    4px 4px 0 var(--ink),
-    5px 5px 0 var(--ink),
-    6px 6px 0 var(--ink),
-    7px 7px 0 var(--ink),
-    8px 8px 0 var(--ink);
+.page-top h1 {
+  font-size: 3.25rem;
+  font-weight: 900;
+  color: var(--plate);
+  margin-bottom: 0.35rem;
 }
 
-.status__word--small {
-  font-size: clamp(2.25rem, 9vw, 3.5rem);
-  -webkit-text-stroke: 0;
-  text-shadow: none;
+.page-top p {
+  margin-bottom: 0;
 }
 
-.status__line {
-  font-size: 1.3rem;
-  max-width: 30rem;
-  margin: 0 auto 0.5rem;
-}
-
-.status__updated {
-  margin-top: 1rem;
-  font-size: 0.95rem;
-  opacity: 0.9;
-}
-
-.status--waiting {
-  --band: #e9ece9;
-  color: var(--ink);
-}
-
-.status--waiting .status__word {
-  color: var(--ink);
-}
-
-.status--open {
-  --band: var(--open);
-}
-
-.status--closed_wet {
-  --band: var(--wet);
-}
-
-/* Track work: caution yellow with hazard stripes along the edges */
-.status--closed_track_work {
-  --band: var(--work);
-  color: var(--ink);
-  border-block: 14px solid transparent;
-  border-image: repeating-linear-gradient(
-      -45deg,
-      var(--ink) 0 14px,
-      var(--work) 14px 28px
-    )
-    14;
-}
-
-/* Race day! */
-.status--race {
-  --band: var(--plate);
-  color: var(--ink);
-  position: relative;
-  padding-block: 3.25rem 3rem;
-  overflow: hidden;
-}
-
-.status--race::before,
-.status--race::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  height: 20px;
-  background: repeating-conic-gradient(var(--ink) 0 25%, var(--paper) 0 50%) 0
-    0 / 20px 20px;
-}
-
-.status--race::before {
-  top: 0;
-}
-
-.status--race::after {
-  bottom: 0;
-}
-
-.status__word--race {
-  font-size: clamp(4.5rem, min(27vw, 32vh), 12rem);
-  transform: rotate(-4deg);
-  /* Drops in like the start gate. No fill mode: if the animation never runs,
-     the word still shows where it belongs. */
-  animation: gate-drop 650ms cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-
-@keyframes gate-drop {
-  from {
-    transform: translateY(-120%) rotate(-4deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .status__word--race {
-    animation: none;
-  }
-}
-
-.race-times {
+.tag {
   display: inline-block;
-  margin: 0.75rem auto 1.25rem;
-  padding: 0.75rem 1.5rem 1rem;
-  background: var(--ink);
-  color: var(--paper);
-  box-shadow: 6px 6px 0 var(--paper);
-  transform: rotate(-1.5deg);
-}
-
-.race-times__label {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: #e4f5ec;
+  color: #1a6b43;
+  font-family: var(--body);
+  font-style: normal;
+  font-size: 0.75rem;
   font-weight: 700;
-  margin: 0;
-}
-
-.race-times__clock {
-  /* Breaks as '9:00 am to / 10:30 am', never inside a time. */
-  text-wrap: balance;
-  font-family: var(--display);
-  font-size: clamp(2rem, 9vw, 3.25rem);
-  line-height: 1.1;
-  margin: 0;
-}
-
-.status__line--race {
-  text-wrap: balance;
-  font-family: var(--display);
-  font-size: clamp(1.75rem, 7vw, 2.5rem);
+  line-height: 1.5;
+  text-transform: none;
+  vertical-align: 0.15em;
+  white-space: nowrap;
 }
 
 /* Buttons */
@@ -333,17 +266,16 @@ a {
   font-weight: 700;
   color: var(--ink);
   background: var(--paper);
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: var(--drop);
-  padding: 0.55rem 1.1rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 0.7rem 1.2rem;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
 
 .button:active:not(:disabled) {
-  transform: translate(4px, 4px);
-  box-shadow: none;
+  transform: translateY(1px);
 }
 
 .button:disabled {
@@ -352,15 +284,438 @@ a {
 }
 
 .button--quiet {
-  box-shadow: none;
-  border-width: 2px;
+  border-color: var(--rule);
+}
+
+.button--big,
+.button--plate {
+  background: var(--plate);
+  border-color: var(--plate);
+  color: var(--ink);
 }
 
 .button--big {
-  font-size: 1.3rem;
-  background: var(--plate);
-  padding: 0.75rem 1.5rem;
+  font-size: 1.15rem;
+  padding: 0.85rem 1.5rem;
   margin: 0.75rem 0 0.5rem;
+}
+
+.button--ghost {
+  background: transparent;
+  border-color: rgb(255 255 255 / 0.35);
+  color: var(--paper);
+}
+
+/* The top of the front page: the status, the drawing and the next race */
+
+.top {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 1.25rem 0;
+  background: linear-gradient(
+    180deg,
+    var(--pine-deep) 0%,
+    var(--pine) 55%,
+    var(--pine-2) 100%
+  );
+  color: var(--paper);
+  position: relative;
+  overflow: hidden;
+}
+
+.top--closed_wet,
+.top--closed_track_work {
+  background: linear-gradient(180deg, #1b1d22 0%, #23262d 60%, #2a2e36 100%);
+}
+
+/* Rain streaks over a wet track. */
+.top--closed_wet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    105deg,
+    transparent 0 14px,
+    rgb(190 210 255 / 0.08) 14px 15px
+  );
+  pointer-events: none;
+}
+
+/* Caution tape along the top for track work. */
+.top--closed_track_work::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--work) 0 14px,
+    #1b1d22 14px 28px
+  );
+}
+
+.top--closed_wet .scene__land,
+.top--closed_track_work .scene__land {
+  filter: saturate(0.45) brightness(0.8);
+}
+
+.hero {
+  position: relative;
+  z-index: 1;
+  padding-top: 1rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.3rem 0.8rem 0.3rem 0.65rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  color: #e8f1ed;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.chip__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--open-bright);
+  box-shadow: 0 0 0 4px rgb(61 220 132 / 0.22);
+}
+
+.top--closed_wet .chip__dot,
+.top--closed_track_work .chip__dot {
+  background: var(--closed);
+  box-shadow: 0 0 0 4px rgb(255 90 78 / 0.22);
+}
+
+.top--race .chip__dot {
+  background: var(--plate);
+  box-shadow: 0 0 0 4px rgb(255 210 63 / 0.25);
+}
+
+.hero__word {
+  margin: 0.75rem 0 0.35rem;
+  font-size: clamp(5rem, 27vw, 7rem);
+  font-weight: 900;
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+  color: var(--open-bright);
+}
+
+.top--closed_wet .hero__word,
+.top--closed_track_work .hero__word {
+  color: var(--paper);
+}
+
+.top--race .hero__word {
+  font-size: clamp(4rem, 20vw, 6rem);
+  color: var(--plate);
+}
+
+.hero__word--small,
+.top--waiting .hero__word {
+  font-size: 2.5rem;
+  line-height: 1;
+  color: var(--paper);
+}
+
+.hero__why {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.hero__sub {
+  margin: 0;
+  color: var(--on-dark);
+}
+
+.top--closed_wet .hero__sub,
+.top--closed_track_work .hero__sub {
+  color: #c4c8d0;
+}
+
+/* Times: down a list, or as tiles on race day */
+
+.slots {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+}
+
+.slots__slot {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+}
+
+.slots__clock {
+  flex: none;
+  width: 4.6rem;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.slots__clock small {
+  font-size: 0.8em;
+}
+
+.slots__text {
+  display: flex;
+  flex-direction: column;
+}
+
+.slots__what {
+  font-weight: 600;
+}
+
+.slots__note {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.slots--tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.slots--tiles .slots__slot {
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.08);
+}
+
+.slots--tiles .slots__clock {
+  width: auto;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--paper);
+}
+
+.slots--tiles .slots__what {
+  font-size: 0.95rem;
+  line-height: 1.25;
+  color: #e8f1ed;
+}
+
+.slots--tiles .slots__note {
+  color: var(--on-dark);
+}
+
+/* The drawing: full width, phones get the short track, wide screens the long. */
+
+.scene {
+  margin: 0.5rem -1.25rem 0;
+}
+
+.scene svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scene__wide {
+  display: none !important;
+}
+
+/* The next race: on white under the drawing on a phone. */
+
+.next-race {
+  margin: 0 -1.25rem;
+  padding: 1.75rem 1.25rem 0.5rem;
+  background: var(--paper);
+  color: var(--text);
+}
+
+.next-race__list {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+
+/* A race: its plate beside the date, then the times across the full width. */
+.race-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.race-card h3 {
+  margin: 0;
+}
+
+.race-card .slots {
+  grid-column: 1 / -1;
+}
+
+.next-race__first {
+  padding-bottom: 1rem;
+}
+
+.next-race__first h3 {
+  font-size: 1.35rem;
+}
+
+.next-race__later {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.next-race__later:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.next-race__date {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.next-race__times {
+  color: var(--muted);
+}
+
+.next-race__times .tag {
+  margin: 0 0.5rem 0 0;
+}
+
+.next-race > .button {
+  display: block;
+}
+
+/* A race date as a BMX number plate. */
+.plate {
+  flex: none;
+  align-self: flex-start;
+  width: 4.25rem;
+  margin: 0;
+  padding: 0.35rem 0.25rem 0.45rem;
+  border: 3px solid var(--ink);
+  border-radius: 12px 12px 18px 18px;
+  background: var(--plate);
+  color: var(--ink);
+  text-align: center;
+  line-height: 1;
+}
+
+.plate span {
+  display: block;
+}
+
+.plate__weekday,
+.plate__month {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.plate__day {
+  margin: 0.15rem 0;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 2.3rem;
+}
+
+.plate--big {
+  position: relative;
+  width: 6rem;
+  padding: 0.6rem 0.25rem 0.7rem;
+  border-radius: 16px 16px 22px 22px;
+}
+
+.plate--big .plate__day {
+  font-size: 3.4rem;
+}
+
+/* The bolts that hold a plate on. */
+.plate--big::before,
+.plate--big::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.plate--big::before {
+  left: 9px;
+}
+
+.plate--big::after {
+  right: 9px;
+}
+
+/* The rest of the front page */
+
+.home {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.home > * {
+  margin-top: 2.5rem;
+}
+
+.new-riders {
+  padding: 1.5rem 1.25rem;
+  border-radius: 22px;
+  background: var(--pine);
+  color: #cfe3da;
+}
+
+.new-riders h2 {
+  color: var(--plate);
+}
+
+.perks {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 1rem 0 1.25rem;
+  padding: 0;
+}
+
+.perks li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.perks .icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.5rem;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--plate);
+}
+
+.new-riders .button {
+  display: block;
 }
 
 /* Weather */
@@ -369,130 +724,124 @@ a {
   display: flex;
   align-items: center;
   gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.weather__now p {
+  margin: 0;
 }
 
 .weather__temp {
   font-family: var(--display);
-  font-size: 4.5rem;
+  font-weight: 800;
+  font-size: 3.5rem;
   line-height: 1;
-  margin: 0;
+  color: var(--ink);
 }
 
 .weather__label {
-  font-size: 1.3rem;
-  font-weight: 700;
-  margin: 0;
-}
-
-.weather__rain {
-  font-weight: 700;
-  margin-top: 0.75rem;
+  font-weight: 600;
 }
 
 .forecast {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5rem;
   list-style: none;
+  margin: 0;
   padding: 0;
-  margin: 1rem 0 0;
 }
 
 .forecast__day {
-  display: grid;
-  grid-template-columns: 5.5rem 1fr auto 5.5rem;
-  gap: 0.5rem;
-  align-items: baseline;
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--rule);
-}
-
-.forecast__name {
-  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.6rem 0.25rem;
+  border-radius: var(--radius);
+  background: var(--mist);
+  font-size: 0.85rem;
+  text-align: center;
 }
 
 .forecast__temps {
   white-space: nowrap;
+  font-size: 0.8rem;
 }
 
-@media (max-width: 30rem) {
-  .forecast__day {
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-      'name temps'
-      'label rain';
-    gap: 0 1rem;
-  }
+.forecast__name {
+  font-weight: 700;
+  color: var(--ink);
+}
 
-  .forecast__name {
-    grid-area: name;
-  }
+.forecast__day .icon {
+  width: 2rem;
+  height: 2rem;
+  color: #8aa198;
+}
 
-  .forecast__label {
-    grid-area: label;
-  }
+.icon--sun,
+.icon__sun {
+  color: #f2a900;
+}
 
-  .forecast__temps {
-    grid-area: temps;
-    text-align: right;
-  }
+.forecast__day .icon--sun {
+  color: #f2a900;
+}
 
-  .forecast__rain {
-    grid-area: rain;
-  }
+.icon--partly .icon__sun {
+  stroke: #f2a900;
+}
+
+.icon--rain .icon__drops,
+.icon--rain .icon__bolt {
+  stroke: var(--wet);
 }
 
 .forecast__rain {
-  text-align: right;
-  white-space: nowrap;
-  color: var(--wet);
   font-weight: 700;
+  color: var(--wet);
+  min-height: 1.3em;
 }
 
 .credit {
   margin-top: 0.75rem;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
-/* Races coming up */
+/* Contact */
 
-.races {
-  list-style: none;
-  padding: 0;
+.contact {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.contact p {
   margin: 0;
 }
 
-.race {
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--rule);
-}
-
-.race:first-child {
-  border-top: 0;
-}
-
-.race__date {
-  font-family: var(--display);
-  font-size: 1.5rem;
-  line-height: 1.2;
-  margin: 0;
-}
-
-.race__times {
-  margin: 0;
-}
-
-.race--today {
-  background: var(--plate);
+.contact__badge {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
   border: 3px solid var(--ink);
-  padding: 0.75rem 1rem;
-  box-shadow: var(--drop);
-  margin-bottom: 0.5rem;
+  border-radius: 50%;
+  background: var(--plate);
+  color: var(--ink);
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 1.4rem;
 }
 
 .contact__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
 }
 
 /* Finding the track */
@@ -510,7 +859,8 @@ a {
   width: 100%;
   aspect-ratio: 4 / 3;
   margin-top: 2rem;
-  border: 3px solid var(--ink);
+  border: 0;
+  border-radius: 22px;
 }
 
 /* Closure log */
@@ -518,17 +868,19 @@ a {
 .closures {
   list-style: none;
   padding: 0;
-  margin: 1.5rem 0 0;
 }
 
 .closure {
-  padding: 0.75rem 0 0.75rem 1rem;
+  --tint: var(--wet);
   margin-bottom: 1rem;
-  border-left: 8px solid var(--wet);
+  padding: 0.9rem 1.1rem;
+  border-left: 8px solid var(--tint);
+  border-radius: var(--radius);
+  background: var(--mist);
 }
 
 .closure--closed_track_work {
-  border-left-color: var(--work);
+  --tint: var(--work);
 }
 
 .closure p {
@@ -536,12 +888,279 @@ a {
 }
 
 .closure__reason {
-  font-family: var(--display);
-  font-size: 1.5rem;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--ink);
 }
 
 .closure__length {
+  margin-top: 0.25rem;
+  font-weight: 600;
+}
+
+/* The race schedule */
+
+.toggle {
+  display: flex;
+  gap: 4px;
+  margin-top: 1.1rem;
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.toggle button {
+  flex: 1;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #cfe3da;
+  font: inherit;
   font-weight: 700;
+  cursor: pointer;
+}
+
+.toggle button[aria-pressed='true'] {
+  background: var(--plate);
+  color: var(--ink);
+}
+
+.race-schedule__month {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 1.7rem;
+}
+
+.race-schedule__races {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+}
+
+.race-schedule__race {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.race-schedule__race:last-child {
+  border-bottom: 0;
+}
+
+.month__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.month__weekday {
+  padding: 0.25rem 0;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.month__day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  aspect-ratio: 1 / 1.1;
+  padding: 0.3rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--mist);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.month__day--past {
+  background: none;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.month__day--today {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.month__day--race {
+  background: var(--plate);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.month__race {
+  position: absolute;
+  inset: auto 0 0.3rem;
+  text-align: center;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.month__day--clinic::after,
+.month__key-clinic::before {
+  content: '';
+  display: block;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: #1a8f55;
+}
+
+.month__day--clinic::after {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+}
+
+.month__key {
+  display: flex;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.month__key span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.month__key-race::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: var(--plate);
+}
+
+/* A race day's details: a sheet from the bottom on a phone. */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(10 30 24 / 0.5);
+}
+
+.sheet__panel {
+  position: relative;
+  width: 100%;
+  max-width: 32rem;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -10px 30px rgb(0 0 0 / 0.2);
+}
+
+.sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.sheet__head h2 {
+  margin: 0;
+  font-size: 2.2rem;
+  font-weight: 900;
+}
+
+.sheet__date {
+  margin: 0.2rem 0 0;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sheet__close {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 2px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.sheet__invite {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius);
+  background: #e4f5ec;
+  color: #1a5c3b;
+  font-size: 0.95rem;
+}
+
+.sheet .button {
+  display: block;
+  margin-top: 0.75rem;
+}
+
+.subscribe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-top: 2rem;
+  padding: 1.25rem;
+  border-radius: 22px;
+  background: var(--pine);
+  color: var(--on-dark);
+}
+
+.subscribe > .icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--plate);
+}
+
+.subscribe h2 {
+  font-family: var(--body);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  text-transform: none;
+  color: var(--paper);
+  margin-bottom: 0.25rem;
+}
+
+.subscribe__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.subscribe > div {
+  flex: 1 1 16rem;
+}
+
+.subscribe__links .button {
+  padding: 0.55rem 1rem;
+  white-space: nowrap;
 }
 
 /* Admin */
@@ -600,7 +1219,7 @@ a {
 }
 
 .choice:active:not(:disabled) {
-  transform: translate(4px, 4px);
+  transform: translateY(2px);
   box-shadow: none;
 }
 
@@ -823,74 +1442,81 @@ input[type='time'] {
   margin: 0;
 }
 
-/* Phone and short-screen overrides come last, so they win over the rules above. */
+/* Phone, desktop and short-screen rules come last, so they win over the rules above. */
 
 /*
- * Phones: the logo shrinks so the answer is on the first screen, and the
- * pages move to a tab bar along the bottom, where a thumb reaches.
+ * Phones: the pages move to a tab bar along the bottom, where a thumb
+ * reaches, and buttons run the full width.
  */
 @media (max-width: 40rem) {
   :root {
-    --tabs: calc(3.75rem + env(safe-area-inset-bottom));
+    --tabs: calc(4rem + env(safe-area-inset-bottom));
   }
 
   .site-header {
-    padding: 0.75rem 1rem 0.5rem;
+    padding-bottom: 0;
   }
 
   .site-header__logo img {
-    width: min(240px, 62vw);
+    width: 8.5rem;
   }
 
   .site-nav {
     position: fixed;
     inset: auto 0 0;
-    z-index: 2;
+    z-index: 5;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 0;
-    margin: 0;
     padding-bottom: env(safe-area-inset-bottom);
-    background: var(--ink);
-    font-size: 0.9rem;
-    line-height: 1.2;
+    background: var(--paper);
+    border-top: 1px solid var(--rule);
+    font-size: 0.72rem;
+    line-height: 1.15;
   }
 
   .site-nav a {
-    display: flex;
-    align-items: center;
+    flex-direction: column;
     justify-content: center;
-    min-height: 3.75rem;
-    padding: 0.4rem 0.25rem;
-    color: var(--paper);
-    border-top: 4px solid var(--ink);
+    gap: 0.2rem;
+    min-height: 4rem;
+    padding: 0.35rem 0.2rem;
+    border-radius: 0;
+    color: var(--muted);
+    text-align: center;
   }
 
-  /* Yellow shows on the dark bar; inside the edge so it isn't cut off. */
+  .site-nav a .icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .site-nav a:hover {
+    color: var(--ink);
+  }
+
+  /* Dark text on the white bar; inside the edge so it isn't cut off. */
   .site-nav a:focus-visible {
-    outline-color: var(--plate);
-    outline-offset: -6px;
+    outline-color: var(--wet);
+    outline-offset: -4px;
   }
 
   .site-nav a[aria-current='page'] {
-    color: var(--plate);
-    border-top-color: var(--plate);
-    text-decoration: none;
+    background: none;
+    color: var(--ink);
+  }
+
+  .site-nav a[aria-current='page'] .icon {
+    color: var(--clay);
   }
 
   .page {
-    padding-inline: 1rem;
+    padding-inline: 1.25rem;
   }
 
-  .panel {
-    margin-top: 1.75rem;
-  }
-
-  /* Buttons run the full width: easy to hit with a thumb, either hand. */
   .button {
     display: block;
     width: 100%;
-    text-align: center;
   }
 
   .admin__messages .button {
@@ -904,6 +1530,11 @@ input[type='time'] {
     align-items: stretch;
   }
 
+  .subscribe__links .button {
+    width: auto;
+    flex: 1;
+  }
+
   .map {
     aspect-ratio: 1;
   }
@@ -914,22 +1545,153 @@ input[type='time'] {
   }
 }
 
-/* A phone turned sideways: a short screen, so a small logo and a tight header. */
-@media (max-height: 30rem) {
+/*
+ * Wide screens: the status and the next race side by side over a longer
+ * track, and the rest of the front page in three columns.
+ */
+@media (min-width: 60rem) {
   .site-header {
-    padding: 0.5rem 1rem 0.25rem;
+    padding: 1.25rem 3rem 0.75rem;
   }
 
   .site-header__logo img {
-    width: auto;
-    height: 22vh;
+    width: 10.5rem;
   }
 
-  .site-nav {
-    margin-top: 0.25rem;
+  .top {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    grid-template-areas:
+      'hero next'
+      'scene scene';
+    column-gap: 3.5rem;
+    align-items: center;
+    padding: 1.5rem 3rem 0;
   }
 
-  .status {
-    padding-block: 1.5rem;
+  .hero {
+    grid-area: hero;
+  }
+
+  .hero__word {
+    font-size: 12rem;
+  }
+
+  .top--race .hero__word {
+    font-size: 8rem;
+  }
+
+  .hero__why {
+    font-size: 1.6rem;
+  }
+
+  .hero__sub {
+    font-size: 1.15rem;
+  }
+
+  .scene {
+    grid-area: scene;
+    margin: 0 -3rem;
+  }
+
+  .scene__narrow {
+    display: none !important;
+  }
+
+  .scene__wide {
+    display: block !important;
+  }
+
+  /* The next race on glass over the dark, beside the status. */
+  .next-race {
+    grid-area: next;
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    padding: 1.5rem;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 24px;
+    background: rgb(255 255 255 / 0.07);
+    color: #e8f1ed;
+  }
+
+  .next-race h2,
+  .next-race h3,
+  .next-race .next-race__date,
+  .next-race .slots__clock {
+    color: var(--paper);
+  }
+
+  .next-race .slots__note,
+  .next-race .next-race__times,
+  .next-race .muted {
+    color: var(--on-dark);
+  }
+
+  .next-race__later,
+  .next-race__later:last-child {
+    border-color: rgb(255 255 255 / 0.14);
+  }
+
+  .next-race > .button {
+    background: transparent;
+    border-color: rgb(255 255 255 / 0.35);
+    color: var(--paper);
+  }
+
+  .home {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2.5rem;
+    max-width: 80rem;
+    padding: 0 3rem;
+  }
+
+  .home > * {
+    margin-top: 3rem;
+  }
+
+  .home > div > .panel:first-child {
+    margin-top: 0;
+  }
+
+  .page-top {
+    padding: 1.5rem 3rem 2rem;
+  }
+
+  .page-top h1 {
+    font-size: 4.5rem;
+  }
+
+  .page-top .toggle {
+    max-width: 20rem;
+    margin-left: max(0px, (100% - 44rem) / 2);
+  }
+
+  /* A race day's details: a dialog in the middle of a big screen. */
+  .sheet {
+    align-items: center;
+  }
+
+  .sheet__panel {
+    border-radius: 24px;
+  }
+}
+
+/* A phone turned sideways: a short screen, so a small logo and a tight top. */
+@media (max-height: 30rem) {
+  .site-header__logo img {
+    width: 7rem;
+  }
+
+  .hero__word {
+    font-size: 4.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
   }
 }

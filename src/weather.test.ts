@@ -1,7 +1,13 @@
 // Replies with gaps, as Open-Meteo sends them.
 /* oxlint-disable typescript/no-explicit-any */
 import { describe, expect, it } from 'vitest'
-import { readWeather, weatherLabel, weatherUrl } from './weather'
+import {
+  Sky,
+  readWeather,
+  weatherLabel,
+  weatherSky,
+  weatherUrl,
+} from './weather'
 
 /** An Open-Meteo reply in track time, 2:15 pm on Saturday, December 19. */
 function reply() {
@@ -87,6 +93,7 @@ describe('the weather at the track', () => {
     expect(days?.[0]).toEqual({
       date: '2026-12-19',
       label: 'Light rain',
+      sky: Sky.RAIN,
       high: 56,
       low: 42,
       rainChance: 70,
@@ -148,5 +155,22 @@ describe('the weather at the track', () => {
     expect(weatherLabel(81)).toBe('Showers')
     expect(weatherLabel(95)).toBe('Thunderstorms')
     expect(weatherLabel(42)).toBe('')
+  })
+
+  it('picks a picture for the weather codes', () => {
+    expect(readWeather(reply())?.days.map((d) => d.sky)).toEqual([
+      Sky.RAIN,
+      Sky.CLOUDY,
+      Sky.CLEAR,
+      Sky.PARTLY,
+      Sky.RAIN,
+    ])
+    expect(weatherSky(2)).toBe(Sky.PARTLY)
+    expect(weatherSky(45)).toBe(Sky.FOG)
+    expect(weatherSky(57)).toBe(Sky.RAIN)
+    expect(weatherSky(73)).toBe(Sky.SNOW)
+    expect(weatherSky(86)).toBe(Sky.SNOW)
+    expect(weatherSky(99)).toBe(Sky.STORM)
+    expect(weatherSky(42)).toBeNull()
   })
 })

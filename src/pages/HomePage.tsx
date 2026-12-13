@@ -1,8 +1,11 @@
 import { trackView } from '../../shared/track'
 import { trackDate, trackTimeOfDay } from '../../shared/trackTime'
 import { Contact } from '../components/Contact'
+import { NewRiders } from '../components/NewRiders'
+import { Scene } from '../components/Scene'
 import { StatusHero } from '../components/StatusHero'
-import { UpcomingRaces } from '../components/UpcomingRaces'
+import { heroLook } from '../look'
+import { PracticeNote, UpcomingRaces } from '../components/UpcomingRaces'
 import { WeatherPanel } from '../components/WeatherPanel'
 import { useNow } from '../useNow'
 import { useTrack } from '../useTrack'
@@ -22,19 +25,28 @@ export function HomePage() {
       reply.practice,
       trackTimeOfDay(now),
     )
+  const { tone, rider } = heroLook(view)
+  const races = reply?.races ?? null
 
   return (
     <>
-      <StatusHero
-        view={view}
-        status={reply?.status ?? null}
-        error={error}
-        now={now}
-      />
-      <div className="page">
+      <div className={`top top--${tone}`}>
+        <StatusHero
+          view={view}
+          status={reply?.status ?? null}
+          error={error}
+          now={now}
+        />
+        <Scene rider={rider} />
+        <UpcomingRaces races={races} today={today} />
+      </div>
+      <div className="home">
+        {races?.some((race) => race.clinic) && <NewRiders />}
         <WeatherPanel weather={weather} today={today} />
-        <UpcomingRaces races={reply?.races ?? null} today={today} />
-        <Contact />
+        <div>
+          <PracticeNote />
+          <Contact />
+        </div>
       </div>
     </>
   )

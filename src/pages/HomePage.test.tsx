@@ -21,6 +21,22 @@ afterEach(() => {
 
 const status = () => screen.findByRole('region', { name: /track status/i })
 
+/** The times across the top of race day or practice, one string each. */
+async function todaysTimes() {
+  const list = await within(await status()).findByRole('list', {
+    name: "Today's times",
+  })
+  return within(list)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+}
+
+/** The races in "Races coming up", without the times listed inside each. */
+async function racesComingUp() {
+  const list = await screen.findByRole('list', { name: 'Races coming up' })
+  return [...list.children] as HTMLElement[]
+}
+
 describe('the track status', () => {
   it('says the track is open, and when that was set', async () => {
     fakeSite({
@@ -78,9 +94,10 @@ describe('the track status', () => {
         name: /^Track status: ?Race day!$/,
       }),
     ).toBeInTheDocument()
-    expect(region).toHaveTextContent('Practice & registration')
-    expect(region).toHaveTextContent('9:00 am to 10:30 am')
-    expect(region).toHaveTextContent('Racing starts right after!')
+    expect(await todaysTimes()).toEqual([
+      '9:00 amPractice & registrationUntil 10:30 am',
+      '10:30 amRacingRight after practice',
+    ])
     // An old "open" isn't news on race day.
     expect(region).not.toHaveTextContent('Updated')
   })
@@ -104,9 +121,11 @@ describe('the track status', () => {
   it('puts the free clinic on race day', async () => {
     fakeSite({ races: [{ date: '2026-12-19', ...RACE, clinic: CLINIC }] })
     render(<HomePage />)
-    expect(await status()).toHaveTextContent(
-      'Free clinic with Coach Donna 8:00 am to 9:00 am',
-    )
+    expect(await todaysTimes()).toEqual([
+      '8:00 amFree clinic with Coach DonnaUntil 9:00 am',
+      '9:00 amPractice & registrationUntil 10:30 am',
+      '10:30 amRacingRight after practice',
+    ])
   })
 
   it('says practice is on, with the times', async () => {
@@ -126,7 +145,10 @@ describe('the track status', () => {
         name: /^Track status: ?Practice tonight!$/,
       }),
     ).toBeInTheDocument()
-    expect(region).toHaveTextContent('5:00 pm to 7:00 pm')
+    expect(await todaysTimes()).toEqual([
+      '5:00 pmPractice starts',
+      '7:00 pmPractice ends',
+    ])
   })
 
   it("says when there's no practice, and that the track is still open", async () => {
@@ -174,15 +196,15 @@ describe('coming up', () => {
       ],
     })
     render(<HomePage />)
-    const list = within(
-      await screen.findByRole('list', { name: 'Races coming up' }),
-    )
-    const races = await list.findAllByRole('listitem')
-    expect(races.map((r) => r.textContent)).toEqual([
-      expect.stringContaining('Today'),
-      expect.stringContaining('Saturday, January 9'),
-    ])
-    expect(races[1]).toHaveTextContent('8:30 am to 10:00 am')
+    const races = await racesComingUp()
+    expect(races).toHaveLength(2)
+    expect(races[0]).toHaveTextContent('Today')
+    expect(races[0]).toHaveTextContent('9:00 amPractice & registration')
+    expect(races[1]).toHaveTextContent('Sat, Jan 9')
+    expect(races[1]).toHaveTextContent('Practice 8:30 am to 10:00 am')
+    expect(
+      screen.getByRole('link', { name: 'See the full schedule' }),
+    ).toHaveAttribute('href', '/schedule')
   })
 
   it('lists a free clinic before a race, and invites new riders', async () => {
@@ -193,16 +215,20 @@ describe('coming up', () => {
       ],
     })
     render(<HomePage />)
-    const races = await within(
-      await screen.findByRole('list', { name: 'Races coming up' }),
-    ).findAllByRole('listitem')
+    const races = await racesComingUp()
     expect(races[0]).toHaveTextContent(
-      'Free clinic with Coach Donna 8:00 am to 9:00 am, then practice & registration 9:00 am to 10:30 am',
+      '8:00 amFree clinic with Coach DonnaUntil 9:00 am',
     )
     expect(races[1]).not.toHaveTextContent('clinic')
+    const invite = screen.getByRole('region', { name: 'New to BMX?' })
+    expect(invite).toHaveTextContent(
+      'Come to a free clinic with Coach Donna, then race the same day.',
+    )
+    expect(invite).toHaveTextContent('Your first race is free')
+    expect(invite).toHaveTextContent('Loaner bikes')
     expect(
-      screen.getByText(/New to BMX\? Come to a free clinic/),
-    ).toHaveTextContent('Your first race is free')
+      within(invite).getByRole('link', { name: 'See the clinic dates' }),
+    ).toHaveAttribute('href', '/schedule')
   })
 
   it('says when practice usually is', async () => {
@@ -333,7 +359,8 @@ describe('contact', () => {
     fakeSite()
     render(<HomePage />)
     const contact = await screen.findByRole('region', { name: 'Contact' })
-    expect(contact).toHaveTextContent('Marshall Mooney, Track Operator')
+    expect(contact).toHaveTextContent('Marshall Mooney')
+    expect(contact).toHaveTextContent('Track Operator')
     expect(
       within(contact).getByRole('link', { name: 'Call 205-586-2863' }),
     ).toHaveAttribute('href', 'tel:+12055862863')

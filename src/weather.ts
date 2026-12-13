@@ -32,9 +32,23 @@ export function weatherUrl(): string {
   return url.toString()
 }
 
+/** Which picture goes with the weather. */
+export const Sky = {
+  CLEAR: 'clear',
+  PARTLY: 'partly',
+  CLOUDY: 'cloudy',
+  FOG: 'fog',
+  RAIN: 'rain',
+  SNOW: 'snow',
+  STORM: 'storm',
+} as const
+export type Sky = (typeof Sky)[keyof typeof Sky]
+
 export interface WeatherDay {
   date: string
   label: string
+  /** Null for a weather code Open-Meteo doesn't document. */
+  sky: Sky | null
   high: number
   low: number
   /** Percent; null when Open-Meteo hasn't got it. */
@@ -42,7 +56,11 @@ export interface WeatherDay {
 }
 
 export interface Weather {
-  now: { temperature: number; label: string; windMph: number }
+  now: {
+    temperature: number
+    label: string
+    windMph: number
+  }
   /** Inches; null when the reply doesn't cover the whole 24 hours. */
   rainLast24h: number | null
   days: WeatherDay[]
@@ -86,6 +104,7 @@ export function readWeather(reply: unknown): Weather | null {
     days.push({
       date,
       label: isNumber(code) ? weatherLabel(code) : '',
+      sky: isNumber(code) ? weatherSky(code) : null,
       high: Math.round(high),
       low: Math.round(low),
       rainChance: isNumber(chance) ? chance : null,
@@ -121,28 +140,34 @@ function rainBefore(
 }
 
 /** WMO weather codes, as Open-Meteo documents them. */
-const LABELS: [codes: number[], label: string][] = [
-  [[0], 'Clear'],
-  [[1], 'Mostly clear'],
-  [[2], 'Partly cloudy'],
-  [[3], 'Cloudy'],
-  [[45, 48], 'Fog'],
-  [[51, 53, 55], 'Drizzle'],
-  [[56, 57], 'Freezing drizzle'],
-  [[61], 'Light rain'],
-  [[63], 'Rain'],
-  [[65], 'Heavy rain'],
-  [[66, 67], 'Freezing rain'],
-  [[71, 73, 75, 77], 'Snow'],
-  [[80, 81, 82], 'Showers'],
-  [[85, 86], 'Snow showers'],
-  [[95], 'Thunderstorms'],
-  [[96, 99], 'Thunderstorms with hail'],
+const CODES: [codes: number[], label: string, sky: Sky][] = [
+  [[0], 'Clear', Sky.CLEAR],
+  [[1], 'Mostly clear', Sky.PARTLY],
+  [[2], 'Partly cloudy', Sky.PARTLY],
+  [[3], 'Cloudy', Sky.CLOUDY],
+  [[45, 48], 'Fog', Sky.FOG],
+  [[51, 53, 55], 'Drizzle', Sky.RAIN],
+  [[56, 57], 'Freezing drizzle', Sky.RAIN],
+  [[61], 'Light rain', Sky.RAIN],
+  [[63], 'Rain', Sky.RAIN],
+  [[65], 'Heavy rain', Sky.RAIN],
+  [[66, 67], 'Freezing rain', Sky.RAIN],
+  [[71, 73, 75, 77], 'Snow', Sky.SNOW],
+  [[80, 81, 82], 'Showers', Sky.RAIN],
+  [[85, 86], 'Snow showers', Sky.SNOW],
+  [[95], 'Thunderstorms', Sky.STORM],
+  [[96, 99], 'Thunderstorms with hail', Sky.STORM],
 ]
-const LABEL = new Map(
-  LABELS.flatMap(([codes, label]) => codes.map((c) => [c, label])),
+const BY_CODE = new Map(
+  CODES.flatMap(([codes, label, sky]) =>
+    codes.map((c) => [c, { label, sky }] as const),
+  ),
 )
 
 export function weatherLabel(code: number): string {
-  return LABEL.get(code) ?? ''
+  return BY_CODE.get(code)?.label ?? ''
+}
+
+export function weatherSky(code: number): Sky | null {
+  return BY_CODE.get(code)?.sky ?? null
 }

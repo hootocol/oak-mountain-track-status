@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DIRECTIONS } from '../directions'
+import { fakeSite } from '../test/fakeApi'
+import { SchedulePage } from './SchedulePage'
+
+// 10:00 am at the track on Saturday, December 12, 2026.
+const NOW = new Date('2026-12-12T16:00:00Z')
+const RACE = { practiceStart: '09:00', practiceEnd: '10:30', clinic: null }
+const CLINIC = { start: '08:00', end: '09:00' }
+const RACES = [
+  { date: '2026-12-19', ...RACE, clinic: CLINIC },
+  { date: '2027-01-09', ...RACE, practiceStart: '12:00', practiceEnd: '13:30' },
+]
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+async function showCalendar() {
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Calendar' }))
+  return user
+}
+
+describe('the race schedule', () => {
+  it('lists every race under its month, with its times', async () => {
+    fakeSite({ races: RACES })
+    render(<SchedulePage />)
+    const december = await screen.findByRole('list', {
+      name: 'Races in December 2026',
+    })
+    const [first] = within(december).getAllByRole('listitem')
+    expect(first).toHaveTextContent('Saturday, December 19')
+    expect(first).toHaveTextContent('Free clinic')
+    expect(first).toHaveTextContent(
+      '8:00 amFree clinic with Coach DonnaUntil 9:00 am',
+    )
+    expect(
+      screen.getByRole('list', { name: 'Races in January 2027' }),
+    ).toHaveTextContent('12:00 pmPractice & registrationUntil 1:30 pm')
+  })
+
+  it('shows a month at a time, and a race day opens its times', async () => {
+    fakeSite({ races: RACES })
+    render(<SchedulePage />)
+    await screen.findByRole('list', { name: 'Races in December 2026' })
+    const user = await showCalendar()
+    expect(screen.getByRole('button', { name: 'Calendar' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(
+      screen.getByRole('heading', { name: 'December 2026' }),
+    ).toBeInTheDocument()
+    // Only race days are buttons.
+    expect(screen.queryByRole('button', { name: /December 18/ })).toBeNull()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Saturday, December 19, race with a free clinic',
+      }),
+    )
+    const details = screen.getByRole('dialog', { name: 'Race day' })
+    expect(details).toHaveTextContent('Saturday, December 19')
+    expect(details).toHaveTextContent(
+      '8:00 amFree clinic with Coach DonnaUntil 9:00 am',
+    )
+    expect(details).toHaveTextContent('Your first race is free')
+    expect(
+      within(details).getByRole('link', { name: 'Add to my calendar' }),
+    ).toHaveAttribute('href', '/calendar/2026-12-19.ics')
+    expect(
+      within(details).getByRole('link', { name: 'Directions to the track' }),
+    ).toHaveAttribute('href', DIRECTIONS)
+  })
+
+  it('closes the details, back on the day that opened them', async () => {
+    fakeSite({ races: RACES })
+    render(<SchedulePage />)
+    await screen.findByRole('list', { name: 'Races in December 2026' })
+    const user = await showCalendar()
+    const day = screen.getByRole('button', { name: /December 19, race/ })
+    await user.click(day)
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(day).toHaveFocus()
+
+    await user.click(day)
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('keeps the page behind the details out of reach while they are open', async () => {
+    fakeSite({ races: RACES })
+    const { container } = render(<SchedulePage />)
+    await screen.findByRole('list', { name: 'Races in December 2026' })
+    const user = await showCalendar()
+    await user.click(screen.getByRole('button', { name: /December 19, race/ }))
+    const details = screen.getByRole('dialog', { name: 'Race day' })
+    // The page can't be tabbed to or read out behind the sheet.
+    expect(container).toHaveAttribute('inert')
+    expect(container).not.toContainElement(details)
+    await user.keyboard('{Escape}')
+    expect(container).not.toHaveAttribute('inert')
+  })
+
+  it('steps through the months, but not back before this one', async () => {
+    fakeSite({ races: RACES })
+    render(<SchedulePage />)
+    await screen.findByRole('list', { name: 'Races in December 2026' })
+    const user = await showCalendar()
+    expect(
+      screen.getByRole('button', { name: 'Previous month' }),
+    ).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(
+      screen.getByRole('heading', { name: 'January 2027' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Saturday, January 9, race' }),
+    ).toBeInTheDocument()
+  })
+
+  it('subscribes a phone to the races', async () => {
+    fakeSite({ races: RACES })
+    render(<SchedulePage />)
+    const subscribe = await screen.findByRole('region', {
+      name: 'Add races to your calendar',
+    })
+    const feed = `webcal://${window.location.host}/calendar.ics`
+    expect(
+      within(subscribe).getByRole('link', { name: 'iPhone or Mac' }),
+    ).toHaveAttribute('href', feed)
+    expect(
+      within(subscribe).getByRole('link', { name: 'Google Calendar' }),
+    ).toHaveAttribute(
+      'href',
+      `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(feed)}`,
+    )
+  })
+
+  it('says when no races are scheduled', async () => {
+    fakeSite()
+    render(<SchedulePage />)
+    expect(
+      await screen.findByText('No races on the schedule yet.'),
+    ).toBeInTheDocument()
+  })
+})

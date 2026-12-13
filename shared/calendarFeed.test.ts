@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest'
+import { raceCalendar, raceCalendarPath } from './calendarFeed'
+import type { Race } from './track'
+
+const SITE = 'https://bmxtrackstatus.com'
+const STAMP = new Date('2026-12-12T15:30:00Z')
+const RACE: Race = {
+  date: '2026-12-19',
+  practiceStart: '09:00',
+  practiceEnd: '10:30',
+  clinic: null,
+}
+const WITH_CLINIC: Race = { ...RACE, clinic: { start: '08:00', end: '09:00' } }
+
+/** The calendar's lines, unfolded, without the line breaks. */
+function lines(calendar: string): string[] {
+  return calendar.replace(/\r\n /g, '').split('\r\n')
+}
+
+/** The lines of each event. */
+function events(calendar: string): string[][] {
+  const all = lines(calendar)
+  const found: string[][] = []
+  all.forEach((line, i) => {
+    if (line === 'BEGIN:VEVENT') {
+      found.push(all.slice(i + 1, all.indexOf('END:VEVENT', i)))
+    }
+  })
+  return found
+}
+
+describe('the race calendar riders subscribe to', () => {
+  it('is a named calendar in track time, that phones check every hour', () => {
+    const calendar = lines(raceCalendar([RACE], SITE, STAMP))
+    expect(calendar[0]).toBe('BEGIN:VCALENDAR')
+    expect(calendar).toContain('VERSION:2.0')
+    expect(calendar).toContain('X-WR-CALNAME:Oak Mountain BMX races')
+    expect(calendar).toContain('REFRESH-INTERVAL;VALUE=DURATION:PT1H')
+    expect(calendar).toContain('X-PUBLISHED-TTL:PT1H')
+    expect(calendar).toContain('TZID:America/Chicago')
+    expect(calendar.at(-2)).toBe('END:VCALENDAR')
+    expect(calendar.at(-1)).toBe('')
+  })
+
+  it('uses the line breaks calendars expect', () => {
+    const calendar = raceCalendar([RACE], SITE, STAMP)
+    expect(calendar.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/)
+  })
+
+  it('makes each race an event, from practice to two hours after racing starts', () => {
+    const [event] = events(raceCalendar([RACE], SITE, STAMP))
+    expect(event).toEqual(
+      expect.arrayContaining([
+        'UID:race-2026-12-19@bmxtrackstatus.com',
+        'DTSTAMP:20261212T153000Z',
+        'DTSTART;TZID=America/Chicago:20261219T090000',
+        'DTEND;TZID=America/Chicago:20261219T123000',
+        'SUMMARY:BMX race at Oak Mountain',
+        'LOCATION:Oak Mountain BMX Track\\, Pelham\\, AL',
+        `URL:${SITE}/schedule`,
+      ]),
+    )
+    expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toBe(
+      `DESCRIPTION:Practice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\n\\nTrack status and schedule: ${SITE}`,
+    )
+  })
+
+  it('starts with the clinic when there is one, and invites new riders', () => {
+    const [event] = events(raceCalendar([WITH_CLINIC], SITE, STAMP))
+    expect(event).toContain('DTSTART;TZID=America/Chicago:20261219T080000')
+    expect(event).toContain(
+      'SUMMARY:BMX race at Oak Mountain\\, free clinic first',
+    )
+    expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toBe(
+      `DESCRIPTION:Free clinic with Coach Donna 8:00 am to 9:00 am.\\nPractice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\n\\nNew riders: come to the free clinic\\, then race the same day. Your first race is free\\, and we have loaner bikes and helmets.\\n\\nTrack status and schedule: ${SITE}`,
+    )
+  })
+
+  it('has every race, each its own event', () => {
+    const later = { ...RACE, date: '2027-01-09' }
+    const found = events(raceCalendar([RACE, later], SITE, STAMP))
+    expect(found.map((e) => e.find((l) => l.startsWith('UID:')))).toEqual([
+      'UID:race-2026-12-19@bmxtrackstatus.com',
+      'UID:race-2027-01-09@bmxtrackstatus.com',
+    ])
+  })
+
+  it('folds long lines at 75 bytes', () => {
+    const calendar = raceCalendar([WITH_CLINIC], SITE, STAMP)
+    for (const line of calendar.split('\r\n')) {
+      expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
+    }
+  })
+
+  it('folds by bytes, never splitting a character', () => {
+    const long = `https://bmxtrackstatus.com/${'é'.repeat(80)}`
+    const calendar = raceCalendar([WITH_CLINIC], long, STAMP)
+    for (const line of calendar.split('\r\n')) {
+      expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
+    }
+    expect(lines(calendar)).toContain(`URL:${long}/schedule`)
+  })
+
+  it('keeps one ID per race, whichever address served it', () => {
+    const [event] = events(
+      raceCalendar([RACE], 'https://www.bmxtrackstatus.com', STAMP),
+    )
+    expect(event).toContain('UID:race-2026-12-19@bmxtrackstatus.com')
+  })
+
+  it('names a single race by its date', () => {
+    expect(raceCalendarPath('2026-12-19')).toBe('/calendar/2026-12-19.ics')
+  })
+})

@@ -1,7 +1,36 @@
-import { isClockTime } from './trackTime'
+import type { Race } from './track'
+import { clockWindow, isClockTime, practiceWindow } from './trackTime'
 
 /** Who runs the free clinics (D19). */
 export const CLINIC_COACH = 'Coach Donna'
+
+/**
+ * What a race with a clinic tells new riders. The first race is free; the
+ * USA BMX one-day membership behind that isn't mentioned (D19).
+ */
+export const NEW_RIDERS_INVITE =
+  'New riders: come to the free clinic, then race the same day. Your first race is free, and we have loaner bikes and helmets.'
+
+/** What each part of a race day is called, wherever it's written. */
+export const RaceWords = {
+  CLINIC: `Free clinic with ${CLINIC_COACH}`,
+  PRACTICE: 'Practice & registration',
+  RACING: 'Racing',
+  RACING_AFTER: 'Racing starts right after',
+} as const
+
+/** A race day in order, one phrase each, for posts and the calendar. */
+export function raceDayPhrases(race: Race): string[] {
+  return [
+    ...(race.clinic
+      ? [
+          `${RaceWords.CLINIC} ${clockWindow(race.clinic.start, race.clinic.end)}`,
+        ]
+      : []),
+    `${RaceWords.PRACTICE} ${practiceWindow(race)}`,
+    RaceWords.RACING_AFTER,
+  ]
+}
 
 export const RaceProblem = {
   TIME: 'Enter the practice & registration times.',

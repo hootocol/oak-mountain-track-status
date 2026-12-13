@@ -1,13 +1,49 @@
 import { USUAL_PRACTICE } from '../../shared/practice'
-import { CLINIC_COACH } from '../../shared/races'
 import type { Race } from '../../shared/track'
 import {
   clockWindow,
+  datePlate,
+  formatShortDate,
   formatTrackDate,
   practiceWindow,
 } from '../../shared/trackTime'
+import { Path } from '../navigation'
+import { Link } from '../router'
+import { raceSlots } from '../raceSlots'
+import { TimeSlots } from './TimeSlots'
 
-const SHOWN = 8
+/** The next race in full, then a couple more; the rest are on the schedule. */
+const SHOWN = 3
+
+/** A race date as a BMX number plate. */
+export function DatePlate({ date, big }: { date: string; big?: boolean }) {
+  const { weekday, day, month } = datePlate(date)
+  return (
+    <p className={big ? 'plate plate--big' : 'plate'} aria-hidden="true">
+      <span className="plate__weekday">{weekday}</span>
+      <span className="plate__day">{day}</span>
+      {big && <span className="plate__month">{month}</span>}
+    </p>
+  )
+}
+
+/** Marks a race with a clinic before it; the space keeps it apart when read aloud. */
+export function ClinicTag() {
+  return (
+    <>
+      {' '}
+      <span className="tag">Free clinic</span>{' '}
+    </>
+  )
+}
+
+/** While the races load, or when there are none. */
+export function NoRacesYet({ races }: { races: Race[] | null }) {
+  if (races === null) return <p className="muted">Loading the schedule…</p>
+  return races.length === 0 ? (
+    <p className="muted">No races on the schedule yet.</p>
+  ) : null
+}
 
 export function UpcomingRaces({
   races,
@@ -16,48 +52,52 @@ export function UpcomingRaces({
   races: Race[] | null
   today: string
 }) {
-  const shown = races?.slice(0, SHOWN) ?? []
+  const [next, ...later] = races?.slice(0, SHOWN) ?? []
   return (
-    <section className="panel" aria-labelledby="races-heading">
-      <h2 id="races-heading">Coming up</h2>
-      <p>
-        Practice is most {USUAL_PRACTICE.day}s,{' '}
-        {clockWindow(USUAL_PRACTICE.start, USUAL_PRACTICE.end)}, announced here
-        on the day.
-      </p>
-      {races === null ? (
-        <p className="muted">Loading the schedule…</p>
-      ) : races.length === 0 ? (
-        <p className="muted">No races on the schedule yet.</p>
+    <section className="next-race" aria-labelledby="races-heading">
+      <h2 id="races-heading">Next race</h2>
+      {!next ? (
+        <NoRacesYet races={races} />
       ) : (
         <>
-          {shown.some((race) => race.clinic) && (
-            <p>
-              New to BMX? Come to a free clinic with {CLINIC_COACH}, then race
-              the same day. Your first race is free, and we have loaner bikes
-              and helmets.
-            </p>
-          )}
-          <ol className="races" aria-label="Races coming up">
-            {shown.map((race) => (
-              <li
-                key={race.date}
-                className={race.date === today ? 'race race--today' : 'race'}
-              >
-                <p className="race__date">
-                  {race.date === today ? 'Today' : formatTrackDate(race.date)}
-                </p>
-                <p className="race__times">
-                  {race.clinic
-                    ? `Free clinic with ${CLINIC_COACH} ${clockWindow(race.clinic.start, race.clinic.end)}, then practice & registration`
-                    : 'Practice & registration'}{' '}
-                  {practiceWindow(race)}, racing right after
-                </p>
+          <ol className="next-race__list" aria-label="Races coming up">
+            <li className="next-race__first race-card">
+              <DatePlate date={next.date} big />
+              <h3>
+                {next.date === today ? 'Today' : formatTrackDate(next.date)}
+              </h3>
+              <TimeSlots slots={raceSlots(next)} label="Times" />
+            </li>
+            {later.map((race) => (
+              <li key={race.date} className="next-race__later">
+                <span className="next-race__date">
+                  {formatShortDate(race.date)}
+                </span>
+                <span className="next-race__times">
+                  {race.clinic && <ClinicTag />}
+                  Practice {practiceWindow(race)}
+                </span>
               </li>
             ))}
           </ol>
         </>
       )}
+      <Link to={Path.SCHEDULE} className="button">
+        See the full schedule
+      </Link>
+    </section>
+  )
+}
+
+export function PracticeNote() {
+  return (
+    <section className="panel" aria-labelledby="practice-heading">
+      <h2 id="practice-heading">Practice</h2>
+      <p>
+        Practice is most {USUAL_PRACTICE.day}s,{' '}
+        {clockWindow(USUAL_PRACTICE.start, USUAL_PRACTICE.end)}, announced here
+        on the day.
+      </p>
     </section>
   )
 }

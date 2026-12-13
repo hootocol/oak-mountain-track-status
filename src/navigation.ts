@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 export const Path = {
   HOME: '/',
+  SCHEDULE: '/schedule',
   FIND: '/finding-the-track',
   CLOSURES: '/closures',
   ADMIN: '/admin',

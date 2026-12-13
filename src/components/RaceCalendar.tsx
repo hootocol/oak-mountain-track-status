@@ -1,13 +1,7 @@
-import { useState } from 'react'
 import type { Race } from '../../shared/track'
 import { formatTrackDate, saturdaysIn } from '../../shared/trackTime'
-
-const monthName = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC',
-  month: 'long',
-  year: 'numeric',
-})
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+import { WEEKDAYS, useMonth } from '../useMonth'
+import { MonthHead } from './MonthHead'
 
 interface Props {
   races: Race[]
@@ -17,8 +11,6 @@ interface Props {
   onAddDates: (dates: string[], monthLabel: string) => void
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
 /** A month at a time: tap a date to add or remove its race (D6). */
 export function RaceCalendar({
   races,
@@ -27,50 +19,18 @@ export function RaceCalendar({
   onToggle,
   onAddDates,
 }: Props) {
-  const [year, setYear] = useState(Number(today.slice(0, 4)))
-  const [month, setMonth] = useState(Number(today.slice(5, 7)))
+  const { year, month, title, isThisMonth, cells, step } = useMonth(today)
   const raceDates = new Set(races.map((r) => r.date))
-  const first = new Date(Date.UTC(year, month - 1, 1))
-  const days = new Date(Date.UTC(year, month, 0)).getUTCDate()
-  const isThisMonth = `${year}-${pad(month)}` === today.slice(0, 7)
-  const name = monthName.format(first).split(' ')[0]
-
-  const step = (by: number) => {
-    const next = new Date(Date.UTC(year, month - 1 + by, 1))
-    setYear(next.getUTCFullYear())
-    setMonth(next.getUTCMonth() + 1)
-  }
-
-  const cells: (string | null)[] = [
-    ...Array<null>(first.getUTCDay()).fill(null),
-    ...Array.from(
-      { length: days },
-      (_, i) => `${year}-${pad(month)}-${pad(i + 1)}`,
-    ),
-  ]
+  const name = title.split(' ')[0]
 
   return (
     <div className="calendar">
-      <div className="calendar__head">
-        <button
-          type="button"
-          className="calendar__step"
-          onClick={() => step(-1)}
-          disabled={isThisMonth}
-          aria-label="Previous month"
-        >
-          ‹
-        </button>
-        <h3 className="calendar__month">{monthName.format(first)}</h3>
-        <button
-          type="button"
-          className="calendar__step"
-          onClick={() => step(1)}
-          aria-label="Next month"
-        >
-          ›
-        </button>
-      </div>
+      <MonthHead
+        title={title}
+        isThisMonth={isThisMonth}
+        step={step}
+        Heading="h3"
+      />
       <div className="calendar__grid">
         {WEEKDAYS.map((d) => (
           <span key={d} className="calendar__weekday" aria-hidden="true">

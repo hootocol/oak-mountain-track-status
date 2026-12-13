@@ -99,6 +99,43 @@ export function formatTrackDate(date: string): string {
   return longDate.format(calendarDay(date))
 }
 
+const monthAndYear = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  month: 'long',
+  year: 'numeric',
+})
+
+/** `'2027-01-09'` as `'January 2027'`. */
+export function formatMonth(date: string): string {
+  return monthAndYear.format(calendarDay(date))
+}
+
+const weekdayShortDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+
+/** `'2027-01-09'` as `'Sat, Jan 9'`. */
+export function formatShortDate(date: string): string {
+  return weekdayShortDate.format(calendarDay(date))
+}
+
+/** A date in pieces, for a number plate: `{ weekday: 'Sat', day: '9', month: 'Jan' }`. */
+export function datePlate(date: string): {
+  weekday: string
+  day: string
+  month: string
+} {
+  const part = Object.fromEntries(
+    weekdayShortDate
+      .formatToParts(calendarDay(date))
+      .map((p) => [p.type, p.value]),
+  )
+  return { weekday: part.weekday, day: part.day, month: part.month }
+}
+
 /** When something was set, as `'today at 7:42 am'`, in track time. */
 export function formatUpdated(instant: string, now: Date): string {
   const { date, time } = atTrack(new Date(instant))

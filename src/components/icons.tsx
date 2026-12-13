@@ -1,0 +1,175 @@
+import type { ReactNode } from 'react'
+import { Sky } from '../weather'
+
+/** Line icons drawn on a 24-unit grid, in the text's color. Decoration only. */
+function Icon({
+  children,
+  className,
+}: {
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <svg
+      className={className ? `icon ${className}` : 'icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  )
+}
+
+export function FlagIcon() {
+  return (
+    <Icon>
+      <path d="M5 21V4h14v9H5" />
+      <g fill="currentColor" stroke="none">
+        <rect x="5" y="4" width="3.5" height="3" />
+        <rect x="12" y="4" width="3.5" height="3" />
+        <rect x="8.5" y="7" width="3.5" height="3" />
+        <rect x="15.5" y="7" width="3.5" height="3" />
+        <rect x="5" y="10" width="3.5" height="3" />
+        <rect x="12" y="10" width="3.5" height="3" />
+      </g>
+    </Icon>
+  )
+}
+
+export function BikeIcon() {
+  return (
+    <Icon>
+      <circle cx="5.5" cy="16" r="3.5" />
+      <circle cx="18.5" cy="16" r="3.5" />
+      <path d="M5.5 16h6l4.5-7 2.5 7M11.5 16 8.5 9M7 9h3M15 7h3" />
+    </Icon>
+  )
+}
+
+export function HelmetIcon() {
+  return (
+    <Icon>
+      <path d="M3 15a9 8 0 0 1 18 0v1H3zM12 7v4M7.5 9l2 3M16.5 9l-2 3M3 16h7l1 3H5" />
+    </Icon>
+  )
+}
+
+export function CalendarIcon() {
+  return (
+    <Icon>
+      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M8 3v4M16 3v4M3.5 10h17M12 13v5M9.5 15.5h5" />
+    </Icon>
+  )
+}
+
+export function StatusIcon() {
+  return (
+    <Icon>
+      <path d="M3 18c3 0 3-5 6-5s3 5 6 5 3-5 6-5" />
+      <circle cx="12" cy="6" r="2.5" />
+    </Icon>
+  )
+}
+
+export function ScheduleIcon() {
+  return (
+    <Icon>
+      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M8 3v4M16 3v4M3.5 10h17M8 14h2M14 14h2M8 17h2" />
+    </Icon>
+  )
+}
+
+export function MapIcon() {
+  return (
+    <Icon>
+      <path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </Icon>
+  )
+}
+
+export function LogIcon() {
+  return (
+    <Icon>
+      <rect x="4" y="4" width="16" height="17" rx="2" />
+      <path d="M8 2v4M16 2v4M8 11h8M8 14h8M8 17h5" />
+    </Icon>
+  )
+}
+
+const CLOUD = 'M7 18h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-.8A4.3 4.3 0 0 0 7 18z'
+const RAIN_CLOUD =
+  'M7 14h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-.8A4.3 4.3 0 0 0 7 14z'
+
+/** A picture of the weather, in color. */
+export function SkyIcon({ sky }: { sky: Sky | null }) {
+  switch (sky) {
+    case Sky.CLEAR:
+      return (
+        <Icon className="icon--sun">
+          <circle cx="12" cy="12" r="4.5" />
+          <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4" />
+        </Icon>
+      )
+    case Sky.PARTLY:
+      return (
+        <Icon className="icon--partly">
+          <g className="icon__sun">
+            <circle cx="9" cy="9" r="3.5" />
+            <path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1 1M13.6 4.4l-1 1" />
+          </g>
+          <path
+            className="icon__cloud"
+            d="M9 20h8a3.5 3.5 0 0 0 0-7 4.8 4.8 0 0 0-9.2-.7A3.7 3.7 0 0 0 9 20z"
+          />
+        </Icon>
+      )
+    case Sky.RAIN:
+      return (
+        <Icon className="icon--rain">
+          <path className="icon__cloud" d={RAIN_CLOUD} />
+          <path className="icon__drops" d="M9 17l-1 3M13 17l-1 3M17 17l-1 3" />
+        </Icon>
+      )
+    case Sky.STORM:
+      return (
+        <Icon className="icon--rain">
+          <path className="icon__cloud" d={RAIN_CLOUD} />
+          <path className="icon__bolt" d="M13 15l-2.5 4h3l-2 4" />
+        </Icon>
+      )
+    case Sky.SNOW:
+      return (
+        <Icon className="icon--snow">
+          <path className="icon__cloud" d={RAIN_CLOUD} />
+          <path
+            d="M9 18h.01M13 20h.01M17 18h.01M11 22h.01M15 22h.01"
+            strokeWidth="2.6"
+          />
+        </Icon>
+      )
+    case Sky.FOG:
+      return (
+        <Icon className="icon--cloudy">
+          <path d="M4 10h16M6 14h12M4 18h16" />
+        </Icon>
+      )
+    case Sky.CLOUDY:
+      return (
+        <Icon className="icon--cloudy">
+          <path className="icon__cloud" d={CLOUD} />
+        </Icon>
+      )
+    default:
+      // A code Open-Meteo doesn't document: no picture rather than a wrong one.
+      return null
+  }
+}

@@ -1,9 +1,10 @@
+import { CALENDAR_PATH, raceCalendar } from '../shared/calendarFeed'
 import { closureLog } from '../shared/closures'
 import { practiceTimesProblem } from '../shared/practice'
 import { raceTimesProblem } from '../shared/races'
 import type { Clinic, Practice, Race, StatusChange } from '../shared/track'
 import { TrackStatus, isTrackStatus } from '../shared/track'
-import { isTrackDate, trackDate } from '../shared/trackTime'
+import { addDays, isTrackDate, trackDate } from '../shared/trackTime'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 
 export interface Env extends AuthEnv {
@@ -27,6 +28,12 @@ export const ApiProblem = {
   NOT_FOUND: 'Nothing here.',
   METHOD: 'That method is not allowed here.',
 } as const
+
+/** One race's calendar file: `/calendar/2026-12-19.ics`. */
+const RACE_CALENDAR = /^\/calendar\/(\d{4}-\d{2}-\d{2})\.ics$/
+
+/** Past races stay on subscribers' calendars for this long. */
+const CALENDAR_DAYS_BACK = 365
 
 /** At most this many races in one go: a year of Saturdays, with room over. */
 const MAX_DATES = 60
@@ -52,6 +59,13 @@ export async function handle(
       const email = await adminEmail(request, env, keysFor)
       if (email === null) throw new Problem(403, ApiProblem.SIGN_IN)
       return await admin(request, env, email, now(), pathname.slice(10))
+    }
+    const raceFile = RACE_CALENDAR.exec(pathname)
+    if (pathname === CALENDAR_PATH || raceFile) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        throw new Problem(405, ApiProblem.METHOD)
+      }
+      return await calendar(request, env, now(), raceFile?.[1] ?? null)
     }
     if (request.method !== 'GET') {
       if (pathname === '/api/track' || pathname === '/api/closures') {
@@ -234,20 +248,44 @@ async function track(env: Env, now: Date) {
   }
 }
 
-async function races(env: Env, from: string): Promise<Race[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT race_date, practice_start, practice_end, clinic_start, clinic_end
-     FROM race WHERE race_date >= ? ORDER BY race_date`,
-  )
-    .bind(from)
-    .all<{
-      race_date: string
-      practice_start: string
-      practice_end: string
-      clinic_start: string | null
-      clinic_end: string | null
-    }>()
-  return results.map((r) => ({
+/** Every race from a year back, or one race (D21). */
+async function calendar(
+  request: Request,
+  env: Env,
+  now: Date,
+  date: string | null,
+): Promise<Response> {
+  const site = new URL(request.url).origin
+  const headers: Record<string, string> = {
+    'Content-Type': 'text/calendar; charset=utf-8',
+    'Cache-Control': 'public, max-age=300',
+  }
+  if (date === null) {
+    const from = addDays(trackDate(now), -CALENDAR_DAYS_BACK)
+    return new Response(raceCalendar(await races(env, from), site, now), {
+      headers,
+    })
+  }
+  const race = await raceOn(env, date)
+  if (!race) throw new Problem(404, ApiProblem.NO_RACE)
+  headers['Content-Disposition'] =
+    `attachment; filename="oak-mountain-bmx-race-${date}.ics"`
+  return new Response(raceCalendar([race], site, now), { headers })
+}
+
+const RACE_COLUMNS =
+  'race_date, practice_start, practice_end, clinic_start, clinic_end'
+
+interface RaceRow {
+  race_date: string
+  practice_start: string
+  practice_end: string
+  clinic_start: string | null
+  clinic_end: string | null
+}
+
+function toRace(r: RaceRow): Race {
+  return {
     date: r.race_date,
     practiceStart: r.practice_start,
     practiceEnd: r.practice_end,
@@ -255,7 +293,25 @@ async function races(env: Env, from: string): Promise<Race[]> {
       r.clinic_start !== null && r.clinic_end !== null
         ? { start: r.clinic_start, end: r.clinic_end }
         : null,
-  }))
+  }
+}
+
+async function raceOn(env: Env, date: string): Promise<Race | null> {
+  const row = await env.DB.prepare(
+    `SELECT ${RACE_COLUMNS} FROM race WHERE race_date = ?`,
+  )
+    .bind(date)
+    .first<RaceRow>()
+  return row && toRace(row)
+}
+
+async function races(env: Env, from: string): Promise<Race[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ${RACE_COLUMNS} FROM race WHERE race_date >= ? ORDER BY race_date`,
+  )
+    .bind(from)
+    .all<RaceRow>()
+  return results.map(toRace)
 }
 
 async function changes(env: Env): Promise<StatusChange[]> {

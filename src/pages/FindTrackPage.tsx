@@ -1,8 +1,4 @@
-import { TRACK_PLACE } from '../../shared/place'
-
-const PLACE = encodeURIComponent(TRACK_PLACE)
-const DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${PLACE}`
-const MAP = `https://maps.google.com/maps?q=${PLACE}&z=14&output=embed`
+import { DIRECTIONS, MAP } from '../directions'
 
 /** How to get to the track (D8). */
 export function FindTrackPage() {

@@ -4,6 +4,9 @@ import {
   formatClock,
   formatDuration,
   formatInstant,
+  datePlate,
+  formatMonth,
+  formatShortDate,
   formatTrackDate,
   formatUpdated,
   isClockTime,
@@ -57,6 +60,22 @@ describe('writing dates and times for riders', () => {
 
   it('writes a race date with its weekday', () => {
     expect(formatTrackDate('2026-12-19')).toBe('Saturday, December 19')
+  })
+
+  it('names the month a date is in', () => {
+    expect(formatMonth('2027-01-09')).toBe('January 2027')
+  })
+
+  it('writes a race date short', () => {
+    expect(formatShortDate('2027-01-09')).toBe('Sat, Jan 9')
+  })
+
+  it('splits a race date for its number plate', () => {
+    expect(datePlate('2027-01-09')).toEqual({
+      weekday: 'Sat',
+      day: '9',
+      month: 'Jan',
+    })
   })
 
   it('says when the status was set, in track time', () => {

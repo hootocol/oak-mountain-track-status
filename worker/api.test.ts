@@ -428,6 +428,67 @@ describe('the admin API', () => {
   })
 })
 
+describe('the race calendar riders subscribe to', () => {
+  const race = (date: string) =>
+    env.DB.prepare(
+      `INSERT INTO race (race_date, practice_start, practice_end) VALUES ('${date}', '09:00', '10:30')`,
+    )
+
+  it('has the races from a year back on, so past ones stay on calendars', async () => {
+    await env.DB.batch([
+      race('2025-12-17'),
+      race('2025-12-18'),
+      race('2027-01-09'),
+    ])
+    const response = await call('GET', '/calendar.ics')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toBe(
+      'text/calendar; charset=utf-8',
+    )
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=300')
+    const calendar = await response.text()
+    expect(calendar).not.toContain('UID:race-2025-12-17@bmxtrackstatus.com')
+    expect(calendar).toContain('UID:race-2025-12-18@bmxtrackstatus.com')
+    expect(calendar).toContain('UID:race-2027-01-09@bmxtrackstatus.com')
+    expect(calendar).toContain(`URL:${SITE}/schedule`)
+  })
+
+  it('gives one race, to add to a calendar once', async () => {
+    await env.DB.batch([race('2027-01-09'), race('2027-01-23')])
+    const response = await call('GET', '/calendar/2027-01-09.ics')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toBe(
+      'text/calendar; charset=utf-8',
+    )
+    expect(response.headers.get('Content-Disposition')).toBe(
+      'attachment; filename="oak-mountain-bmx-race-2027-01-09.ics"',
+    )
+    const calendar = await response.text()
+    expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(1)
+    expect(calendar).toContain('UID:race-2027-01-09@bmxtrackstatus.com')
+  })
+
+  it('says so when there is no race that day', async () => {
+    // A race after the date asked for isn't that day's.
+    await env.DB.batch([race('2027-01-09'), race('2027-01-23')])
+    expect((await call('GET', '/calendar/2027-01-10.ics')).status).toBe(404)
+    expect((await call('GET', '/calendar/soon.ics')).status).toBe(404)
+  })
+
+  it('answers a check before a download, as some calendars send', async () => {
+    const response = await call('HEAD', '/calendar.ics')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toBe(
+      'text/calendar; charset=utf-8',
+    )
+  })
+
+  it('only answers GET', async () => {
+    expect((await call('POST', '/calendar.ics')).status).toBe(405)
+    expect((await call('POST', '/calendar/2027-01-09.ics')).status).toBe(405)
+  })
+})
+
 describe('routes', () => {
   it('answers 404 for an unknown route and 405 for a wrong method', async () => {
     expect((await call('GET', '/api/nope')).status).toBe(404)
