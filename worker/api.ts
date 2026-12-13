@@ -66,6 +66,7 @@ import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import { readPlanned, setPlanned } from './outlook'
 import { keepQuestion, questionLog } from './questions'
 import { readAccuracy } from './accuracy'
+import { otherRaces } from './usaBmx'
 import { ACCURACY_PATH } from '../shared/forecastAccuracy'
 import {
   adminAlerts,
@@ -775,15 +776,30 @@ async function answer(
   const today = trackDate(now)
   const turns = await conversation(env, today, history)
   await countUse(QUESTIONS, request, env, today)
-  const [track, raceList, statusChanges, forecastNow, rulebook, planned] =
-    await Promise.all([
-      readTrack(env, today),
-      races(env, addDays(today, -ASK_DAYS_BACK)),
-      changes(env),
-      weather(),
-      rulebookText(env),
-      readPlanned(env, today, OUTLOOK_DAYS + 1),
-    ])
+  const [
+    track,
+    raceList,
+    statusChanges,
+    forecastNow,
+    rulebook,
+    planned,
+    others,
+  ] = await Promise.all([
+    readTrack(env, today),
+    races(env, addDays(today, -ASK_DAYS_BACK)),
+    changes(env),
+    weather(),
+    rulebookText(env),
+    readPlanned(env, today, OUTLOOK_DAYS + 1),
+    // Without them, Moto still answers the rest.
+    otherRaces(env, today).catch((error: unknown) => {
+      console.error(
+        "Other tracks' races weren't read:",
+        (error as Error).message,
+      )
+      return null
+    }),
+  ])
   const facts = trackFacts({
     now,
     status: track.status,
@@ -792,6 +808,7 @@ async function answer(
     closures: recentClosures(closureLog(statusChanges), now),
     weather: forecastNow,
     planned,
+    otherRaces: others,
   })
   const asked = String(question).trim()
   let reply: string

@@ -1115,6 +1115,29 @@ describe("answering riders' questions", () => {
     )
   })
 
+  it("tells Moto the other tracks' races, from USA BMX's event list (user, 2026-12-13)", async () => {
+    await ask('Where can I race this weekend?')
+    expect(asked[0].facts).toContain(
+      "USA BMX's event list hasn't been read yet",
+    )
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO bmx_event (id, kind, name, from_date, to_date, track, city,
+           state, latitude, longitude, signup, racing, fee, seen_on)
+         VALUES (7, 'Earned Double', 'Earned Double', '2026-12-20', '2026-12-20',
+           'Noonday BMX', 'Marietta', 'GA', 34, -84.6, NULL, NULL, NULL, '2026-12-18')`,
+      ),
+      env.DB.prepare(
+        `INSERT INTO bmx_event_read (id, read_on, state_index, page, done_on)
+         VALUES (1, '2026-12-18', 10, 1, '2026-12-18')`,
+      ),
+    ])
+    await ask('Where can I race this weekend?')
+    expect(asked[1].facts).toContain(
+      '- Sunday, December 20, 2026: Earned Double, double points: Noonday BMX, Marietta, GA, 130 miles in a straight line',
+    )
+  })
+
   it('answers a question, from what the site knows', async () => {
     await env.DB.prepare(
       "INSERT INTO race (race_date, practice_start, practice_end) VALUES ('2026-12-19', '09:00', '10:30')",

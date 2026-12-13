@@ -5,6 +5,7 @@ import {
   AskProblem,
   BIKE_SHOP,
   MAX_QUESTION,
+  RACE_POINTS,
   TRACK_GUIDE,
   BIKE_SIZES,
   questionProblem,
@@ -15,6 +16,7 @@ import { CONTACT } from './contact'
 import { DIRECTION_STEPS } from './place'
 import { MEMBERSHIP_NOTE, RIDER_GEAR } from './races'
 import { RaceState, TrackStatus, type Race } from './track'
+import type { BmxEvent } from './usaBmxEvents'
 import { Sky } from './weather'
 
 // Noon at the track on Friday, December 18, 2026.
@@ -41,6 +43,7 @@ const facts = (more: Partial<TrackFacts> = {}) =>
     closures: [],
     weather: null,
     planned: [],
+    otherRaces: null,
     ...more,
   })
 
@@ -132,6 +135,13 @@ describe("Moto's instructions", () => {
     )
   })
 
+  it("knows each kind of race's points (user, 2026-12-13)", () => {
+    expect(TRACK_GUIDE).toContain(RACE_POINTS)
+    expect(RACE_POINTS).toContain(
+      'a state qualifier is double or triple points; a state championship is triple points; a Gold Cup qualifier is triple points; the Gold Cup Finals are two days of racing, quadruple points each day',
+    )
+  })
+
   it("puts the track's own costs and riding rules ahead of the rulebook", () => {
     expect(ASK_RULES).toMatch(/the track guide comes before the rulebook/i)
   })
@@ -153,6 +163,172 @@ describe('the facts sent with a question', () => {
       'wherever it is:\n- Saturday, May 22, 2027: Oak Mountain BMX (AL)',
     )
     expect(later).not.toContain('Ancient City BMX (FL)')
+  })
+
+  describe("with USA BMX's event list read (user, 2026-12-13)", () => {
+    const goldCup = (more: Partial<BmxEvent>): BmxEvent => ({
+      id: 1,
+      kind: 'Gold Cup Qualifier',
+      name: 'Gold Cup QUALIFIER TRIPLE POINTS',
+      from: '2027-07-24',
+      to: '2027-07-24',
+      track: 'Shelby Farms BMX',
+      city: 'Memphis',
+      state: 'TN',
+      latitude: 35.1,
+      longitude: -89.8,
+      signup: null,
+      racing: null,
+      fee: null,
+      ...more,
+    })
+    const withList = (...events: BmxEvent[]) =>
+      facts({ otherRaces: { readOn: '2026-12-18', events } })
+
+    it("gives a Gold Cup race's date from the list, which wins over the announced one", () => {
+      const text = withList(goldCup({ from: '2027-07-10', to: '2027-07-10' }))
+      expect(text).toContain(
+        "- Saturday, July 10, 2027: Shelby Farms BMX (TN), moved from the announced Saturday, July 24, 2027, as USA BMX's event list shows",
+      )
+      expect(text).not.toContain('- Saturday, July 24, 2027')
+      // In date order by the new date: ahead of Bradley's July 17.
+      expect(text.indexOf('July 10, 2027: Shelby')).toBeLessThan(
+        text.indexOf('July 17, 2027: Bradley'),
+      )
+    })
+
+    it('says when the list has it on the announced date', () => {
+      expect(withList(goldCup({}))).toContain(
+        "- Saturday, July 24, 2027: Shelby Farms BMX (TN), on USA BMX's event list",
+      )
+    })
+
+    it("matches a race on the same day in the same state, whatever the track's name", () => {
+      expect(
+        withList(goldCup({ track: 'Memphis Shelby BMX', from: '2027-07-24' })),
+      ).toContain(
+        "- Saturday, July 24, 2027: Memphis Shelby BMX (TN), on USA BMX's event list",
+      )
+    })
+
+    it("matches by name first, so a moved race never takes another track's date", () => {
+      // Shelby Farms moves to Bradley's day, and Bradley is posted too.
+      const text = withList(
+        goldCup({ id: 1, from: '2027-07-17', to: '2027-07-17' }),
+        goldCup({
+          id: 2,
+          track: 'Bradley BMX',
+          from: '2027-07-17',
+          to: '2027-07-17',
+        }),
+      )
+      expect(text).toContain(
+        '- Saturday, July 17, 2027: Shelby Farms BMX (TN), moved from the announced Saturday, July 24, 2027',
+      )
+      expect(text).toContain(
+        "- Saturday, July 17, 2027: Bradley BMX (TN), on USA BMX's event list\n",
+      )
+      expect(text).not.toContain('not in the announced schedule')
+      expect(text).not.toContain('July 24, 2027: Shelby')
+    })
+
+    it('never sends riders to the announced date of a race that moved earlier and is over', () => {
+      const text = facts({
+        now: new Date('2027-07-11T17:00:00Z'),
+        otherRaces: {
+          readOn: '2027-07-11',
+          events: [goldCup({ from: '2027-07-10', to: '2027-07-10' })],
+        },
+      })
+      expect(text).not.toContain('Shelby Farms BMX')
+    })
+
+    it("matches only this season's races, not last year's at the same track", () => {
+      const text = withList(
+        goldCup({ id: 1, from: '2026-07-25', to: '2026-07-25' }),
+        goldCup({ id: 2, from: '2027-07-31', to: '2027-07-31' }),
+      )
+      expect(text).toContain(
+        '- Saturday, July 31, 2027: Shelby Farms BMX (TN), moved from the announced',
+      )
+      expect(text).not.toContain('not in the announced schedule')
+    })
+
+    it('takes a qualifier that mentions the Finals for a qualifier', () => {
+      expect(
+        withList(
+          goldCup({
+            name: 'Gold Cup Qualifier - qualify for the Gold Cup Finals',
+          }),
+        ),
+      ).toContain(
+        "- Saturday, July 24, 2027: Shelby Farms BMX (TN), on USA BMX's event list",
+      )
+    })
+
+    it("doesn't take the Gold Cup Finals for a qualifier", () => {
+      expect(
+        withList(
+          goldCup({
+            kind: 'Gold Cup Finals',
+            name: 'Southeast Gold Cup Finals',
+            track: 'High Springs BMX',
+            state: 'FL',
+            from: '2027-09-25',
+            to: '2027-09-26',
+          }),
+        ),
+      ).not.toContain('High Springs BMX (FL)')
+    })
+
+    it('says which dates are only announced, so far', () => {
+      expect(withList()).toContain(
+        "- Saturday, February 20, 2027: Ancient City BMX (FL), the announced date; not on USA BMX's event list yet",
+      )
+    })
+
+    it("takes Oak Mountain's from the track's own schedule, not the list", () => {
+      expect(withList()).toContain(
+        "- Saturday, May 22, 2027: Oak Mountain BMX (AL); its date is the track's, in the races above",
+      )
+    })
+
+    it('adds a Southeast Gold Cup race the list has that was never announced', () => {
+      const text = withList(
+        goldCup({
+          track: 'Atlanta BMX',
+          state: 'GA',
+          from: '2027-04-03',
+          to: '2027-04-03',
+        }),
+        // Another region's, and a race that isn't a Gold Cup: not here.
+        goldCup({
+          track: 'Twin City BMX',
+          state: 'LA',
+          from: '2027-04-03',
+          to: '2027-04-03',
+        }),
+        goldCup({
+          kind: 'State Race',
+          track: 'Rome BMX',
+          state: 'GA',
+          from: '2027-04-04',
+          to: '2027-04-04',
+        }),
+      )
+      expect(text).toContain(
+        "- Saturday, April 3, 2027: Atlanta BMX (GA), on USA BMX's event list; not in the announced schedule",
+      )
+      expect(text).not.toContain('Twin City BMX (LA)')
+      expect(text).not.toContain('Rome BMX (GA)')
+    })
+
+    it("gives the other tracks' races too", () => {
+      expect(withList(goldCup({}))).toContain(
+        "Other tracks' races, from USA BMX's event list (usabmx.com)",
+      )
+      expect(facts()).toContain("USA BMX's event list hasn't been read yet")
+    })
   })
 
   it('says the day and time at the track, with the weekday', () => {

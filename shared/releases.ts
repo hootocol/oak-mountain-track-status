@@ -31,6 +31,23 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.7.0',
+    date: '2026-12-13',
+    title: 'Races at other tracks',
+    newThings: [
+      {
+        what: "Moto now knows the races at other tracks across the Southeast, from USA BMX's event list, so you can find a race this weekend or a multi-point race worth the drive.",
+        how: 'Tap Moto and ask: Where can I race a multi-point race this weekend?',
+      },
+    ],
+    improved: [
+      {
+        what: "Gold Cup dates now come from USA BMX's event list as soon as a track posts them, so if a date moves, Moto gives the new one.",
+        how: 'Tap Moto and ask: When and where is the next Southeast Gold Cup race?',
+      },
+    ],
+  },
+  {
     version: '1.6.17',
     date: '2026-12-13',
     title: 'The next Gold Cup race, right',

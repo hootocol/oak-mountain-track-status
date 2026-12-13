@@ -1,7 +1,7 @@
 import { OUTLOOK_WORDS, type PlannedDay, type PlannedForecast } from './outlook'
 import type { Closure } from './closures'
 import { CONTACT } from './contact'
-import { GOLD_CUP_2027 } from './goldCup'
+import { GOLD_CUP_2027, type Qualifier } from './goldCup'
 import { DIRECTION_STEPS, SITE_DOMAIN, TRACK_NAME, TRACK_WHERE } from './place'
 import { USUAL_PRACTICE } from './practice'
 import {
@@ -30,6 +30,13 @@ import {
   trackTimeOfDay,
 } from './trackTime'
 import { CHANCE_WORDS, openChances } from './trackDrying'
+import {
+  isGoldCupFinals,
+  otherRaceLines,
+  sameTrack,
+  type BmxEvent,
+  type OtherRaces,
+} from './usaBmxEvents'
 import type { Weather } from './weather'
 
 /** Riders' questions, answered by Claude (D31). */
@@ -148,6 +155,10 @@ export const BIKE_SIZES = [
 /** Where the track sends riders for bikes, parts and gear (user, 2026-12-13). */
 export const BIKE_SHOP = 'J&R Bicycles (jrbicycles.com)'
 
+/** Each kind of race's points (user, 2026-12-13). */
+export const RACE_POINTS =
+  'Points: a local race is single point, as are Warnicke and Race For Life singles; an Earned, Warnicke or Race For Life double is double points; a state qualifier is double or triple points; a state championship is triple points; a Gold Cup qualifier is triple points; the Gold Cup Finals are two days of racing, quadruple points each day.'
+
 /** What the operator says about the track (user, 2026-12-12), for questions (D31). */
 export const TRACK_GUIDE = `About the track: ${TRACK_NAME} is a USA BMX race track. ${TRACK_WHERE} It was first built in the park in 1979, has been in three places in the park, and has been in its current place since about 2005. The website is ${SITE_DOMAIN}: it shows whether the track is open, the race schedule, the weather and the closure log, and the bell at the top right turns on alerts.
 
@@ -159,7 +170,7 @@ Riding any time: when the track is open and there's no race, anybody can ride, f
 
 Practice: most ${USUAL_PRACTICE.day}s, ${clockWindow(USUAL_PRACTICE.start, USUAL_PRACTICE.end)}, announced on the day on the website. Practice is free beyond the park's entry fee.
 
-Races: most races cost $10 to enter; some multi-point races cost more, as the schedule shows. ${MEMBERSHIP_NOTE} A new rider's first single point race uses USA BMX's one-day trial membership, so there's nothing to buy before it; after that, the membership is an annual USA BMX fee. Racing starts right after practice & registration.
+Races: most races cost $10 to enter; some multi-point races cost more, as the schedule shows. ${RACE_POINTS} ${MEMBERSHIP_NOTE} A new rider's first single point race uses USA BMX's one-day trial membership, so there's nothing to buy before it; after that, the membership is an annual USA BMX fee. Racing starts right after practice & registration.
 
 Clinics: free clinics with ${CLINIC_COACH} before some races, no sign-up, and every rider is welcome, not just new riders.
 
@@ -189,6 +200,8 @@ export interface TrackFacts {
   weather: Weather | null
   /** Days of the 7-day track forecast the operator set. */
   planned: readonly PlannedDay[]
+  /** Other tracks' races, from USA BMX's event list; null until it's read. */
+  otherRaces: OtherRaces | null
 }
 
 const withYear = (date: string) =>
@@ -306,15 +319,90 @@ function weatherLines(weather: Weather | null): string[] {
 /**
  * The Southeast Gold Cup races from `today` on, in date order, so Moto never
  * has to work out which is next (user, 2026-12-13: it called Oak Mountain's
- * the next with four before it).
+ * the next with four before it). A date on USA BMX's event list wins over
+ * the one announced at the start of the year (user, 2026-12-13: "if the
+ * USABMX website says something other than what the image says, then I would
+ * go with the USABMX website"); Oak Mountain's is the track's own.
  */
-function southeastGoldCupLines(today: string): string[] {
+function southeastGoldCupLines(
+  today: string,
+  otherRaces: OtherRaces | null,
+): string[] {
   const { qualifiers, finals } = GOLD_CUP_2027.find(
     (region) => region.region === 'Southeast',
   )!
-  const ahead = qualifiers
-    .filter(([, date]) => date !== null && date >= today)
-    .map(([state, date, track]) => `- ${withYear(date!)}: ${track} (${state})`)
+  const states = new Set(qualifiers.map(([state]) => state))
+  const posted = (otherRaces?.events ?? []).filter(
+    (event) =>
+      /gold cup/i.test(event.kind) &&
+      !isGoldCupFinals(event.kind, event.name) &&
+      states.has(event.state) &&
+      // This season's: last season's at the same track are kept a while.
+      event.from.slice(0, 4) === finals.from.slice(0, 4),
+  )
+  const others = qualifiers.filter(
+    ([, , track]) => !/oak mountain/i.test(track),
+  )
+  // By name first, then by the day among what's left, so a race that moved
+  // onto another track's day never takes that track's place.
+  const found = new Map<Qualifier, BmxEvent>()
+  const matched = new Set<BmxEvent>()
+  for (const byName of [true, false])
+    for (const qualifier of others) {
+      const [state, announced, track] = qualifier
+      if (found.has(qualifier)) continue
+      const event = posted.find(
+        (e) =>
+          !matched.has(e) &&
+          e.state === state &&
+          (byName ? sameTrack(e.track, track) : e.from === announced),
+      )
+      if (event) {
+        found.set(qualifier, event)
+        matched.add(event)
+      }
+    }
+  const races: { date: string; line: (date: string) => string }[] = []
+  for (const qualifier of qualifiers) {
+    const [state, announced, track] = qualifier
+    const event = found.get(qualifier)
+    if (/oak mountain/i.test(track)) {
+      if (announced)
+        races.push({
+          date: announced,
+          line: (date) =>
+            `- ${withYear(date)}: ${track} (${state})${otherRaces ? "; its date is the track's, in the races above" : ''}`,
+        })
+    } else if (event) {
+      // Matched by its day, the list's name for the track is the one to give.
+      const named = `${sameTrack(event.track, track) ? track : event.track} (${state})`
+      races.push({
+        date: event.from,
+        line: (date) =>
+          `- ${withYear(date)}: ${named}, ${
+            announced && announced !== date
+              ? `moved from the announced ${withYear(announced)}, as USA BMX's event list shows`
+              : "on USA BMX's event list"
+          }`,
+      })
+    } else if (announced)
+      races.push({
+        date: announced,
+        line: (date) =>
+          `- ${withYear(date)}: ${track} (${state})${otherRaces ? ", the announced date; not on USA BMX's event list yet" : ''}`,
+      })
+  }
+  for (const event of posted)
+    if (!matched.has(event) && !/oak mountain/i.test(event.track))
+      races.push({
+        date: event.from,
+        line: (date) =>
+          `- ${withYear(date)}: ${event.track} (${event.state}), on USA BMX's event list; not in the announced schedule`,
+      })
+  const ahead = races
+    .filter(({ date }) => date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(({ date, line }) => line(date))
   if (finals.to >= today)
     ahead.push(
       `- ${withYear(finals.from)}: the Southeast Gold Cup Finals, ${finals.track}, ${finals.where}, to ${withYear(finals.to)}`,
@@ -348,7 +436,9 @@ export function trackFacts(facts: TrackFacts): string {
         ]
       : ['No races are on the schedule from today on.']),
     '',
-    ...southeastGoldCupLines(today),
+    ...southeastGoldCupLines(today, facts.otherRaces),
+    '',
+    ...otherRaceLines(facts.otherRaces, today),
     '',
     'Weather at the track:',
     ...weatherLines(facts.weather),
