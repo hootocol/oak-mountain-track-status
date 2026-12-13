@@ -64,6 +64,16 @@ export function formatClock(time: string): string {
 }
 
 /** `'09:00'`, `'10:30'` as `'9:00 am to 10:30 am'`. */
+const LAST_MINUTE = 24 * 60 - 1
+
+/** An `HH:MM` time moved by some minutes, kept within the same day. */
+export function shiftClock(time: string, minutes: number): string {
+  const [h, m] = time.split(':').map(Number)
+  const at = Math.min(Math.max(h * 60 + m + minutes, 0), LAST_MINUTE)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(Math.floor(at / 60))}:${pad(at % 60)}`
+}
+
 export function clockWindow(start: string, end: string): string {
   return `${formatClock(start)} to ${formatClock(end)}`
 }

@@ -1,7 +1,7 @@
 import { SITE_DOMAIN, TRACK_NAME, TRACK_PLACE } from './place'
 import { NEW_RIDERS_INVITE, entryPhrase, raceDayPhrases } from './races'
 import type { Race } from './track'
-import { TRACK_TIME_ZONE } from './trackTime'
+import { TRACK_TIME_ZONE, shiftClock } from './trackTime'
 
 /**
  * The races as a calendar riders can subscribe to, so their phones keep up
@@ -45,12 +45,6 @@ function fold(line: string): string {
 /** `'2026-12-19'`, `'09:00'` as `'20261219T090000'`. */
 function local(date: string, time: string): string {
   return `${date.replace(/-/g, '')}T${time.replace(':', '')}00`
-}
-
-function hoursAfter(time: string, hours: number): string {
-  const [h, m] = time.split(':').map(Number)
-  const end = Math.min(h + hours, 23)
-  return `${String(end).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
 function stamp(at: Date): string {
@@ -100,7 +94,7 @@ function event(race: Race, site: string, at: Date): string[] {
     `UID:race-${race.date}@${SITE_DOMAIN}`,
     `DTSTAMP:${stamp(at)}`,
     `DTSTART;TZID=${TRACK_TIME_ZONE}:${local(race.date, start)}`,
-    `DTEND;TZID=${TRACK_TIME_ZONE}:${local(race.date, hoursAfter(race.practiceEnd, RACING_HOURS))}`,
+    `DTEND;TZID=${TRACK_TIME_ZONE}:${local(race.date, shiftClock(race.practiceEnd, RACING_HOURS * 60))}`,
     `SUMMARY:${text(summary(race))}`,
     `LOCATION:${text(TRACK_PLACE)}`,
     `DESCRIPTION:${text(details.join('\n'))}`,

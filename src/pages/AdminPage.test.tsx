@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PracticeProblem } from '../../shared/practice'
 import { RaceProblem } from '../../shared/races'
+import type { Race } from '../../shared/track'
 import { TrackStatus } from '../../shared/track'
+import { Path } from '../navigation'
 import { fakeSite, type FakeSite } from '../test/fakeApi'
 import { AdminPage } from './AdminPage'
 
@@ -20,12 +22,6 @@ const RACE = {
 
 let site: FakeSite
 
-/** A time field in the "Practice & registration" group for new races. */
-const newRaceTime = (label: 'Starts' | 'Ends') =>
-  within(
-    screen.getByRole('group', { name: 'Practice & registration' }),
-  ).getByLabelText(label)
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
@@ -35,7 +31,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function open(start: Partial<FakeSite> = {}) {
+/** The admin, signed in, on one of its tabs. */
+async function open(start: Partial<FakeSite> = {}, path: string = Path.ADMIN) {
+  window.history.pushState(null, '', path)
   site = fakeSite(start)
   const user = userEvent.setup()
   render(<AdminPage />)
@@ -43,9 +41,70 @@ async function open(start: Partial<FakeSite> = {}) {
   return user
 }
 
-const day = (name: RegExp) => screen.getByRole('button', { name })
+const openRaces = (start: Partial<FakeSite> = {}) =>
+  open(start, Path.ADMIN_RACES)
 
-describe('setting the status', () => {
+const day = (name: RegExp) => screen.getByRole('button', { name })
+const sheet = () => screen.getByRole('dialog')
+const inSheet = () => within(sheet())
+
+/** Opens a race from "Coming up". */
+async function openRace(
+  user: ReturnType<typeof userEvent.setup>,
+  name: RegExp,
+) {
+  const comingUp = screen.getByRole('list', { name: 'Coming up' })
+  await user.click(within(comingUp).getByRole('button', { name }))
+  return inSheet()
+}
+
+describe('the admin section', () => {
+  it("has its own menu instead of the site's, and a way back to the site", async () => {
+    await open()
+    const menu = screen.getByRole('navigation', { name: 'Admin' })
+    expect(
+      within(menu)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Today', Path.ADMIN],
+      ['Races', Path.ADMIN_RACES],
+      ['Posts', Path.ADMIN_POSTS],
+    ])
+    expect(screen.getByRole('link', { name: 'View site' })).toHaveAttribute(
+      'href',
+      Path.HOME,
+    )
+    expect(
+      screen.queryByRole('link', { name: 'Race schedule' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('opens on Today, and each tab shows only its own controls', async () => {
+    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
+    const menu = screen.getByRole('navigation', { name: 'Admin' })
+    expect(within(menu).getByRole('link', { name: 'Today' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('button', { name: /^Open/ })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Coming up' })).toBeNull()
+
+    await user.click(within(menu).getByRole('link', { name: 'Races' }))
+    expect(
+      await screen.findByRole('list', { name: 'Coming up' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Open/ })).toBeNull()
+
+    await user.click(within(menu).getByRole('link', { name: 'Posts' }))
+    expect(
+      await screen.findByLabelText('Post about the track status'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Coming up' })).toBeNull()
+  })
+})
+
+describe('today: setting the status', () => {
   it('closes the track for a wet track in one tap', async () => {
     const user = await open({
       status: { status: TrackStatus.OPEN, changedAt: '2026-12-10T14:00:00Z' },
@@ -90,296 +149,43 @@ describe('setting the status', () => {
       'Sign in to the admin page first.',
     )
   })
+
+  it('shows the next race, a tap from its details', async () => {
+    const user = await open({
+      races: [{ date: '2026-12-19', ...RACE, name: 'Gold Cup', fee: 35 }],
+    })
+    const next = screen.getByRole('link', { name: /Next race/ })
+    expect(next).toHaveTextContent('Saturday, December 19')
+    expect(next).toHaveTextContent('Gold Cup')
+    expect(next).toHaveTextContent('Entry $35')
+    await user.click(next)
+    expect(
+      await screen.findByRole('list', { name: 'Coming up' }),
+    ).toBeInTheDocument()
+  })
 })
 
-describe('scheduling races', () => {
-  it('adds a race on a tapped date, with the times set above', async () => {
-    const user = await open()
-    await user.type(newRaceTime('Starts'), '0900')
-    await user.type(newRaceTime('Ends'), '1030')
-    await user.click(day(/^Saturday, December 19/))
-    expect(site.calls).toContainEqual({
-      method: 'POST',
-      path: '/admin/api/races',
-      body: { dates: ['2026-12-19'], ...RACE },
-    })
-    await waitFor(() =>
-      expect(day(/^Saturday, December 19/)).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      ),
-    )
-  })
-
-  it('starts from the times of the races already scheduled', async () => {
-    await open({
-      races: [
-        {
-          date: '2026-12-12',
-          practiceStart: '08:30',
-          practiceEnd: '10:00',
-          clinic: null,
-          name: null,
-          fee: null,
-        },
-      ],
-    })
-    expect(newRaceTime('Starts')).toHaveValue('08:30')
-    expect(newRaceTime('Ends')).toHaveValue('10:00')
-  })
-
-  it('removes a race by tapping its date again', async () => {
-    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
-    await user.click(day(/^Saturday, December 19/))
-    expect(site.calls).toContainEqual({
-      method: 'DELETE',
-      path: '/admin/api/races/2026-12-19',
-      body: undefined,
-    })
-    await waitFor(() =>
-      expect(day(/^Saturday, December 19/)).toHaveAttribute(
-        'aria-pressed',
-        'false',
-      ),
-    )
-  })
-
-  it('puts back a removed race with Undo', async () => {
-    const user = await open({
-      // The first race sets the default times; the removed one has its own.
-      races: [
-        { date: '2026-12-12', ...RACE },
-        {
-          date: '2026-12-19',
-          practiceStart: '08:30',
-          practiceEnd: '10:00',
-          clinic: { start: '07:30', end: '08:30' },
-          name: 'Gold Cup',
-          fee: 35,
-        },
-      ],
-    })
-    await user.click(day(/^Saturday, December 19/))
-    await user.click(await screen.findByRole('button', { name: 'Undo' }))
-    expect(site.calls.at(-1)).toEqual({
-      method: 'POST',
-      path: '/admin/api/races',
-      body: {
-        dates: ['2026-12-19'],
-        practiceStart: '08:30',
-        practiceEnd: '10:00',
-        clinic: { start: '07:30', end: '08:30' },
-        name: 'Gold Cup',
-        fee: 35,
-      },
-    })
-    expect(
-      await screen.findByText('Put back the race on Saturday, December 19.'),
-    ).toBeInTheDocument()
-  })
-
-  it('counts the races it added', async () => {
-    const user = await open({
-      races: [
-        { date: '2026-12-12', ...RACE },
-        { date: '2026-12-19', ...RACE },
-      ],
-    })
-    const everySaturday = screen.getByRole('button', {
-      name: 'Add a race every Saturday in December',
-    })
-    await user.click(everySaturday)
-    expect(
-      await screen.findByText('Added 1 race in December.'),
-    ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Next month' }))
-    await user.click(
-      screen.getByRole('button', {
-        name: 'Add a race every Saturday in January',
-      }),
-    )
-    expect(
-      await screen.findByText('Added 5 races in January.'),
-    ).toBeInTheDocument()
-  })
-
-  it('needs the times before adding a race', async () => {
-    const user = await open()
-    await user.click(day(/^Saturday, December 19/))
-    expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.TIME)
-    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
-  })
-
-  it("adds every Saturday left in the month, and doesn't touch past days", async () => {
-    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
-    expect(day(/^Saturday, December 5/)).toBeDisabled()
-    await user.click(
-      screen.getByRole('button', {
-        name: 'Add a race every Saturday in December',
-      }),
-    )
-    expect(site.calls).toContainEqual({
-      method: 'POST',
-      path: '/admin/api/races',
-      body: { dates: ['2026-12-12', '2026-12-26'], ...RACE },
-    })
-  })
-
-  it('moves on to the next month', async () => {
-    const user = await open()
-    await user.click(screen.getByRole('button', { name: 'Next month' }))
-    expect(
-      screen.getByRole('heading', { name: 'January 2027' }),
-    ).toBeInTheDocument()
-    expect(day(/^Saturday, January 2$/)).toBeEnabled()
-  })
-
-  it('changes the times of one race', async () => {
-    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
-    const row = within(
-      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
-    )
-    const starts = row.getByLabelText('Starts')
-    await user.clear(starts)
-    await user.type(starts, '0800')
-    await user.click(row.getByRole('button', { name: 'Save' }))
-    expect(site.calls).toContainEqual({
-      method: 'POST',
-      path: '/admin/api/races',
-      body: {
-        dates: ['2026-12-19'],
-        practiceStart: '08:00',
-        practiceEnd: '10:30',
-        clinic: null,
-        name: null,
-        fee: null,
-      },
-    })
-  })
-
-  it('adds a clinic to a race', async () => {
-    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
-    const row = within(
-      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
-    )
-    await user.type(row.getByLabelText('Clinic starts'), '0800')
-    await user.type(row.getByLabelText('Clinic ends'), '0900')
-    await user.click(row.getByRole('button', { name: 'Save' }))
-    expect(site.calls).toContainEqual({
-      method: 'POST',
-      path: '/admin/api/races',
-      body: {
-        dates: ['2026-12-19'],
-        ...RACE,
-        clinic: { start: '08:00', end: '09:00' },
-      },
-    })
-    expect(
-      await screen.findByText('Saved the race on Saturday, December 19.'),
-    ).toBeInTheDocument()
-  })
-
-  it('takes a clinic off a race when both its times are cleared', async () => {
-    const user = await open({
-      races: [
-        {
-          date: '2026-12-19',
-          ...RACE,
-          clinic: { start: '08:00', end: '09:00' },
-        },
-      ],
-    })
-    const row = within(
-      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
-    )
-    await user.clear(row.getByLabelText('Clinic starts'))
-    await user.clear(row.getByLabelText('Clinic ends'))
-    await user.click(row.getByRole('button', { name: 'Save' }))
-    expect(site.calls.at(-1)?.body).toEqual({
-      dates: ['2026-12-19'],
-      ...RACE,
-      clinic: null,
-      name: null,
-      fee: null,
-    })
-  })
-
-  it('names a race and sets what entry costs', async () => {
-    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
-    const row = within(
-      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
-    )
-    await user.type(row.getByLabelText('Race name'), '  Gold Cup ')
-    await user.type(row.getByLabelText('Entry fee ($)'), '35')
-    await user.click(row.getByRole('button', { name: 'Save' }))
-    expect(site.calls.at(-1)?.body).toEqual({
-      dates: ['2026-12-19'],
-      ...RACE,
-      name: 'Gold Cup',
-      fee: 35,
-    })
-  })
-
-  it("shows a race's name and fee, and clears them", async () => {
-    const user = await open({
-      races: [{ date: '2026-12-19', ...RACE, name: 'Gold Cup', fee: 0 }],
-    })
-    const row = within(
-      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
-    )
-    expect(row.getByLabelText('Race name')).toHaveValue('Gold Cup')
-    expect(row.getByLabelText('Entry fee ($)')).toHaveValue('0')
-    await user.clear(row.getByLabelText('Race name'))
-    await user.clear(row.getByLabelText('Entry fee ($)'))
-    await user.click(row.getByRole('button', { name: 'Save' }))
-    expect(site.calls.at(-1)?.body).toEqual({
-      dates: ['2026-12-19'],
-      ...RACE,
-    })
-  })
-
-  it('needs the fee in whole dollars', async () => {
-    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
-    const row = within(
-      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
-    )
-    const fee = row.getByLabelText('Entry fee ($)')
-    for (const typo of ['10.5', '$35', 'abc']) {
-      await user.clear(fee)
-      await user.type(fee, typo)
-      await user.click(row.getByRole('button', { name: 'Save' }))
-      expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.FEE)
+describe('today: practice', () => {
+  const practiceTime = async (
+    user: ReturnType<typeof userEvent.setup>,
+    label: 'Starts' | 'Ends',
+  ) => {
+    if (!screen.queryByRole('group', { name: 'Practice times' })) {
+      await user.click(screen.getByRole('button', { name: 'Change times' }))
     }
-    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
-    expect(fee).toHaveAccessibleDescription(
-      'Whole dollars; 0 for free entry. Leave empty if not set.',
-    )
-  })
-
-  it('needs both clinic times', async () => {
-    const user = await open({ races: [{ date: '2026-12-19', ...RACE }] })
-    const row = within(
-      screen.getByRole('listitem', { name: 'Saturday, December 19' }),
-    )
-    await user.type(row.getByLabelText('Clinic starts'), '0800')
-    await user.click(row.getByRole('button', { name: 'Save' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.CLINIC_TIME)
-    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
-  })
-})
-
-describe('practice', () => {
-  const practiceTime = (label: 'Starts' | 'Ends') =>
-    within(
+    return within(
       screen.getByRole('group', { name: 'Practice times' }),
     ).getByLabelText(label)
+  }
 
   it("announces today's practice at the usual times", async () => {
     const user = await open()
     expect(screen.getByText('Not announced yet today.')).toBeInTheDocument()
-    expect(practiceTime('Starts')).toHaveValue('17:00')
-    expect(practiceTime('Ends')).toHaveValue('19:00')
-    await user.click(screen.getByRole('button', { name: 'Practice is on' }))
+    // The times stay out of the way until asked for.
+    expect(screen.queryByRole('group', { name: 'Practice times' })).toBeNull()
+    expect(await practiceTime(user, 'Starts')).toHaveValue('17:00')
+    expect(await practiceTime(user, 'Ends')).toHaveValue('19:00')
+    await user.click(screen.getByRole('button', { name: /^Practice is on/ }))
     expect(site.calls).toContainEqual({
       method: 'POST',
       path: '/admin/api/practice',
@@ -393,13 +199,6 @@ describe('practice', () => {
     expect(
       screen.getByText('Practice is on tonight, 5:00 pm to 7:00 pm.'),
     ).toBeInTheDocument()
-    expect(
-      (
-        screen.getByLabelText(
-          'Post about the track status',
-        ) as HTMLTextAreaElement
-      ).value,
-    ).toMatch(/^Practice is ON tonight/)
   })
 
   it('cancels it', async () => {
@@ -411,7 +210,7 @@ describe('practice', () => {
         isOn: true,
       },
     })
-    expect(practiceTime('Starts')).toHaveValue('17:30')
+    expect(await practiceTime(user, 'Starts')).toHaveValue('17:30')
     await user.click(screen.getByRole('button', { name: 'No practice' }))
     expect(site.calls.at(-1)?.body).toEqual({
       isOn: false,
@@ -467,7 +266,7 @@ describe('practice', () => {
         changedAt: '2026-12-11T13:00:00Z',
       },
     })
-    await user.click(screen.getByRole('button', { name: 'Practice is on' }))
+    await user.click(screen.getByRole('button', { name: /^Practice is on/ }))
     expect(
       await screen.findByText(
         'Saved. Practice is on tonight, 5:00 pm to 7:00 pm. The track is set to closed, so the front page shows that: set it to Open to show practice.',
@@ -477,10 +276,308 @@ describe('practice', () => {
 
   it('needs the practice times in order', async () => {
     const user = await open()
-    await user.clear(practiceTime('Ends'))
-    await user.type(practiceTime('Ends'), '1600')
-    await user.click(screen.getByRole('button', { name: 'Practice is on' }))
+    const ends = await practiceTime(user, 'Ends')
+    await user.clear(ends)
+    await user.type(ends, '1600')
+    await user.click(screen.getByRole('button', { name: /^Practice is on/ }))
     expect(screen.getByRole('alert')).toHaveTextContent(PracticeProblem.ORDER)
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+})
+
+describe('races: the calendar and what is coming up', () => {
+  it('lists only the next few races, and opens one to see it', async () => {
+    const dates = ['2026-12-12', '2026-12-19', '2026-12-26', '2027-01-09']
+    const user = await openRaces({
+      races: dates.map((date) => ({ date, ...RACE })),
+    })
+    const comingUp = screen.getByRole('list', { name: 'Coming up' })
+    expect(within(comingUp).getAllByRole('listitem')).toHaveLength(3)
+    expect(comingUp).not.toHaveTextContent('January 9')
+    const race = await openRace(user, /December 19/)
+    expect(sheet()).toHaveTextContent('Saturday, December 19')
+    expect(race.getByLabelText('Starts')).toHaveValue('09:00')
+  })
+
+  it('marks race days on the month, and a tap on one opens it', async () => {
+    const user = await openRaces({
+      races: [{ date: '2026-12-19', ...RACE, name: 'Gold Cup' }],
+    })
+    expect(
+      screen.getByRole('heading', { name: 'December 2026' }),
+    ).toBeInTheDocument()
+    await user.click(day(/^Saturday, December 19, race: Gold Cup/))
+    expect(screen.getByRole('dialog', { name: 'Gold Cup' })).toBeInTheDocument()
+  })
+
+  it("doesn't touch past days, and moves on to the next month", async () => {
+    const user = await openRaces()
+    expect(
+      screen.queryByRole('button', { name: /^Saturday, December 5/ }),
+    ).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(
+      screen.getByRole('heading', { name: 'January 2027' }),
+    ).toBeInTheDocument()
+    expect(day(/^Saturday, January 2: add a race$/)).toBeEnabled()
+  })
+
+  it('says when no races are scheduled', async () => {
+    await openRaces()
+    expect(screen.getByText('No races coming up.')).toBeInTheDocument()
+  })
+})
+
+describe('races: adding', () => {
+  it('adds a race on a tapped date, with the times of the next race', async () => {
+    const user = await openRaces({
+      races: [
+        {
+          date: '2026-12-12',
+          ...RACE,
+          practiceStart: '08:30',
+          practiceEnd: '10:00',
+        },
+      ],
+    })
+    await user.click(day(/^Saturday, December 19: add a race$/))
+    const race = within(screen.getByRole('dialog', { name: 'New race' }))
+    expect(race.getByLabelText('Date')).toHaveValue('2026-12-19')
+    expect(race.getByLabelText('Starts')).toHaveValue('08:30')
+    await user.click(race.getByRole('button', { name: 'Add the race' }))
+    expect(site.calls.at(-1)).toEqual({
+      method: 'POST',
+      path: '/admin/api/races',
+      body: {
+        dates: ['2026-12-19'],
+        ...RACE,
+        practiceStart: '08:30',
+        practiceEnd: '10:00',
+      },
+    })
+    expect(
+      await screen.findByText('Added a race on Saturday, December 19.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(day(/^Saturday, December 19, race/)).toBeInTheDocument()
+  })
+
+  it('adds a race from the button, on the date picked', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-12', ...RACE }] })
+    await user.click(screen.getByRole('button', { name: 'Add a race' }))
+    const race = within(screen.getByRole('dialog', { name: 'New race' }))
+    // The first Saturday from today without a race.
+    expect(race.getByLabelText('Date')).toHaveValue('2026-12-19')
+    await user.clear(race.getByLabelText('Date'))
+    await user.type(race.getByLabelText('Date'), '2027-01-16')
+    await user.type(race.getByLabelText('Race name'), 'Race For Life')
+    await user.click(race.getByRole('button', { name: 'Add the race' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2027-01-16'],
+      ...RACE,
+      name: 'Race For Life',
+    })
+  })
+
+  it("won't add a race on a date that already has one, or a past one", async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    await user.click(screen.getByRole('button', { name: 'Add a race' }))
+    const race = inSheet()
+    for (const date of ['2026-12-19', '2026-12-01']) {
+      await user.clear(race.getByLabelText('Date'))
+      await user.type(race.getByLabelText('Date'), date)
+      await user.click(race.getByRole('button', { name: 'Add the race' }))
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+    }
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
+  it('needs the times before adding a race', async () => {
+    const user = await openRaces()
+    await user.click(day(/^Saturday, December 19: add a race$/))
+    await user.click(inSheet().getByRole('button', { name: 'Add the race' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.TIME)
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
+  it('adds every Saturday left in the month, and counts them', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Add a race every Saturday left in December',
+      }),
+    )
+    expect(site.calls.at(-1)).toEqual({
+      method: 'POST',
+      path: '/admin/api/races',
+      body: { dates: ['2026-12-12', '2026-12-26'], ...RACE },
+    })
+    expect(
+      await screen.findByText('Added 2 races in December.'),
+    ).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Add a race every Saturday left in December',
+      }),
+    )
+    expect(
+      await screen.findByText(
+        'Every Saturday left in December already has a race.',
+      ),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('races: changing one', () => {
+  it('changes its times', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.clear(race.getByLabelText('Starts'))
+    await user.type(race.getByLabelText('Starts'), '0800')
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)).toEqual({
+      method: 'POST',
+      path: '/admin/api/races',
+      body: { dates: ['2026-12-19'], ...RACE, practiceStart: '08:00' },
+    })
+    expect(
+      await screen.findByText('Saved the race on Saturday, December 19.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('adds a free clinic, ending when practice starts', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    const clinic = race.getByRole('switch', { name: 'Free clinic first' })
+    expect(clinic).toHaveAttribute('aria-checked', 'false')
+    expect(race.queryByLabelText('Clinic starts')).toBeNull()
+    await user.click(clinic)
+    expect(race.getByLabelText('Clinic starts')).toHaveValue('08:00')
+    expect(race.getByLabelText('Clinic ends')).toHaveValue('09:00')
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...RACE,
+      clinic: { start: '08:00', end: '09:00' },
+    })
+  })
+
+  it('takes a clinic off', async () => {
+    const user = await openRaces({
+      races: [
+        {
+          date: '2026-12-19',
+          ...RACE,
+          clinic: { start: '07:30', end: '08:30' },
+        },
+      ],
+    })
+    const race = await openRace(user, /December 19/)
+    expect(race.getByLabelText('Clinic starts')).toHaveValue('07:30')
+    await user.click(race.getByRole('switch', { name: 'Free clinic first' }))
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({ dates: ['2026-12-19'], ...RACE })
+  })
+
+  it('needs both clinic times', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.click(race.getByRole('switch', { name: 'Free clinic first' }))
+    await user.clear(race.getByLabelText('Clinic ends'))
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.CLINIC_TIME)
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
+  it('names a race, and sets the fee in one tap', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.type(race.getByLabelText('Race name'), '  Gold Cup ')
+    const fees = within(race.getByRole('group', { name: 'Entry fee' }))
+    await user.click(fees.getByRole('button', { name: '$35' }))
+    expect(fees.getByRole('button', { name: '$35' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(race.getByLabelText('Amount ($)')).toHaveValue('35')
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...RACE,
+      name: 'Gold Cup',
+      fee: 35,
+    })
+  })
+
+  it("shows a race's name and fee, and clears them", async () => {
+    const user = await openRaces({
+      races: [{ date: '2026-12-19', ...RACE, name: 'Gold Cup', fee: 0 }],
+    })
+    const race = await openRace(user, /Gold Cup/)
+    expect(race.getByLabelText('Race name')).toHaveValue('Gold Cup')
+    expect(race.getByLabelText('Amount ($)')).toHaveValue('0')
+    expect(race.getByRole('button', { name: 'Free' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.clear(race.getByLabelText('Race name'))
+    await user.clear(race.getByLabelText('Amount ($)'))
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({ dates: ['2026-12-19'], ...RACE })
+  })
+
+  it('needs the fee in whole dollars', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    const fee = race.getByLabelText('Amount ($)')
+    for (const typo of ['10.5', '$35', 'abc']) {
+      await user.clear(fee)
+      await user.type(fee, typo)
+      await user.click(race.getByRole('button', { name: 'Save' }))
+      expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.FEE)
+    }
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
+    expect(fee).toHaveAccessibleDescription(
+      'Whole dollars; 0 for free entry. Leave empty if not set.',
+    )
+  })
+
+  it('removes a race, and puts it back with Undo', async () => {
+    const goldCup: Race = {
+      date: '2026-12-19',
+      practiceStart: '08:30',
+      practiceEnd: '10:00',
+      clinic: { start: '07:30', end: '08:30' },
+      name: 'Gold Cup',
+      fee: 35,
+    }
+    const user = await openRaces({ races: [goldCup] })
+    const race = await openRace(user, /Gold Cup/)
+    await user.click(race.getByRole('button', { name: 'Remove' }))
+    expect(site.calls.at(-1)).toEqual({
+      method: 'DELETE',
+      path: '/admin/api/races/2026-12-19',
+      body: undefined,
+    })
+    expect(
+      await screen.findByText('Removed the race on Saturday, December 19.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    const { date, ...setup } = goldCup
+    expect(site.calls.at(-1)?.body).toEqual({ dates: [date], ...setup })
+    expect(
+      await screen.findByText('Put back the race on Saturday, December 19.'),
+    ).toBeInTheDocument()
+  })
+
+  it('closes without saving', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.type(race.getByLabelText('Race name'), 'Gold Cup')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
   })
 })
@@ -508,6 +605,7 @@ describe('staying in step', () => {
   })
 
   it('offers to reload when the sign-in has run out', async () => {
+    window.history.pushState(null, '', Path.ADMIN)
     site = fakeSite()
     site.failNext.set('/admin/api/me', 'Sign in to the admin page first.')
     render(<AdminPage />)
@@ -532,13 +630,16 @@ describe('staying in step', () => {
 describe('posts for Facebook', () => {
   it('writes the current status and the next race, ready to copy', async () => {
     const writeText = vi.fn(async () => {})
-    const user = await open({
-      status: {
-        status: TrackStatus.CLOSED_WET,
-        changedAt: '2026-12-11T13:00:00Z',
+    const user = await open(
+      {
+        status: {
+          status: TrackStatus.CLOSED_WET,
+          changedAt: '2026-12-11T13:00:00Z',
+        },
+        races: [{ date: '2026-12-19', ...RACE }],
       },
-      races: [{ date: '2026-12-19', ...RACE }],
-    })
+      Path.ADMIN_POSTS,
+    )
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
       configurable: true,
@@ -563,12 +664,15 @@ describe('posts for Facebook', () => {
   })
 
   it("announces the race after today's in the next-race post", async () => {
-    await open({
-      races: [
-        { date: '2026-12-11', ...RACE },
-        { date: '2026-12-19', ...RACE },
-      ],
-    })
+    await open(
+      {
+        races: [
+          { date: '2026-12-11', ...RACE },
+          { date: '2026-12-19', ...RACE },
+        ],
+      },
+      Path.ADMIN_POSTS,
+    )
     expect(
       (screen.getByLabelText('Post about the next race') as HTMLTextAreaElement)
         .value,

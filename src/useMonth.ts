@@ -36,3 +36,5 @@ export function useMonth(today: string) {
     step,
   }
 }
+
+export type Month = ReturnType<typeof useMonth>

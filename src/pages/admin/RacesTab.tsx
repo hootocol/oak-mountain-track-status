@@ -1,0 +1,436 @@
+import { useId, useState } from 'react'
+import {
+  MAX_NAME,
+  entryPhrase,
+  raceDetailsProblem,
+  raceTimesProblem,
+} from '../../../shared/races'
+import type { Race, RaceSetup } from '../../../shared/track'
+import { raceSetup } from '../../../shared/track'
+import {
+  addDays,
+  formatTrackDate,
+  isTrackDate,
+  saturdaysIn,
+  shiftClock,
+} from '../../../shared/trackTime'
+import { api } from '../../api'
+import { RaceMonth } from '../../components/RaceMonth'
+import { Sheet } from '../../components/Sheet'
+import { ClinicTag, DatePlate } from '../../components/UpcomingRaces'
+import { useMonth } from '../../useMonth'
+import { Trouble } from './Trouble'
+import { plural, type AdminTools, type Problem } from './tools'
+
+/** How many races "Coming up" lists; the calendar has the rest. */
+const COMING_UP = 3
+
+/** The fees most races charge, a tap each; any other is typed. */
+const FEES = [
+  { fee: 0, label: 'Free' },
+  { fee: 10, label: '$10' },
+  { fee: 25, label: '$25' },
+  { fee: 35, label: '$35' },
+] as const
+
+/** A clinic runs this long, ending as practice starts, unless changed. */
+const CLINIC_MINUTES = 60
+
+const DateProblem = {
+  MISSING: 'Pick a date for the race.',
+  PAST: 'That date has passed. Pick one from today on.',
+  taken: (date: string) =>
+    `There's already a race on ${formatTrackDate(date)}. Tap it on the calendar to change it.`,
+} as const
+
+/** The race sheet open over the tab: a race on the schedule, or a new one. */
+export type RaceSheetState = { race: Race } | { newOn: string }
+
+/** The first Saturday from today without a race. */
+function openSaturday(today: string, taken: Set<string>): string {
+  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay()
+  let date = addDays(today, (6 - weekday + 7) % 7)
+  while (taken.has(date)) date = addDays(date, 7)
+  return date
+}
+
+/** The race calendar, what's coming up, and one race at a time to change. */
+export function RacesTab({
+  tools,
+  sheet,
+  openSheet,
+  closeSheet,
+  problem,
+}: {
+  tools: AdminTools
+  sheet: RaceSheetState | null
+  openSheet: (sheet: RaceSheetState) => void
+  closeSheet: () => void
+  problem: Problem | null
+}) {
+  const { reply, today, busy, update, change, refuse, tell } = tools
+  const month = useMonth(today)
+  const races = reply.races
+  const taken = new Set(races.map((r) => r.date))
+  const comingUp = races.filter((r) => r.date >= today).slice(0, COMING_UP)
+  // New races start from the times of the next race on the schedule.
+  const usual: RaceSetup = {
+    practiceStart: races[0]?.practiceStart ?? '',
+    practiceEnd: races[0]?.practiceEnd ?? '',
+    clinic: null,
+    name: null,
+    fee: null,
+  }
+  const setRaces = (next: Race[]) => update((r) => ({ ...r, races: next }))
+
+  const schedule = async (dates: string[], done: string, setup: RaceSetup) => {
+    const problem =
+      raceTimesProblem(setup.practiceStart, setup.practiceEnd, setup.clinic) ??
+      raceDetailsProblem(setup.name, setup.fee)
+    if (problem) return refuse(problem)
+    return change(async () => {
+      setRaces((await api.scheduleRaces(dates, setup)).races)
+      return { text: done }
+    })
+  }
+
+  const add = async (date: string, setup: RaceSetup) => {
+    if (!isTrackDate(date)) return refuse(DateProblem.MISSING)
+    if (date < today) return refuse(DateProblem.PAST)
+    if (taken.has(date)) return refuse(DateProblem.taken(date))
+    return schedule([date], `Added a race on ${formatTrackDate(date)}.`, setup)
+  }
+
+  const save = (race: Race, setup: RaceSetup) =>
+    schedule(
+      [race.date],
+      `Saved the race on ${formatTrackDate(race.date)}.`,
+      setup,
+    )
+
+  const remove = (race: Race) =>
+    change(async () => {
+      setRaces((await api.removeRace(race.date)).races)
+      const day = formatTrackDate(race.date)
+      return {
+        text: `Removed the race on ${day}.`,
+        undo: () =>
+          void schedule(
+            [race.date],
+            `Put back the race on ${day}.`,
+            raceSetup(race),
+          ),
+      }
+    })
+
+  const monthName = month.title.split(' ')[0]
+  const addSaturdays = () => {
+    const dates = saturdaysIn(month.year, month.month).filter(
+      (d) => d >= today && !taken.has(d),
+    )
+    if (dates.length === 0) {
+      return tell(`Every Saturday left in ${monthName} already has a race.`)
+    }
+    void schedule(
+      dates,
+      `Added ${plural(dates.length, 'race')} in ${monthName}.`,
+      usual,
+    )
+  }
+
+  /** Runs a change from the sheet, closing it if it worked. */
+  const fromSheet = async (work: Promise<boolean>) => {
+    if (await work) closeSheet()
+  }
+
+  return (
+    <>
+      <div className="races__top">
+        <h2 className="races__title">Races</h2>
+        <button
+          type="button"
+          className="button button--plate"
+          disabled={busy}
+          onClick={() => openSheet({ newOn: openSaturday(today, taken) })}
+        >
+          Add a race
+        </button>
+      </div>
+
+      <RaceMonth
+        month={month}
+        races={races}
+        today={today}
+        busy={busy}
+        onOpen={(race) => openSheet({ race })}
+        onAdd={(date) => openSheet({ newOn: date })}
+      />
+      <button
+        type="button"
+        className="button button--quiet races__saturdays"
+        disabled={busy}
+        onClick={addSaturdays}
+      >
+        Add a race every Saturday left in {monthName}
+      </button>
+
+      <section className="coming-up" aria-labelledby="coming-up">
+        <h2 id="coming-up">Coming up</h2>
+        {comingUp.length === 0 ? (
+          <p className="muted">No races coming up.</p>
+        ) : (
+          <ul className="coming-up__races" aria-labelledby="coming-up">
+            {comingUp.map((race) => (
+              <li key={race.date}>
+                <button
+                  type="button"
+                  className="coming-up__race"
+                  disabled={busy}
+                  onClick={() => openSheet({ race })}
+                >
+                  <DatePlate date={race.date} />
+                  <span className="coming-up__what">
+                    <span className="coming-up__date">
+                      {formatTrackDate(race.date)}
+                      {race.clinic && <ClinicTag />}
+                    </span>
+                    {race.name && (
+                      <strong className="coming-up__name">{race.name}</strong>
+                    )}
+                    {race.fee !== null && (
+                      <span className="coming-up__entry">
+                        {entryPhrase(race.fee)}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {sheet &&
+        ('race' in sheet ? (
+          <RaceSheet
+            key={sheet.race.date}
+            heading={sheet.race.name ?? formatTrackDate(sheet.race.date)}
+            subheading={
+              sheet.race.name ? formatTrackDate(sheet.race.date) : undefined
+            }
+            start={raceSetup(sheet.race)}
+            busy={busy}
+            problem={problem}
+            onClose={closeSheet}
+            onSave={(_, setup) => void fromSheet(save(sheet.race, setup))}
+            onRemove={() => void fromSheet(remove(sheet.race))}
+          />
+        ) : (
+          <RaceSheet
+            key={`new-${sheet.newOn}`}
+            heading="New race"
+            newOn={sheet.newOn}
+            today={today}
+            start={usual}
+            busy={busy}
+            problem={problem}
+            onClose={closeSheet}
+            onSave={(date, setup) => void fromSheet(add(date, setup))}
+          />
+        ))}
+    </>
+  )
+}
+
+/** Everything about one race, to change in one place. */
+function RaceSheet({
+  heading,
+  subheading,
+  newOn,
+  today,
+  start: setup,
+  busy,
+  problem,
+  onClose,
+  onSave,
+  onRemove,
+}: {
+  heading: string
+  subheading?: string
+  /** For a new race, the date it starts on; the operator can change it. */
+  newOn?: string
+  today?: string
+  start: RaceSetup
+  busy: boolean
+  problem: Problem | null
+  onClose: () => void
+  onSave: (date: string, setup: RaceSetup) => void
+  onRemove?: () => void
+}) {
+  const id = useId()
+  const [date, setDate] = useState(newOn ?? '')
+  const [start, setStart] = useState(setup.practiceStart)
+  const [end, setEnd] = useState(setup.practiceEnd)
+  const [hasClinic, setHasClinic] = useState(setup.clinic !== null)
+  const [clinicStart, setClinicStart] = useState(setup.clinic?.start ?? '')
+  const [clinicEnd, setClinicEnd] = useState(setup.clinic?.end ?? '')
+  const [raceName, setRaceName] = useState(setup.name ?? '')
+  const [fee, setFee] = useState(setup.fee === null ? '' : String(setup.fee))
+
+  const toggleClinic = () => {
+    if (!hasClinic && clinicStart === '' && clinicEnd === '' && start !== '') {
+      setClinicStart(shiftClock(start, -CLINIC_MINUTES))
+      setClinicEnd(start)
+    }
+    setHasClinic(!hasClinic)
+  }
+
+  // Empty name: a regular local race. Empty fee: not set. The check before
+  // saving refuses a fee that isn't whole dollars.
+  const changed: RaceSetup = {
+    practiceStart: start,
+    practiceEnd: end,
+    clinic: hasClinic ? { start: clinicStart, end: clinicEnd } : null,
+    name: raceName.trim() === '' ? null : raceName.trim(),
+    fee: fee.trim() === '' ? null : Number(fee.trim()),
+  }
+
+  return (
+    <Sheet heading={heading} subheading={subheading} onClose={onClose}>
+      {problem && <Trouble problem={problem} />}
+      <div className="race-form">
+        {newOn !== undefined && (
+          <label className="race-form__wide">
+            Date
+            <input
+              type="date"
+              value={date}
+              min={today}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </label>
+        )}
+        <div className="race-form__wide">
+          <label>
+            Race name
+            <input
+              type="text"
+              value={raceName}
+              maxLength={MAX_NAME}
+              aria-describedby={`${id}-name-hint`}
+              onChange={(e) => setRaceName(e.target.value)}
+            />
+          </label>
+          <small id={`${id}-name-hint`} className="muted">
+            Such as Gold Cup. Leave empty for a local race.
+          </small>
+        </div>
+
+        <fieldset className="times race-form__wide">
+          <legend className="times__heading">Practice & registration</legend>
+          <label>
+            Starts
+            <input
+              type="time"
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+            />
+          </label>
+          <label>
+            Ends
+            <input
+              type="time"
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
+          </label>
+        </fieldset>
+
+        <fieldset className="fees race-form__wide">
+          <legend className="times__heading">Entry fee</legend>
+          <div className="fees__chips">
+            {FEES.map((choice) => (
+              <button
+                key={choice.fee}
+                type="button"
+                className="chip"
+                aria-pressed={fee.trim() === String(choice.fee)}
+                onClick={() => setFee(String(choice.fee))}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+          <label className="fees__amount">
+            Amount ($)
+            {/* Text, not a number field: a typo there would read as empty and
+                quietly clear the fee; here the check refuses it. */}
+            <input
+              type="text"
+              inputMode="numeric"
+              value={fee}
+              aria-describedby={`${id}-fee-hint`}
+              onChange={(e) => setFee(e.target.value)}
+            />
+          </label>
+          <small id={`${id}-fee-hint`} className="muted">
+            Whole dollars; 0 for free entry. Leave empty if not set.
+          </small>
+        </fieldset>
+
+        <div className="race-form__wide clinic">
+          <button
+            type="button"
+            role="switch"
+            className="switch"
+            aria-checked={hasClinic}
+            onClick={toggleClinic}
+          >
+            <span className="switch__track" aria-hidden="true" />
+            Free clinic first
+          </button>
+          {hasClinic && (
+            <div className="times">
+              <label>
+                Clinic starts
+                <input
+                  type="time"
+                  value={clinicStart}
+                  onChange={(e) => setClinicStart(e.target.value)}
+                />
+              </label>
+              <label>
+                Clinic ends
+                <input
+                  type="time"
+                  value={clinicEnd}
+                  onChange={(e) => setClinicEnd(e.target.value)}
+                />
+              </label>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="race-form__actions">
+        <button
+          type="button"
+          className="button button--plate"
+          disabled={busy}
+          onClick={() => onSave(date, changed)}
+        >
+          {newOn !== undefined ? 'Add the race' : 'Save'}
+        </button>
+        {onRemove && (
+          <button
+            type="button"
+            className="button button--quiet"
+            disabled={busy}
+            onClick={onRemove}
+          >
+            Remove
+          </button>
+        )}
+      </div>
+    </Sheet>
+  )
+}

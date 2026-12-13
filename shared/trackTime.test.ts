@@ -6,6 +6,7 @@ import {
   formatInstant,
   datePlate,
   formatMonth,
+  shiftClock,
   formatShortDate,
   formatTrackDate,
   formatUpdated,
@@ -60,6 +61,13 @@ describe('writing dates and times for riders', () => {
 
   it('writes a race date with its weekday', () => {
     expect(formatTrackDate('2026-12-19')).toBe('Saturday, December 19')
+  })
+
+  it('moves a clock time, staying within the day', () => {
+    expect(shiftClock('09:00', -60)).toBe('08:00')
+    expect(shiftClock('10:30', 120)).toBe('12:30')
+    expect(shiftClock('00:30', -60)).toBe('00:00')
+    expect(shiftClock('22:30', 120)).toBe('23:59')
   })
 
   it('names the month a date is in', () => {

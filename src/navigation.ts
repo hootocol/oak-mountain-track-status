@@ -6,6 +6,8 @@ export const Path = {
   FIND: '/finding-the-track',
   CLOSURES: '/closures',
   ADMIN: '/admin',
+  ADMIN_RACES: '/admin/races',
+  ADMIN_POSTS: '/admin/posts',
 } as const
 
 const NAVIGATE = 'track:navigate'
@@ -17,6 +19,11 @@ function subscribe(onChange: () => void) {
     window.removeEventListener('popstate', onChange)
     window.removeEventListener(NAVIGATE, onChange)
   }
+}
+
+/** Whether a path is in the admin section, which has its own menu. */
+export function isAdminPath(path: string): boolean {
+  return path === Path.ADMIN || path.startsWith(`${Path.ADMIN}/`)
 }
 
 export function usePath(): string {

@@ -105,6 +105,15 @@ export function LogIcon() {
   )
 }
 
+export function PostIcon() {
+  return (
+    <Icon>
+      <path d="M4 10v4h3l7 4V6L7 10H4z" />
+      <path d="M17.5 9.5a3.5 3.5 0 0 1 0 5M7 14l1.5 5h2.5l-1-4.5" />
+    </Icon>
+  )
+}
+
 const CLOUD = 'M7 18h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-.8A4.3 4.3 0 0 0 7 18z'
 const RAIN_CLOUD =
   'M7 14h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-.8A4.3 4.3 0 0 0 7 14z'

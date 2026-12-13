@@ -5,7 +5,7 @@ import { ClosuresPage } from './pages/ClosuresPage'
 import { FindTrackPage } from './pages/FindTrackPage'
 import { HomePage } from './pages/HomePage'
 import { SchedulePage } from './pages/SchedulePage'
-import { Path, usePath } from './navigation'
+import { Path, isAdminPath, usePath } from './navigation'
 import { Link } from './router'
 
 function Page({ path }: { path: string }) {
@@ -18,8 +18,6 @@ function Page({ path }: { path: string }) {
       return <FindTrackPage />
     case Path.CLOSURES:
       return <ClosuresPage />
-    case Path.ADMIN:
-      return <AdminPage />
     default:
       return (
         <div className="page">
@@ -41,6 +39,8 @@ const PAGES: { path: string; name: string; icon: ReactNode }[] = [
 
 export function App() {
   const path = usePath().replace(/\/+$/, '') || Path.HOME
+  // The admin has its own header and menu.
+  if (isAdminPath(path)) return <AdminPage />
   return (
     <>
       <header className="site-header">
