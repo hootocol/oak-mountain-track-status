@@ -11,6 +11,7 @@ import { canRecord } from '../listen'
 import { AskWords } from './askWords'
 import { CloseIcon, MicIcon, SpeakerIcon } from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
+import { Aloud, useAskAloud } from './useAskAloud'
 import { Talk, useTalk } from './useTalk'
 
 const LANGUAGE = 'en-US'
@@ -152,26 +153,56 @@ export function AskBox() {
     return reply.answer
   }
 
+  // The mic records on the page where it can, as Talk to Moto does; the
+  // browser's own speech recognition is only for where it can't (D31).
+  const records = canRecord()
+  // One sound for the page, shared by the mic and talking: phones allow few.
+  const context = useRef<AudioContext | null>(null)
+  const sound = () => (context.current ??= new AudioContext())
+  useEffect(() => () => void context.current?.close(), [])
+  const aloud = useAskAloud({
+    sound,
+    heard: (said) => {
+      write(said)
+      void ask(said)
+    },
+    failed: setProblem,
+    starting: () => {
+      stopReading()
+      setProblem(null)
+    },
+  })
   const talking = useTalk({
+    sound,
     ask,
     stopped: setProblem,
     starting: () => {
       stopReading()
       recognition.current?.abort()
+      aloud.cancel()
       setProblem(null)
     },
   })
   // While talking, typed questions wait: one conversation at a time.
   const isTalking = talking.talk !== Talk.OFF
+  const isListening = listening || aloud.aloud === Aloud.LISTENING
+  const isHearing = aloud.aloud === Aloud.HEARING
+  const micInUse = isTalking || isListening
 
   function submit(event: FormEvent) {
     event.preventDefault()
     // Listening: stopping it asks what's in the box, said or typed.
-    if (recognition.current) recognition.current.stop()
+    if (aloud.aloud === Aloud.LISTENING) aloud.finish()
+    else if (recognition.current) recognition.current.stop()
     else void ask(question)
   }
 
   function listen() {
+    if (records) {
+      if (aloud.aloud === Aloud.LISTENING) aloud.finish()
+      else void aloud.start()
+      return
+    }
     if (!Listener) return
     if (listening) {
       recognition.current?.stop()
@@ -310,16 +341,16 @@ export function AskBox() {
             placeholder={AskWords.PLACEHOLDER}
             value={question}
             onChange={(event) => write(event.target.value)}
-            disabled={isTalking}
+            disabled={isTalking || aloud.aloud !== Aloud.OFF}
           />
-          {Listener && (
+          {(records || Listener) && (
             <button
               type="button"
-              className={listening ? 'ask__mic ask__mic--on' : 'ask__mic'}
-              aria-pressed={listening}
-              aria-label={listening ? AskWords.MIC_STOP : AskWords.MIC}
+              className={isListening ? 'ask__mic ask__mic--on' : 'ask__mic'}
+              aria-pressed={isListening}
+              aria-label={isListening ? AskWords.MIC_STOP : AskWords.MIC}
               onClick={listen}
-              disabled={busy || isTalking}
+              disabled={busy || isTalking || isHearing}
             >
               <MicIcon />
             </button>
@@ -328,9 +359,9 @@ export function AskBox() {
         <button
           type="submit"
           className="button button--plate ask__send"
-          disabled={busy || isTalking}
+          disabled={busy || isTalking || isHearing}
         >
-          {busy ? AskWords.THINKING : AskWords.ASK}
+          {busy || isHearing ? AskWords.THINKING : AskWords.ASK}
         </button>
       </form>
       {problem && (
@@ -338,20 +369,17 @@ export function AskBox() {
           {problem}
         </p>
       )}
-      {canRecord() && (
+      {records && (
         <div className="ask__talk">
           {talking.talk === Talk.OFF ? (
-            <>
-              <button
-                type="button"
-                className="button button--quiet ask__talk-start"
-                disabled={busy}
-                onClick={() => void talking.start()}
-              >
-                <MicIcon /> {AskWords.TALK}
-              </button>
-              <p className="ask__talk-note">{AskWords.TALK_NOTE}</p>
-            </>
+            <button
+              type="button"
+              className="button button--quiet ask__talk-start"
+              disabled={busy || isHearing}
+              onClick={() => void talking.start()}
+            >
+              <MicIcon /> {AskWords.TALK}
+            </button>
           ) : (
             <div className="ask__talking">
               <p className="ask__talk-status" aria-live="polite">
@@ -378,6 +406,8 @@ export function AskBox() {
               </button>
             </div>
           )}
+          {/* Both the mic and talking send what's said to be heard. */}
+          <p className="ask__talk-note">{AskWords.VOICE_NOTE}</p>
         </div>
       )}
       {/* Earlier in the conversation, oldest first. */}
@@ -396,7 +426,8 @@ export function AskBox() {
             <button
               type="button"
               className="button button--quiet ask__read"
-              disabled={reading === Reading.LOADING}
+              // Not over the mic, which would hear it.
+              disabled={reading === Reading.LOADING || micInUse}
               onClick={() =>
                 reading === Reading.HELD
                   ? void playHeld()

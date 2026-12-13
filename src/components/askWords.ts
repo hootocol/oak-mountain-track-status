@@ -4,6 +4,7 @@ export const AskWords = {
   HELLO: 'Meet Moto, the AI BMX expert',
   HELLO_MORE: 'Ask anything about BMX, typed or out loud.',
   HELLO_HIDE: 'Hide',
+  HI: "Hi! I'm Moto!",
   HEADING: 'Ask Moto anything about BMX',
   LABEL: 'Your question',
   PLACEHOLDER: "When's the next clinic?",
@@ -14,6 +15,8 @@ export const AskWords = {
   MIC_BLOCKED:
     'To ask out loud, allow the microphone for this site in your browser settings.',
   MIC_FAILED: "Couldn't start listening. Try again, or type your question.",
+  MIC_NOTHING:
+    "Moto didn't hear anything. Tap the mic and ask again, a little closer to the phone.",
   DICTATION_OFF:
     'Speech is turned off on this phone. On an iPhone, turn on Dictation in Settings, General, Keyboard, or type your question.',
   READ: 'Read it to me',
@@ -22,8 +25,8 @@ export const AskWords = {
   READ_FAILED: "Couldn't read it aloud just now.",
   READ_AGAIN: "Tap Read it to me again to hear it in the phone's own voice.",
   TALK: 'Talk to Moto',
-  TALK_NOTE:
-    "What you say is turned into text by Cloudflare's AI and the recording thrown away; the text goes to Moto as your question.",
+  VOICE_NOTE:
+    "Asked out loud or talking, what you say is turned into text by Cloudflare's AI and the recording thrown away; the text goes to Moto as your question.",
   TALK_LISTENING: 'Listening…',
   TALK_THINKING: 'Moto is thinking…',
   TALK_SPEAKING: 'Moto is talking.',
