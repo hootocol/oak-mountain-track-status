@@ -4,8 +4,10 @@
   Regenerate docs/design/alerts-howto.png after changing this file:
     chrome --headless=new --window-size=1080,1350 --hide-scrollbars
       --screenshot=docs/design/alerts-howto.png docs/design/alerts-howto.html
-  iPhones and iPads (iOS 16.4 or later) need the site on the Home Screen
-  first; Android doesn't. The Home Screen name is "Oak Mtn BMX" (index.html).
+  Two parts: open the site (iPhones and iPads, iOS 16.4 or later, need it on
+  the Home Screen first; Android doesn't), then turn alerts on in the site's
+  Get alerts panel. The Home Screen name is "Oak Mtn BMX" (index.html); the
+  tick-box labels and button names are the panel's own (AlertsPanel.tsx).
 -->
 <html lang="en">
   <head>
@@ -48,6 +50,7 @@
         overflow: hidden;
       }
       body {
+        position: relative;
         font-family: Barlow, sans-serif;
         color: #e8f1ed;
         background: linear-gradient(
@@ -56,7 +59,7 @@
           #0f2e24 55%,
           #16402f 100%
         );
-        padding: 44px 60px 0;
+        padding: 40px 60px 0;
       }
       .top {
         display: flex;
@@ -64,105 +67,80 @@
         justify-content: space-between;
       }
       .logo {
-        width: 175px;
+        width: 165px;
       }
       .free {
-        padding: 10px 22px;
+        padding: 9px 20px;
         border-radius: 999px;
         background: rgb(255 255 255 / 0.08);
         border: 1.5px solid rgb(255 255 255 / 0.18);
         font:
-          700 26px Barlow,
+          700 25px Barlow,
           sans-serif;
       }
       h1 {
-        margin: 22px 0 0;
+        margin: 18px 0 0;
         font:
-          italic 900 96px/0.88 'Barlow Condensed',
+          italic 900 96px/0.9 'Barlow Condensed',
           sans-serif;
         text-transform: uppercase;
         color: #ffd23f;
         letter-spacing: -0.5px;
       }
-      .why {
-        margin: 22px 0 0;
-        font:
-          500 31px/1.35 Barlow,
-          sans-serif;
-        color: #cfe3da;
-        max-width: 900px;
-      }
-      .picks {
-        margin: 20px 0 0;
-        padding: 14px 24px 16px;
-        border-radius: 22px;
-        background: #fff;
-        color: #0f2e24;
-      }
-      .picks p {
-        margin: 0 0 10px;
-        font:
-          600 26px/1.3 Barlow,
-          sans-serif;
-      }
-      .picks ul {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px 24px;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      .picks li {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font:
-          600 23px/1.2 Barlow,
-          sans-serif;
-      }
-      /* The site's own tick box: pine green with a white check. */
-      .tick {
-        flex: none;
-        width: 28px;
-        height: 28px;
-        border-radius: 5px;
-        background:
-          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
-            center / 22px no-repeat,
-          #0f2e24;
-      }
-      .cols {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 28px;
-        margin-top: 22px;
-      }
-      .col {
-        border-radius: 28px;
-        padding: 24px 28px 22px;
-        background: rgb(255 255 255 / 0.06);
-        border: 1.5px solid rgb(255 255 255 / 0.12);
-      }
-      .col h2 {
+      /* Each part: "1 Open the site", "2 Turn on alerts". */
+      h2 {
         display: flex;
         align-items: center;
         gap: 14px;
-        margin: 0 0 6px;
+        margin: 34px 0 16px;
         font:
-          800 44px/1 'Barlow Condensed',
+          800 40px/1 'Barlow Condensed',
           sans-serif;
         text-transform: uppercase;
         color: #fff;
       }
-      .col h2 svg {
-        width: 34px;
-        height: 34px;
+      h2 .part {
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        background: #ffd23f;
+        color: #0f2e24;
+        font:
+          italic 900 30px/1 'Barlow Condensed',
+          sans-serif;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      .card {
+        border-radius: 24px;
+        padding: 20px 24px;
+        background: rgb(255 255 255 / 0.06);
+        border: 1.5px solid rgb(255 255 255 / 0.12);
+      }
+      .card h3 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 4px;
+        font:
+          800 32px/1 'Barlow Condensed',
+          sans-serif;
+        text-transform: uppercase;
+        color: #fff;
+      }
+      .card h3 svg {
+        width: 28px;
+        height: 28px;
       }
       .note {
-        margin: 0 0 18px;
+        margin: 0 0 12px;
         font:
-          600 22px/1.3 Barlow,
+          600 20px/1.3 Barlow,
           sans-serif;
         color: #9fbdb1;
       }
@@ -171,52 +149,51 @@
         margin: 0;
         padding: 0;
         display: grid;
-        gap: 13px;
+        gap: 10px;
       }
-      li {
+      ol > li {
         display: grid;
-        grid-template-columns: 52px 1fr;
-        gap: 16px;
+        grid-template-columns: 40px 1fr;
+        gap: 12px;
         align-items: start;
         font:
-          600 25px/1.3 Barlow,
+          600 24px/1.3 Barlow,
           sans-serif;
       }
       /* Steps are numbered like the plate on a BMX bike. */
       .plate {
         display: grid;
         place-items: center;
-        width: 52px;
-        height: 46px;
-        border-radius: 8px;
+        width: 40px;
+        height: 36px;
+        border-radius: 7px;
         background: #ffd23f;
         color: #0f2e24;
         font:
-          italic 900 32px/1 'Barlow Condensed',
+          italic 900 26px/1 'Barlow Condensed',
           sans-serif;
+      }
+      .plate--extra {
+        background: rgb(255 255 255 / 0.18);
+        color: #fff;
       }
       .ui {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
-        margin: 6px 6px 0 0;
-        padding: 6px 14px;
-        border-radius: 10px;
+        gap: 6px;
+        margin: 4px 4px 0 0;
+        padding: 4px 12px;
+        border-radius: 9px;
         background: #fff;
         color: #0f2e24;
         font:
-          700 22px Barlow,
+          700 21px Barlow,
           sans-serif;
         white-space: nowrap;
       }
       .ui svg {
-        width: 22px;
-        height: 22px;
-      }
-      .ui--plate {
-        background: #ffd23f;
-        border-radius: 999px;
-        padding: 6px 18px;
+        width: 20px;
+        height: 20px;
       }
       .ui--blue {
         color: #0a64d8;
@@ -224,42 +201,97 @@
       .dots {
         display: inline-grid;
         place-items: center;
-        width: 30px;
-        height: 34px;
+        width: 28px;
+        height: 30px;
         margin: 0 2px;
-        border-radius: 8px;
+        border-radius: 7px;
         background: #fff;
         vertical-align: -6px;
       }
+      .dots--wide {
+        width: 38px;
+      }
       .dots svg {
-        width: 22px;
-        height: 22px;
+        width: 20px;
+        height: 20px;
         color: #0f2e24;
+      }
+      /* Part 2, the site's Get alerts panel, drawn on the dark ground. */
+      .panel {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px 30px;
+        border-radius: 24px;
+        padding: 26px 28px;
+        border: 2px solid #ffd23f;
+        background: rgb(255 210 63 / 0.06);
+      }
+      .panel ol {
+        gap: 14px;
+      }
+      .ticks {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 9px;
+      }
+      .ticks li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font:
+          600 22px/1.2 Barlow,
+          sans-serif;
+        color: #e8f1ed;
+      }
+      .tick {
+        flex: none;
+        width: 26px;
+        height: 26px;
+        border-radius: 5px;
+        background:
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f2e24' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+            center / 20px no-repeat,
+          #ffd23f;
+      }
+      .button {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 7px 22px;
+        border-radius: 999px;
+        background: #ffd23f;
+        color: #0f2e24;
+        font:
+          700 22px Barlow,
+          sans-serif;
+      }
+      .later {
+        display: block;
+        margin: 6px 0 0;
+        font:
+          600 20px/1.3 Barlow,
+          sans-serif;
+        color: #9fbdb1;
       }
       .foot {
         position: absolute;
         left: 0;
         right: 0;
         bottom: 0;
-        height: 124px;
+        height: 110px;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 6px;
         background: #ffd23f;
         color: #0f2e24;
       }
       .foot b {
         font:
-          italic 900 64px/1 'Barlow Condensed',
+          italic 900 60px/1 'Barlow Condensed',
           sans-serif;
         letter-spacing: 0.5px;
-      }
-      .foot span {
-        font:
-          700 24px Barlow,
-          sans-serif;
       }
     </style>
   </head>
@@ -268,20 +300,12 @@
       <img class="logo" src="../../public/logo.svg" alt="" />
       <span class="free">Free · No sign-up</span>
     </div>
-    <h1>Get track alerts on your phone</h1>
-    <div class="picks">
-      <p>You pick what you hear about. Tick the boxes in <b>Get alerts</b>:</p>
-      <ul>
-        <li><span class="tick"></span>The track closes or opens</li>
-        <li><span class="tick"></span>Practice is on or off</li>
-        <li><span class="tick"></span>A race is postponed or cancelled</li>
-        <li><span class="tick"></span>Race day, that morning</li>
-      </ul>
-    </div>
+    <h1>Get track alerts<br />on your phone</h1>
 
+    <h2><span class="part">1</span>Open the site</h2>
     <div class="cols">
-      <section class="col">
-        <h2>
+      <section class="card">
+        <h3>
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -294,9 +318,9 @@
             <path d="M11 18h2" />
           </svg>
           iPhone &amp; iPad
-        </h2>
+        </h3>
         <p class="note">
-          iOS 16.4 or later. Add the site to your Home Screen first.
+          iOS 16.4 or later. Alerts need the site on your Home Screen.
         </p>
         <ol>
           <li>
@@ -304,8 +328,8 @@
             ><span>Open <b>bmxtrackstatus.com</b> in Safari.</span>
           </li>
           <li>
-            <span class="plate">2</span
-            ><span
+            <span class="plate">2</span>
+            <span
               >Tap
               <span class="ui ui--blue"
                 ><svg
@@ -320,8 +344,8 @@
                   <path d="M8 10H6v11h12V10h-2" /></svg
                 >Share</span
               >
-              (on iOS 26, it's under
-              <span class="dots" style="width: 40px"
+              (on iOS 26, under
+              <span class="dots dots--wide"
                 ><svg viewBox="0 0 24 24" fill="currentColor">
                   <circle cx="5" cy="12" r="2.2" />
                   <circle cx="12" cy="12" r="2.2" />
@@ -345,22 +369,11 @@
             <span class="plate">3</span
             ><span>Open <b>Oak Mtn BMX</b> from your Home Screen.</span>
           </li>
-          <li>
-            <span class="plate">4</span
-            ><span
-              >Scroll to <b>Get alerts</b>, tick what you want, then tap
-              <span class="ui ui--plate">Turn on alerts</span></span
-            >
-          </li>
-          <li>
-            <span class="plate">5</span
-            ><span>Tap <span class="ui ui--blue">Allow</span></span>
-          </li>
         </ol>
       </section>
 
-      <section class="col">
-        <h2>
+      <section class="card">
+        <h3>
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -373,27 +386,16 @@
             <path d="M11 18h2" />
           </svg>
           Android
-        </h2>
-        <p class="note">Works right in Chrome. No Home Screen step needed.</p>
+        </h3>
+        <p class="note">Works right in Chrome. No Home Screen needed.</p>
         <ol>
           <li>
             <span class="plate">1</span
             ><span>Open <b>bmxtrackstatus.com</b> in Chrome.</span>
           </li>
           <li>
-            <span class="plate">2</span
-            ><span
-              >Scroll to <b>Get alerts</b>, tick what you want, then tap
-              <span class="ui ui--plate">Turn on alerts</span></span
-            >
-          </li>
-          <li>
-            <span class="plate">3</span
-            ><span>Tap <span class="ui ui--blue">Allow</span></span>
-          </li>
-          <li>
-            <span class="plate">+</span
-            ><span
+            <span class="plate plate--extra">+</span>
+            <span
               >Want it on your Home Screen too? Tap
               <span class="dots"
                 ><svg viewBox="0 0 24 24" fill="currentColor">
@@ -420,12 +422,55 @@
       </section>
     </div>
 
+    <h2><span class="part">2</span>Turn on alerts on the site</h2>
+    <div class="panel">
+      <ol>
+        <li>
+          <span class="plate">A</span
+          ><span>Scroll down to <b>Get alerts</b>.</span>
+        </li>
+        <li>
+          <span class="plate">B</span>
+          <span
+            >Tick what you want to hear about:
+            <ul class="ticks">
+              <li><span class="tick"></span>The track closes or opens</li>
+              <li><span class="tick"></span>Practice is on or off</li>
+              <li>
+                <span class="tick"></span>A race is postponed or cancelled
+              </li>
+              <li><span class="tick"></span>Race day, that morning</li>
+            </ul>
+          </span>
+        </li>
+      </ol>
+      <ol>
+        <li>
+          <span class="plate">C</span>
+          <span>Tap <span class="button">Turn on alerts</span></span>
+        </li>
+        <li>
+          <span class="plate">D</span>
+          <span
+            >When your phone asks, tap
+            <span class="ui ui--blue">Allow</span></span
+          >
+        </li>
+        <li>
+          <span class="plate plate--extra">+</span>
+          <span
+            >It says <b>Alerts are on for this phone.</b>
+            <span class="later"
+              >To change them later, tick or untick, then tap Save changes. Or
+              tap Turn off alerts.</span
+            >
+          </span>
+        </li>
+      </ol>
+    </div>
+
     <div class="foot">
       <b>BMXTRACKSTATUS.COM</b>
-      <span
-        >Change what you get, or turn alerts off, any time in the same
-        place.</span
-      >
     </div>
   </body>
 </html>
