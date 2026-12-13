@@ -2676,14 +2676,10 @@ body:has(.admin-app) {
   width: 2.9rem;
   height: 2.9rem;
   padding: 0;
-  border: 2px solid rgb(255 255 255 / 0.22);
+  border: 2px solid var(--plate);
   border-radius: 999px;
   background: transparent;
   cursor: pointer;
-}
-
-.moto:hover {
-  border-color: var(--plate);
 }
 
 .moto .icon {
@@ -2695,9 +2691,9 @@ body:has(.admin-app) {
   animation: moto-hop 0.5s ease-out;
 }
 
-/* Until a rider first opens Moto: a pulsing ring and a hello pointing at it. */
-.moto--new {
-  border-color: var(--plate);
+/* Moto's ring always pulses, calling for questions, except while its pane is
+   open. Until a rider first opens Moto, a hello points at it too. */
+.moto:not([aria-expanded='true']) {
   animation: moto-call 2s ease-out infinite;
 }
 

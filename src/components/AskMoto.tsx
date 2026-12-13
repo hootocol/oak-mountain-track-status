@@ -7,8 +7,8 @@ import { Sheet, type RevealFrom } from './Sheet'
 
 /**
  * Moto in the site header (D31), beside the alerts bell: opens the question
- * pane, growing out of the button as the bell's does. Until a rider first
- * opens it, a pulsing ring and a hello announce it.
+ * pane, growing out of the button as the bell's does. Its ring always
+ * pulses; until a rider first opens it, a hello announces it too.
  */
 export function AskMoto() {
   const [revealFrom, setRevealFrom] = useState<RevealFrom | null>(null)
@@ -34,7 +34,7 @@ export function AskMoto() {
       <button
         ref={button}
         type="button"
-        className={isNew ? 'moto moto--new' : 'moto'}
+        className="moto"
         aria-label={AskWords.BUTTON}
         aria-haspopup="dialog"
         aria-expanded={revealFrom !== null}

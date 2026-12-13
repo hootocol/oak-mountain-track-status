@@ -17,7 +17,6 @@ describe('announcing Moto', () => {
   it('introduces Moto to a rider who has never opened it', () => {
     render(<AskMoto />)
     expect(hello()).toBeInTheDocument()
-    expect(moto()).toHaveClass('moto--new')
   })
 
   it('opens the pane from the announcement, and never announces again', async () => {
@@ -27,7 +26,6 @@ describe('announcing Moto', () => {
       screen.getByRole('dialog', { name: AskWords.HEADING }),
     ).toBeInTheDocument()
     expect(hello()).toBeNull()
-    expect(moto()).not.toHaveClass('moto--new')
     unmount()
     render(<AskMoto />)
     expect(hello()).toBeNull()
@@ -57,6 +55,5 @@ describe('announcing Moto', () => {
     localStorage.setItem(MOTO_MET_KEY, '1')
     render(<AskMoto />)
     expect(hello()).toBeNull()
-    expect(moto()).not.toHaveClass('moto--new')
   })
 })
