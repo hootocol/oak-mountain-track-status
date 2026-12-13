@@ -397,7 +397,10 @@ function RaceSheet({
               className="fee-chip"
               aria-pressed={other}
               onClick={() => {
-                if (other) setFee('')
+                // Closing Other keeps a fee only if its chip shows it.
+                if (other && !FEES.some((c) => String(c.fee) === fee.trim())) {
+                  setFee('')
+                }
                 setOther(!other)
               }}
             >

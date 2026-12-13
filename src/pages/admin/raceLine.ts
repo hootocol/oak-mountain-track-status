@@ -1,10 +1,10 @@
 import { entryPhrase } from '../../../shared/races'
 import type { Race } from '../../../shared/track'
-import { clockWindow, daysUntil } from '../../../shared/trackTime'
+import { daysUntil, practiceWindow } from '../../../shared/trackTime'
 
 /** `'Practice 12:00 pm to 1:30 pm · Entry $35'`: a race at a glance. */
 export function raceLine(race: Race): string {
-  const practice = `Practice ${clockWindow(race.practiceStart, race.practiceEnd)}`
+  const practice = `Practice ${practiceWindow(race)}`
   return race.fee === null ? practice : `${practice} · ${entryPhrase(race.fee)}`
 }
 

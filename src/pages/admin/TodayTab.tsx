@@ -24,7 +24,7 @@ import { Link } from '../../router'
 import { nextRaceWhen, raceLine } from './raceLine'
 import type { AdminTools } from './tools'
 
-/** Each status: its button, the word on the card, and what's saved. */
+/** Each status: its button, the word on the card, and how the Saved message names it. */
 const STATUS_CHOICES: {
   status: TrackStatus
   short: string
@@ -93,7 +93,8 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
         text: `Saved: ${choice.label}, ${formatUpdated(changed.changedAt, new Date())}.`,
       }
     })
-    setTellRiders(done)
+    // A failed save leaves any earlier change still to tell riders about.
+    if (done) setTellRiders(true)
   }
 
   /** The inputs follow what was saved again. */
@@ -122,13 +123,13 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
             : ''),
       }
     })
-    setTellRiders(done)
+    if (done) setTellRiders(true)
   }
 
   /** Takes back today's announcement, as if nothing was said. */
   const sayNothing = async () => {
     if (!practice) return
-    const done = await change(async () => {
+    await change(async () => {
       await api.clearPractice()
       update((r) => ({ ...r, practice: null }))
       resetTimes()
@@ -136,7 +137,6 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
         text: "Cleared. The front page doesn't mention practice today.",
       }
     })
-    if (done) setTellRiders(false)
   }
 
   return (

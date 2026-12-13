@@ -1023,6 +1023,12 @@ a {
   outline-offset: -2px;
 }
 
+/* The today mark above shouldn't hide the focus ring. */
+.month__day--today:focus-visible {
+  outline: 3px solid var(--wet);
+  outline-offset: 3px;
+}
+
 .month__day--race {
   background: var(--plate);
   color: var(--ink);
@@ -1230,63 +1236,6 @@ a {
   margin-bottom: 0.5rem;
 }
 
-.choices {
-  display: grid;
-  gap: 1rem;
-}
-
-.choice {
-  --tint: var(--open);
-  display: grid;
-  gap: 0.25rem;
-  text-align: left;
-  font: inherit;
-  color: var(--ink);
-  background: var(--paper);
-  border: 3px solid var(--ink);
-  border-left: 14px solid var(--tint);
-  border-radius: 6px;
-  box-shadow: var(--drop);
-  padding: 0.9rem 1rem;
-  cursor: pointer;
-}
-
-.choice:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: none;
-}
-
-.choice:disabled {
-  opacity: 0.6;
-}
-
-.choice--closed_wet {
-  --tint: var(--wet);
-}
-
-.choice--closed_track_work {
-  --tint: var(--work);
-}
-
-.choice__label {
-  font-family: var(--display);
-  font-size: 1.6rem;
-  line-height: 1.15;
-}
-
-.choice[aria-pressed='true'] {
-  background: var(--tint);
-  color: var(--paper);
-}
-
-.choice--closed_track_work[aria-pressed='true'] {
-  color: var(--ink);
-}
-
-.choice__note {
-  font-size: 0.95rem;
-}
-
 .post {
   margin-top: 1rem;
 }
@@ -1472,6 +1421,11 @@ body:has(.admin-app) {
 .admin-app .admin__messages {
   margin-top: 0;
   background: var(--mist);
+}
+
+/* Posts starts right under the messages, like the other tabs. */
+.admin__messages + .panel {
+  margin-top: 0.75rem;
 }
 
 .admin-card {
@@ -1711,8 +1665,10 @@ body:has(.admin-app) {
 }
 
 .admin-app .nudge .button {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   width: auto;
+  min-height: 2.75rem;
   padding: 0.45rem 0.9rem;
   border-radius: 10px;
   font-size: 0.95rem;
@@ -2026,7 +1982,7 @@ body:has(.admin-app) {
   width: 2.9rem;
   height: 1.75rem;
   border-radius: 999px;
-  background: #cfd8d4;
+  background: #7f8f88; /* 3:1 on white, so the off switch can be seen */
   transition: background 0.15s;
 }
 

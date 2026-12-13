@@ -24,6 +24,7 @@ export function Sheet({
   children: ReactNode
 }) {
   const headingId = useId()
+  const subheadingId = useId()
   const close = useRef<HTMLButtonElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
   // The latest onClose, so a new one each render doesn't reopen the sheet.
@@ -68,12 +69,17 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}
+        aria-describedby={subheading ? subheadingId : undefined}
       >
         <div className="sheet__head">
           {badge}
           <div className="sheet__title">
             <h2 id={headingId}>{heading}</h2>
-            {subheading && <p className="sheet__date">{subheading}</p>}
+            {subheading && (
+              <p id={subheadingId} className="sheet__date">
+                {subheading}
+              </p>
+            )}
           </div>
           <button
             ref={close}
