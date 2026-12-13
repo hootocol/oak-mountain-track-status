@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.2',
+    date: '2026-12-13',
+    title: "Today's weather by today's status",
+    improved: [
+      {
+        what: "For the track staff: today's weather now shows right under the status buttons, with a note when the two disagree, so the status riders see is set in one place.",
+      },
+    ],
+  },
+  {
     version: '1.6.1',
     date: '2026-12-13',
     title: 'Clearer choices for the track staff',

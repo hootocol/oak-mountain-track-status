@@ -24,6 +24,8 @@ import { Link } from '../../router'
 import { nextRaceWhen, raceLine } from './raceLine'
 import type { AdminTools } from './tools'
 import { VisitorsCard } from './VisitorsCard'
+import { TodayWeather } from './TodayWeather'
+import { useWeatherCheck } from './useWeatherCheck'
 import { WeatherCheck } from './WeatherCheck'
 
 /** Each status: its button, the word on the card, and how the Saved message names it. */
@@ -86,6 +88,8 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
   const status = reply.status?.status ?? null
   const shown = STATUS_CHOICES.find((c) => c.status === status)
   const coming = nextRace(reply.races, today)
+  // Asked again whenever the status changes: it may answer the question.
+  const weather = useWeatherCheck(reply.status?.changedAt)
 
   const setStatus = async (choice: (typeof STATUS_CHOICES)[number]) => {
     const done = await change(async () => {
@@ -173,9 +177,10 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
             </button>
           ))}
         </div>
+        <TodayWeather tools={tools} weather={weather} />
       </section>
 
-      <WeatherCheck tools={tools} onStatusChanged={() => setTellRiders(true)} />
+      <WeatherCheck tools={tools} weather={weather} />
 
       <section className="admin-card" aria-labelledby="practice">
         <h2 id="practice" className="admin-card__title">

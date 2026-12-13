@@ -2301,6 +2301,51 @@ body:has(.admin-app) {
   cursor: default;
 }
 
+/* Today's weather under the status buttons (user, 2026-12-13): a quiet
+   line, or, when it disagrees with the status, a note pointing above. */
+.now__weather {
+  margin-top: 0.9rem;
+  font-size: 0.9rem;
+  color: var(--on-dark);
+}
+
+.now__weather p {
+  margin: 0;
+}
+
+.now__weather p + p {
+  margin-top: 0.35rem;
+}
+
+.now__weather--ask {
+  padding: 0.75rem;
+  border: 2px solid var(--plate);
+  border-radius: 12px;
+  color: var(--paper);
+}
+
+.now__weather-ask {
+  font-weight: 700;
+}
+
+.now__weather-leave {
+  min-height: 2.75rem;
+  margin-top: 0.6rem;
+  padding: 0 1rem;
+  border: 1.5px solid rgb(255 255 255 / 0.4);
+  border-radius: 999px;
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.now__weather-leave:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* Practice: on, off, or say nothing. */
 .pills {
   display: grid;
@@ -3773,34 +3818,6 @@ body:has(.admin-app) {
 .weather-check__chance {
   margin: 0;
   font-weight: 800;
-}
-
-.weather-check__ask {
-  margin: 0.75rem 0;
-  padding: 0.75rem;
-  border: 2px solid var(--plate);
-  border-radius: 0.6rem;
-}
-
-.weather-check__question {
-  margin: 0 0 0.75rem;
-  font-weight: 700;
-}
-
-/* Two equal choices, side by side when there's room, else stacked. */
-.weather-check__choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.5rem;
-}
-
-.weather-check__choices .button {
-  min-height: 2.75rem;
-  padding: 0.6rem 0.75rem;
-}
-
-.weather-check__ask .admin-card__note {
-  margin: 0.6rem 0 0;
 }
 
 .weather-check__alerts {

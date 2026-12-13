@@ -1193,6 +1193,8 @@ describe('posts for Facebook', () => {
 describe('the weather check (D32)', () => {
   const card = () => screen.getByRole('region', { name: 'Track forecast' })
   const inCard = () => within(card())
+  const statusArea = () =>
+    within(screen.getByRole('region', { name: 'Track status' }))
   const TODAY = '2026-12-11'
   const chances = [
     {
@@ -1208,11 +1210,17 @@ describe('the weather check (D32)', () => {
     { date: '2026-12-13', chance: OpenChance.LIKELY_OPEN, why: 'Dry.' },
   ]
 
-  it("gives today's and tomorrow's chances, and why", async () => {
+  it("gives today's weather under the status, and tomorrow's in the card (user, 2026-12-13)", async () => {
     await open({ weatherCheck: { chances, question: null, answer: null } })
-    expect(await inCard().findByText('Today: likely closed')).toBeVisible()
-    expect(inCard().getByText('1.5 in of rain by Thu, Dec 10.')).toBeVisible()
-    expect(inCard().getByText('Tomorrow: could go either way')).toBeVisible()
+    expect(
+      await statusArea().findByText(
+        'Weather today: likely closed. 1.5 in of rain by Thu, Dec 10.',
+      ),
+    ).toBeVisible()
+    expect(
+      await inCard().findByText('Tomorrow: could go either way'),
+    ).toBeVisible()
+    expect(inCard().queryByText(/^Today:/)).toBeNull()
     expect(inCard().queryByText('Dry.')).toBeNull()
   })
 
@@ -1302,57 +1310,56 @@ describe('the weather check (D32)', () => {
     expect(forDay).toHaveDisplayValue("The weather's guess")
   })
 
-  it("asks, when it's likely wet but not closed, and closes it", async () => {
+  it("points to the status buttons when today looks wet but it isn't closed for wet", async () => {
     const user = await open({
+      status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
       weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
     })
     expect(
-      await inCard().findByText(
-        "Today looks wet, but the track isn't closed for wet.",
+      await statusArea().findByText(
+        "The weather says today is likely wet, but the track isn't closed for wet.",
       ),
     ).toBeVisible()
-    // What each choice does, and that it's about today, not the forecast.
     expect(
-      inCard().getByText(
-        "Close today changes the status riders see now, and alerts them. Leave the status changes nothing: you won't be asked again today.",
+      statusArea().getByText('1.5 in of rain by Thu, Dec 10.'),
+    ).toBeVisible()
+    expect(
+      statusArea().getByText('To close it, tap Closed: wet above.'),
+    ).toBeVisible()
+    // One place sets the status: the card has no buttons of its own for it.
+    expect(inCard().queryByRole('button', { name: /close/i })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Closed: wet' }))
+    await waitFor(() =>
+      expect(site.status?.status).toBe(TrackStatus.CLOSED_WET),
+    )
+    expect(
+      statusArea().queryByText(
+        "The weather says today is likely wet, but the track isn't closed for wet.",
       ),
-    ).toBeVisible()
-    await user.click(inCard().getByRole('button', { name: 'Close today: wet' }))
-    await waitFor(() => {
-      expect(site.calls).toContainEqual({
-        method: 'POST',
-        path: WEATHER_CHECK_PATH,
-        body: { answer: WeatherAnswer.CLOSED },
-      })
-      expect(site.status?.status).toBe(TrackStatus.CLOSED_WET)
-    })
-    expect(
-      await inCard().findByText('Closed for wet today: riders see it now.'),
-    ).toBeVisible()
-    expect(
-      inCard().queryByRole('button', { name: 'Close today: wet' }),
     ).toBeNull()
-    // A real change: riders may want to hear it.
     expect(screen.getByText('Tell riders?')).toBeVisible()
   })
 
-  it('takes "leave the status" for an answer', async () => {
+  it('takes "leave it as it is" for an answer, changing nothing', async () => {
     const user = await open({
       status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
       weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
     })
     await user.click(
-      await inCard().findByRole('button', { name: 'Leave the status' }),
+      await statusArea().findByRole('button', {
+        name: 'Leave it as it is today',
+      }),
     )
-    expect(
-      await inCard().findByText('Left the status as it is today.'),
-    ).toBeVisible()
+    expect(await statusArea().findByText('Left as it is today.')).toBeVisible()
     expect(site.calls).toContainEqual({
       method: 'POST',
       path: WEATHER_CHECK_PATH,
       body: { answer: WeatherAnswer.FINE },
     })
     expect(site.status?.status).toBe(TrackStatus.OPEN)
+    expect(
+      statusArea().queryByRole('button', { name: 'Leave it as it is today' }),
+    ).toBeNull()
   })
 
   it("says so, and keeps asking, when the answer can't be saved", async () => {
@@ -1362,48 +1369,18 @@ describe('the weather check (D32)', () => {
     })
     site.failNext.set(WEATHER_CHECK_PATH, 'Something went wrong.')
     await user.click(
-      await inCard().findByRole('button', { name: 'Leave the status' }),
+      await statusArea().findByRole('button', {
+        name: 'Leave it as it is today',
+      }),
     )
     expect(await screen.findByText(/Something went wrong/)).toBeVisible()
-    expect(inCard().queryByText('Left the status as it is today.')).toBeNull()
+    expect(statusArea().queryByText('Left as it is today.')).toBeNull()
     expect(
-      inCard().getByRole('button', { name: 'Leave the status' }),
+      statusArea().getByRole('button', { name: 'Leave it as it is today' }),
     ).toBeVisible()
   })
 
-  it('offers to tell riders even when only the answer failed to save', async () => {
-    const user = await open({
-      weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
-    })
-    site.failNext.set(WEATHER_CHECK_PATH, 'Something went wrong.')
-    await user.click(
-      await inCard().findByRole('button', { name: 'Close today: wet' }),
-    )
-    expect(await screen.findByText(/Something went wrong/)).toBeVisible()
-    expect(site.status?.status).toBe(TrackStatus.CLOSED_WET)
-    expect(screen.getByText('Tell riders?')).toBeVisible()
-  })
-
-  it("keeps asking when closing it didn't work", async () => {
-    const user = await open({
-      weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
-    })
-    site.failNext.set('/admin/api/status', 'Something went wrong.')
-    await user.click(
-      await inCard().findByRole('button', { name: 'Close today: wet' }),
-    )
-    expect(await screen.findByText(/Something went wrong/)).toBeVisible()
-    expect(
-      site.calls.some(
-        (c) => c.path === WEATHER_CHECK_PATH && c.method === 'POST',
-      ),
-    ).toBe(false)
-    expect(
-      inCard().getByRole('button', { name: 'Close today: wet' }),
-    ).toBeVisible()
-  })
-
-  it('asks about reopening when it looks dry but is closed for wet', async () => {
+  it('points to Open when it looks dry but is closed for wet', async () => {
     const user = await open({
       status: { status: TrackStatus.CLOSED_WET, changedAt: NOW.toISOString() },
       weatherCheck: {
@@ -1413,23 +1390,21 @@ describe('the weather check (D32)', () => {
       },
     })
     expect(
-      await inCard().findByText(
-        'Today looks dry, but the track is closed for wet.',
+      await statusArea().findByText(
+        'The weather says today is likely dry, but the track is closed for wet.',
       ),
     ).toBeVisible()
     expect(
-      inCard().getByRole('button', { name: 'Keep it closed' }),
+      statusArea().getByText('To reopen it, tap Open above.'),
     ).toBeVisible()
     expect(
-      inCard().getByText(
-        "Reopen today changes the status riders see now, and alerts them. Keep it closed changes nothing: you won't be asked again today.",
-      ),
+      statusArea().getByRole('button', { name: 'Keep it closed today' }),
     ).toBeVisible()
-    await user.click(inCard().getByRole('button', { name: 'Reopen today' }))
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await waitFor(() => expect(site.status?.status).toBe(TrackStatus.OPEN))
     expect(
-      await inCard().findByText('Reopened today: riders see it now.'),
-    ).toBeVisible()
-    expect(site.status?.status).toBe(TrackStatus.OPEN)
+      statusArea().queryByRole('button', { name: 'Keep it closed today' }),
+    ).toBeNull()
   })
 
   it('names the days by their dates, not their places', async () => {
@@ -1443,7 +1418,7 @@ describe('the weather check (D32)', () => {
     expect(
       await inCard().findByText('Tomorrow: could go either way'),
     ).toBeVisible()
-    expect(inCard().queryByText(/^Today:/)).toBeNull()
+    expect(statusArea().queryByText(/^Weather today/)).toBeNull()
   })
 
   it("says so when the weather can't be had", async () => {
