@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ALERT_TOPICS, type AlertTopic } from '../../shared/alerts'
 import { ApiError } from '../api'
 import {
@@ -9,10 +9,15 @@ import {
   turnOnAlerts,
   type AlertsState,
 } from '../pushAlerts'
+import { BellIcon } from './icons'
+import { Sheet, type RevealFrom } from './Sheet'
 
 const EVERY_TOPIC = ALERT_TOPICS.map((t) => t.topic)
 
 const Words = {
+  BELL: 'Alerts',
+  BELL_ON: 'Alerts, on',
+  HEADING: 'Get alerts',
   OFF: 'Alerts are off for this phone.',
   ON: 'Alerts are on for this phone.',
   HOW_ON: 'Pick what you want alerts about, then tap Turn on alerts.',
@@ -30,27 +35,107 @@ const Words = {
 const sameTopics = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((t) => b.includes(t))
 
-/** Alerts on this phone about what riders pick (D28). */
-export function AlertsPanel() {
+/**
+ * The bell in the site header (D28): filled when alerts are on for this
+ * phone, and opening the alert controls in a pane that grows out of it.
+ */
+export function AlertsBell() {
   const [state, setState] = useState<AlertsState | null>(null)
-  const [picked, setPicked] = useState<AlertTopic[]>(EVERY_TOPIC)
+  const [revealFrom, setRevealFrom] = useState<RevealFrom | null>(null)
+  // Here, not in the pane, so closing it mid-way doesn't allow a second go.
   const [busy, setBusy] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let live = true
-    alertsNow()
-      .catch((): AlertsState => ({ mode: AlertsMode.OFF }))
-      .then((now) => {
-        if (!live) return
-        setState(now)
-        if (now.topics) setPicked(now.topics)
-      })
+    const look = () =>
+      alertsNow()
+        .catch((): AlertsState => ({ mode: AlertsMode.OFF }))
+        .then((now) => {
+          if (live) setState(now)
+        })
+    // Again on coming back into view: after a blip, or a change in Settings.
+    const onShow = () => {
+      if (document.visibilityState === 'visible') look()
+    }
+    look()
+    document.addEventListener('visibilitychange', onShow)
     return () => {
       live = false
+      document.removeEventListener('visibilitychange', onShow)
     }
   }, [])
 
-  if (state === null || state.mode === AlertsMode.HIDDEN) return null
+  // Holds the bell's place while it looks, so the menu doesn't jump.
+  if (state === null) return <span className="bell bell--waiting" />
+  if (state.mode === AlertsMode.HIDDEN) return null
+
+  const isOn = state.mode === AlertsMode.ON
+  const open = (event: MouseEvent<HTMLButtonElement>) => {
+    const bell = event.currentTarget.getBoundingClientRect()
+    setRevealFrom({
+      x: bell.left + bell.width / 2,
+      y: bell.top + bell.height / 2,
+    })
+  }
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className={isOn ? 'bell bell--on' : 'bell'}
+        aria-label={isOn ? Words.BELL_ON : Words.BELL}
+        aria-haspopup="dialog"
+        aria-expanded={revealFrom !== null}
+        onClick={open}
+      >
+        <BellIcon />
+      </button>
+      {revealFrom && (
+        <Sheet
+          heading={Words.HEADING}
+          revealFrom={revealFrom}
+          returnFocus={button}
+          onClose={() => {
+            setRevealFrom(null)
+            // What was said is for this time only.
+            setState({ ...state, note: undefined })
+          }}
+        >
+          <AlertsControls
+            state={state}
+            onState={setState}
+            busy={busy}
+            onBusy={setBusy}
+          />
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+/** What to be alerted about, and turning alerts on, changing or off. */
+function AlertsControls({
+  state,
+  onState: setState,
+  busy,
+  onBusy: setBusy,
+}: {
+  state: AlertsState
+  onState: (state: AlertsState) => void
+  busy: boolean
+  onBusy: (busy: boolean) => void
+}) {
+  const [picked, setPicked] = useState<AlertTopic[]>(
+    state.topics ?? EVERY_TOPIC,
+  )
+  // Follows the topics if they change from outside, such as on coming back.
+  const [known, setKnown] = useState(state.topics)
+  if (!sameTopics(known ?? [], state.topics ?? [])) {
+    setKnown(state.topics)
+    setPicked(state.topics ?? EVERY_TOPIC)
+  }
 
   const act = async (work: () => Promise<AlertsState>) => {
     setBusy(true)
@@ -82,8 +167,7 @@ export function AlertsPanel() {
   }
 
   return (
-    <section className="panel alerts" aria-labelledby="alerts-heading">
-      <h2 id="alerts-heading">Get alerts</h2>
+    <div>
       {state.mode === AlertsMode.INSTALL && <p>{Words.INSTALL}</p>}
       {state.mode === AlertsMode.UNSUPPORTED && <p>{Words.UNSUPPORTED}</p>}
       {state.mode === AlertsMode.BLOCKED && <p>{Words.BLOCKED}</p>}
@@ -159,6 +243,6 @@ export function AlertsPanel() {
           {state.note}
         </p>
       )}
-    </section>
+    </div>
   )
 }

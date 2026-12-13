@@ -1,4 +1,3 @@
-import { AlertsPanel } from '../components/AlertsPanel'
 import { isRaceOn, trackView } from '../../shared/track'
 import { trackDate, trackTimeOfDay } from '../../shared/trackTime'
 import { Contact } from '../components/Contact'
@@ -45,7 +44,6 @@ export function HomePage() {
         {races?.some((race) => race.clinic && isRaceOn(race)) && <NewRiders />}
         <WeatherPanel weather={weather} today={today} />
         <div>
-          <AlertsPanel />
           <PracticeNote />
           <Contact />
         </div>

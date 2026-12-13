@@ -26,6 +26,8 @@ export interface FakeSite {
   failNext: Map<string, string>
   /** While set, track status replies wait for it, answering as of when asked. */
   holdTrack: Promise<void> | null
+  /** While set, alert subscription replies wait for it. */
+  holdSubscription: Promise<void> | null
   /** The site's public key for alerts; null when alerts aren't set up. */
   pushKey: string | null
   /** Each subscribed browser's alert topics, by its push address. */
@@ -52,6 +54,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     calls: [],
     failNext: new Map(),
     holdTrack: null,
+    holdSubscription: null,
     pushKey: PUSH_KEY,
     alerts: new Map(),
     ...start,
@@ -88,6 +91,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             endpoint: string
             topics: string[]
           }
+          if (site.holdSubscription) await site.holdSubscription
           if (topics.length === 0) site.alerts.delete(endpoint)
           else site.alerts.set(endpoint, topics)
           return reply({ topics })

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AlertTopic, PushPath } from '../../shared/alerts'
 import { fromBase64Url } from '../../shared/base64url'
 import { PUSH_KEY, fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, FAKE_KEYS, fakePush } from '../test/fakePush'
-import { AlertsPanel } from './AlertsPanel'
+import { AlertsBell } from './AlertsBell'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -15,7 +15,13 @@ afterEach(() => {
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
 
-const panel = () => screen.findByRole('region', { name: 'Get alerts' })
+const bell = () => screen.findByRole('button', { name: /^Alerts/ })
+
+/** Opens the alerts pane from the bell, as a rider would. */
+const panel = async () => {
+  await userEvent.setup().click(await bell())
+  return screen.getByRole('dialog', { name: 'Get alerts' })
+}
 
 const subscriptionCalls = (site: FakeSite) =>
   site.calls.filter((c) => c.path === PushPath.SUBSCRIPTION)
@@ -25,7 +31,7 @@ describe('getting alerts', () => {
     const site = fakeSite()
     const push = fakePush()
     const user = userEvent.setup()
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     const alerts = await panel()
     // Off, saying plainly how to turn them on; every topic to start with.
     expect(
@@ -73,7 +79,7 @@ describe('getting alerts', () => {
     fakeSite()
     fakePush()
     const user = userEvent.setup()
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     const alerts = await panel()
     for (const box of within(alerts).getAllByRole('checkbox')) {
       await user.click(box)
@@ -93,7 +99,7 @@ describe('getting alerts', () => {
       subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array() },
     })
     const user = userEvent.setup()
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     const alerts = await panel()
     await within(alerts).findByText('Alerts are on for this phone.')
     expect(
@@ -137,7 +143,7 @@ describe('getting alerts', () => {
       subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array() },
     })
     const user = userEvent.setup()
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     const alerts = await panel()
     await user.click(
       await within(alerts).findByRole('checkbox', {
@@ -162,7 +168,7 @@ describe('getting alerts', () => {
       subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array() },
     })
     const user = userEvent.setup()
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     const alerts = await panel()
     await user.click(
       await within(alerts).findByRole('button', { name: 'Turn off alerts' }),
@@ -184,7 +190,7 @@ describe('getting alerts', () => {
       subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array(65) },
     })
     const user = userEvent.setup()
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     const alerts = await panel()
     await user.click(
       await within(alerts).findByRole('button', { name: 'Turn on alerts' }),
@@ -201,7 +207,7 @@ describe('getting alerts', () => {
       subscription: { endpoint: FAKE_ENDPOINT, key: fromBase64Url(PUSH_KEY) },
     })
     const user = userEvent.setup()
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     const alerts = await panel()
     await user.click(
       await within(alerts).findByRole('button', { name: 'Turn on alerts' }),
@@ -216,7 +222,7 @@ describe('getting alerts', () => {
       permission: 'granted',
       subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array() },
     })
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     const alerts = await panel()
     expect(
       await within(alerts).findByRole('button', { name: 'Turn on alerts' }),
@@ -227,7 +233,7 @@ describe('getting alerts', () => {
     const site = fakeSite()
     const push = fakePush({ answer: 'denied' })
     const user = userEvent.setup()
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     const alerts = await panel()
     await user.click(
       within(alerts).getByRole('button', { name: 'Turn on alerts' }),
@@ -245,7 +251,7 @@ describe('getting alerts', () => {
     fakeSite()
     const push = fakePush({ answer: 'default' })
     const user = userEvent.setup()
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     const alerts = await panel()
     expect(push.asked).toBe(0)
     await user.click(
@@ -262,26 +268,153 @@ describe('getting alerts', () => {
   it('tells iPhone riders to add the site to the Home Screen first', async () => {
     fakeSite()
     fakePush({ supported: false, userAgent: IPHONE })
-    render(<AlertsPanel />)
-    expect(await panel()).toHaveTextContent(
+    render(<AlertsBell />)
+    const pane = await panel()
+    expect(pane).toHaveTextContent(
       'On an iPhone or iPad (iOS 16.4 or later), alerts work once the site is on your Home Screen: tap Share, then Add to Home Screen, and open the site from there.',
     )
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(within(pane).queryByRole('button', { name: /alerts/i })).toBeNull()
   })
 
   it('says when a browser can’t show alerts', async () => {
     fakeSite()
     fakePush({ supported: false })
-    render(<AlertsPanel />)
+    render(<AlertsBell />)
     expect(await panel()).toHaveTextContent("This browser can't show alerts.")
   })
 
   it('shows nothing until alerts are set up', async () => {
     fakeSite({ pushKey: null })
     fakePush()
-    render(<AlertsPanel />)
-    // Long enough for the panel to hear back and settle.
+    render(<AlertsBell />)
+    // Long enough for the bell to hear back and settle.
     await act(() => new Promise((done) => setTimeout(done, 100)))
-    expect(screen.queryByRole('region', { name: 'Get alerts' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Alerts/ })).toBeNull()
+  })
+
+  it('opens from the bell, and closes back to it', async () => {
+    fakeSite()
+    fakePush()
+    const user = userEvent.setup()
+    render(<AlertsBell />)
+    const button = await bell()
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await user.click(button)
+    const pane = screen.getByRole('dialog', { name: 'Get alerts' })
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      within(pane).getByRole('button', { name: 'Turn on alerts' }),
+    ).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).toHaveFocus()
+  })
+
+  it('gives focus back to the bell even where a tap doesn’t focus it', async () => {
+    fakeSite()
+    fakePush()
+    render(<AlertsBell />)
+    const button = await bell()
+    // Safari doesn't focus a button it taps.
+    fireEvent.click(button)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(button).toHaveFocus()
+  })
+
+  it('looks again when the site comes back into view', async () => {
+    const site = fakeSite()
+    // A blip as the site opens: no bell yet.
+    site.failNext.set(PushPath.KEY, 'Down for a moment.')
+    fakePush()
+    render(<AlertsBell />)
+    await act(() => new Promise((done) => setTimeout(done, 100)))
+    expect(screen.queryByRole('button', { name: /^Alerts/ })).toBeNull()
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(await bell()).toBeInTheDocument()
+  })
+
+  it('shows topics changed elsewhere once the site is back in view', async () => {
+    const site = fakeSite({
+      alerts: new Map([[FAKE_ENDPOINT, [AlertTopic.TRACK]]]),
+    })
+    fakePush({
+      permission: 'granted',
+      subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array() },
+    })
+    render(<AlertsBell />)
+    const pane = await panel()
+    await within(pane).findByText('Alerts are on for this phone.')
+    const ticked = () =>
+      within(pane)
+        .getAllByRole('checkbox', { checked: true })
+        .map((box) => box.getAttribute('value'))
+    expect(ticked()).toEqual([AlertTopic.TRACK])
+    site.alerts.set(FAKE_ENDPOINT, [AlertTopic.TRACK, AlertTopic.PRACTICE])
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await vi.waitFor(() =>
+      expect(ticked()).toEqual([AlertTopic.TRACK, AlertTopic.PRACTICE]),
+    )
+  })
+
+  it('doesn’t keep an old message for the next time it opens', async () => {
+    const site = fakeSite()
+    fakePush()
+    const user = userEvent.setup()
+    render(<AlertsBell />)
+    site.failNext.set(PushPath.SUBSCRIPTION, 'Down for a moment.')
+    let pane = await panel()
+    await user.click(
+      within(pane).getByRole('button', { name: 'Turn on alerts' }),
+    )
+    expect(
+      await within(pane).findByText('Down for a moment.'),
+    ).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    pane = await panel()
+    expect(within(pane).queryByText('Down for a moment.')).toBeNull()
+  })
+
+  it('stays busy while closed and opened again mid-way', async () => {
+    const site = fakeSite()
+    fakePush()
+    let release = () => {}
+    site.holdSubscription = new Promise((done) => (release = done))
+    const user = userEvent.setup()
+    render(<AlertsBell />)
+    let pane = await panel()
+    await user.click(
+      within(pane).getByRole('button', { name: 'Turn on alerts' }),
+    )
+    await user.keyboard('{Escape}')
+    pane = await panel()
+    expect(
+      within(pane).getByRole('button', { name: 'Turn on alerts' }),
+    ).toBeDisabled()
+    await act(async () => release())
+    expect(
+      await within(pane).findByText('Alerts are on for this phone.'),
+    ).toBeInTheDocument()
+    expect(subscriptionCalls(site)).toHaveLength(1)
+  })
+
+  it('shows on the bell whether alerts are on for this phone', async () => {
+    fakeSite()
+    fakePush()
+    const user = userEvent.setup()
+    render(<AlertsBell />)
+    expect(await bell()).toHaveAccessibleName('Alerts')
+    const pane = await panel()
+    await user.click(
+      within(pane).getByRole('button', { name: 'Turn on alerts' }),
+    )
+    await within(pane).findByText('Alerts are on for this phone.')
+    expect(await bell()).toHaveAccessibleName('Alerts, on')
   })
 })

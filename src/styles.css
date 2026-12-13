@@ -2496,3 +2496,124 @@ body:has(.admin-app) {
   color: #fff;
   font-weight: 700;
 }
+
+/* The alerts bell (D28): top right of the header, filled once alerts are on. */
+.bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.9rem;
+  height: 2.9rem;
+  border: 2px solid rgb(255 255 255 / 0.22);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.bell--waiting {
+  visibility: hidden;
+}
+
+.bell:hover {
+  border-color: var(--plate);
+}
+
+.bell .icon {
+  transform-origin: 50% 12%;
+}
+
+.bell--on {
+  border-color: var(--plate);
+  background: var(--plate);
+  color: var(--pine-deep);
+}
+
+.bell--on .icon path:first-child {
+  fill: currentColor;
+}
+
+.bell[aria-expanded='true'] .icon {
+  animation: bell-ring 0.7s ease-out;
+}
+
+@keyframes bell-ring {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  15% {
+    transform: rotate(18deg);
+  }
+  35% {
+    transform: rotate(-15deg);
+  }
+  55% {
+    transform: rotate(9deg);
+  }
+  75% {
+    transform: rotate(-5deg);
+  }
+}
+
+/* A pane that drops from the top, spreading out in a circle from the bell. */
+.sheet--reveal {
+  align-items: flex-start;
+  animation: sheet-reveal 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sheet--reveal .sheet__panel {
+  max-height: 85vh;
+  padding-top: calc(env(safe-area-inset-top) + 1.25rem);
+  padding-bottom: 1.5rem;
+  border-radius: 0 0 24px 24px;
+  border-bottom: 6px solid var(--plate);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+@keyframes sheet-reveal {
+  from {
+    clip-path: circle(0 at var(--reveal-x) var(--reveal-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--reveal-x) var(--reveal-y));
+  }
+}
+
+@media (min-width: 40.0625rem) {
+  /* The menu beside the bell, at the right. */
+  .site-nav {
+    margin-left: auto;
+  }
+
+  .sheet--reveal {
+    justify-content: flex-end;
+    /* Just below the bell, which stays in sight, and right under it. */
+    padding: calc(var(--reveal-y) + 2.25rem) 1.25rem 0;
+  }
+
+  .sheet--reveal .sheet__panel {
+    width: 26rem;
+    max-height: calc(100vh - var(--reveal-y) - 3.5rem);
+    padding-top: 1.25rem;
+    border-radius: 24px;
+  }
+}
+
+/* Narrow tablets: the menu without its icons, so the bell still fits. */
+@media (min-width: 40.0625rem) and (max-width: 54rem) {
+  .site-nav a {
+    padding: 0 0.7rem;
+  }
+
+  .site-nav a .icon {
+    display: none;
+  }
+}
+
+@media (min-width: 60rem) {
+  .sheet--reveal {
+    padding-right: 3rem;
+  }
+}

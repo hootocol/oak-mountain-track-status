@@ -1,16 +1,29 @@
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { createPortal } from 'react-dom'
+
+/** A point on the screen, in CSS pixels from its top left. */
+export type RevealFrom = { x: number; y: number }
 
 /**
  * A panel over the page, from the bottom of a phone's screen. It sits outside
  * the page, and everything else on the screen is inert while it's open, so
  * neither Tab nor a screen reader can wander behind it. Escape closes it.
+ * Given `revealFrom`, it drops from the top instead, spreading out in a
+ * circle from that point, such as the button that opened it.
  */
 export function Sheet({
   heading,
   subheading,
   badge,
   returnFocus,
+  revealFrom,
   onClose,
   children,
 }: {
@@ -18,8 +31,9 @@ export function Sheet({
   subheading?: string
   /** Shown beside the heading, such as a race's date plate. */
   badge?: ReactNode
-  /** Where the focus goes on closing if what opened the sheet is gone. */
+  /** Where the focus goes on closing if what opened it is gone or unfocused. */
   returnFocus?: RefObject<HTMLElement | null>
+  revealFrom?: RevealFrom
   onClose: () => void
   children: ReactNode
 }) {
@@ -53,16 +67,28 @@ export function Sheet({
       document.removeEventListener('keydown', onKey)
       for (const el of behind) el.removeAttribute('inert')
       // Read on closing on purpose: the element to fall back to as it is then.
-      const back = opener?.isConnected
-        ? opener
-        : // oxlint-disable-next-line react-hooks/exhaustive-deps
-          returnFocusRef.current?.current
+      // Safari doesn't focus a button it taps, leaving the page's body.
+      const back =
+        opener?.isConnected && opener !== document.body
+          ? opener
+          : // oxlint-disable-next-line react-hooks/exhaustive-deps
+            returnFocusRef.current?.current
       back?.focus()
     }
   }, [])
 
   return createPortal(
-    <div className="sheet" ref={sheet}>
+    <div
+      className={revealFrom ? 'sheet sheet--reveal' : 'sheet'}
+      style={
+        revealFrom &&
+        ({
+          '--reveal-x': `${revealFrom.x}px`,
+          '--reveal-y': `${revealFrom.y}px`,
+        } as CSSProperties)
+      }
+      ref={sheet}
+    >
       <div className="sheet__scrim" onClick={onClose} aria-hidden="true" />
       <div
         className="sheet__panel"

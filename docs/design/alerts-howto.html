@@ -6,8 +6,9 @@
       --screenshot=docs/design/alerts-howto.png docs/design/alerts-howto.html
   Two parts: open the site (iPhones and iPads, iOS 16.4 or later, need it on
   the Home Screen first; Android doesn't), then turn alerts on in the site's
-  Get alerts panel. The Home Screen name is "Oak Mtn BMX" (index.html); the
-  tick-box labels and button names are the panel's own (AlertsPanel.tsx).
+  Get alerts pane, opened from the bell at the top right of the site (and
+  yellow once alerts are on). The Home Screen name is "Oak Mtn BMX" (index.html); the
+  tick-box labels and button names are the pane's own (AlertsBell.tsx).
 -->
 <html lang="en">
   <head>
@@ -216,7 +217,31 @@
         height: 20px;
         color: #0f2e24;
       }
-      /* Part 2, the site's Get alerts panel, drawn on the dark ground. */
+      /* The site's alerts bell, as it looks in the header (AlertsBell). */
+      .bell {
+        display: inline-grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        margin: 0 4px;
+        vertical-align: middle;
+        border: 2px solid rgb(255 255 255 / 0.45);
+        border-radius: 999px;
+        color: #fff;
+      }
+      .bell svg {
+        width: 26px;
+        height: 26px;
+      }
+      .bell--on {
+        border-color: #ffd23f;
+        background: #ffd23f;
+        color: #0f2e24;
+      }
+      .bell--on svg path:first-child {
+        fill: currentColor;
+      }
+      /* Part 2, the site's Get alerts pane, drawn on the dark ground. */
       .panel {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -427,7 +452,22 @@
       <ol>
         <li>
           <span class="plate">A</span
-          ><span>Scroll down to <b>Get alerts</b>.</span>
+          ><span
+            >Tap the bell
+            <span class="bell"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+                <path d="M10 20.5a2 2 0 0 0 4 0" /></svg
+            ></span>
+            at the top right.</span
+          >
         </li>
         <li>
           <span class="plate">B</span>
@@ -459,10 +499,22 @@
         <li>
           <span class="plate plate--extra">+</span>
           <span
-            >It says <b>Alerts are on for this phone.</b>
+            >The bell turns yellow
+            <span class="bell bell--on"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+                <path d="M10 20.5a2 2 0 0 0 4 0" /></svg
+            ></span>
             <span class="later"
-              >To change them later, tick or untick, then tap Save changes. Or
-              tap Turn off alerts.</span
+              >To change them later, tap the bell, tick or untick, then tap Save
+              changes. Or tap Turn off alerts.</span
             >
           </span>
         </li>

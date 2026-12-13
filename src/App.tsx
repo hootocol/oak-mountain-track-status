@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { AlertsBell } from './components/AlertsBell'
 import { LogIcon, MapIcon, ScheduleIcon, StatusIcon } from './components/icons'
 import { AdminPage } from './pages/AdminPage'
 import { ClosuresPage } from './pages/ClosuresPage'
@@ -60,6 +61,7 @@ export function App() {
             </Link>
           ))}
         </nav>
+        <AlertsBell />
       </header>
       <main>
         <Page path={path} />
