@@ -12,7 +12,7 @@ import {
   type Alert,
 } from '../shared/alerts'
 import { toBase64Url } from '../shared/base64url'
-import { RELEASES } from '../shared/releases'
+import { RELEASES, type Release } from '../shared/releases'
 import { RaceState, TrackStatus, type Race } from '../shared/track'
 import { runAlerts } from './alerts'
 import { ApiProblem, handle, type Env } from './api'
@@ -99,6 +99,25 @@ const recordingPush = async (target: PushTarget, message: string) => {
 /** The scheduled job, at `at`. */
 const run = (at: Date, push = recordingPush) =>
   runAlerts(env, { now: () => at, push })
+
+/** Made-up releases, newest last here: two adding something new, one only fixes. */
+const OLDER: Release = {
+  version: '9.0.0',
+  date: '2026-12-13',
+  title: 'Ride more',
+  newThings: [{ what: 'A new thing', how: 'Tap it' }],
+}
+const NEWER: Release = { ...OLDER, version: '9.1.0', title: 'Ride even more' }
+const FIXES: Release = {
+  version: '9.1.1',
+  date: '2026-12-13',
+  title: 'Tidier',
+  fixed: [{ what: 'A fix' }],
+}
+
+/** The scheduled job, at `at`, with these releases live (newest first). */
+const runWith = (at: Date, releases: readonly Release[]) =>
+  runAlerts(env, { now: () => at, push: recordingPush, releases })
 
 const doneAlerts = async () =>
   (
@@ -288,18 +307,27 @@ describe('sending alerts', () => {
   it('alerts riders who asked when a release goes live, once (user, 2026-12-13)', async () => {
     await subscribe('a', [AlertTopic.WHATS_NEW])
     await subscribe('b', [AlertTopic.TRACK])
-    await run(NOW)
-    expect(sent).toEqual([{ to: endpoint('a'), ...releaseAlert(RELEASES[0]) }])
+    await runWith(NOW, [NEWER])
+    expect(sent).toEqual([{ to: endpoint('a'), ...releaseAlert(NEWER) }])
     // Never again for that release, even after its alert is long forgotten.
     sent = []
     await env.DB.prepare('DELETE FROM push_alert').run()
-    await run(minutesLater(1))
-    await run(minutesLater(60 * 24 * 40))
+    await runWith(minutesLater(1), [NEWER])
+    await runWith(minutesLater(60 * 24 * 40), [NEWER])
     expect(sent).toEqual([])
   })
 
+  it('alerts only for a release that adds something new (user, 2026-12-13)', async () => {
+    await subscribe('a', [AlertTopic.WHATS_NEW])
+    await runWith(NOW, [FIXES, NEWER, OLDER])
+    expect(sent).toEqual([])
+    const next: Release = { ...NEWER, version: '9.2.0', title: 'Even more' }
+    await runWith(minutesLater(1), [next, FIXES, NEWER, OLDER])
+    expect(sent).toEqual([{ to: endpoint('a'), ...releaseAlert(next) }])
+  })
+
   it('alerts for each newer release, but not again after a roll back', async () => {
-    const [newer, older] = [RELEASES[0], RELEASES[1]]
+    const [newer, older] = [NEWER, OLDER]
     await subscribe('a', [AlertTopic.WHATS_NEW])
     await runAlerts(env, {
       now: () => NOW,
@@ -341,7 +369,7 @@ describe('sending alerts', () => {
   })
 
   it('ends its sentence once, whatever the title ends with', () => {
-    const alert = releaseAlert({ ...RELEASES[0], title: 'Hello, riders!' })
+    const alert = releaseAlert({ ...NEWER, title: 'Hello, riders!' })
     expect(alert.body).toMatch(/^Hello, riders! [A-Z]/)
   })
 
@@ -362,8 +390,8 @@ describe('sending alerts', () => {
   })
 
   it('names the release in its alert, and opens the site', () => {
-    const alert = releaseAlert(RELEASES[0])
-    expect(alert.body).toContain(RELEASES[0].title)
+    const alert = releaseAlert(NEWER)
+    expect(alert.body).toContain(NEWER.title)
     expect(alert.url).toBe('/')
   })
 

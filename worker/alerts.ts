@@ -232,12 +232,15 @@ export async function runAlerts(
 const releaseNoted = new WeakMap<D1Database, string>()
 
 /**
- * The release now live, once ever (D34): riders who asked hear something's
- * new. One query a run at most (none once this instance knows it's noted);
- * the alert and its note go in one batch, so it's never queued twice nor
+ * The release now live, once ever, if it adds something new (D34): riders
+ * who asked hear something's new. One query a run at most (none once this
+ * instance knows it's noted); the alert and its note go in one batch, so it's never queued twice nor
  * noted without its alert.
  */
 async function queueRelease(env: Env, at: Date, release: Release) {
+  // Only a release that adds something new alerts (user, 2026-12-13): fixes
+  // and improvements alone are in the notes, not on riders' phones.
+  if (!release.newThings) return
   if (releaseNoted.get(env.DB) === release.version) return
   const noted = await env.DB.prepare(
     'SELECT 1 FROM release_alert WHERE version = ?',
