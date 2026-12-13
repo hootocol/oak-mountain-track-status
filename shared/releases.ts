@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.5',
+    date: '2026-12-13',
+    title: 'Easier forecast settings for the track staff',
+    improved: [
+      {
+        what: "For the track staff: each of the next 7 days is now one row of choices, Weather, Open, Wet or Work, and says plainly what the weather's guess is, so the forecast riders see is easy to set.",
+      },
+    ],
+  },
+  {
     version: '1.6.4',
     date: '2026-12-13',
     title: "Moto's new look",

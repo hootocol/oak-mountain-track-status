@@ -1224,6 +1224,11 @@ describe('the weather check (D32)', () => {
     expect(inCard().queryByText('Dry.')).toBeNull()
   })
 
+  /** A day's choices in the Next 7 days list, by the day's name. */
+  const dayIn = (name: string) => within(inCard().getByRole('group', { name }))
+  const choice = (day: string, name: string) =>
+    dayIn(day).getByRole('radio', { name })
+
   it('sets any of the next 7 days, or puts it back to the weather (user, 2026-12-13)', async () => {
     const user = await open({
       weatherCheck: { chances, question: null, answer: null },
@@ -1231,7 +1236,7 @@ describe('the weather check (D32)', () => {
     })
     const days = within(
       await inCard().findByRole('list', { name: 'Next 7 days' }),
-    ).getAllByRole('combobox')
+    ).getAllByRole('group')
     expect(days).toHaveLength(7)
     // Said up front: these change the forecast, never the status.
     expect(
@@ -1239,38 +1244,26 @@ describe('the weather check (D32)', () => {
         "These change only the forecast riders see on the front page, never the track's status.",
       ),
     ).toBeVisible()
-    const forDay = (name: string) =>
-      inCard().getByRole('combobox', { name: `Forecast for ${name}` })
     // Today is the real status: the days start tomorrow.
-    expect(days[0]).toBe(forDay('Saturday, December 12'))
+    expect(days[0]).toBe(
+      inCard().getByRole('group', { name: 'Saturday, December 12' }),
+    )
     await waitFor(() =>
-      expect(forDay('Tuesday, December 15')).toHaveDisplayValue(
-        'Closed for track work',
-      ),
+      expect(choice('Tuesday, December 15', 'Work')).toBeChecked(),
     )
-    expect(forDay('Saturday, December 12')).toHaveDisplayValue(
-      "The weather's guess: could go either way",
-    )
-    expect(forDay('Monday, December 14')).toHaveDisplayValue(
-      "The weather's guess: no forecast yet",
-    )
+    // A day left to the weather says what the weather says, or that it has
+    // no guess that far ahead, so it isn't taken for unset.
+    expect(choice('Saturday, December 12', 'Weather says maybe')).toBeChecked()
+    expect(choice('Monday, December 14', 'Weather no guess yet')).toBeChecked()
 
-    await user.selectOptions(
-      forDay('Sunday, December 13'),
-      'Closed for track work',
-    )
-    await user.selectOptions(
-      forDay('Tuesday, December 15'),
-      "The weather's guess: no forecast yet",
-    )
+    await user.click(choice('Sunday, December 13', 'Work'))
+    await user.click(choice('Tuesday, December 15', 'Weather no guess yet'))
     await waitFor(() =>
       expect(site.planned).toEqual([
         { date: '2026-12-13', forecast: PlannedForecast.WORK },
       ]),
     )
-    expect(forDay('Sunday, December 13')).toHaveDisplayValue(
-      'Closed for track work',
-    )
+    expect(choice('Sunday, December 13', 'Work')).toBeChecked()
     expect(
       site.calls.filter((c) => c.path === OutlookPath.ADMIN).map((c) => c.body),
     ).toEqual([
@@ -1284,31 +1277,37 @@ describe('the weather check (D32)', () => {
       weatherCheck: { chances, question: null, answer: null },
       planned: [{ date: '2026-12-15', forecast: PlannedForecast.WORK }],
     })
-    const forDay = (name: string) =>
-      inCard().getByRole('combobox', { name: `Forecast for ${name}` })
     await waitFor(() =>
-      expect(forDay('Tuesday, December 15')).toHaveDisplayValue(
-        'Closed for track work',
-      ),
+      expect(choice('Tuesday, December 15', 'Work')).toBeChecked(),
     )
     site.failNext.set(OutlookPath.ADMIN, 'Something went wrong.')
-    await user.selectOptions(
-      forDay('Tuesday, December 15'),
-      'Likely closed: wet track',
-    )
+    await user.click(choice('Tuesday, December 15', 'Wet'))
     expect(await screen.findByText('Something went wrong.')).toBeVisible()
-    expect(forDay('Tuesday, December 15')).toHaveDisplayValue(
-      'Closed for track work',
-    )
+    expect(choice('Tuesday, December 15', 'Work')).toBeChecked()
   })
 
-  it("names no weather's guess while the weather can't be had", async () => {
-    await open({ failWeatherCheck: true })
-    const forDay = await inCard().findByRole('combobox', {
-      name: 'Forecast for Saturday, December 12',
-    })
-    expect(forDay).toHaveDisplayValue("The weather's guess")
-  })
+  it.each([
+    ['the weather check fails to load', { failWeatherCheck: true }],
+    [
+      'the server reads no weather',
+      { weatherCheck: { chances: [], question: null, answer: null } },
+    ],
+  ])(
+    "says the weather wasn't read, not that there's no forecast, when %s",
+    async (_, given) => {
+      await open(given)
+      expect(
+        await inCard().findByRole('group', { name: 'Saturday, December 12' }),
+      ).toBeInTheDocument()
+      expect(choice('Saturday, December 12', 'Weather not read')).toBeChecked()
+      expect(
+        inCard().getByText(
+          "The weather can't be read here just now, so its guesses aren't shown. Riders' phones read it themselves, so they still see them.",
+        ),
+      ).toBeVisible()
+      expect(inCard().queryByRole('radio', { name: /no guess yet/ })).toBeNull()
+    },
+  )
 
   it("points to the status buttons when today looks wet but it isn't closed for wet", async () => {
     const user = await open({

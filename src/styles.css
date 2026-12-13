@@ -3902,41 +3902,109 @@ body:has(.admin-app) {
   margin: 0 0 0.75rem;
 }
 
+.forecast-days__not-read {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background: #fff3d6;
+  color: #5c3d00;
+}
+
 .forecast-days__list {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.85rem;
   list-style: none;
   margin: 0 0 0.75rem;
   padding: 0;
 }
 
-.forecast-days__day {
-  display: grid;
-  grid-template-columns: minmax(8.5rem, auto) 1fr;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-}
-
-.forecast-days__day label {
-  font-weight: 600;
-}
-
-.forecast-days__day select {
-  min-height: 2.75rem;
+/* A day: its name, then one row of choices, the one picked lit in the
+   colour riders see it in (user, 2026-12-13). */
+.forecast-day {
   min-width: 0;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--text);
-  font: inherit;
-  font-size: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-@media (max-width: 30rem) {
-  .forecast-days__day {
-    grid-template-columns: 1fr;
-  }
+.forecast-day__name {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.forecast-day__choices {
+  display: grid;
+  grid-template-columns: 1.55fr repeat(3, 1fr);
+  gap: 0.35rem;
+}
+
+.forecast-day__choice {
+  display: grid;
+  place-content: center;
+  min-height: 3rem;
+  padding: 0.3rem 0.25rem;
+  border: 1.5px solid var(--rule);
+  border-radius: 12px;
+  background: var(--paper);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+
+.forecast-day__says {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.forecast-day__choice:has(input:focus-visible) {
+  outline: 3px solid var(--pine);
+  outline-offset: 2px;
+}
+
+.forecast-day__choice:has(input:checked) {
+  border-width: 2px;
+}
+
+.forecast-day__choice:has(input:checked) .forecast-day__says {
+  color: inherit;
+}
+
+.forecast-day__choice--open:has(input:checked) {
+  border-color: var(--open);
+  background: #e8f5ee;
+  color: #1a5c3b;
+}
+
+.forecast-day__choice--wet:has(input:checked) {
+  border-color: var(--wet);
+  background: #e6eef8;
+  color: var(--wet);
+}
+
+.forecast-day__choice--work:has(input:checked) {
+  border-color: var(--work);
+  background: #fff3d6;
+  color: #7a5200;
+}
+
+.forecast-day__choice--unsure:has(input:checked) {
+  border-color: #9aa8a2;
+  background: #eef1f0;
+}
+
+.forecast-day__choice--unknown:has(input:checked) {
+  border-style: dashed;
+  border-color: var(--muted);
+  background: #f3f5f4;
+}
+
+.forecast-day:disabled .forecast-day__choice {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .weather-check__day + .weather-check__day {

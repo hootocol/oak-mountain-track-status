@@ -1083,16 +1083,24 @@ async function rulebookText(env: Env): Promise<string | null> {
 /** Past this, a question goes without the weather rather than wait. */
 const WEATHER_TIMEOUT_MS = 3000
 
-/** The weather at the track (D7), or null when Open-Meteo can't be read. */
+/**
+ * The weather at the track (D7), or null when Open-Meteo can't be read,
+ * logging why (user, 2026-12-13: the admin sometimes had none), for
+ * `npx wrangler tail`.
+ */
 export async function forecast(): Promise<Weather | null> {
   try {
     const response = await fetch(weatherUrl(), {
       signal: AbortSignal.timeout(WEATHER_TIMEOUT_MS),
     })
-    return response.ok ? readWeather(await response.json()) : null
-  } catch {
-    return null
+    if (response.ok) return readWeather(await response.json())
+    console.warn(`Weather not read: Open-Meteo replied ${response.status}`)
+  } catch (error) {
+    console.warn(
+      `Weather not read: ${error instanceof Error ? error.name : 'unknown'}`,
+    )
   }
+  return null
 }
 
 async function oneWayCode(text: string): Promise<string> {

@@ -1,3 +1,4 @@
+import { OutlookKind, PlannedForecast } from '../../shared/outlook'
 /** What the 7-day track forecast says (user, 2026-12-13). */
 export const OutlookWords = {
   HEADING: 'Track forecast',
@@ -21,12 +22,25 @@ export const OutlookWords = {
 /** What the admin's 7 days say. */
 export const AdminOutlookWords = {
   HEADING: 'Next 7 days',
-  /** Read before each day's name: "Forecast for Saturday, December 19". */
-  FOR: 'Forecast for',
-  WEATHER: "The weather's guess",
-  WEATHER_GUESS: (words: string) =>
-    `The weather's guess: ${words.toLowerCase()}`,
+  /** Each day's choices, short to fit a row on a phone. */
+  CHOICE: {
+    WEATHER: 'Weather',
+    [PlannedForecast.OPEN]: 'Open',
+    [PlannedForecast.WET]: 'Wet',
+    [PlannedForecast.WORK]: 'Work',
+  },
+  /** Under "Weather": its guess, so a day left to it isn't taken for unset. */
+  WEATHER_SAYS: {
+    [OutlookKind.OPEN]: 'says open',
+    [OutlookKind.UNSURE]: 'says maybe',
+    [OutlookKind.WET]: 'says wet',
+    [OutlookKind.WORK]: 'says work',
+    [OutlookKind.UNKNOWN]: 'no guess yet',
+  },
+  NOT_READ: 'not read',
+  NOT_READ_NOTE:
+    "The weather can't be read here just now, so its guesses aren't shown. Riders' phones read it themselves, so they still see them.",
   SAVED: (day: string) => `Saved the forecast for ${day}.`,
   LEAD: "These change only the forecast riders see on the front page, never the track's status.",
-  NOTE: 'Set a planned work day, or a day you know better than the weather.',
+  NOTE: 'Weather follows the weather. Set a planned work day, or a day you know better than the weather.',
 } as const

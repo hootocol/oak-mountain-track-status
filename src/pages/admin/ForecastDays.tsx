@@ -1,6 +1,6 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import {
-  OUTLOOK_WORDS,
+  OutlookKind,
   PlannedForecast,
   isPlannedForecast,
   outlookDays,
@@ -32,8 +32,9 @@ function withDay(
 
 /**
  * The 7-day track forecast in the admin (user, 2026-12-13): each of the
- * next 7 days as riders see it, set to any forecast or back to the
- * weather's guess. It never changes the track's status. The set days come
+ * next 7 days a row of choices, the one picked being what riders see:
+ * Weather (naming its guess, so a day left to it isn't taken for unset),
+ * Open, Wet or Work. It never changes the track's status. The set days come
  * with the track status; a choice shows at once and is put back if it
  * can't be saved.
  */
@@ -67,6 +68,9 @@ export function ForecastDays({
     })
   }
 
+  // The server couldn't read the weather: say so, not "no guess yet".
+  const notRead = chances === null || chances.length === 0
+
   return (
     <div className="forecast-days">
       <h3 id={headingId} className="forecast-days__title">
@@ -75,34 +79,60 @@ export function ForecastDays({
       <p className="admin-card__note forecast-days__lead">
         {AdminOutlookWords.LEAD}
       </p>
+      {notRead && (
+        <p className="admin-card__note forecast-days__not-read">
+          {AdminOutlookWords.NOT_READ_NOTE}
+        </p>
+      )}
       <ul className="forecast-days__list" aria-labelledby={headingId}>
         {shown.map((day, i) => {
           const name = formatTrackDate(day.date)
-          const id = `${headingId}-${day.date}`
+          const picked = day.isSet ? day.kind : WEATHER
+          const guess = weatherOnly[i].kind
+          const options: { value: string; kind: string; label: ReactNode }[] = [
+            {
+              value: WEATHER,
+              kind: notRead ? OutlookKind.UNKNOWN : guess,
+              label: (
+                <>
+                  {AdminOutlookWords.CHOICE.WEATHER}{' '}
+                  <span className="forecast-day__says">
+                    {notRead
+                      ? AdminOutlookWords.NOT_READ
+                      : AdminOutlookWords.WEATHER_SAYS[guess]}
+                  </span>
+                </>
+              ),
+            },
+            ...SETTINGS.map((setting) => ({
+              value: setting,
+              kind: setting,
+              label: AdminOutlookWords.CHOICE[setting],
+            })),
+          ]
           return (
-            <li key={day.date} className="forecast-days__day">
-              <label htmlFor={id}>
-                <span className="sr-only">{AdminOutlookWords.FOR}</span> {name}
-              </label>
-              <select
-                id={id}
-                value={day.isSet ? day.kind : WEATHER}
-                disabled={busy}
-                onChange={(e) => choose(day.date, e.target.value)}
-              >
-                <option value={WEATHER}>
-                  {chances === null
-                    ? AdminOutlookWords.WEATHER
-                    : AdminOutlookWords.WEATHER_GUESS(
-                        OUTLOOK_WORDS[weatherOnly[i].kind],
-                      )}
-                </option>
-                {SETTINGS.map((setting) => (
-                  <option key={setting} value={setting}>
-                    {OUTLOOK_WORDS[setting]}
-                  </option>
-                ))}
-              </select>
+            <li key={day.date}>
+              <fieldset className="forecast-day" disabled={busy}>
+                <legend className="forecast-day__name">{name}</legend>
+                <div className="forecast-day__choices">
+                  {options.map((option) => (
+                    <label
+                      key={option.value}
+                      className={`forecast-day__choice forecast-day__choice--${option.kind}`}
+                    >
+                      <input
+                        type="radio"
+                        className="sr-only"
+                        name={`${headingId}-${day.date}`}
+                        value={option.value}
+                        checked={picked === option.value}
+                        onChange={() => choose(day.date, option.value)}
+                      />
+                      <span>{option.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </li>
           )
         })}
