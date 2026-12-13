@@ -14,7 +14,7 @@ import {
 import { toBase64Url } from '../shared/base64url'
 import { RELEASES, type Release } from '../shared/releases'
 import { RaceState, TrackStatus, type Race } from '../shared/track'
-import { runAlerts } from './alerts'
+import { ALERTS_PER_RUN, runAlerts } from './alerts'
 import { ApiProblem, handle, type Env } from './api'
 import { fakeD1, migration } from './testing/fakeD1'
 import { publicKeyOf, type PushTarget } from './webPush'
@@ -113,6 +113,14 @@ const FIXES: Release = {
   date: '2026-12-13',
   title: 'Tidier',
   fixed: [{ what: 'A fix' }],
+}
+
+/** `days` days after NOW, at the same time of day. */
+const daysLater = (days: number) => minutesLater(days * 24 * 60)
+/** A time at the track in December (6 hours behind UTC). */
+const atTrack = (date: string, time: string) => {
+  const [h, m] = time.split(':').map(Number)
+  return new Date(Date.parse(`${date}T00:00:00Z`) + ((h + 6) * 60 + m) * 60_000)
 }
 
 /** The scheduled job, at `at`, with these releases live (newest first). */
@@ -319,40 +327,52 @@ describe('sending alerts', () => {
 
   it('alerts only for a release that adds something new (user, 2026-12-13)', async () => {
     await subscribe('a', [AlertTopic.WHATS_NEW])
-    await runWith(NOW, [FIXES, NEWER, OLDER])
+    await runWith(NOW, [FIXES])
     expect(sent).toEqual([])
+    await runWith(NOW, [NEWER, OLDER])
+    // A day later, a fixes-only release on top: no alert for it.
+    await runWith(daysLater(1), [FIXES, NEWER, OLDER])
+    expect(sent).toEqual([{ to: endpoint('a'), ...releaseAlert(NEWER) }])
+  })
+
+  it('alerts at most once a day: a second release waits for the next (user, 2026-12-13)', async () => {
+    await subscribe('a', [AlertTopic.WHATS_NEW])
     const next: Release = { ...NEWER, version: '9.2.0', title: 'Even more' }
-    await runWith(minutesLater(1), [next, FIXES, NEWER, OLDER])
-    expect(sent).toEqual([{ to: endpoint('a'), ...releaseAlert(next) }])
+    await runWith(NOW, [NEWER, OLDER])
+    await runWith(minutesLater(60), [next, NEWER, OLDER])
+    // 11:59 pm: still the same day at the track.
+    await runWith(minutesLater(719), [next, NEWER, OLDER])
+    expect(sent.map((s) => s.body)).toEqual([releaseAlert(NEWER).body])
+    // The next morning, from 9 am: the newest release with something new,
+    // even with a fixes-only release on top by then.
+    await runWith(atTrack('2026-12-19', '08:59'), [FIXES, next, NEWER, OLDER])
+    await runWith(atTrack('2026-12-19', '09:00'), [FIXES, next, NEWER, OLDER])
+    await runWith(atTrack('2026-12-19', '09:01'), [FIXES, next, NEWER, OLDER])
+    expect(sent.map((s) => s.body)).toEqual([
+      releaseAlert(NEWER).body,
+      releaseAlert(next).body,
+    ])
+  })
+
+  it('never alerts about a release at night: 9 am to 8 pm only', async () => {
+    await subscribe('a', [AlertTopic.WHATS_NEW])
+    await runWith(atTrack('2026-12-18', '20:00'), [NEWER])
+    await runWith(atTrack('2026-12-19', '06:30'), [NEWER])
+    expect(sent).toEqual([])
+    await runWith(atTrack('2026-12-19', '09:00'), [NEWER])
+    expect(sent.map((s) => s.body)).toEqual([releaseAlert(NEWER).body])
   })
 
   it('alerts for each newer release, but not again after a roll back', async () => {
-    const [newer, older] = [NEWER, OLDER]
     await subscribe('a', [AlertTopic.WHATS_NEW])
-    await runAlerts(env, {
-      now: () => NOW,
-      push: recordingPush,
-      releases: [older],
-    })
-    await runAlerts(env, {
-      now: () => minutesLater(1),
-      push: recordingPush,
-      releases: [newer, older],
-    })
+    await runWith(NOW, [OLDER])
+    await runWith(daysLater(1), [NEWER, OLDER])
     // Rolled back to the older release, then forward again.
-    await runAlerts(env, {
-      now: () => minutesLater(2),
-      push: recordingPush,
-      releases: [older],
-    })
-    await runAlerts(env, {
-      now: () => minutesLater(3),
-      push: recordingPush,
-      releases: [newer, older],
-    })
+    await runWith(daysLater(2), [OLDER])
+    await runWith(daysLater(3), [NEWER, OLDER])
     expect(sent.map((s) => s.body)).toEqual([
-      releaseAlert(older).body,
-      releaseAlert(newer).body,
+      releaseAlert(OLDER).body,
+      releaseAlert(NEWER).body,
     ])
   })
 
@@ -537,7 +557,7 @@ describe('sending alerts', () => {
     })
   })
 
-  it('finishes alerts nobody asked for, at most 8 a run', async () => {
+  it('finishes alerts nobody asked for, at most ALERTS_PER_RUN a run', async () => {
     // This release already announced, so only the races' alerts are counted.
     await env.DB.prepare(
       "INSERT INTO release_alert (version, queued_at) VALUES (?, '')",
@@ -560,9 +580,9 @@ describe('sending alerts', () => {
       })
     }
     await run(minutesLater(2))
-    expect(await doneAlerts()).toBe(8)
+    expect(await doneAlerts()).toBe(ALERTS_PER_RUN)
     await run(minutesLater(3))
-    expect(await doneAlerts()).toBe(12)
+    expect(await doneAlerts()).toBe(Math.min(12, 2 * ALERTS_PER_RUN))
   })
 
   it('forgets a browser its push service turns away, but not one having trouble', async () => {

@@ -1,3 +1,4 @@
+import { PlannedForecast } from './outlook'
 import { describe, expect, it } from 'vitest'
 import {
   ASK_RULES,
@@ -38,6 +39,7 @@ const facts = (more: Partial<TrackFacts> = {}) =>
     practice: null,
     closures: [],
     weather: null,
+    planned: [],
     ...more,
   })
 
@@ -270,11 +272,58 @@ describe('the facts sent with a question', () => {
         rainDays,
       },
     })
-    expect(text).toContain('Track closed forecast')
+    expect(text).toContain('Track forecast')
     expect(text).toContain(
       '- Friday, December 18, 2026: likely closed. 1.5 in of rain by Thu, Dec 17',
     )
     expect(text).toContain('- Saturday, December 19, 2026: likely closed.')
+  })
+
+  it("puts the operator's own forecast for a day ahead of the weather's (user, 2026-12-13)", () => {
+    const rainDays = ['2026-12-18', '2026-12-19', '2026-12-20'].map((date) => ({
+      date,
+      rain: 0,
+      high: 70,
+      chance: 0,
+      nightRain: 0,
+    }))
+    const text = facts({
+      weather: {
+        now: { temperature: 60, label: 'Clear', windMph: 3 },
+        rainLast24h: 0,
+        days: [],
+        rainDays,
+      },
+      planned: [
+        { date: '2026-12-19', forecast: PlannedForecast.WORK },
+        // Past the weather's days: still said.
+        { date: '2026-12-24', forecast: PlannedForecast.WET },
+      ],
+    })
+    expect(text).toContain(
+      '- Saturday, December 19, 2026: closed for track work (set by the track operator).',
+    )
+    expect(text).not.toMatch(/December 19, 2026: likely open/)
+    expect(text).toContain('- Sunday, December 20, 2026: likely open.')
+    expect(text).toContain(
+      '- Thursday, December 24, 2026: likely closed: wet track (set by the track operator).',
+    )
+  })
+
+  it("says the other days can't be worked out when the weather can't be read", () => {
+    const text = facts({
+      planned: [{ date: '2026-12-22', forecast: PlannedForecast.WORK }],
+    })
+    expect(text).toContain(
+      '- Tuesday, December 22, 2026: closed for track work (set by the track operator).',
+    )
+    expect(text).toContain("- Other days can't be worked out just now.")
+    expect(facts()).toContain("- Can't be worked out just now.")
+  })
+
+  it("gives a day the operator set as the track's plan, not the weather's guess", () => {
+    expect(ASK_RULES).toContain('set by the track operator')
+    expect(ASK_RULES).toContain("the track's own plan for that day")
   })
 
   it('tells Moto how to give the chances', () => {

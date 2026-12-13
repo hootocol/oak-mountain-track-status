@@ -9,7 +9,7 @@ export const WEATHER_CREDIT = {
 
 /** Days ahead the site shows. */
 const FORECAST_DAYS = 5
-/** Days ahead the rain is read for the track closed forecast: "next weekend" (D32). */
+/** Days ahead the rain is read for the track forecast: "next weekend" (D32). */
 const RAIN_DAYS_AHEAD = 10
 
 export function weatherUrl(): string {

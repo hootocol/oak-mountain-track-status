@@ -22,6 +22,7 @@ import {
   WeatherAnswer,
   WeatherQuestion,
 } from '../../shared/weatherCheck'
+import { OutlookPath, PlannedForecast } from '../../shared/outlook'
 import { fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, fakePush } from '../test/fakePush'
 import { api } from '../api'
@@ -1188,8 +1189,7 @@ describe('posts for Facebook', () => {
 })
 
 describe('the weather check (D32)', () => {
-  const card = () =>
-    screen.getByRole('region', { name: 'Track closed forecast' })
+  const card = () => screen.getByRole('region', { name: 'Track forecast' })
   const inCard = () => within(card())
   const TODAY = '2026-12-11'
   const chances = [
@@ -1212,6 +1212,86 @@ describe('the weather check (D32)', () => {
     expect(inCard().getByText('1.5 in of rain by Thu, Dec 10.')).toBeVisible()
     expect(inCard().getByText('Tomorrow: could go either way')).toBeVisible()
     expect(inCard().queryByText('Dry.')).toBeNull()
+  })
+
+  it('sets any of the next 7 days, or puts it back to the weather (user, 2026-12-13)', async () => {
+    const user = await open({
+      weatherCheck: { chances, question: null, answer: null },
+      planned: [{ date: '2026-12-15', forecast: PlannedForecast.WORK }],
+    })
+    const days = within(
+      await inCard().findByRole('list', { name: 'Next 7 days' }),
+    ).getAllByRole('combobox')
+    expect(days).toHaveLength(7)
+    const forDay = (name: string) =>
+      inCard().getByRole('combobox', { name: `Forecast for ${name}` })
+    // Today is the real status: the days start tomorrow.
+    expect(days[0]).toBe(forDay('Saturday, December 12'))
+    await waitFor(() =>
+      expect(forDay('Tuesday, December 15')).toHaveDisplayValue(
+        'Closed for track work',
+      ),
+    )
+    expect(forDay('Saturday, December 12')).toHaveDisplayValue(
+      "The weather's guess: could go either way",
+    )
+    expect(forDay('Monday, December 14')).toHaveDisplayValue(
+      "The weather's guess: no forecast yet",
+    )
+
+    await user.selectOptions(
+      forDay('Sunday, December 13'),
+      'Closed for track work',
+    )
+    await user.selectOptions(
+      forDay('Tuesday, December 15'),
+      "The weather's guess: no forecast yet",
+    )
+    await waitFor(() =>
+      expect(site.planned).toEqual([
+        { date: '2026-12-13', forecast: PlannedForecast.WORK },
+      ]),
+    )
+    expect(forDay('Sunday, December 13')).toHaveDisplayValue(
+      'Closed for track work',
+    )
+    expect(
+      site.calls.filter((c) => c.path === OutlookPath.ADMIN).map((c) => c.body),
+    ).toEqual([
+      { date: '2026-12-13', forecast: PlannedForecast.WORK },
+      { date: '2026-12-15', forecast: null },
+    ])
+  })
+
+  it("puts a day back, and says so, when it can't be saved", async () => {
+    const user = await open({
+      weatherCheck: { chances, question: null, answer: null },
+      planned: [{ date: '2026-12-15', forecast: PlannedForecast.WORK }],
+    })
+    const forDay = (name: string) =>
+      inCard().getByRole('combobox', { name: `Forecast for ${name}` })
+    await waitFor(() =>
+      expect(forDay('Tuesday, December 15')).toHaveDisplayValue(
+        'Closed for track work',
+      ),
+    )
+    site.failNext.set(OutlookPath.ADMIN, 'Something went wrong.')
+    await user.selectOptions(
+      forDay('Tuesday, December 15'),
+      'Likely closed: wet track',
+    )
+    expect(await screen.findByText('Something went wrong.')).toBeVisible()
+    expect(forDay('Tuesday, December 15')).toHaveDisplayValue(
+      'Closed for track work',
+    )
+  })
+
+  it("names no weather's guess while the weather can't be had", async () => {
+    await open({ failWeatherCheck: true })
+    const forDay = await inCard().findByRole('combobox', {
+      name: 'Forecast for Saturday, December 12',
+    })
+    expect(forDay).toHaveDisplayValue("The weather's guess")
   })
 
   it("asks, when it's likely wet but not closed, and closes it", async () => {
@@ -1355,7 +1435,7 @@ describe('the weather check (D32)', () => {
   it("says so when it can't be loaded", async () => {
     await open({ failWeatherCheck: true })
     expect(
-      await inCard().findByText("Couldn't load the track closed forecast."),
+      await inCard().findByText("Couldn't load the track forecast."),
     ).toBeVisible()
   })
 

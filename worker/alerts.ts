@@ -25,12 +25,14 @@ export const SENDS_PER_RUN = 10
 /**
  * Alerts handled in one run, sent or not: 4 queries each, which with the
  * rest of the every-minute run (the weather check's look and old
- * questions, 1 each; the reminder, 4; the release check, 1 and only on a
- * cold start; forgetting at most 10 browsers; the clean-up) keeps it at
- * 50 at most, the free plan's limit. The weather check's own minutes (06:00
- * and 12:00) can go a few over in the rare run that also has 8 alerts due.
+ * questions, 1 each; the reminder, 5 with the track's set forecast days;
+ * the release check, 1, and 1 more the run it queues, every run 9 am to
+ * 8 pm while a release waits for the next day; forgetting at most 10
+ * browsers; the clean-up) keeps it to 48, under the free plan's 50. The
+ * weather check's own minutes (06:00 and 12:00) can go a few over in the
+ * rare run that also has 7 alerts due.
  */
-export const ALERTS_PER_RUN = 8
+export const ALERTS_PER_RUN = 7
 
 /** A push service that hasn't answered by now isn't going to. */
 const PUSH_TIMEOUT_MS = 10_000
@@ -152,7 +154,7 @@ export async function runAlerts(
   const deliver = push ?? pushByFetch(key, at)
   await queueReminder(env, at)
   // A release alert that can't be queued never holds up the others.
-  await queueRelease(env, at, releases[0]).catch((error: unknown) =>
+  await queueRelease(env, at, releases).catch((error: unknown) =>
     console.error("Release alert wasn't queued:", (error as Error).message),
   )
 
@@ -231,41 +233,53 @@ export async function runAlerts(
 /** The release each database is known to have alerted about, so a warm run skips the check. */
 const releaseNoted = new WeakMap<D1Database, string>()
 
+/** Release alerts go between these track times, never at night. */
+const RELEASE_ALERT_FROM = '09:00'
+const RELEASE_ALERT_UNTIL = '20:00'
+
 /**
- * The release now live, once ever, if it adds something new (D34): riders
- * who asked hear something's new. One query a run at most (none once this
- * instance knows it's noted); the alert and its note go in one batch, so it's never queued twice nor
- * noted without its alert.
+ * The newest live release that adds something new, once ever (D34): riders
+ * who asked hear something's new. Fixes and improvements alone are in the
+ * notes, not on riders' phones, and riders hear at most once a day, 9 am to
+ * 8 pm (user, 2026-12-13): a second release that day waits for the next
+ * morning, and only the newest then alerts. One query a run at most (none
+ * once this instance knows it's noted); the alert and its note go in one
+ * batch, so it's never queued twice nor noted without its alert.
  */
-async function queueRelease(env: Env, at: Date, release: Release) {
-  // Only a release that adds something new alerts (user, 2026-12-13): fixes
-  // and improvements alone are in the notes, not on riders' phones.
-  if (!release.newThings) return
-  if (releaseNoted.get(env.DB) === release.version) return
-  const noted = await env.DB.prepare(
-    'SELECT 1 FROM release_alert WHERE version = ?',
+async function queueRelease(env: Env, at: Date, releases: readonly Release[]) {
+  const release = releases.find((r) => r.newThings)
+  if (!release || releaseNoted.get(env.DB) === release.version) return
+  const time = trackTimeOfDay(at)
+  if (time < RELEASE_ALERT_FROM || time >= RELEASE_ALERT_UNTIL) return
+  const seen = await env.DB.prepare(
+    `SELECT EXISTS (SELECT 1 FROM release_alert WHERE version = ?) AS noted,
+       (SELECT MAX(queued_at) FROM release_alert) AS last`,
   )
     .bind(release.version)
-    .first()
-  if (noted === null) {
-    const alert = releaseAlert(release)
-    await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO push_alert (tag, topic, was, message, send_after)
-         SELECT ?1, ?2, '', ?3, ?4
-         WHERE NOT EXISTS (SELECT 1 FROM release_alert WHERE version = ?5)`,
-      ).bind(
-        alert.tag,
-        AlertTopic.WHATS_NEW,
-        JSON.stringify(alert),
-        at.toISOString(),
-        release.version,
-      ),
-      env.DB.prepare(
-        'INSERT OR IGNORE INTO release_alert (version, queued_at) VALUES (?, ?)',
-      ).bind(release.version, at.toISOString()),
-    ])
+    .first<{ noted: number; last: string | null }>()
+  if (seen?.noted) {
+    releaseNoted.set(env.DB, release.version)
+    return
   }
+  // One a day: wait for tomorrow (not noted, so a later run looks again).
+  if (seen?.last && trackDate(new Date(seen.last)) === trackDate(at)) return
+  const alert = releaseAlert(release)
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO push_alert (tag, topic, was, message, send_after)
+       SELECT ?1, ?2, '', ?3, ?4
+       WHERE NOT EXISTS (SELECT 1 FROM release_alert WHERE version = ?5)`,
+    ).bind(
+      alert.tag,
+      AlertTopic.WHATS_NEW,
+      JSON.stringify(alert),
+      at.toISOString(),
+      release.version,
+    ),
+    env.DB.prepare(
+      'INSERT OR IGNORE INTO release_alert (version, queued_at) VALUES (?, ?)',
+    ).bind(release.version, at.toISOString()),
+  ])
   releaseNoted.set(env.DB, release.version)
 }
 

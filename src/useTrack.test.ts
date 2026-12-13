@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, type TrackReply } from './api'
 import { useTrack } from './useTrack'
 
-const REPLY: TrackReply = { status: null, races: [], practice: null }
+const REPLY: TrackReply = {
+  status: null,
+  races: [],
+  practice: null,
+  planned: [],
+}
 
 const showing = (state: DocumentVisibilityState) =>
   Object.defineProperty(document, 'visibilityState', {

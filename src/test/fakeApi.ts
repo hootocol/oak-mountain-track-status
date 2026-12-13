@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 import { PushPath, PushProblem } from '../../shared/alerts'
 import type { Closure } from '../../shared/closures'
+import { OutlookPath, type PlannedDay } from '../../shared/outlook'
 import {
   RaceState,
   TrackStatus,
@@ -47,6 +48,8 @@ export interface FakeSite {
   adminAlerts: Set<string>
   /** Moto's questions for the admin page. */
   questionLog: QuestionLog
+  /** Days of the 7-day track forecast the operator set. */
+  planned: PlannedDay[]
 }
 
 /** A made-up public key for alerts, as the site would give it. */
@@ -77,6 +80,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     failWeatherCheck: false,
     adminAlerts: new Set(),
     questionLog: { days: [], questions: [] },
+    planned: [],
     ...start,
   }
   const reply = (body: unknown, status = 200) =>
@@ -127,6 +131,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             status: site.status,
             races: byDate().filter((r) => r.date >= today),
             practice: site.practice,
+            planned: site.planned,
           }
           if (site.holdTrack) await site.holdTrack
           return reply(body)
@@ -142,6 +147,14 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             answer: body.answer,
           }
           return reply({ answer: body.answer })
+        case `POST ${OutlookPath.ADMIN}`:
+          site.planned = site.planned.filter((p) => p.date !== body.date)
+          if (body.forecast !== null)
+            site.planned = [
+              ...site.planned,
+              { date: body.date, forecast: body.forecast },
+            ].sort((a, b) => a.date.localeCompare(b.date))
+          return reply({ planned: site.planned })
         case `GET ${QUESTIONS_PATH}`:
           return reply(site.questionLog)
         case `POST ${ADMIN_ALERTS_PATH}`:

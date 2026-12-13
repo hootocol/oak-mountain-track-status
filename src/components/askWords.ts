@@ -87,7 +87,7 @@ export const EXAMPLES = [...TRACK_EXAMPLES, ...BMX_EXAMPLES] as const
 
 /** What Moto can answer, scrolling by slowly for ideas (user, 2026-12-13). */
 export const MOTO_TOPICS = [
-  'Track closed forecast',
+  'Track forecast',
   'Is the track open today',
   'The track schedule',
   'Free clinics for new riders',

@@ -12,6 +12,7 @@ import {
   SpeakProblem,
   VOICE_PATH,
 } from '../shared/ask'
+import { OutlookPath, OutlookProblem, PlannedForecast } from '../shared/outlook'
 import { PracticeProblem } from '../shared/practice'
 import { RaceProblem } from '../shared/races'
 import { RaceState, TrackStatus } from '../shared/track'
@@ -68,6 +69,7 @@ describe('the public track status', () => {
       status: null,
       races: [],
       practice: null,
+      planned: [],
     })
   })
 
@@ -524,6 +526,7 @@ describe('the admin API', () => {
       status: null,
       races: [],
       practice: null,
+      planned: [],
     })
   })
 
@@ -574,6 +577,65 @@ describe('the admin API', () => {
       { now: () => NOW },
     )
     expect(response.status).toBe(400)
+  })
+})
+
+describe('the 7-day track forecast the operator sets (user, 2026-12-13)', () => {
+  // NOW is Friday, December 18: the forecast runs December 19 to 25.
+  const plan = (date: string, forecast: string | null) =>
+    call('POST', OutlookPath.ADMIN, { date, forecast })
+  // Riders get them with the track status, so they refresh with it.
+  const planned = async () => (await json(call('GET', '/api/track'))).planned
+
+  it('has no days set to begin with', async () => {
+    expect(await planned()).toEqual([])
+  })
+
+  it('sets a day, changes it, and puts it back to the weather', async () => {
+    expect((await plan('2026-12-22', PlannedForecast.WORK)).status).toBe(200)
+    await plan('2026-12-19', PlannedForecast.OPEN)
+    expect(await planned()).toEqual([
+      { date: '2026-12-19', forecast: PlannedForecast.OPEN },
+      { date: '2026-12-22', forecast: PlannedForecast.WORK },
+    ])
+    await plan('2026-12-22', PlannedForecast.WET)
+    await plan('2026-12-19', null)
+    expect(await planned()).toEqual([
+      { date: '2026-12-22', forecast: PlannedForecast.WET },
+    ])
+  })
+
+  it('takes only the next 7 days, and only a forecast it knows', async () => {
+    for (const date of ['2026-12-18', '2026-12-26', '2026-12-17', 'soon', 7]) {
+      const response = await plan(date as string, PlannedForecast.WORK)
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: OutlookProblem.DATE })
+    }
+    for (const forecast of ['unsure', 'closed', '', 3]) {
+      const response = await plan('2026-12-19', forecast as string)
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: OutlookProblem.FORECAST })
+    }
+    expect(await planned()).toEqual([])
+  })
+
+  it('shows only days still ahead in the 7 days', async () => {
+    await plan('2026-12-19', PlannedForecast.WORK)
+    await plan('2026-12-25', PlannedForecast.WET)
+    // A day later, December 19 is today: the real status, not a forecast.
+    const later = await handle(new Request(SITE + '/api/track'), env, {
+      now: () => new Date(NOW.getTime() + 24 * 60 * 60_000),
+    })
+    expect((await json(later)).planned).toEqual([
+      { date: '2026-12-25', forecast: PlannedForecast.WET },
+    ])
+  })
+
+  it('lets only a signed-in operator set a day', async () => {
+    env = { DB: env.DB }
+    const response = await plan('2026-12-19', PlannedForecast.WORK)
+    expect(response.status).toBe(403)
+    expect(await planned()).toEqual([])
   })
 })
 
@@ -1028,6 +1090,29 @@ describe("answering riders' questions", () => {
       env,
       deps,
     )
+
+  it('tells Moto the days the operator set in the 7-day forecast', async () => {
+    await call('POST', OutlookPath.ADMIN, {
+      date: '2026-12-22',
+      forecast: PlannedForecast.WORK,
+    })
+    await ask('Is the track open Tuesday?')
+    expect(asked[0].facts).toContain(
+      'Tuesday, December 22, 2026: closed for track work (set by the track operator).',
+    )
+  })
+
+  it('still tells Moto on the day itself, when riders see the status instead', async () => {
+    await call('POST', OutlookPath.ADMIN, {
+      date: '2026-12-19',
+      forecast: PlannedForecast.WORK,
+    })
+    deps.now = () => new Date(NOW.getTime() + 24 * 60 * 60_000)
+    await ask('Is the track open today?')
+    expect(asked[0].facts).toContain(
+      'Saturday, December 19, 2026: closed for track work (set by the track operator).',
+    )
+  })
 
   it('answers a question, from what the site knows', async () => {
     await env.DB.prepare(

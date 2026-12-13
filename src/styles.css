@@ -1268,6 +1268,105 @@ a {
   font-weight: 600;
 }
 
+/* The 7-day track forecast (user, 2026-12-13): a tile a day, a colour
+   bar and a word for what's likely, the full words read out. */
+.outlook__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.outlook__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.5rem 0.1rem 0.55rem;
+  border-top: 4px solid var(--rule);
+  border-radius: 10px;
+  background: var(--mist);
+  text-align: center;
+}
+
+.outlook__name {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.outlook__date {
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.outlook__word {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.outlook__why {
+  margin-top: -0.1rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.outlook__day--open {
+  border-top-color: var(--open);
+  background: #e8f5ee;
+}
+
+.outlook__day--open .outlook__word {
+  color: var(--open);
+}
+
+.outlook__day--unsure .outlook__word {
+  color: var(--muted);
+}
+
+.outlook__day--unsure {
+  border-top-color: #9aa8a2;
+}
+
+.outlook__day--wet {
+  border-top-color: var(--wet);
+  background: #e6eef8;
+}
+
+.outlook__day--wet .outlook__word {
+  color: var(--wet);
+}
+
+.outlook__day--work {
+  border-top-color: var(--work);
+  background: #fff3d6;
+}
+
+.outlook__day--work .outlook__word {
+  color: #7a5200;
+}
+
+.outlook__day--unknown {
+  background: none;
+  border: 1px dashed var(--rule);
+  border-top-width: 4px;
+}
+
+.outlook__day--unknown .outlook__word {
+  color: var(--muted);
+}
+
+.outlook__note {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+}
+
 .forecast {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -3497,6 +3596,55 @@ body:has(.admin-app) {
 }
 
 /* The weather check on the admin page (D32). */
+/* The admin's 7 days (user, 2026-12-13): each day and its forecast. */
+.forecast-days {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.forecast-days__title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.forecast-days__list {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.forecast-days__day {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, auto) 1fr;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.forecast-days__day label {
+  font-weight: 600;
+}
+
+.forecast-days__day select {
+  min-height: 2.75rem;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+@media (max-width: 30rem) {
+  .forecast-days__day {
+    grid-template-columns: 1fr;
+  }
+}
+
 .weather-check__day + .weather-check__day {
   margin-top: 0.5rem;
 }

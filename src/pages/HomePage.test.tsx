@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RaceState, TrackStatus } from '../../shared/track'
 import { MEMBERSHIP_NOTE } from '../../shared/races'
+import { PlannedForecast } from '../../shared/outlook'
 import { fakeSite } from '../test/fakeApi'
 import { HomePage } from './HomePage'
 
@@ -388,6 +389,84 @@ const SAMPLE_WEATHER = {
     precipitation_probability_max: [90, 10, 0],
   },
 }
+
+/** Open-Meteo's answer for a dry, warm week: from the 12th to the 24th. */
+function dryWeek() {
+  const dates = Array.from(
+    { length: 13 },
+    (_, i) => `2026-12-${String(12 + i).padStart(2, '0')}`,
+  )
+  const hours = dates.flatMap((d) =>
+    Array.from(
+      { length: 24 },
+      (_, h) => `${d}T${String(h).padStart(2, '0')}:00`,
+    ),
+  )
+  return {
+    current: {
+      time: '2026-12-19T10:00',
+      temperature_2m: 68,
+      weather_code: 0,
+      wind_speed_10m: 4,
+    },
+    hourly: { time: hours, precipitation: hours.map(() => 0) },
+    daily: {
+      time: dates,
+      weather_code: dates.map(() => 0),
+      temperature_2m_max: dates.map(() => 72),
+      temperature_2m_min: dates.map(() => 50),
+      precipitation_probability_max: dates.map(() => 0),
+      precipitation_sum: dates.map(() => 0),
+    },
+  }
+}
+
+describe('the 7-day track forecast (user, 2026-12-13)', () => {
+  const outlook = async () => {
+    const region = await screen.findByRole('region', {
+      name: 'Track forecast',
+    })
+    return {
+      region,
+      days: within(
+        within(region).getByRole('list', { name: 'The next 7 days' }),
+      ).getAllByRole('listitem'),
+    }
+  }
+
+  it("shows the next 7 days from the weather, with the operator's days in place", async () => {
+    fakeSite({
+      weather: dryWeek(),
+      planned: [{ date: '2026-12-22', forecast: PlannedForecast.WORK }],
+    })
+    render(<HomePage />)
+    // Saturday, December 19 is today: the forecast starts tomorrow.
+    await screen.findByText('68°')
+    const { region, days } = await outlook()
+    expect(days).toHaveLength(7)
+    expect(days[0]).toHaveTextContent('Sunday, December 20: Likely open')
+    expect(days[2]).toHaveTextContent(
+      'Tuesday, December 22: Closed for track work',
+    )
+    // Past the weather's last day: nothing to say yet.
+    expect(days[6]).toHaveTextContent('Saturday, December 26: No forecast yet')
+    expect(region).toHaveTextContent("It's only a forecast, not set in stone")
+  })
+
+  it("still shows the operator's days when the weather can't be read", async () => {
+    fakeSite({
+      weather: null,
+      planned: [{ date: '2026-12-21', forecast: PlannedForecast.WET }],
+    })
+    render(<HomePage />)
+    await screen.findByText("The weather isn't available right now.")
+    const { days } = await outlook()
+    expect(days[1]).toHaveTextContent(
+      'Monday, December 21: Likely closed: wet track',
+    )
+    expect(days[0]).toHaveTextContent('Sunday, December 20: No forecast yet')
+  })
+})
 
 describe('the weather', () => {
   it('shows the weather at the track, with credit to Open-Meteo', async () => {

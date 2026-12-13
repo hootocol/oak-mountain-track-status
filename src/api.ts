@@ -1,3 +1,8 @@
+import {
+  OutlookPath,
+  type PlannedDay,
+  type PlannedForecast,
+} from '../shared/outlook'
 import { PushPath, type AlertTopic } from '../shared/alerts'
 import type { Closure } from '../shared/closures'
 import {
@@ -22,6 +27,8 @@ export interface TrackReply {
   races: Race[]
   /** Today's practice, if announced. */
   practice: Practice | null
+  /** Days of the 7-day track forecast the operator set, tomorrow on (D35). */
+  planned: PlannedDay[]
 }
 
 export class ApiError extends Error {}
@@ -55,6 +62,12 @@ const send = (method: string, body?: unknown): RequestInit =>
 
 export const api = {
   track: () => call<TrackReply>('/api/track'),
+  /** Sets one of the next 7 days, or (null) puts it back to the weather's. */
+  setPlanned: (date: string, forecast: PlannedForecast | null) =>
+    call<{ planned: PlannedDay[] }>(
+      OutlookPath.ADMIN,
+      send('POST', { date, forecast }),
+    ),
   /** The site's public key for alerts (D28); fails when they aren't set up. */
   pushKey: () => call<{ key: string }>(PushPath.KEY),
   /** Saves which alerts a browser gets; no topics stops them. */

@@ -15,11 +15,12 @@ import {
   turnOnAdminAlerts,
   type AlertsState,
 } from '../../pushAlerts'
+import { ForecastDays } from './ForecastDays'
 import type { AdminTools } from './tools'
 
 const WeatherWords = {
-  HEADING: 'Track closed forecast',
-  FAILED: "Couldn't load the track closed forecast.",
+  HEADING: 'Track forecast',
+  FAILED: "Couldn't load the track forecast.",
   NO_WEATHER: "The weather can't be had just now.",
   NOTE: 'From the rain and temperatures at the park, by your rules of thumb. An estimate: you know the track.',
   ASK: {
@@ -183,6 +184,8 @@ export function WeatherCheck({
           </>
         )
       )}
+      {/* Set even when the weather can't be read: a work day is still a work day. */}
+      <ForecastDays tools={tools} chances={check?.chances ?? null} />
       <WeatherAlerts />
     </section>
   )

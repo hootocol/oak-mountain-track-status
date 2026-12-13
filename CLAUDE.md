@@ -40,7 +40,9 @@ Every deploy is a release with notes riders read (user, 2026-12-13; PLAN D34):
   out, but every release says something. No technical words, no USA BMX trial
   membership (D19). Each release has its date.
 - Deploying a release with a New list alerts riders who ticked "Something new on
-  the site": the next every-minute run sends its title, once ever per version.
+  the site": the every-minute job sends its title, once ever per version, at most
+  one a day between 9 am and 8 pm (user, 2026-12-13); a second release that day
+  waits for the next morning, and only the newest then alerts.
   Fix-only and improvement-only releases don't alert (user, 2026-12-13), so put a
   change under New only when it's really something new riders can use.
 - `npm run deploy` refuses a version already released from another commit, or

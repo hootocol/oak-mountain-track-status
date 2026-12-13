@@ -164,7 +164,7 @@ describe('the topics Moto knows', () => {
       .map((item) => item.textContent)
     expect(shown).toEqual([...MOTO_TOPICS])
     for (const topic of [
-      'Track closed forecast',
+      'Track forecast',
       'USA BMX rules',
       'The track schedule',
       'Gold Cup locations',

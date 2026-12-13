@@ -1,3 +1,4 @@
+import { OUTLOOK_DAYS, OutlookPath } from '../shared/outlook'
 import {
   ALERT_TOPICS,
   AlertTag,
@@ -62,6 +63,7 @@ import {
 } from './speak'
 import { QUESTIONS_PATH } from '../shared/questionLog'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
+import { readPlanned, setPlanned } from './outlook'
 import { keepQuestion, questionLog } from './questions'
 import {
   adminAlerts,
@@ -285,6 +287,8 @@ export async function handle(
 
 /** The questions' admin route, under /admin/api. */
 const QUESTIONS_ROUTE = QUESTIONS_PATH.slice('/admin/api'.length)
+/** The 7-day forecast's admin route, under /admin/api. */
+const OUTLOOK_ROUTE = OutlookPath.ADMIN.slice('/admin/api'.length)
 
 async function admin(
   request: Request,
@@ -312,6 +316,20 @@ async function admin(
   const raceRoute = /^\/races\/([^/]+)$/.exec(route)
   const stateRoute = /^\/races\/([^/]+)\/state$/.exec(route)
 
+  if (route === OUTLOOK_ROUTE) {
+    if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+    const problem = await setPlanned(
+      env,
+      trackDate(now),
+      email,
+      now,
+      await body(request),
+    )
+    if (problem) throw new Problem(400, problem)
+    return reply({
+      planned: await readPlanned(env, addDays(trackDate(now), 1)),
+    })
+  }
   if (route === QUESTIONS_ROUTE) {
     if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
     return reply(await questionLog(env, now))
@@ -749,13 +767,14 @@ async function answer(
   const today = trackDate(now)
   const turns = await conversation(env, today, history)
   await countUse(QUESTIONS, request, env, today)
-  const [track, raceList, statusChanges, forecastNow, rulebook] =
+  const [track, raceList, statusChanges, forecastNow, rulebook, planned] =
     await Promise.all([
       readTrack(env, today),
       races(env, addDays(today, -ASK_DAYS_BACK)),
       changes(env),
       weather(),
       rulebookText(env),
+      readPlanned(env, today, OUTLOOK_DAYS + 1),
     ])
   const facts = trackFacts({
     now,
@@ -764,6 +783,7 @@ async function answer(
     practice: track.practice,
     closures: recentClosures(closureLog(statusChanges), now),
     weather: forecastNow,
+    planned,
   })
   const asked = String(question).trim()
   let reply: string
@@ -1128,9 +1148,12 @@ async function body(
 
 const track = (env: Env, now: Date) => readTrack(env, trackDate(now))
 
-/** The status, races from `today` on, and today's practice. */
+/**
+ * The status, races from `today` on, today's practice, and the days of the
+ * 7-day track forecast the operator set (D35), so they refresh with it.
+ */
 export async function readTrack(env: Env, today: string) {
-  const [latest, practice] = await Promise.all([
+  const [latest, practice, planned] = await Promise.all([
     env.DB.prepare(
       'SELECT status, changed_at FROM status_change ORDER BY id DESC LIMIT 1',
     ).first<{ status: TrackStatus; changed_at: string }>(),
@@ -1145,6 +1168,7 @@ export async function readTrack(env: Env, today: string) {
         practice_end: string
         is_on: number
       }>(),
+    readPlanned(env, addDays(today, 1)),
   ])
   return {
     status: latest
@@ -1159,6 +1183,7 @@ export async function readTrack(env: Env, today: string) {
           isOn: practice.is_on === 1,
         }
       : null,
+    planned,
   }
 }
 

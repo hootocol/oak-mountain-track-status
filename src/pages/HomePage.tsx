@@ -4,6 +4,7 @@ import { Contact } from '../components/Contact'
 import { NewRiders } from '../components/NewRiders'
 import { Scene } from '../components/Scene'
 import { StatusHero } from '../components/StatusHero'
+import { TrackOutlook } from '../components/TrackOutlook'
 import { heroLook } from '../look'
 import { PracticeNote, UpcomingRaces } from '../components/UpcomingRaces'
 import { WeatherPanel } from '../components/WeatherPanel'
@@ -41,6 +42,11 @@ export function HomePage() {
         <UpcomingRaces races={races} today={today} />
       </div>
       <div className="home">
+        <TrackOutlook
+          weather={weather}
+          today={today}
+          planned={reply?.planned ?? []}
+        />
         {races?.some((race) => race.clinic && isRaceOn(race)) && <NewRiders />}
         <WeatherPanel weather={weather} today={today} />
         <div>

@@ -31,6 +31,29 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.5.0',
+    date: '2026-12-13',
+    title: 'See the week ahead at the track',
+    newThings: [
+      {
+        what: "Plan your week: the front page shows whether the track is likely open on each of the next 7 days, from the rain and the track's own plans, like a work day.",
+        how: "Look under the status on the front page for Track forecast: each day says Open, Maybe or Closed, and why. It's a forecast, so check the status on the day.",
+      },
+      {
+        what: "Ask Moto about a day this week, and it knows the track's plans too, like a day closed for track work.",
+        how: 'Ask Moto "Will the track be open Friday?"',
+      },
+    ],
+    improved: [
+      {
+        what: '"Something new on the site" alerts come at most once a day, and never at night, so your phone stays quiet.',
+      },
+      {
+        what: "For the track staff: the admin's Track forecast card can set any of the next 7 days to likely open, likely closed for a wet track, or closed for track work, so families can plan around a work day.",
+      },
+    ],
+  },
+  {
     version: '1.4.3',
     date: '2026-12-13',
     title: 'Fewer, better alerts',

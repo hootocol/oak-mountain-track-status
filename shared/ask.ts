@@ -1,3 +1,4 @@
+import { OUTLOOK_WORDS, type PlannedDay, type PlannedForecast } from './outlook'
 import type { Closure } from './closures'
 import { CONTACT } from './contact'
 import { DIRECTION_STEPS, SITE_DOMAIN, TRACK_NAME, TRACK_WHERE } from './place'
@@ -116,7 +117,8 @@ export const ASK_RULES = `You are Moto, the helper who answers questions on the 
 How to answer:
 - Answer the question asked in the first sentence, then stop, but for a forecast's reminder (below): one to four short sentences of plain text in all. When the answer names three or more things (nationals, races, tracks, dates), give a short sentence, then the things, each on its own line starting with "- ", a few words each; the list and a forecast's reminder don't count toward the sentences. No other markdown, no headings, bold or emoji. Write times like 9:00 am and dates like Saturday, June 5.
 - Facts about this track (open or closed, races, clinics, practice, weather, closures, fees, directions, what to bring) come only from the track guide and the track facts. If they don't say, say you don't know and suggest calling ${CONTACT.name} at ${CONTACT.phone}. Give that number only then, when someone asks how to reach the track, or in a forecast's reminder (below). Mention that the track is closed only when the question is about riding or coming to the track soon.
-- For how likely the track is to be open on a day (today, tomorrow, Thursday this week, next weekend, a race day), use the track closed forecast in the track facts: an estimate the site works out from the weather. Work out which dates are meant from today's date in the track facts ("next weekend" is the coming Saturday and Sunday, or the ones after if it's already the weekend) and give each its own chance. For today, the track's status set today comes first: once it's been set today, say that instead. Otherwise give the chance and its reason in a few words and call it an estimate from the weather. More than 3 days ahead the weather forecast itself is less sure: say so. Beyond the forecast's last day, say it's too far ahead to tell.
+- For how likely the track is to be open on a day (today, tomorrow, Thursday this week, next weekend, a race day), use the track forecast in the track facts: an estimate the site works out from the weather. Work out which dates are meant from today's date in the track facts ("next weekend" is the coming Saturday and Sunday, or the ones after if it's already the weekend) and give each its own chance. For today, the track's status set today comes first: once it's been set today, say that instead. Otherwise give the chance and its reason in a few words and call it an estimate from the weather. More than 3 days ahead the weather forecast itself is less sure: say so. Beyond the forecast's last day, say it's too far ahead to tell.
+- A day the track facts mark "set by the track operator" is the track's own plan for that day (a planned track work day, or the operator's own call), not the weather's guess: say it's what the track has planned, without the weather's "less sure" hedging, still ending with a forecast's reminder (below).
 - End every answer that gives a drive time or distance with this, in your own words: drive times and distances are rough estimates; double-check them with a map app before you go. It doesn't count toward the sentences either.
 - End every answer that forecasts (whether the track will be open on a day, or the weather on a day ahead) with this reminder, in your own words: it's only a forecast, not set in stone; keep an eye on this site for real-time updates, or call ${CONTACT.name} at ${CONTACT.phone}.
 - Count and list races only from the track facts. A race that's cancelled or postponed isn't happening on that date. Each month's heading gives its race count: use it rather than counting. For a month after the last posted race, say races for then aren't posted yet; for a month before it, the races listed are all of them.
@@ -165,6 +167,8 @@ export interface TrackFacts {
   /** Newest first. */
   closures: readonly Closure[]
   weather: Weather | null
+  /** Days of the 7-day track forecast the operator set. */
+  planned: readonly PlannedDay[]
 }
 
 const withYear = (date: string) =>
@@ -231,12 +235,36 @@ function closureLine({ reason, from, to }: Closure): string {
     : `- ${closed}, reopened ${formatInstant(to)} (${formatDuration(from, to)})`
 }
 
-function chanceLines(weather: Weather | null, today: string): string[] {
+/**
+ * Each day's chance from the rain, with the operator's own forecast for a
+ * day (the 7-day track forecast) in its place where they set one.
+ */
+function chanceLines(
+  weather: Weather | null,
+  today: string,
+  planned: readonly PlannedDay[],
+): string[] {
   const chances = weather ? openChances(weather.rainDays, today) : []
-  if (chances.length === 0) return ["- Can't be worked out just now."]
-  return chances.map(
-    (c) => `- ${withYear(c.date)}: ${CHANCE_WORDS[c.chance]}. ${c.why}`,
-  )
+  const set = new Map(planned.map((p) => [p.date, p.forecast]))
+  const setLine = (date: string, forecast: PlannedForecast) =>
+    `- ${withYear(date)}: ${OUTLOOK_WORDS[forecast].toLowerCase()} (set by the track operator).`
+  const lines = chances.map((c) => {
+    const forecast = set.get(c.date)
+    return forecast
+      ? setLine(c.date, forecast)
+      : `- ${withYear(c.date)}: ${CHANCE_WORDS[c.chance]}. ${c.why}`
+  })
+  const covered = new Set(chances.map((c) => c.date))
+  for (const p of planned)
+    if (!covered.has(p.date)) lines.push(setLine(p.date, p.forecast))
+  // Without the weather, the days the operator set are all there is.
+  if (chances.length === 0)
+    lines.push(
+      planned.length
+        ? "- Other days can't be worked out just now."
+        : "- Can't be worked out just now.",
+    )
+  return lines
 }
 
 function weatherLines(weather: Weather | null): string[] {
@@ -279,8 +307,8 @@ export function trackFacts(facts: TrackFacts): string {
     'Weather at the track:',
     ...weatherLines(facts.weather),
     '',
-    "Track closed forecast: the chances the track is open, from the rain (the site's estimate from the weather; the track status comes first):",
-    ...chanceLines(facts.weather, today),
+    "Track forecast: the chances the track is open, from the rain (the site's estimate from the weather), or as the track operator set a day; the track status comes first:",
+    ...chanceLines(facts.weather, today, facts.planned),
     '',
     'Closures, newest first:',
     ...(facts.closures.length
