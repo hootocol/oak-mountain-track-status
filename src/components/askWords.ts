@@ -135,8 +135,6 @@ export const MOTO_LINES = [
   "Ask me if the track's open today!",
   'Ask me when the next free clinic is!',
   'Ask me what gear you need to ride!',
-  'Ask me what size BMX bike to get!',
-  'Ask me which tires racers run!',
   'Ask me what it costs to race!',
   'Ask me about borrowing a bike and helmet!',
   'Ask me how young kids can start racing!',

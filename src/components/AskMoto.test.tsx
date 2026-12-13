@@ -130,6 +130,11 @@ describe('saying hi now and then', () => {
     expect(new Set(MOTO_LINES).size).toBe(MOTO_LINES.length)
   })
 
+  it('leaves bike size and tires out of its lines (user, 2026-12-13)', () => {
+    for (const line of MOTO_LINES)
+      expect(line).not.toMatch(/bike size|size BMX bike|tires/i)
+  })
+
   it('keeps its hi up 7 seconds, long enough to read (user, 2026-12-13)', () => {
     vi.useFakeTimers()
     met()
