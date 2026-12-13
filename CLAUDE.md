@@ -30,12 +30,17 @@ Every deploy is a release with notes riders read (user, 2026-12-13; PLAN D34):
 - Claude picks the version: the last number for fixes and small changes, the middle
   for something new riders can use, the first only for a rebuild. Admin-only changes
   are releases too, noted in a line for the track staff.
+- Notes list **everything** the release brought riders, not a sample (user,
+  2026-12-13), and every new thing has a `how`: how to use or try it, with the
+  exact button and page names, shown as "Try it:".
 - Notes say the **value**: what each change means for riders and families, not what
   was built (user, 2026-12-13). A short title, then New / Improved / Fixed, one plain
   line each. Admin features go in when riders feel them (a heads-up to the operator
   means a status that's right sooner); staff-only polish riders never feel can stay
   out, but every release says something. No technical words, no USA BMX trial
   membership (D19). Each release has its date.
+- Deploying alerts riders who ticked "Something new on the site": the next
+  every-minute run sends the newest release's title, once ever per version.
 - `npm run deploy` refuses a version already released from another commit, or
   uncommitted changes, then tags the commit `vX.Y.Z` and pushes the tag **before**
   building and deploying, so every live release can be rolled back to.

@@ -15,18 +15,46 @@ export interface Release {
   /** Track date it went live. */
   date: string
   title: string
-  newThings?: readonly string[]
-  improved?: readonly string[]
-  fixed?: readonly string[]
+  newThings?: readonly Change[]
+  improved?: readonly Change[]
+  fixed?: readonly Change[]
+}
+
+/**
+ * One change: what it means for riders, and, for anything new, how to use
+ * or try it (user, 2026-12-13).
+ */
+export interface Change {
+  what: string
+  how?: string
 }
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '1.4.0',
+    date: '2026-12-13',
+    title: "Hear when something's new",
+    newThings: [
+      {
+        what: 'Get an alert on your phone whenever the site gets something new, so you never miss a change that helps you.',
+        how: 'Tap the bell at the top right and make sure "Something new on the site" is ticked, then tap Turn on alerts. Alerts already on? Tick it and tap Save changes.',
+      },
+    ],
+    improved: [
+      {
+        what: 'These notes now cover all that each release brought you, with a "Try it" line under each new thing showing how to use it.',
+      },
+    ],
+  },
   {
     version: '1.3.0',
     date: '2026-12-13',
     title: "See what's new on the site",
     newThings: [
-      "When something on the site gets better, you'll know: a small sparkle at the top of the page points you to what changed and what it means for you, with earlier changes below.",
+      {
+        what: "When the site changes, a small sparkle at the top of the page tells you, and these notes say what's new and what it means for you, with every earlier change below.",
+        how: 'Tap "See what\'s new" next to the sparkle, or "What\'s new" at the very bottom of any page.',
+      },
     ],
   },
   {
@@ -34,13 +62,20 @@ export const RELEASES: readonly Release[] = [
     date: '2026-12-13',
     title: 'A smarter Moto, and clearer drive times',
     newThings: [
-      'Moto keeps getting smarter: the track reads the questions riders ask, to fix answers that miss. Questions are kept for 30 days, without who asked, so leave your name and address out.',
+      {
+        what: 'Moto keeps getting better: the track staff read the questions riders ask, to fix answers that miss. Questions are kept 30 days, without who asked.',
+        how: 'Just ask Moto as usual, and leave your name and address out of questions.',
+      },
     ],
     improved: [
-      "Planning a trip? Any answer from Moto with a drive time or distance now says plainly it's a rough estimate, so you know to check a map before you head out.",
+      {
+        what: "Planning a trip? Any answer with a drive time or distance now says plainly it's a rough estimate, so you know to check a map app before you go.",
+      },
     ],
     fixed: [
-      'The track staff can reach every part of their page from one menu on a phone, so quick updates from the track are easier.',
+      {
+        what: 'The track staff can reach every part of their page from one menu on a phone, so quick updates from the track are easier.',
+      },
     ],
   },
   {
@@ -48,17 +83,40 @@ export const RELEASES: readonly Release[] = [
     date: '2026-12-13',
     title: 'Know if the track will be open, and plan your race season',
     newThings: [
-      "Wondering if it's too wet to ride? Ask Moto if the track is likely to be open today, tomorrow or next weekend. It's worked out from recent rain, so it's a forecast, not a promise.",
-      'When rain may have made the track too wet, or dried it out, the track staff now get a heads-up to check, to help keep the status here up to date.',
-      'Plan your season: Moto knows the 2027 nationals, a rough drive time for each and which are indoors, so you can pick the ones that suit your family.',
-      "Chasing a Gold Cup spot? Moto knows every 2027 Gold Cup qualifier and final, region by region, including Oak Mountain's own.",
-      'Not sure what to ask? A slowly scrolling list shows everything Moto can help with.',
+      {
+        what: "Wondering if it's too wet to ride? Moto works out the chance the track is open today, tomorrow or days ahead, from recent and coming rain.",
+        how: 'Ask Moto "Will the track be open tomorrow?" or "Do you think it\'ll be open next weekend?" It\'s a forecast, not a promise.',
+      },
+      {
+        what: 'Plan your season: Moto knows every 2027 USA BMX national, with a rough drive time to each and which are indoors.',
+        how: 'Ask Moto "Which nationals are within 5 hours\' drive?" or "Which nationals are indoors?"',
+      },
+      {
+        what: "Chasing a Gold Cup spot? Moto knows the 2027 Gold Cup qualifiers and finals, region by region, Oak Mountain's own included.",
+        how: 'Ask Moto "When are the Gold Cup qualifiers near us?"',
+      },
+      {
+        what: 'Drive times from your own town, not just from the track.',
+        how: 'Say where you\'re starting, like "Which nationals are within 6 hours of Huntsville?" Moto gives rough times from there.',
+      },
+      {
+        what: "Not sure what to ask? A slowly scrolling strip in Moto's pane shows everything Moto can help with.",
+        how: 'Open Moto and watch the "Ask Moto about" strip, then ask about any of them.',
+      },
     ],
     improved: [
-      "Moto's latest answer is right at the top, under the question you asked, so you don't have to scroll.",
-      'Lists of races or tracks are easy to scan, as bullet points.',
-      'Drive times from your town: say where you\'re starting from, like "from Huntsville", and Moto gives rough times from there.',
-      'On an iPhone, the alerts bell shows the steps to add the site to your Home Screen first, the one way iPhones allow alerts.',
+      {
+        what: 'When rain may have made the track too wet, or dried it out, the track staff now get a heads-up to check, to help keep the status here up to date.',
+      },
+      {
+        what: "Moto's latest answer is at the top, under the question you asked, so you don't have to scroll to find it.",
+      },
+      {
+        what: 'Lists of races, nationals or tracks come as bullet points, easy to scan.',
+      },
+      {
+        what: 'On an iPhone, the alerts bell shows the steps to add the site to your Home Screen first, the one way iPhones allow alerts.',
+      },
     ],
   },
   {
@@ -66,10 +124,42 @@ export const RELEASES: readonly Release[] = [
     date: '2026-12-13',
     title: 'Meet Moto, your BMX expert',
     newThings: [
-      'Got a question at the track or at home? Tap Moto at the top of any page and ask, typed or out loud, about this track or BMX racing, and get an answer in seconds.',
-      'Hands full? "Read it to me" reads Moto\'s answer aloud.',
-      'Talk to Moto: a back-and-forth conversation, out loud. What you say is turned into text and the recording thrown away.',
-      'Example questions to get you started, and Moto follows the conversation, so you can ask a follow-up.',
+      {
+        what: "Got a BMX question, at the track or at home? Moto, the site's AI BMX expert, answers in seconds about this track, racing, gear and more.",
+        how: 'Tap Moto, the smiling yellow plate at the top of any page, and type a question like "What do I need for my first race?"',
+      },
+      {
+        what: 'Ask out loud when typing is a pain, like with gloves on at the track.',
+        how: 'Open Moto, tap the microphone in the question box and say your question. Moto asks it when you stop talking.',
+      },
+      {
+        what: 'Hands full? Moto can read its answer aloud.',
+        how: "Tap Read it to me under Moto's answer.",
+      },
+      {
+        what: 'Talk it through: a back-and-forth conversation with Moto, out loud. What you say becomes text and the recording is never kept.',
+        how: 'Open Moto and tap Talk to Moto, then just talk. Moto answers out loud and listens again. Tap the X to end the conversation.',
+      },
+      {
+        what: 'Moto follows the conversation, so you can ask a follow-up without starting over.',
+        how: 'After an answer, ask "What about for a 6 year old?" or "And how much does that cost?"',
+      },
+      {
+        what: 'Moto knows the USA BMX rulebook, so you can check a rule before race day, like moving up from novice or racing a cruiser.',
+        how: 'Ask Moto "When does my kid move up from novice?"',
+      },
+      {
+        what: "Moto knows the track's own schedule and weather, so you can ask about practice, races, clinics and rain in plain words.",
+        how: 'Ask Moto "When\'s the next free clinic?" or "Will it rain at practice this week?"',
+      },
+      {
+        what: 'Traveling? Moto knows other BMX tracks around the country, near and far.',
+        how: 'Ask Moto "What BMX tracks are in Georgia?" or "Where\'s the nearest other BMX track?"',
+      },
+      {
+        what: 'Example questions to get you started, for new families and for racers.',
+        how: 'Open Moto and tap any example question to ask it.',
+      },
     ],
   },
   {
@@ -77,13 +167,78 @@ export const RELEASES: readonly Release[] = [
     date: '2026-12-12',
     title: 'Know before you go',
     newThings: [
-      'Check before you load the car: whether the track is open, closed for wet or closed for track work, at a glance.',
-      'Never miss a ride: practice nights and free clinics are announced here on the day.',
-      'The race schedule, with clinics, race names and entry fees, and a calendar you can add to your phone.',
-      'See how often the track closes, and for how long, in the closure log.',
-      'Find the track first time: a map and directions from I-65 straight to the BMX track in the park.',
-      'The weather at the track, so you know what to bring.',
-      'Hear it first: turn on phone alerts from the bell for the track opening or closing, practice and races.',
+      {
+        what: "Know before you load the car: whether the track is open, closed because it's wet, or closed for track work, the moment the track staff set it.",
+        how: 'Open bmxtrackstatus.com. The status is the first thing on the page.',
+      },
+      {
+        what: 'See how fresh the status is: it says when it was last updated, and a page left open checks for news every 30 seconds on its own.',
+        how: 'Look above the status for "Updated" and the time.',
+      },
+      {
+        what: 'Race day shows itself: on a race date the front page says Race day! with the practice and registration times. Racing starts right after.',
+        how: 'Open the site on a race day.',
+      },
+      {
+        what: "Practice nights announced on the day: Practice tonight! with the times, or No practice tonight, so you don't drive out for nothing.",
+        how: 'Check the front page on a Tuesday afternoon. The Practice section always says when practice usually is.',
+      },
+      {
+        what: 'New to BMX? Free clinics with Coach Donna before some races, no sign-up. Your first race is free, with free loaner bikes and helmets at practice, races and clinics.',
+        how: 'When a free clinic is coming up, look for the New to BMX? card on the front page, and races marked "Free clinic, all riders welcome" on Race schedule.',
+      },
+      {
+        what: "What to wear, said plainly, so new riders aren't turned away: long sleeves, long pants and closed-toed shoes.",
+        how: "It's in the Practice section on the front page and on Race schedule.",
+      },
+      {
+        what: 'The next race right on the front page, with its times and fee, and the two after it.',
+        how: 'Scroll down the front page to Next race, or tap See the full schedule.',
+      },
+      {
+        what: "Every race ahead, with its practice and registration times, any clinic, the race's name and the entry fee.",
+        how: 'Tap Race schedule. Switch between List and Calendar, and tap a race day in the calendar for its times.',
+      },
+      {
+        what: "Races in your own calendar, kept up to date: when a race moves or is cancelled, your phone's calendar changes too.",
+        how: 'On Race schedule, under "Add races to your calendar", tap iPhone or Mac, or Google Calendar.',
+      },
+      {
+        what: "Add one race to your calendar, or get directions to the track, from that race's details.",
+        how: 'On Race schedule, switch to Calendar and tap a race day, then Add to my calendar or Directions to the track.',
+      },
+      {
+        what: 'Postponed or cancelled races are marked plainly, with the new date when there is one, so you never show up on the wrong day.',
+        how: "On Race schedule, a race that's off says Cancelled or Postponed in place of its times.",
+      },
+      {
+        what: 'Phone alerts, so you hear first: when the track closes or opens, practice is on or off, a race is postponed or cancelled, and the morning of race day.',
+        how: 'Tap the bell at the top right, pick what you want, then tap Turn on alerts. To change them later, tick or untick and tap Save changes, or tap Turn off alerts.',
+      },
+      {
+        what: "The weather at the track: now, rain in the last 24 hours, and a 5-day forecast, so you know what to bring and whether it's been wet.",
+        how: 'Scroll down the front page to the weather.',
+      },
+      {
+        what: 'Find the track first time: a map, directions, and how to find the BMX track inside Oak Mountain State Park.',
+        how: 'Tap Finding the track, then Get directions for your map app.',
+      },
+      {
+        what: 'How often the track closes, and for how long, in the closure log.',
+        how: 'Tap Closure log.',
+      },
+      {
+        what: 'Keep the site one tap away, like an app.',
+        how: 'On an iPhone, tap Share, then Add to Home Screen. On Android, open the browser menu and tap Add to Home screen. It opens straight to the status.',
+      },
+      {
+        what: "A question the site can't answer? The track operator's name and phone number are on the front page.",
+        how: 'Scroll to the bottom of the front page.',
+      },
+      {
+        what: 'Faster news on Facebook: the track staff get ready-written posts for the status and the next race, so updates go out sooner.',
+        how: 'Search Facebook for Oak Mountain BMX Track and follow the page.',
+      },
     ],
   },
 ]

@@ -132,12 +132,13 @@ describe('a subscription from a browser', () => {
     topics: [AlertTopic.TRACK, AlertTopic.RACE_DAY],
   }
 
-  it('lists the four topics, in order', () => {
+  it('lists the five topics, in order', () => {
     expect(ALERT_TOPICS.map((t) => t.topic)).toEqual([
       AlertTopic.TRACK,
       AlertTopic.PRACTICE,
       AlertTopic.RACES,
       AlertTopic.RACE_DAY,
+      AlertTopic.WHATS_NEW,
     ])
   })
 

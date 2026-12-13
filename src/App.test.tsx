@@ -156,7 +156,7 @@ describe("what's new (user, 2026-12-13)", () => {
         'Released Saturday, December 12, 2026',
       ),
     ).toBeVisible()
-    expect(releases[0]).toHaveTextContent(newest.newThings![0])
+    expect(releases[0]).toHaveTextContent(newest.newThings![0].what)
     expect(releases.at(-1)).toHaveTextContent('Version 1.0.0')
     // Opening it counts as seen.
     await userEvent.click(within(pane).getByRole('button', { name: 'Close' }))
@@ -175,6 +175,23 @@ describe("what's new (user, 2026-12-13)", () => {
     expect(
       screen.getByRole('dialog', { name: WhatsNewWords.HEADING }),
     ).toBeVisible()
+  })
+
+  it('says how to try each new thing (user, 2026-12-13)', async () => {
+    start()
+    await userEvent.click(
+      await screen.findByRole('button', { name: WhatsNewWords.SEE }),
+    )
+    const pane = screen.getByRole('dialog', { name: WhatsNewWords.HEADING })
+    const first = within(pane).getAllByRole('article')[0]
+    const change = RELEASES[0].newThings![0]
+    const item = within(first).getByText(change.what).closest('li')!
+    expect(item).toHaveTextContent(`${WhatsNewWords.TRY} ${change.how}`)
+    // A change with nothing to try says nothing more.
+    const plain = RELEASES.flatMap((r) => r.improved ?? []).find((c) => !c.how)!
+    expect(within(pane).getByText(plain.what).closest('li')!.textContent).toBe(
+      plain.what,
+    )
   })
 
   it("names each kind of change, and leaves out kinds a release hasn't", async () => {

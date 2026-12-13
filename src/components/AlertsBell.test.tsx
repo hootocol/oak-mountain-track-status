@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AlertTopic, PushPath } from '../../shared/alerts'
+import { ALERT_TOPICS, AlertTopic, PushPath } from '../../shared/alerts'
 import { fromBase64Url } from '../../shared/base64url'
 import { PUSH_KEY, fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, FAKE_KEYS, fakePush } from '../test/fakePush'
@@ -51,7 +51,7 @@ describe('getting alerts', () => {
     })
     expect(
       within(alerts).getAllByRole('checkbox', { checked: true }),
-    ).toHaveLength(4)
+    ).toHaveLength(ALERT_TOPICS.length)
     await user.click(practice)
     await user.click(
       within(alerts).getByRole('button', { name: 'Turn on alerts' }),
@@ -70,7 +70,12 @@ describe('getting alerts', () => {
         body: {
           endpoint: FAKE_ENDPOINT,
           keys: FAKE_KEYS,
-          topics: [AlertTopic.TRACK, AlertTopic.RACES, AlertTopic.RACE_DAY],
+          topics: [
+            AlertTopic.TRACK,
+            AlertTopic.RACES,
+            AlertTopic.RACE_DAY,
+            AlertTopic.WHATS_NEW,
+          ],
         },
       },
     ])
@@ -305,7 +310,9 @@ describe('getting alerts', () => {
     render(<AlertsBell />)
     const pane = await panel()
     expect(within(pane).queryByText(AlertsWords.INSTALL)).toBeNull()
-    expect(within(pane).getAllByRole('checkbox')).toHaveLength(4)
+    expect(within(pane).getAllByRole('checkbox')).toHaveLength(
+      ALERT_TOPICS.length,
+    )
     expect(
       within(pane).getByRole('button', { name: 'Turn on alerts' }),
     ).toBeVisible()

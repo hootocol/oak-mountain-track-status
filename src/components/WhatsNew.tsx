@@ -53,8 +53,15 @@ function ReleaseNotes({ release }: { release: Release }) {
           <section key={kind} className="release__kind">
             <h4>{WhatsNewWords.KINDS[kind]}</h4>
             <ul>
-              {lines.map((line) => (
-                <li key={line}>{line}</li>
+              {lines.map(({ what, how }) => (
+                <li key={what}>
+                  {what}
+                  {how && (
+                    <span className="release__how">
+                      <strong>{WhatsNewWords.TRY}</strong> {how}
+                    </span>
+                  )}
+                </li>
               ))}
             </ul>
           </section>

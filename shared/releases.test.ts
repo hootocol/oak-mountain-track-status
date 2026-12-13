@@ -24,11 +24,20 @@ describe('the release notes (user, 2026-12-13)', () => {
       // A kind with nothing in it is left out, not left empty.
       for (const kind of kinds)
         expect(kind === undefined || kind.length > 0).toBe(true)
-      const lines = kinds.flatMap((kind) => kind ?? [])
+      const changes = kinds.flatMap((kind) => kind ?? [])
       expect(release.title.length).toBeGreaterThan(0)
-      expect(lines.length).toBeGreaterThan(0)
-      for (const line of lines) expect(line.length).toBeLessThan(220)
+      expect(changes.length).toBeGreaterThan(0)
+      for (const { what, how } of changes) {
+        expect(what.length).toBeLessThan(220)
+        expect((how ?? '').length).toBeLessThan(220)
+      }
     }
+  })
+
+  it('shows how to use, or try, everything new (user, 2026-12-13)', () => {
+    for (const release of RELEASES)
+      for (const change of release.newThings ?? [])
+        expect(change.how, change.what).toBeTruthy()
   })
 
   it('compares versions number by number', () => {

@@ -3,8 +3,10 @@ import {
   EARLIEST_REMINDER,
   raceDayAlert,
   raceDayReminderTime,
+  releaseAlert,
   type Alert,
 } from '../shared/alerts'
+import { RELEASES, type Release } from '../shared/releases'
 import { TrackView, trackView } from '../shared/track'
 import { trackDate, trackTimeOfDay } from '../shared/trackTime'
 import type { Env } from './api'
@@ -22,8 +24,11 @@ export const ALERT_DELAY_MINUTES = 2
 export const SENDS_PER_RUN = 10
 /**
  * Alerts handled in one run, sent or not: 4 queries each, which with the
- * rest of a run (reading the track, the reminder, forgetting at most 10
- * browsers, the clean-up) keeps it under 50.
+ * rest of the every-minute run (the weather check's look and old
+ * questions, 1 each; the reminder, 4; the release check, 1 and only on a
+ * cold start; forgetting at most 10 browsers; the clean-up) keeps it at
+ * 50 at most, the free plan's limit. The weather check's own minutes (06:00
+ * and 12:00) can go a few over in the rare run that also has 8 alerts due.
  */
 export const ALERTS_PER_RUN = 8
 
@@ -135,13 +140,21 @@ function pushByFetch(siteKey: JsonWebKey, now: Date): Push {
  */
 export async function runAlerts(
   env: Env,
-  { now = () => new Date(), push }: { now?: () => Date; push?: Push } = {},
+  {
+    now = () => new Date(),
+    push,
+    releases = RELEASES,
+  }: { now?: () => Date; push?: Push; releases?: readonly Release[] } = {},
 ): Promise<void> {
   const key = siteKey(env)
   if (key === null) return
   const at = now()
   const deliver = push ?? pushByFetch(key, at)
   await queueReminder(env, at)
+  // A release alert that can't be queued never holds up the others.
+  await queueRelease(env, at, releases[0]).catch((error: unknown) =>
+    console.error("Release alert wasn't queued:", (error as Error).message),
+  )
 
   let left = SENDS_PER_RUN
   let sentThisRun = 0
@@ -213,6 +226,44 @@ export async function runAlerts(
   )
     .bind(new Date(at.getTime() - KEEP_DAYS * 24 * 60 * 60_000).toISOString())
     .run()
+}
+
+/** The release each database is known to have alerted about, so a warm run skips the check. */
+const releaseNoted = new WeakMap<D1Database, string>()
+
+/**
+ * The release now live, once ever (D34): riders who asked hear something's
+ * new. One query a run at most (none once this instance knows it's noted);
+ * the alert and its note go in one batch, so it's never queued twice nor
+ * noted without its alert.
+ */
+async function queueRelease(env: Env, at: Date, release: Release) {
+  if (releaseNoted.get(env.DB) === release.version) return
+  const noted = await env.DB.prepare(
+    'SELECT 1 FROM release_alert WHERE version = ?',
+  )
+    .bind(release.version)
+    .first()
+  if (noted === null) {
+    const alert = releaseAlert(release)
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO push_alert (tag, topic, was, message, send_after)
+         SELECT ?1, ?2, '', ?3, ?4
+         WHERE NOT EXISTS (SELECT 1 FROM release_alert WHERE version = ?5)`,
+      ).bind(
+        alert.tag,
+        AlertTopic.WHATS_NEW,
+        JSON.stringify(alert),
+        at.toISOString(),
+        release.version,
+      ),
+      env.DB.prepare(
+        'INSERT OR IGNORE INTO release_alert (version, queued_at) VALUES (?, ?)',
+      ).bind(release.version, at.toISOString()),
+    ])
+  }
+  releaseNoted.set(env.DB, release.version)
 }
 
 /**

@@ -1,6 +1,7 @@
 import { fromBase64Url } from './base64url'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import { raceDayPhrases } from './races'
+import type { Release } from './releases'
 import { RaceState, TrackStatus, type Practice, type Race } from './track'
 import { clockWindow, formatTrackDate, shiftClock } from './trackTime'
 
@@ -10,6 +11,8 @@ export const AlertTopic = {
   PRACTICE: 'practice',
   RACES: 'races',
   RACE_DAY: 'race-day',
+  /** A new release of the site (user, 2026-12-13; D34). */
+  WHATS_NEW: 'whats-new',
 } as const
 export type AlertTopic = (typeof AlertTopic)[keyof typeof AlertTopic]
 
@@ -25,6 +28,7 @@ export const ALERT_TOPICS: readonly { topic: AlertTopic; label: string }[] = [
   { topic: AlertTopic.PRACTICE, label: 'Practice is on or off' },
   { topic: AlertTopic.RACES, label: 'A race is postponed or cancelled' },
   { topic: AlertTopic.RACE_DAY, label: 'Race day, that morning' },
+  { topic: AlertTopic.WHATS_NEW, label: 'Something new on the site' },
 ]
 
 const TOPICS = new Set<string>(Object.values(AlertTopic))
@@ -49,6 +53,8 @@ export const AlertTag = {
   practice: (date: string) => `practice-${date}`,
   race: (date: string) => `race-${date}`,
   raceDay: (date: string) => `race-day-${date}`,
+  /** One tag for all releases: a newer one replaces an older one unread. */
+  release: () => 'release',
 } as const
 
 export const PushProblem = {
@@ -64,6 +70,16 @@ export interface Alert {
   body: string
   url: string
   tag: string
+}
+
+/** A release has gone live (D34): what it's called, and the site to see it. */
+export function releaseAlert(release: Release): Alert {
+  return {
+    title: "Something's new on the site",
+    body: `${release.title}${/[.!?]$/.test(release.title) ? '' : '.'} Open the site to see what's new.`,
+    url: '/',
+    tag: AlertTag.release(),
+  }
 }
 
 export function trackAlert(status: TrackStatus): Alert {

@@ -7,10 +7,12 @@ import {
   practiceTakenBackAlert,
   raceChangeAlert,
   raceDayAlert,
+  releaseAlert,
   trackAlert,
   type Alert,
 } from '../shared/alerts'
 import { toBase64Url } from '../shared/base64url'
+import { RELEASES } from '../shared/releases'
 import { RaceState, TrackStatus, type Race } from '../shared/track'
 import { runAlerts } from './alerts'
 import { ApiProblem, handle, type Env } from './api'
@@ -283,6 +285,72 @@ describe('sending alerts', () => {
     expect(sent[0].to).toBe(endpoint('a'))
   })
 
+  it('alerts riders who asked when a release goes live, once (user, 2026-12-13)', async () => {
+    await subscribe('a', [AlertTopic.WHATS_NEW])
+    await subscribe('b', [AlertTopic.TRACK])
+    await run(NOW)
+    expect(sent).toEqual([{ to: endpoint('a'), ...releaseAlert(RELEASES[0]) }])
+    // Never again for that release, even after its alert is long forgotten.
+    sent = []
+    await env.DB.prepare('DELETE FROM push_alert').run()
+    await run(minutesLater(1))
+    await run(minutesLater(60 * 24 * 40))
+    expect(sent).toEqual([])
+  })
+
+  it('alerts for each newer release, but not again after a roll back', async () => {
+    const [newer, older] = [RELEASES[0], RELEASES[1]]
+    await subscribe('a', [AlertTopic.WHATS_NEW])
+    await runAlerts(env, {
+      now: () => NOW,
+      push: recordingPush,
+      releases: [older],
+    })
+    await runAlerts(env, {
+      now: () => minutesLater(1),
+      push: recordingPush,
+      releases: [newer, older],
+    })
+    // Rolled back to the older release, then forward again.
+    await runAlerts(env, {
+      now: () => minutesLater(2),
+      push: recordingPush,
+      releases: [older],
+    })
+    await runAlerts(env, {
+      now: () => minutesLater(3),
+      push: recordingPush,
+      releases: [newer, older],
+    })
+    expect(sent.map((s) => s.body)).toEqual([
+      releaseAlert(older).body,
+      releaseAlert(newer).body,
+    ])
+  })
+
+  it("still sends other alerts when the release can't be checked", async () => {
+    await subscribe('a', [AlertTopic.TRACK])
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await env.DB.prepare('DROP TABLE release_alert').run()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await run(minutesLater(2))
+    expect(sent).toEqual([
+      { to: endpoint('a'), ...trackAlert(TrackStatus.CLOSED_WET) },
+    ])
+    vi.restoreAllMocks()
+  })
+
+  it('ends its sentence once, whatever the title ends with', () => {
+    const alert = releaseAlert({ ...RELEASES[0], title: 'Hello, riders!' })
+    expect(alert.body).toMatch(/^Hello, riders! [A-Z]/)
+  })
+
+  it('names the release in its alert, and opens the site', () => {
+    const alert = releaseAlert(RELEASES[0])
+    expect(alert.body).toContain(RELEASES[0].title)
+    expect(alert.url).toBe('/')
+  })
+
   it('reminds riders on race day at 7:30 am for a 9 am practice, once', async () => {
     await addRace()
     await subscribe('a', [AlertTopic.RACE_DAY])
@@ -426,6 +494,12 @@ describe('sending alerts', () => {
   })
 
   it('finishes alerts nobody asked for, at most 8 a run', async () => {
+    // This release already announced, so only the races' alerts are counted.
+    await env.DB.prepare(
+      "INSERT INTO release_alert (version, queued_at) VALUES (?, '')",
+    )
+      .bind(RELEASES[0].version)
+      .run()
     const dates = Array.from(
       { length: 12 },
       (_, i) =>

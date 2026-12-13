@@ -10,5 +10,7 @@ export const WhatsNewWords = {
   FOOTER: (version: string) => `What's new, version ${version}`,
   VERSION: (version: string) => `Version ${version}`,
   RELEASED: (day: string) => `Released ${day}`,
+  /** Before how to use or try something new. */
+  TRY: 'Try it:',
   KINDS: { newThings: 'New', improved: 'Improved', fixed: 'Fixed' },
 } as const
