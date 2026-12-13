@@ -157,6 +157,48 @@ function Figure({ width, rider }: { width: number; rider: Rider }) {
       </g>
     )
   }
+  if (rider === Rider.DIG) {
+    return (
+      <g
+        transform={`translate(${width - 160} 145) scale(1.9)`}
+        stroke={COLOR.rider}
+        strokeWidth="2"
+        {...line}
+      >
+        <Bike />
+        {/* The shovel, its blade biting into a pile of dirt. */}
+        <path
+          d="M49 0 Q61 -11 74 0Z"
+          fill={COLOR.dirtTop}
+          stroke={COLOR.dirtTop}
+          strokeWidth="1"
+        />
+        <path d="M35 -31 L54 -7" stroke={COLOR.post} strokeWidth="1.8" />
+        <path
+          d="M51 -9 L59 -3 L57 1 L49 -5Z"
+          fill={COLOR.post}
+          stroke={COLOR.post}
+          strokeWidth="1"
+        />
+        <g fill={COLOR.dirtTop} stroke="none">
+          <circle cx="63" cy="-16" r="1.7" />
+          <circle cx="68" cy="-11" r="1.3" />
+          <circle cx="59" cy="-20" r="1.1" />
+        </g>
+        {/* Knees bent, bent over the shovel. */}
+        <path d="M23 0 L27 -9 L31 -17 L39 -9 L42 0" />
+        <path d="M31 -17 L42 -27" strokeWidth="2.8" />
+        <path d="M42 -27 L38 -27.5 M42 -27 L44.5 -18.5" />
+        <circle
+          cx="46"
+          cy="-31"
+          r="4"
+          fill={COLOR.helmet}
+          stroke={COLOR.helmet}
+        />
+      </g>
+    )
+  }
   if (rider === Rider.LET_DOWN) {
     return (
       <g

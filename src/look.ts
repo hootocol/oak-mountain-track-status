@@ -1,6 +1,4 @@
-import type { TrackViewState } from '../shared/track'
-import { TrackView } from '../shared/track'
-import type { TrackStatus } from '../shared/track'
+import { TrackStatus, TrackView, type TrackViewState } from '../shared/track'
 
 /** The colors of the top of the page; a closed day takes its reason's colors. */
 export const Tone = { WAITING: 'waiting', RACE: 'race', OPEN: 'open' } as const
@@ -11,6 +9,8 @@ export const Rider = {
   JUMP: 'jump',
   /** Closed: off the bike, head down. */
   LET_DOWN: 'letDown',
+  /** Closed for track work: off the bike, digging with a shovel. */
+  DIG: 'dig',
   /** Race day: set at the gate on top of the start hill. */
   GATE: 'gate',
 } as const
@@ -25,7 +25,13 @@ export function heroLook(view: TrackViewState | null): {
     case undefined:
       return { tone: Tone.WAITING, rider: Rider.JUMP }
     case TrackView.CLOSED:
-      return { tone: view.reason, rider: Rider.LET_DOWN }
+      return {
+        tone: view.reason,
+        rider:
+          view.reason === TrackStatus.CLOSED_TRACK_WORK
+            ? Rider.DIG
+            : Rider.LET_DOWN,
+      }
     case TrackView.RACE_DAY:
       return { tone: Tone.RACE, rider: Rider.GATE }
     case TrackView.PRACTICE:

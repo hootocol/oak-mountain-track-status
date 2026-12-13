@@ -49,6 +49,11 @@ describe('the public track status', () => {
     })
   })
 
+  it('is never kept by a browser: each look asks again', async () => {
+    const response = await call('GET', '/api/track')
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+  })
+
   it('shows the last status set, and when', async () => {
     await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
     expect((await json(call('GET', '/api/track'))).status).toEqual({

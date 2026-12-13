@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, messageOf, type TrackReply } from './api'
 
-/** A phone left on the page catches up within this long. */
-const REFRESH_MS = 5 * 60 * 1000
+/** A page left open on screen catches up within this long. */
+const REFRESH_MS = 30 * 1000
 
 /**
- * The track status and races, reloaded every few minutes and whenever the page
- * comes back into view. A failed reload keeps what was already showing.
+ * The track status and races, reloaded every 30 seconds while the page can be
+ * seen, and whenever it comes back into view. A failed reload keeps what was
+ * already showing.
  */
 export function useTrack() {
   const [reply, setReply] = useState<TrackReply | null>(null)
@@ -30,11 +31,12 @@ export function useTrack() {
         },
       )
     }
-    load()
-    const timer = setInterval(load, REFRESH_MS)
     const onShow = () => {
       if (document.visibilityState === 'visible') load()
     }
+    load()
+    // Nothing while hidden: coming back into view loads at once.
+    const timer = setInterval(onShow, REFRESH_MS)
     document.addEventListener('visibilitychange', onShow)
     return () => {
       live = false

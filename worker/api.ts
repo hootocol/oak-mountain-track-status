@@ -80,7 +80,9 @@ class Problem extends Error {
   }
 }
 
-const reply = (body: unknown, status = 200) => Response.json(body, { status })
+// No browser keeps an answer: the status must be the latest every time.
+const reply = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
 export async function handle(
   request: Request,

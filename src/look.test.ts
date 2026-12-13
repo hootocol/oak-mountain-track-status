@@ -24,7 +24,7 @@ describe('the top of the front page', () => {
         kind: TrackView.CLOSED,
         reason: TrackStatus.CLOSED_TRACK_WORK,
       }),
-    ).toEqual({ tone: TrackStatus.CLOSED_TRACK_WORK, rider: Rider.LET_DOWN })
+    ).toEqual({ tone: TrackStatus.CLOSED_TRACK_WORK, rider: Rider.DIG })
   })
 
   it('puts the rider at the gate on race day', () => {
