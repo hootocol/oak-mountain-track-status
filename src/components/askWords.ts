@@ -1,7 +1,7 @@
 /** What the question box says (D31). */
 export const AskWords = {
   BUTTON: 'Ask Moto',
-  HELLO: 'Meet Moto, the virtual BMX expert',
+  HELLO: 'Meet Moto, the AI BMX expert',
   HELLO_MORE: 'Ask anything about BMX, typed or out loud.',
   HELLO_HIDE: 'Hide',
   HEADING: 'Ask Moto anything about BMX',
