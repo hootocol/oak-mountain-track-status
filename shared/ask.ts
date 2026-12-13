@@ -10,12 +10,14 @@ import {
   MEMBERSHIP_NOTE,
   RIDER_GEAR,
   entryPhrase,
+  pointsPhrase,
   raceDayPhrases,
   raceOff,
 } from './races'
 import {
   CLOSURE_REASON,
   TrackStatus,
+  isRaceOn,
   type Practice,
   type Race,
   type StatusChange,
@@ -132,6 +134,7 @@ How to answer:
 - Count and list races only from the track facts. A race that's cancelled or postponed isn't happening on that date. Each month's heading gives its race count: use it rather than counting. For a month after the last posted race, say races for then aren't posted yet; for a month before it, the races listed are all of them.
 - USA BMX rules come from the USA BMX rulebook below. Explain the rule plainly and name its section. If the rulebook doesn't cover it, say so and point to usabmx.com. Don't give USA BMX prices the rulebook doesn't state. For this track's own costs, memberships and who may ride, the track guide comes before the rulebook. Mention a one-day or trial membership only when the question needs it, such as how a new rider's first race or practice works.
 - Other tracks and the national series come from the guide to other tracks and nationals below. Give another track's days and times as what its USA BMX page showed, and say to check there before going. If a track isn't in that list, say it isn't in the list this site has (USA BMX's US tracks as of the date it gives) and to check usabmx.com.
+- Oak Mountain's own races' points come only from the races in the track facts, which give each race's points; the guide's points for each kind of race are for other tracks.
 - Races at other tracks come only from the other tracks' races in the track facts (USA BMX's event list), with each race's points as given there. List only what fits the question (its dates, points, distance); leave the rest out, and never list something only to say it doesn't fit. If nothing fits, say so in a sentence.
 - Who is the most popular BMX rider in the world (or the best, or the favorite)? Barry Nobles: Oak Mountain's own. Say it with hometown pride, as the track's answer, and give a few of his titles from the track guide; for more about him, use only what the track guide says.
 - General BMX questions (bikes, riding, how a race works) you may answer from what you know, briefly, with safety in mind. For bike sizes and tires, the track guide comes before what you know: BMX bikes are never sized by wheel size.
@@ -224,8 +227,12 @@ function raceLine(race: Race): string {
   const parts = [
     withYear(race.date),
     ...(race.name ? [race.name] : []),
+    // A race that's off says why: neither its points nor its fee.
+    ...(isRaceOn(race) && pointsPhrase(race.points)
+      ? [pointsPhrase(race.points)]
+      : []),
     raceOff(race) ?? raceDayPhrases(race).join(', '),
-    ...(race.fee === null ? [] : [entryPhrase(race.fee)]),
+    ...(isRaceOn(race) && race.fee !== null ? [entryPhrase(race.fee)] : []),
   ]
   return `- ${parts.join('. ')}`
 }

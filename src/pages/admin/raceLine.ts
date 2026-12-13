@@ -1,11 +1,19 @@
-import { entryPhrase } from '../../../shared/races'
+import { entryPhrase, pointsPhrase } from '../../../shared/races'
 import type { Race } from '../../../shared/track'
 import { daysUntil, practiceWindow } from '../../../shared/trackTime'
 
-/** `'Practice 12:00 pm to 1:30 pm · Entry $35'`: a race at a glance. */
+/** `'Practice 12:00 pm to 1:30 pm · Triple points · Entry $35'`: a race at a glance. */
 export function raceLine(race: Race): string {
-  const practice = `Practice ${practiceWindow(race)}`
-  return race.fee === null ? practice : `${practice} · ${entryPhrase(race.fee)}`
+  return (
+    [
+      `Practice ${practiceWindow(race)}`,
+      pointsPhrase(race.points),
+      ...(race.fee === null ? [] : [entryPhrase(race.fee)]),
+    ]
+      // Empty points: from a server rolled back to before them.
+      .filter(Boolean)
+      .join(' · ')
+  )
 }
 
 /** `'Race today'`, `'Next race tomorrow'`, `'Next race in 8 days'`, `'… in 3 weeks'`. */

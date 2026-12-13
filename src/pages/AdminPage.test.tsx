@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PracticeProblem } from '../../shared/practice'
 import { ADMIN_APP } from '../adminApp'
-import { RaceProblem, USUAL_RACE } from '../../shared/races'
+import { RaceProblem, USUAL_RACE, RacePoints } from '../../shared/races'
 import type { Race } from '../../shared/track'
 import { RaceState, TrackStatus } from '../../shared/track'
 import { Path } from '../navigation'
@@ -40,6 +40,7 @@ const SETUP = {
   clinic: null,
   name: null,
   fee: null,
+  points: RacePoints.SINGLE,
 }
 /** A race that's on, as the site gives it back. */
 const RACE = { ...SETUP, state: RaceState.ON, postponedTo: null }
@@ -752,6 +753,51 @@ describe('races: changing one', () => {
     })
   })
 
+  it("sets a race's points in one tap: single, double or triple (user, 2026-12-13)", async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    // One of three, always: a screen reader hears a choice, not a toggle.
+    const points = within(race.getByRole('radiogroup', { name: 'Points' }))
+    expect(
+      points
+        .getAllByRole('radio')
+        .map((b) => [b.textContent, b.getAttribute('aria-checked')]),
+    ).toEqual([
+      ['Single', 'true'],
+      ['Double', 'false'],
+      ['Triple', 'false'],
+    ])
+    await user.click(points.getByRole('radio', { name: 'Triple' }))
+    await user.click(points.getByRole('radio', { name: 'Triple' }))
+    expect(points.getByRole('radio', { name: 'Triple' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    expect(points.getByRole('radio', { name: 'Single' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...SETUP,
+      points: RacePoints.TRIPLE,
+    })
+  })
+
+  it("shows a race's points when it's opened", async () => {
+    const user = await openRaces({
+      races: [{ date: '2026-12-19', ...RACE, points: RacePoints.DOUBLE }],
+    })
+    const race = await openRace(user, /December 19/)
+    expect(
+      within(race.getByRole('radiogroup', { name: 'Points' })).getByRole(
+        'radio',
+        { name: 'Double' },
+      ),
+    ).toHaveAttribute('aria-checked', 'true')
+  })
+
   it("shows a race's name and fee, and clears them", async () => {
     const user = await openRaces({
       races: [{ date: '2026-12-19', ...RACE, name: 'Gold Cup', fee: 0 }],
@@ -872,6 +918,7 @@ describe('races: changing one', () => {
       clinic: { start: '07:30', end: '08:30' },
       name: 'Gold Cup',
       fee: 35,
+      points: RacePoints.TRIPLE,
       state: RaceState.ON,
       postponedTo: null,
     }

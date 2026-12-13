@@ -1,3 +1,5 @@
+import type { RacePoints } from './races'
+
 /** What the operator sets (D3). */
 export const TrackStatus = {
   OPEN: 'open',
@@ -56,6 +58,8 @@ export interface Race {
   name: string | null
   /** Entry, in whole dollars (0 is free); null when not set. */
   fee: number | null
+  /** What a win counts for: single, double or triple (user, 2026-12-13). */
+  points: RacePoints
   state: RaceState
   /** Where a postponed race moved to, once that's known. */
   postponedTo: string | null
@@ -82,6 +86,7 @@ export function raceSetup(race: Race): RaceSetup {
     clinic: race.clinic,
     name: race.name,
     fee: race.fee,
+    points: race.points,
   }
 }
 

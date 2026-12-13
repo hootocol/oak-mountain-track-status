@@ -14,7 +14,7 @@ import {
 } from '../shared/ask'
 import { OutlookPath, OutlookProblem, PlannedForecast } from '../shared/outlook'
 import { PracticeProblem } from '../shared/practice'
-import { RaceProblem } from '../shared/races'
+import { RacePoints, RaceProblem } from '../shared/races'
 import { RaceState, TrackStatus } from '../shared/track'
 import {
   ASK_LIMITS,
@@ -27,7 +27,7 @@ import {
   type Env,
 } from './api'
 import type { Question } from './ask'
-import { fakeD1 } from './testing/fakeD1'
+import { fakeD1, migration } from './testing/fakeD1'
 
 const SITE = 'http://localhost:5173'
 // Noon at the track on Friday, December 18, 2026.
@@ -115,6 +115,7 @@ describe('the public track status', () => {
         clinic: null,
         name: null,
         fee: null,
+        points: RacePoints.SINGLE,
         ...ON,
       },
       {
@@ -123,6 +124,7 @@ describe('the public track status', () => {
         clinic: null,
         name: null,
         fee: null,
+        points: RacePoints.SINGLE,
         ...ON,
       },
     ])
@@ -245,6 +247,69 @@ describe('announcing practice', () => {
   })
 })
 
+describe("a race's points (user, 2026-12-13)", () => {
+  it('keeps them, a new race single when not given, and refuses anything but single, double or triple', async () => {
+    const { races } = await json(
+      call('POST', '/admin/api/races', {
+        dates: ['2026-12-19', '2027-01-09'],
+        ...times,
+        points: RacePoints.DOUBLE,
+      }),
+    )
+    expect(races.map((race: { points: number }) => race.points)).toEqual([
+      RacePoints.DOUBLE,
+      RacePoints.DOUBLE,
+    ])
+    const [race] = (await json(call('GET', '/api/track'))).races
+    expect(race.points).toBe(RacePoints.DOUBLE)
+    // A page from before points (open since a release) keeps what's set,
+    // and a race it adds is single.
+    const again = await json(
+      call('POST', '/admin/api/races', {
+        dates: ['2026-12-19', '2027-01-16'],
+        ...times,
+      }),
+    )
+    expect(again.races.map((r: { points: number }) => r.points)).toEqual([
+      RacePoints.DOUBLE,
+      RacePoints.DOUBLE,
+      RacePoints.SINGLE,
+    ])
+    const response = await call('POST', '/admin/api/races', {
+      dates: ['2026-12-19'],
+      ...times,
+      points: 4,
+    })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: RaceProblem.POINTS })
+  })
+
+  it("starts the track's races at single, the Gold Cup qualifier at triple and the State Qualifier at double", async () => {
+    const db = fakeD1({ before: '0019' })
+    for (const [date, name] of [
+      ['2027-03-06', null],
+      ['2027-05-22', 'Gold Cup'],
+      ['2027-05-23', 'State Qualifier'],
+      ['2027-06-05', 'Race For Life'],
+      ['2027-06-12', 'BMX Registration Day'],
+      // Only the scheduled one: another by the name isn't the operator's answer.
+      ['2027-07-10', 'Gold Cup'],
+    ])
+      await db
+        .prepare(
+          `INSERT INTO race (race_date, practice_start, practice_end, name)
+           VALUES (?, '09:00', '10:30', ?)`,
+        )
+        .bind(date, name)
+        .run()
+    db.exec(migration('0019_race_points.sql'))
+    const { results } = await db
+      .prepare('SELECT points FROM race ORDER BY race_date')
+      .all<{ points: number }>()
+    expect(results.map((row) => row.points)).toEqual([1, 3, 2, 1, 1, 1])
+  })
+})
+
 describe('scheduling races', () => {
   it('adds a clinic before practice & registration', async () => {
     const clinic = { start: '08:00', end: '09:00' }
@@ -256,7 +321,15 @@ describe('scheduling races', () => {
       }),
     )
     expect(races).toEqual([
-      { date: '2026-12-19', ...times, clinic, name: null, fee: null, ...ON },
+      {
+        date: '2026-12-19',
+        ...times,
+        clinic,
+        name: null,
+        fee: null,
+        points: RacePoints.SINGLE,
+        ...ON,
+      },
     ])
     expect((await json(call('GET', '/api/track'))).races[0].clinic).toEqual(
       clinic,
@@ -364,6 +437,7 @@ describe('scheduling races', () => {
           clinic: null,
           name: null,
           fee: null,
+          points: RacePoints.SINGLE,
           ...ON,
         },
         {
@@ -372,6 +446,7 @@ describe('scheduling races', () => {
           clinic: null,
           name: null,
           fee: null,
+          points: RacePoints.SINGLE,
           ...ON,
         },
       ],
@@ -395,6 +470,7 @@ describe('scheduling races', () => {
         clinic: null,
         name: null,
         fee: null,
+        points: RacePoints.SINGLE,
         ...ON,
       },
     ])
@@ -445,6 +521,7 @@ describe('scheduling races', () => {
         clinic: null,
         name: null,
         fee: null,
+        points: RacePoints.SINGLE,
         ...ON,
       },
     ])
@@ -486,6 +563,7 @@ describe('scheduling races', () => {
           clinic: null,
           name: null,
           fee: null,
+          points: RacePoints.SINGLE,
           ...ON,
         },
       ],
@@ -845,6 +923,7 @@ describe('postponing and cancelling races', () => {
     clinic: { start: '08:00', end: '09:00' },
     name: 'Gold Cup',
     fee: 35,
+    points: RacePoints.TRIPLE,
   }
   const setState = (date: string, body: unknown) =>
     call('POST', `/admin/api/races/${date}/state`, body)
@@ -961,6 +1040,13 @@ describe('postponing and cancelling races', () => {
     expect((await postpone('2026-12-19', '2027-01-09')).status).toBe(200)
     expect(await dates()).toHaveLength(2)
     expect((await races())[1].fee).toBe(25)
+  })
+
+  it("gives the make-up the race's points", async () => {
+    await postpone('2026-12-19', '2027-01-09')
+    expect(
+      (await races()).map((race: { points: number }) => race.points),
+    ).toEqual([RacePoints.TRIPLE, RacePoints.TRIPLE])
   })
 
   it("never takes away a race that isn't the make-up", async () => {

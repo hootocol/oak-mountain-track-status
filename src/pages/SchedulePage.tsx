@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CALENDAR_PATH, raceCalendarPath } from '../../shared/calendarFeed'
-import { NEW_RIDERS_INVITE } from '../../shared/races'
+import { NEW_RIDERS_INVITE, pointsPhrase } from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
 import { formatMonth, formatTrackDate, trackDate } from '../../shared/trackTime'
 import { BikeIcon, CalendarIcon } from '../components/icons'
@@ -86,6 +86,7 @@ function RaceDetails({ race, onClose }: { race: Race; onClose: () => void }) {
       {isRaceOn(race) ? (
         <>
           <TimeSlots slots={raceSlots(race)} label="Times" />
+          <p className="sheet__entry">{pointsPhrase(race.points)}</p>
           {race.fee !== null && (
             <>
               <p className="sheet__entry">

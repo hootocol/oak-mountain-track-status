@@ -6,6 +6,7 @@ import { vi } from 'vitest'
 import { PushPath, PushProblem } from '../../shared/alerts'
 import type { Closure } from '../../shared/closures'
 import { OutlookPath, type PlannedDay } from '../../shared/outlook'
+import { RacePoints } from '../../shared/races'
 import {
   RaceState,
   TrackStatus,
@@ -218,6 +219,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
               clinic: body.clinic ?? null,
               name: body.name ?? null,
               fee: body.fee ?? null,
+              points: body.points ?? RacePoints.SINGLE,
             })
           }
           return reply({ races: byDate() })

@@ -5,6 +5,7 @@ import {
   NOTE_MARK,
   RIDER_GEAR,
   entryPhrase,
+  pointsPhrase,
   raceOff,
 } from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
@@ -60,15 +61,33 @@ export function RaceOffNote({ race }: { race: Race }) {
   return off && <p className="race-off">{off}</p>
 }
 
-/** A race's name and what entry costs, when they're set; no fee for a race that's off. */
+/**
+ * A race's name, its points and what entry costs, when they're set; neither
+ * points nor fee for a race that's off, which says why instead.
+ */
 export function RaceAbout({ race }: { race: Race }) {
-  const fee = isRaceOn(race) ? race.fee : null
-  if (race.name === null && fee === null) return null
+  const on = isRaceOn(race)
+  const fee = on ? race.fee : null
+  // Empty from a server rolled back to before points.
+  const points = pointsPhrase(race.points)
+  if (race.name === null && !on) return null
   return (
     <p className="race-card__about">
       {race.name && <strong>{race.name}</strong>}
-      {race.name && fee !== null && ' '}
-      {fee !== null && <EntryFee fee={fee} />}
+      {race.name && on && ' '}
+      {/* Each part keeps to one line, the dot with the fee after it. */}
+      {on && (
+        <span className="race-card__terms">
+          {points && <span>{points}</span>}
+          {points && fee !== null && ' '}
+          {fee !== null && (
+            <span>
+              {points && '· '}
+              <EntryFee fee={fee} />
+            </span>
+          )}
+        </span>
+      )}
     </p>
   )
 }

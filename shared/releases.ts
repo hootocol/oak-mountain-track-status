@@ -31,6 +31,25 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.0',
+    date: '2026-12-13',
+    title: 'Points on the schedule',
+    newThings: [
+      {
+        what: "See what every Oak Mountain race is worth: single, double or triple points, on the schedule, the front page, the track's posts and your calendar.",
+        how: "Open Race schedule and look under each race's date, or tap a race on the month.",
+      },
+    ],
+    improved: [
+      {
+        what: "Ask Moto about Oak Mountain's races and it now says how many points each one is worth.",
+      },
+      {
+        what: "For track staff: set a race's points with one tap in the race form.",
+      },
+    ],
+  },
+  {
     version: '1.8.0',
     date: '2026-12-13',
     title: 'Tell us what you think',

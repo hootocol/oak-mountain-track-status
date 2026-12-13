@@ -2,6 +2,8 @@ import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import {
   CLINIC_COACH,
   MAX_NAME,
+  RACE_POINT_CHOICES,
+  RacePoints,
   USUAL_RACE,
   postponedToProblem,
   raceDetailsProblem,
@@ -90,6 +92,7 @@ export function RacesTab({
     clinic: null,
     name: null,
     fee: null,
+    points: RacePoints.SINGLE,
   }
   const setRaces = (next: Race[]) => update((r) => ({ ...r, races: next }))
 
@@ -354,6 +357,7 @@ function RaceSheet({
   const [clinicEnd, setClinicEnd] = useState(setup.clinic?.end ?? '')
   const [raceName, setRaceName] = useState(setup.name ?? '')
   const [fee, setFee] = useState(setup.fee === null ? '' : String(setup.fee))
+  const [points, setPoints] = useState(setup.points)
   // A fee none of the chips is: typed in.
   const [other, setOther] = useState(
     setup.fee !== null && !FEES.some((choice) => choice.fee === setup.fee),
@@ -375,6 +379,7 @@ function RaceSheet({
     clinic: hasClinic ? { start: clinicStart, end: clinicEnd } : null,
     name: raceName.trim() === '' ? null : raceName.trim(),
     fee: fee.trim() === '' ? null : Number(fee.trim()),
+    points,
   }
 
   return (
@@ -486,6 +491,24 @@ function RaceSheet({
               </small>
             </div>
           )}
+        </fieldset>
+
+        <fieldset role="radiogroup" className="fees race-form__wide">
+          <legend className="times__heading">Points</legend>
+          <div className="fees__chips">
+            {RACE_POINT_CHOICES.map((choice) => (
+              <button
+                key={choice.points}
+                type="button"
+                role="radio"
+                className="fee-chip"
+                aria-checked={points === choice.points}
+                onClick={() => setPoints(choice.points)}
+              >
+                {choice.short}
+              </button>
+            ))}
+          </div>
         </fieldset>
 
         <div className="race-form__wide">

@@ -891,6 +891,10 @@ a {
   color: var(--ink);
 }
 
+.race-card__terms > span {
+  white-space: nowrap;
+}
+
 .next-race__name {
   display: block;
   font-weight: 400;
@@ -2963,7 +2967,8 @@ body:has(.admin-app) {
   cursor: pointer;
 }
 
-.fee-chip[aria-pressed='true'] {
+.fee-chip[aria-pressed='true'],
+.fee-chip[aria-checked='true'] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--paper);

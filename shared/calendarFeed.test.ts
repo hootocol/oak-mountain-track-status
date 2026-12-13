@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { RacePoints } from './races'
 import { raceCalendar, raceCalendarPath } from './calendarFeed'
 import { RaceState, type Race } from './track'
 
@@ -11,6 +12,7 @@ const RACE: Race = {
   clinic: null,
   name: null,
   fee: null,
+  points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
 }
@@ -65,7 +67,7 @@ describe('the race calendar riders subscribe to', () => {
       ]),
     )
     expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toBe(
-      `DESCRIPTION:Practice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\n\\nTrack status and schedule: ${SITE}`,
+      `DESCRIPTION:Practice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\nSingle point.\\n\\nTrack status and schedule: ${SITE}`,
     )
   })
 
@@ -113,17 +115,21 @@ describe('the race calendar riders subscribe to', () => {
       'SUMMARY:BMX race at Oak Mountain\\, free clinic first',
     )
     expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toBe(
-      `DESCRIPTION:Free clinic with Coach Donna 8:00 am to 9:00 am.\\nPractice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\n\\nNew riders: come to the free clinic\\, then race the same day. Your first single point race is free\\, and loaner bikes and helmets are free at practice\\, races and clinics. Long sleeves\\, long pants and closed-toed shoes are required to ride.\\n\\nTrack status and schedule: ${SITE}`,
+      `DESCRIPTION:Free clinic with Coach Donna 8:00 am to 9:00 am.\\nPractice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\nSingle point.\\n\\nNew riders: come to the free clinic\\, then race the same day. Your first single point race is free\\, and loaner bikes and helmets are free at practice\\, races and clinics. Long sleeves\\, long pants and closed-toed shoes are required to ride.\\n\\nTrack status and schedule: ${SITE}`,
     )
   })
 
-  it("leads with the race's name, and says what entry costs", () => {
+  it("leads with the race's name, and says its points and what entry costs", () => {
     const [event] = events(
-      raceCalendar([{ ...RACE, name: 'Gold Cup', fee: 35 }], SITE, STAMP),
+      raceCalendar(
+        [{ ...RACE, name: 'Gold Cup', fee: 35, points: RacePoints.TRIPLE }],
+        SITE,
+        STAMP,
+      ),
     )
     expect(event).toContain('SUMMARY:Gold Cup at Oak Mountain BMX')
     expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toBe(
-      `DESCRIPTION:Practice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\nEntry $35.\\n\\nTrack status and schedule: ${SITE}`,
+      `DESCRIPTION:Practice & registration 9:00 am to 10:30 am.\\nRacing starts right after.\\nTriple points.\\nEntry $35.\\n\\nTrack status and schedule: ${SITE}`,
     )
     const [free] = events(raceCalendar([{ ...RACE, fee: 0 }], SITE, STAMP))
     expect(free.find((l) => l.startsWith('DESCRIPTION:'))).toContain(

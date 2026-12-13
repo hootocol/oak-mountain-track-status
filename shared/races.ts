@@ -111,6 +111,7 @@ export const RaceProblem = {
   NAME: `Give the race a name of ${MAX_NAME} letters at most, or leave it empty.`,
   FEE: `Enter the entry fee in whole dollars, up to $${MAX_FEE}, or leave it empty.`,
   POSTPONED_TO: 'Postpone a race to a later date, after today.',
+  POINTS: 'Pick single, double or triple points.',
 } as const
 export type RaceProblem = (typeof RaceProblem)[keyof typeof RaceProblem]
 
@@ -133,10 +134,41 @@ export function raceTimesProblem(
   return to <= start ? null : RaceProblem.CLINIC_BEFORE
 }
 
-/** What's wrong with a race's name and fee (null or missing for none), if anything. */
+/** A race's points: what a win counts for in the standings (user, 2026-12-13). */
+export const RacePoints = { SINGLE: 1, DOUBLE: 2, TRIPLE: 3 } as const
+export type RacePoints = (typeof RacePoints)[keyof typeof RacePoints]
+
+/** The points a race can be, in order, in words. */
+export const RACE_POINT_CHOICES: readonly {
+  points: RacePoints
+  words: string
+  /** On the admin's choice. */
+  short: string
+}[] = [
+  { points: RacePoints.SINGLE, words: 'Single point', short: 'Single' },
+  { points: RacePoints.DOUBLE, words: 'Double points', short: 'Double' },
+  { points: RacePoints.TRIPLE, words: 'Triple points', short: 'Triple' },
+]
+
+const POINT_WORDS = new Map<unknown, string>(
+  RACE_POINT_CHOICES.map(({ points, words }) => [points, words]),
+)
+
+export const isRacePoints = (value: unknown): value is RacePoints =>
+  POINT_WORDS.has(value)
+
+/** `'Double points'`. */
+export const pointsPhrase = (points: RacePoints): string =>
+  POINT_WORDS.get(points) ?? ''
+
+/**
+ * What's wrong with a race's name and fee (null or missing for none), and
+ * its points (missing for single), if anything.
+ */
 export function raceDetailsProblem(
   name: unknown,
   fee: unknown,
+  points: unknown = RacePoints.SINGLE,
 ): RaceProblem | null {
   if (
     name !== null &&
@@ -158,7 +190,7 @@ export function raceDetailsProblem(
   ) {
     return RaceProblem.FEE
   }
-  return null
+  return isRacePoints(points) ? null : RaceProblem.POINTS
 }
 
 /** Marks a race's entry fee, pointing to MEMBERSHIP_NOTE. */
@@ -172,7 +204,8 @@ export function entryPhrase(fee: number): string {
   return fee === 0 ? 'Free entry' : `Entry $${fee}`
 }
 
-/** After the race-day times: what entry costs, when it's set. */
-export function entrySentence(race: Race): string {
-  return race.fee === null ? '' : ` ${entryPhrase(race.fee)}.`
+/** After the race-day times: its points, and what entry costs when it's set. */
+export function termsSentence(race: Race): string {
+  const points = pointsPhrase(race.points)
+  return `${points ? ` ${points}.` : ''}${race.fee === null ? '' : ` ${entryPhrase(race.fee)}.`}`
 }

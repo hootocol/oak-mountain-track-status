@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RacePoints } from '../shared/races'
 import {
   AlertTopic,
   PushPath,
@@ -153,6 +154,7 @@ const RACE: Race = {
   clinic: null,
   name: null,
   fee: null,
+  points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
 }

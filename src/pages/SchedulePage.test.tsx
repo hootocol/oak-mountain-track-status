@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RaceState } from '../../shared/track'
 import { DIRECTIONS } from '../directions'
 import { fakeSite } from '../test/fakeApi'
-import { MEMBERSHIP_NOTE, RaceWords } from '../../shared/races'
+import { MEMBERSHIP_NOTE, RaceWords, RacePoints } from '../../shared/races'
 import { CLINIC_DAY, SchedulePage } from './SchedulePage'
 
 // 10:00 am at the track on Saturday, December 12, 2026.
@@ -16,6 +16,7 @@ const RACE = {
   clinic: null,
   name: null,
   fee: null,
+  points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
 }
@@ -109,6 +110,50 @@ describe('the race schedule', () => {
     const details = screen.getByRole('dialog', { name: 'Gold Cup' })
     expect(details).toHaveTextContent('Entry $35*')
     expect(within(details).getByText(MEMBERSHIP_NOTE)).toBeInTheDocument()
+  })
+
+  it("says each race's points, in the list and the race's details (user, 2026-12-13)", async () => {
+    fakeSite({
+      races: [
+        {
+          date: '2026-12-19',
+          ...RACE,
+          name: 'Gold Cup',
+          fee: 35,
+          points: RacePoints.TRIPLE,
+        },
+        { date: '2026-12-26', ...RACE },
+        {
+          date: '2027-01-09',
+          ...RACE,
+          name: 'Race For Life',
+          points: RacePoints.DOUBLE,
+          state: RaceState.CANCELLED,
+        },
+      ],
+    })
+    render(<SchedulePage />)
+    const [goldCup, local] = (
+      await screen.findByRole('list', { name: 'Races in December 2026' })
+    ).children
+    expect(goldCup).toHaveTextContent('Gold Cup Triple points · Entry $35*')
+    expect(local).toHaveTextContent('Single point')
+    // A race that's off says why, not its points.
+    const [off] = (
+      await screen.findByRole('list', { name: 'Races in January 2027' })
+    ).children
+    expect(off).toHaveTextContent('Race For Life')
+    expect(off).not.toHaveTextContent('Double points')
+
+    const user = await showCalendar()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Saturday, December 19, race: Gold Cup',
+      }),
+    )
+    expect(screen.getByRole('dialog', { name: 'Gold Cup' })).toHaveTextContent(
+      'Triple points',
+    )
   })
 
   it('says which races are off, in the list and on the month', async () => {

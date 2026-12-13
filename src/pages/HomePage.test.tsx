@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RaceState, TrackStatus } from '../../shared/track'
-import { MEMBERSHIP_NOTE } from '../../shared/races'
+import { MEMBERSHIP_NOTE, RacePoints } from '../../shared/races'
 import { PlannedForecast } from '../../shared/outlook'
 import { CONTACT } from '../../shared/contact'
 import { fakeSite } from '../test/fakeApi'
@@ -18,6 +18,7 @@ const RACE = {
   clinic: null,
   name: null,
   fee: null,
+  points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
 }
@@ -303,6 +304,7 @@ describe('coming up', () => {
           clinic: null,
           name: null,
           fee: null,
+          points: RacePoints.SINGLE,
           state: RaceState.ON,
           postponedTo: null,
         },
@@ -315,6 +317,8 @@ describe('coming up', () => {
     expect(races[0]).toHaveTextContent('9:00 amPractice & registration')
     expect(races[1]).toHaveTextContent('Sat, Jan 9')
     expect(races[1]).toHaveTextContent('Practice 8:30 am to 10:00 am')
+    // Each race's points (user, 2026-12-13).
+    expect(races[0]).toHaveTextContent('Single point')
     expect(
       screen.getByRole('link', { name: 'See the full schedule' }),
     ).toHaveAttribute('href', '/schedule')

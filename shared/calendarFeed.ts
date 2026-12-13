@@ -3,6 +3,7 @@ import {
   NEW_RIDERS_INVITE,
   RaceOffWord,
   entryPhrase,
+  pointsPhrase,
   raceDayPhrases,
   raceOff,
 } from './races'
@@ -97,6 +98,7 @@ function event(race: Race, site: string, at: Date): string[] {
       ? [`${off}.`]
       : [
           ...raceDayPhrases(race).map((phrase) => `${phrase}.`),
+          `${pointsPhrase(race.points)}.`,
           ...(race.fee === null ? [] : [`${entryPhrase(race.fee)}.`]),
           ...(race.clinic ? ['', NEW_RIDERS_INVITE] : []),
         ]),

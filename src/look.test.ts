@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { RacePoints } from '../shared/races'
 import { RaceState, TrackStatus, TrackView } from '../shared/track'
 import { Rider, Tone, heroLook } from './look'
 
@@ -9,6 +10,7 @@ const RACE = {
   clinic: null,
   name: null,
   fee: null,
+  points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
 }

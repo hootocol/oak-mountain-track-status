@@ -8,6 +8,9 @@ import {
   raceDetailsProblem,
   raceOff,
   raceTimesProblem,
+  RACE_POINT_CHOICES,
+  RacePoints,
+  pointsPhrase,
 } from './races'
 import type { Practice, Race } from './track'
 import {
@@ -26,10 +29,16 @@ const race: Race = {
   clinic: null,
   name: null,
   fee: null,
+  points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
 }
-const goldCup: Race = { ...race, name: 'Gold Cup', fee: 35 }
+const goldCup: Race = {
+  ...race,
+  name: 'Gold Cup',
+  fee: 35,
+  points: RacePoints.TRIPLE,
+}
 const withClinic: Race = { ...race, clinic: { start: '08:00', end: '09:00' } }
 const practice: Practice = {
   date: '2026-12-15',
@@ -154,6 +163,22 @@ describe("a race's name and fee", () => {
     expect(raceDetailsProblem(null, 1001)).toBe(RaceProblem.FEE)
   })
 
+  it("takes a race's points: single, double or triple (user, 2026-12-13)", () => {
+    for (const points of Object.values(RacePoints))
+      expect(raceDetailsProblem(null, null, points)).toBeNull()
+    // Left out by an older page: single, like a local race.
+    expect(raceDetailsProblem(null, null, undefined)).toBeNull()
+    for (const points of [0, 4, 1.5, '2', null])
+      expect(raceDetailsProblem(null, null, points)).toBe(RaceProblem.POINTS)
+  })
+
+  it('says how many points a race is worth', () => {
+    expect(RACE_POINT_CHOICES.map(({ points }) => points)).toEqual([1, 2, 3])
+    expect(
+      RACE_POINT_CHOICES.map(({ points }) => pointsPhrase(points)),
+    ).toEqual(['Single point', 'Double points', 'Triple points'])
+  })
+
   it('says what entry costs', () => {
     expect(entryPhrase(35)).toBe('Entry $35')
     expect(entryPhrase(0)).toBe('Free entry')
@@ -276,7 +301,7 @@ describe('posts for Facebook', () => {
 
   it('gets excited on race day', () => {
     expect(statusPost({ kind: TrackView.RACE_DAY, race }, URL)).toBe(
-      "It's RACE DAY at Oak Mountain BMX! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after!\n\nTrack status: https://example.org",
+      "It's RACE DAY at Oak Mountain BMX! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after! Single point.\n\nTrack status: https://example.org",
     )
   })
 
@@ -284,10 +309,10 @@ describe('posts for Facebook', () => {
     expect(
       statusPost({ kind: TrackView.RACE_DAY, race: withClinic }, URL),
     ).toBe(
-      "It's RACE DAY at Oak Mountain BMX! 🏁\n\nFree clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after!\n\nNew riders: come to the free clinic, then race the same day. Your first single point race is free, and loaner bikes and helmets are free at practice, races and clinics. Long sleeves, long pants and closed-toed shoes are required to ride.\n\nTrack status: https://example.org",
+      "It's RACE DAY at Oak Mountain BMX! 🏁\n\nFree clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after! Single point.\n\nNew riders: come to the free clinic, then race the same day. Your first single point race is free, and loaner bikes and helmets are free at practice, races and clinics. Long sleeves, long pants and closed-toed shoes are required to ride.\n\nTrack status: https://example.org",
     )
     expect(nextRacePost(withClinic, URL)).toBe(
-      'Next race at Oak Mountain BMX: Saturday, December 19! 🏁\n\nFree clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after.\n\nNew riders: come to the free clinic, then race the same day. Your first single point race is free, and loaner bikes and helmets are free at practice, races and clinics. Long sleeves, long pants and closed-toed shoes are required to ride.\n\nTrack status: https://example.org',
+      'Next race at Oak Mountain BMX: Saturday, December 19! 🏁\n\nFree clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after. Single point.\n\nNew riders: come to the free clinic, then race the same day. Your first single point race is free, and loaner bikes and helmets are free at practice, races and clinics. Long sleeves, long pants and closed-toed shoes are required to ride.\n\nTrack status: https://example.org',
     )
   })
 
@@ -314,18 +339,18 @@ describe('posts for Facebook', () => {
     ).toMatch(/^Practice is ON today at/)
   })
 
-  it("names the race and says what entry costs, when they're set", () => {
+  it("names the race and says its points and what entry costs, when they're set", () => {
     expect(nextRacePost(goldCup, URL)).toBe(
-      'Next race at Oak Mountain BMX: Gold Cup, Saturday, December 19! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after. Entry $35.\n\nTrack status: https://example.org',
+      'Next race at Oak Mountain BMX: Gold Cup, Saturday, December 19! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after. Triple points. Entry $35.\n\nTrack status: https://example.org',
     )
     expect(statusPost({ kind: TrackView.RACE_DAY, race: goldCup }, URL)).toBe(
-      "It's RACE DAY at Oak Mountain BMX: Gold Cup! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after! Entry $35.\n\nTrack status: https://example.org",
+      "It's RACE DAY at Oak Mountain BMX: Gold Cup! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after! Triple points. Entry $35.\n\nTrack status: https://example.org",
     )
   })
 
   it('announces the next race', () => {
     expect(nextRacePost(race, URL)).toBe(
-      'Next race at Oak Mountain BMX: Saturday, December 19! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after.\n\nTrack status: https://example.org',
+      'Next race at Oak Mountain BMX: Saturday, December 19! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after. Single point.\n\nTrack status: https://example.org',
     )
   })
 })

@@ -34,6 +34,8 @@ import { closureLog, type Closure } from '../shared/closures'
 import { practiceTimesProblem } from '../shared/practice'
 import {
   postponedToProblem,
+  RacePoints,
+  isRacePoints,
   raceDetailsProblem,
   raceTimesProblem,
 } from '../shared/races'
@@ -488,7 +490,7 @@ async function admin(
   }
   if (route === '/races') {
     if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
-    const { dates, practiceStart, practiceEnd, clinic, name, fee } =
+    const { dates, practiceStart, practiceEnd, clinic, name, fee, points } =
       await body(request)
     if (
       !Array.isArray(dates) ||
@@ -503,22 +505,26 @@ async function admin(
       throw new Problem(400, ApiProblem.PAST)
     const problem =
       raceTimesProblem(practiceStart, practiceEnd, clinic) ??
-      raceDetailsProblem(name, fee)
+      raceDetailsProblem(name, fee, points)
     if (problem) throw new Problem(400, problem)
     // Missing means none: saving a race sets all of it.
     const raceName = typeof name === 'string' ? name.trim() : null
     const raceFee = typeof fee === 'number' ? fee : null
+    // Missing (a page from before points) keeps what's set; a new race
+    // is single, like a local race.
+    const racePoints = isRacePoints(points) ? points : null
     const { start = null, end = null } = (clinic ?? {}) as Partial<Clinic>
     const upsert = env.DB.prepare(
-      `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, COALESCE(?8, ${RacePoints.SINGLE}))
        ON CONFLICT (race_date) DO UPDATE SET
          practice_start = excluded.practice_start,
          practice_end = excluded.practice_end,
          clinic_start = excluded.clinic_start,
          clinic_end = excluded.clinic_end,
          name = excluded.name,
-         fee = excluded.fee`,
+         fee = excluded.fee,
+         points = COALESCE(?8, race.points)`,
     )
     await env.DB.batch(
       dates.map((date) =>
@@ -530,6 +536,7 @@ async function admin(
           end,
           raceName,
           raceFee,
+          racePoints,
         ),
       ),
     )
@@ -620,8 +627,8 @@ async function setRaceState(
   if (addMakeup) {
     statements.push(
       env.DB.prepare(
-        `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, makeup_for)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points, makeup_for)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         moveTo,
         race.practiceStart,
@@ -630,6 +637,7 @@ async function setRaceState(
         race.clinic?.end ?? null,
         race.name,
         race.fee,
+        race.points,
         race.date,
       ),
     )
@@ -1287,7 +1295,7 @@ async function calendar(
 }
 
 const RACE_COLUMNS =
-  'race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, state, postponed_to'
+  'race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points, state, postponed_to'
 
 interface RaceRow {
   race_date: string
@@ -1297,6 +1305,7 @@ interface RaceRow {
   clinic_end: string | null
   name: string | null
   fee: number | null
+  points: RacePoints
   state: RaceState
   postponed_to: string | null
 }
@@ -1312,6 +1321,7 @@ function toRace(r: RaceRow): Race {
         : null,
     name: r.name,
     fee: r.fee,
+    points: r.points,
     state: r.state,
     postponedTo: r.postponed_to,
   }

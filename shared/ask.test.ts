@@ -15,7 +15,7 @@ import {
 } from './ask'
 import { CONTACT } from './contact'
 import { DIRECTION_STEPS } from './place'
-import { MEMBERSHIP_NOTE, RIDER_GEAR } from './races'
+import { MEMBERSHIP_NOTE, RIDER_GEAR, RacePoints } from './races'
 import { RaceState, TrackStatus, type Race } from './track'
 import type { BmxEvent } from './usaBmxEvents'
 import { Sky } from './weather'
@@ -30,6 +30,7 @@ const race = (date: string, more: Partial<Race> = {}): Race => ({
   clinic: null,
   name: null,
   fee: 10,
+  points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
   ...more,
@@ -447,6 +448,37 @@ describe('the facts sent with a question', () => {
         ],
       }),
     ).toContain('Postponed to Saturday, January 9')
+  })
+
+  it("gives each race's points, but not for a race that's off (user, 2026-12-13)", () => {
+    const text = facts({
+      races: [
+        race('2026-12-19', {
+          name: 'Gold Cup',
+          fee: 35,
+          points: RacePoints.TRIPLE,
+        }),
+        race('2027-01-09'),
+        race('2027-01-16', {
+          points: RacePoints.DOUBLE,
+          state: RaceState.CANCELLED,
+        }),
+      ],
+    })
+    expect(text).toContain(
+      '- Saturday, December 19, 2026. Gold Cup. Triple points. Practice & registration',
+    )
+    expect(text).toMatch(/January 9, 2027\. Single point\. Practice/)
+    // A race that's off says why: neither points nor fee.
+    const off = text
+      .split('\n')
+      .find((line) => line.includes('January 16, 2027'))
+    expect(off).toMatch(/January 16, 2027\. Cancelled/)
+    expect(off).not.toContain('Entry')
+    expect(text).not.toContain('Double points')
+    expect(ASK_RULES).toContain(
+      "Oak Mountain's own races' points come only from the races in the track facts",
+    )
   })
 
   it('says when no races are ahead', () => {

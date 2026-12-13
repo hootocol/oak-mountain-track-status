@@ -13,6 +13,7 @@ import {
   trackAlert,
 } from './alerts'
 import { toBase64Url } from './base64url'
+import { RacePoints } from './races'
 import { RaceState, TrackStatus, type Race } from './track'
 
 const RACE: Race = {
@@ -22,6 +23,7 @@ const RACE: Race = {
   clinic: null,
   name: null,
   fee: 10,
+  points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
 }
