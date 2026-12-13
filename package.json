@@ -16,6 +16,7 @@
     "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "jose": "^6.3.1",

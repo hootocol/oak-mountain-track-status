@@ -1,0 +1,18 @@
+/** What the question box says (D31). */
+export const AskWords = {
+  BUTTON: 'Ask Moto',
+  HEADING: 'Ask Moto anything about BMX',
+  LABEL: 'Your question',
+  PLACEHOLDER: "When's the next clinic?",
+  ASK: 'Ask',
+  THINKING: 'Thinking…',
+  MIC: 'Ask out loud',
+  MIC_STOP: 'Stop listening',
+  MIC_BLOCKED:
+    'To ask out loud, allow the microphone for this site in your browser settings.',
+  MIC_FAILED: "Couldn't start listening. Try again, or type your question.",
+  DICTATION_OFF:
+    'Speech is turned off on this phone. On an iPhone, turn on Dictation in Settings, General, Keyboard, or type your question.',
+  READ: 'Read it to me',
+  NOTE: "Answers are written by AI from this site, the track's own answers, USA BMX's track list and schedule, and the USA BMX rulebook. They can be wrong, so check anything important with the track.",
+} as const

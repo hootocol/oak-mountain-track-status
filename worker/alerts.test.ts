@@ -503,7 +503,10 @@ describe('sending alerts', () => {
     await runAlerts(env, { now: () => minutesLater(2) })
     vi.unstubAllGlobals()
 
-    expect(requests.map((r) => r.url)).toEqual([endpoint('a'), endpoint('b')])
+    // Sent all at once, so in no set order: one to each phone.
+    expect(requests.map((r) => r.url).sort()).toEqual(
+      [endpoint('a'), endpoint('b')].sort(),
+    )
     const [first, second] = requests.map((r) => r.headers.get('Authorization'))
     expect(first).toMatch(/^vapid t=/)
     expect(second).toBe(first)

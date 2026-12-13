@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { readWeather, weatherUrl, type Weather } from './weather'
+import { readWeather, weatherUrl, type Weather } from '../shared/weather'
 
 export type WeatherState = Weather | 'loading' | 'unavailable'
 

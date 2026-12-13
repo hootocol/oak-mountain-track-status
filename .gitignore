@@ -27,3 +27,6 @@ dist-ssr
 .wrangler
 .dev.vars*
 !.dev.vars.example
+
+# The USA BMX rulebook and anything else not ours to publish (PLAN D31)
+private/

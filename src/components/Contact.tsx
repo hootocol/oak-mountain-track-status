@@ -1,4 +1,4 @@
-import { CONTACT } from '../contact'
+import { CONTACT } from '../../shared/contact'
 
 const initials = CONTACT.name
   .split(' ')

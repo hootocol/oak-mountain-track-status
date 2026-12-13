@@ -1,0 +1,211 @@
+import { describe, expect, it } from 'vitest'
+import {
+  AskProblem,
+  BIKE_SHOP,
+  MAX_QUESTION,
+  TRACK_GUIDE,
+  questionProblem,
+  trackFacts,
+  type TrackFacts,
+} from './ask'
+import { CONTACT } from './contact'
+import { DIRECTION_STEPS } from './place'
+import { MEMBERSHIP_NOTE, RIDER_GEAR } from './races'
+import { RaceState, TrackStatus, type Race } from './track'
+import { Sky } from './weather'
+
+// Noon at the track on Friday, December 18, 2026.
+const NOW = new Date('2026-12-18T18:00:00Z')
+
+const race = (date: string, more: Partial<Race> = {}): Race => ({
+  date,
+  practiceStart: '12:00',
+  practiceEnd: '13:30',
+  clinic: null,
+  name: null,
+  fee: 10,
+  state: RaceState.ON,
+  postponedTo: null,
+  ...more,
+})
+
+const facts = (more: Partial<TrackFacts> = {}) =>
+  trackFacts({
+    now: NOW,
+    status: null,
+    races: [],
+    practice: null,
+    closures: [],
+    weather: null,
+    ...more,
+  })
+
+describe('a question', () => {
+  it('has to say something', () => {
+    expect(questionProblem('')).toBe(AskProblem.EMPTY)
+    expect(questionProblem('   ')).toBe(AskProblem.EMPTY)
+    expect(questionProblem(undefined)).toBe(AskProblem.EMPTY)
+    expect(questionProblem(42)).toBe(AskProblem.EMPTY)
+  })
+
+  it('has to be short', () => {
+    expect(questionProblem('a'.repeat(MAX_QUESTION))).toBeNull()
+    expect(questionProblem('a'.repeat(MAX_QUESTION + 1))).toBe(AskProblem.LONG)
+  })
+
+  it('is fine as a question', () => {
+    expect(questionProblem("When's the next clinic?")).toBeNull()
+  })
+})
+
+describe('what the track guide says', () => {
+  it('says what to wear, the first race note, the way in and who to call', () => {
+    expect(TRACK_GUIDE).toContain(RIDER_GEAR)
+    expect(TRACK_GUIDE).toContain(MEMBERSHIP_NOTE)
+    for (const step of DIRECTION_STEPS) expect(TRACK_GUIDE).toContain(step)
+    expect(TRACK_GUIDE).toContain(CONTACT.phone)
+  })
+
+  it('recommends where to get bikes, parts and gear', () => {
+    expect(TRACK_GUIDE).toContain(BIKE_SHOP)
+  })
+})
+
+describe('the facts sent with a question', () => {
+  it('says the day and time at the track, with the weekday', () => {
+    expect(facts()).toContain('Friday, December 18, 2026, 12:00 pm')
+  })
+
+  it('says the status and when it was set', () => {
+    expect(
+      facts({
+        status: {
+          status: TrackStatus.CLOSED_WET,
+          changedAt: '2026-12-18T13:10:00Z',
+        },
+      }),
+    ).toContain('Closed: wet track (set Fri, Dec 18, 2026, 7:10 am)')
+    expect(
+      facts({
+        status: { status: TrackStatus.OPEN, changedAt: '2026-12-18T13:10:00Z' },
+      }),
+    ).toContain('Open (set Fri, Dec 18, 2026, 7:10 am)')
+    expect(facts()).toContain('No status has been set')
+  })
+
+  it('lists each race with its weekday, year, times, clinic, name and fee', () => {
+    const text = facts({
+      races: [
+        race('2027-06-05', {
+          clinic: { start: '11:00', end: '12:00' },
+          name: 'Gold Cup',
+          fee: 35,
+        }),
+      ],
+    })
+    expect(text).toContain('Saturday, June 5, 2027')
+    expect(text).toContain('Gold Cup')
+    expect(text).toContain('Free clinic with Coach Donna 11:00 am to 12:00 pm')
+    expect(text).toContain('Practice & registration 12:00 pm to 1:30 pm')
+    expect(text).toContain('Entry $35')
+  })
+
+  it('keeps past races apart from the ones ahead', () => {
+    const text = facts({
+      races: [race('2026-12-12'), race('2026-12-19')],
+    })
+    expect(text.indexOf('Saturday, December 12, 2026')).toBeLessThan(
+      text.indexOf('Races from today on'),
+    )
+    expect(text.indexOf('Saturday, December 19, 2026')).toBeGreaterThan(
+      text.indexOf('Races from today on'),
+    )
+  })
+
+  it('says a race is off', () => {
+    expect(
+      facts({ races: [race('2026-12-19', { state: RaceState.CANCELLED })] }),
+    ).toContain('Cancelled')
+    expect(
+      facts({
+        races: [
+          race('2026-12-19', {
+            state: RaceState.POSTPONED,
+            postponedTo: '2027-01-09',
+          }),
+        ],
+      }),
+    ).toContain('Postponed to Saturday, January 9')
+  })
+
+  it('says when no races are ahead', () => {
+    expect(facts()).toContain('No races are on the schedule from today on.')
+  })
+
+  it('says whether practice is on today', () => {
+    const practice = { date: '2026-12-18', start: '17:00', end: '19:00' }
+    expect(facts({ practice: { ...practice, isOn: true } })).toContain(
+      'Practice is on today, 5:00 pm to 7:00 pm',
+    )
+    expect(facts({ practice: { ...practice, isOn: false } })).toContain(
+      'No practice today',
+    )
+    expect(facts()).toContain("Practice hasn't been announced today")
+  })
+
+  it('lists closures, newest first, with how long each lasted', () => {
+    const text = facts({
+      closures: [
+        {
+          reason: TrackStatus.CLOSED_TRACK_WORK,
+          from: '2026-12-15T14:00:00Z',
+          to: null,
+        },
+        {
+          reason: TrackStatus.CLOSED_WET,
+          from: '2026-12-01T12:00:00Z',
+          to: '2026-12-03T15:00:00Z',
+        },
+      ],
+    })
+    expect(text).toContain(
+      'Track work: closed Tue, Dec 15, 2026, 8:00 am, still closed',
+    )
+    expect(text).toContain(
+      'Wet track: closed Tue, Dec 1, 2026, 6:00 am, reopened Thu, Dec 3, 2026, 9:00 am (2 days 3 hours)',
+    )
+    expect(text.indexOf('Track work')).toBeLessThan(text.indexOf('Wet track'))
+  })
+
+  it('says when there are no closures', () => {
+    expect(facts()).toContain('No closures have been recorded')
+  })
+
+  it('gives the weather now and the forecast', () => {
+    const text = facts({
+      weather: {
+        now: { temperature: 54, label: 'Light rain', windMph: 8 },
+        rainLast24h: 0.35,
+        days: [
+          {
+            date: '2026-12-19',
+            label: 'Showers',
+            sky: Sky.RAIN,
+            high: 58,
+            low: 41,
+            rainChance: 70,
+          },
+        ],
+      },
+    })
+    expect(text).toContain('Now: 54°F, Light rain, wind 8 mph')
+    expect(text).toContain('Rain in the last 24 hours: 0.35 in')
+    expect(text).toContain(
+      'Saturday, December 19, 2026: Showers, high 58°F, low 41°F, 70% chance of rain',
+    )
+  })
+
+  it("says so when the weather can't be read", () => {
+    expect(facts()).toContain("The weather couldn't be read just now.")
+  })
+})

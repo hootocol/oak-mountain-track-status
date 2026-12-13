@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Sky } from '../weather'
+import { Sky } from '../../shared/weather'
 
 /** Line icons drawn on a 24-unit grid, in the text's color. Decoration only. */
 function Icon({
@@ -216,4 +216,51 @@ export function SkyIcon({ sky }: { sky: Sky | null }) {
       // A code Open-Meteo doesn't document: no picture rather than a wrong one.
       return null
   }
+}
+
+export function MicIcon() {
+  return (
+    <Icon>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" />
+    </Icon>
+  )
+}
+
+export function SpeakerIcon() {
+  return (
+    <Icon>
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+      <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+    </Icon>
+  )
+}
+
+/** Moto (D31): a yellow number plate with a smile. In colour, not the text's. */
+export function MotoIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className ? `icon moto-icon ${className}` : 'icon moto-icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M3.5 6.5Q12 1.5 20.5 6.5V17a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4z"
+        fill="var(--plate)"
+        stroke="var(--pine-deep)"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="9" cy="11" r="1.4" fill="var(--pine-deep)" />
+      <circle cx="15" cy="11" r="1.4" fill="var(--pine-deep)" />
+      <path
+        d="M8.3 14.6q3.7 3.4 7.4 0"
+        fill="none"
+        stroke="var(--pine-deep)"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
 }

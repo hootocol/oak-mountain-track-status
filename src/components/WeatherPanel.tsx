@@ -1,5 +1,5 @@
 import type { WeatherState } from '../useWeather'
-import { WEATHER_CREDIT } from '../weather'
+import { WEATHER_CREDIT } from '../../shared/weather'
 import { SkyIcon } from './icons'
 
 const weekday = new Intl.DateTimeFormat('en-US', {

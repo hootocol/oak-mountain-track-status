@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { AlertsBell } from './components/AlertsBell'
+import { AskMoto } from './components/AskMoto'
 import { LogIcon, MapIcon, ScheduleIcon, StatusIcon } from './components/icons'
 import { AdminPage } from './pages/AdminPage'
 import { ClosuresPage } from './pages/ClosuresPage'
@@ -61,6 +62,7 @@ export function App() {
             </Link>
           ))}
         </nav>
+        <AskMoto />
         <AlertsBell />
       </header>
       <main>

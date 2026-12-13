@@ -11,8 +11,14 @@ import {
   subscriptionProblem,
   trackAlert,
 } from '../shared/alerts'
+import {
+  ASK_PATH,
+  AskProblem,
+  questionProblem,
+  trackFacts,
+} from '../shared/ask'
 import { CALENDAR_PATH, raceCalendar } from '../shared/calendarFeed'
-import { closureLog } from '../shared/closures'
+import { closureLog, type Closure } from '../shared/closures'
 import { practiceTimesProblem } from '../shared/practice'
 import {
   postponedToProblem,
@@ -33,7 +39,9 @@ import {
   type VisitCount,
   type VisitCounts,
 } from '../shared/visits'
+import { readWeather, weatherUrl, type Weather } from '../shared/weather'
 import { alertStatements, siteKey } from './alerts'
+import { claudeAsker, claudeClient, type Asker } from './ask'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import { isBrowserKey, publicKeyOf } from './webPush'
 
@@ -41,12 +49,24 @@ export interface Env extends AuthEnv {
   DB: D1Database
   /** The site's key for alerts (VAPID), a JWK, set as a secret (D28). */
   VAPID_KEY?: string
+  /** For rider questions (D31), set as a secret; questions are off without it. */
+  ANTHROPIC_API_KEY?: string
 }
 
 export interface Deps {
   now?: () => Date
   keysFor?: KeysFor
+  /** Answers rider questions; Claude, when the key is set. */
+  ask?: Asker
+  /** The weather at the track; Open-Meteo's, by default. */
+  weather?: () => Promise<Weather | null>
 }
+
+/** Questions a day (D31), each visitor's and the whole site's, to keep the bill small. */
+export const ASK_LIMITS = { visitor: 20, site: 300 } as const
+
+/** Questions can be about races this far back, such as "when was the last race?". */
+const ASK_DAYS_BACK = 365
 
 export const ApiProblem = {
   SIGN_IN: 'Sign in to the admin page first.',
@@ -87,7 +107,7 @@ const reply = (body: unknown, status = 200) =>
 export async function handle(
   request: Request,
   env: Env,
-  { now = () => new Date(), keysFor }: Deps = {},
+  { now = () => new Date(), keysFor, ask, weather = forecast }: Deps = {},
 ): Promise<Response> {
   try {
     const { pathname } = new URL(request.url)
@@ -105,6 +125,19 @@ export async function handle(
     }
     if (Object.values(PushPath).includes(pathname as PushPath)) {
       return await pushRoute(request, env, pathname as PushPath, now())
+    }
+    if (pathname === ASK_PATH) {
+      if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+      guardChange(request)
+      const asker =
+        ask ??
+        (env.ANTHROPIC_API_KEY
+          ? claudeAsker(claudeClient(env.ANTHROPIC_API_KEY))
+          : null)
+      if (asker === null) throw new Problem(503, AskProblem.OFF)
+      return reply({
+        answer: await answer(request, env, now(), asker, weather),
+      })
     }
     if (pathname === VISIT_PATH) {
       if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
@@ -524,8 +557,23 @@ function guardOrigin(request: Request) {
  * stored. An earlier day's key is deleted by the first visit of a later day.
  */
 async function countVisit(request: Request, env: Env, today: string) {
+  if (isBot(request.headers.get('User-Agent') ?? '')) return
+  const visitor = await visitorOf(request, env, today)
+  await env.DB.prepare(
+    `INSERT INTO visitor_day (visit_date, visitor, visits) VALUES (?, ?, 1)
+     ON CONFLICT (visit_date, visitor) DO UPDATE SET visits = visits + 1`,
+  )
+    .bind(today, visitor)
+    .run()
+}
+
+/** Today's one-way code for a visitor (D26). */
+async function visitorOf(
+  request: Request,
+  env: Env,
+  today: string,
+): Promise<string> {
   const agent = request.headers.get('User-Agent') ?? ''
-  if (isBot(agent)) return
   // One batch, so a visit can't read a key another visit is replacing.
   const [, , keys] = await env.DB.batch<{ salt: string }>([
     env.DB.prepare('DELETE FROM visit_salt WHERE visit_date <> ?').bind(today),
@@ -539,13 +587,124 @@ async function countVisit(request: Request, env: Env, today: string) {
   const salt = keys.results[0]?.salt
   if (salt === undefined) throw new Error("Today's visit key wasn't saved.")
   const address = request.headers.get('CF-Connecting-IP') ?? ''
-  const visitor = await oneWayCode(`${salt}|${address}|${agent}`)
-  await env.DB.prepare(
-    `INSERT INTO visitor_day (visit_date, visitor, visits) VALUES (?, ?, 1)
-     ON CONFLICT (visit_date, visitor) DO UPDATE SET visits = visits + 1`,
+  return oneWayCode(`${salt}|${address}|${agent}`)
+}
+
+/**
+ * A rider's question (D31), answered from what the site knows right now, the
+ * operator's guide and the USA BMX rulebook.
+ */
+async function answer(
+  request: Request,
+  env: Env,
+  now: Date,
+  ask: Asker,
+  weather: () => Promise<Weather | null>,
+): Promise<string> {
+  const { question } = await body(request)
+  const problem = questionProblem(question)
+  if (problem) throw new Problem(400, problem)
+  const today = trackDate(now)
+  await countQuestion(request, env, today)
+  const [track, raceList, statusChanges, forecastNow, rulebook] =
+    await Promise.all([
+      readTrack(env, today),
+      races(env, addDays(today, -ASK_DAYS_BACK)),
+      changes(env),
+      weather(),
+      rulebookText(env),
+    ])
+  const facts = trackFacts({
+    now,
+    status: track.status,
+    races: raceList,
+    practice: track.practice,
+    closures: recentClosures(closureLog(statusChanges), now),
+    weather: forecastNow,
+  })
+  try {
+    return await ask({ facts, question: String(question).trim(), rulebook })
+  } catch (error) {
+    // The reason only: the question stays out of the logs.
+    console.error(
+      'No answer to a question:',
+      error instanceof Error ? error.message : error,
+    )
+    throw new Problem(502, AskProblem.FAILED)
+  }
+}
+
+/**
+ * Counts a question against today's limits, or turns it away. The check and
+ * the count are one statement, so questions sent all at once can't each slip
+ * in under the limit. Only questions let through count, so one visitor asking
+ * past their limit doesn't use up everyone else's.
+ */
+async function countQuestion(request: Request, env: Env, today: string) {
+  const visitor = await visitorOf(request, env, today)
+  const [, counted] = await env.DB.batch<{ asks: number }>([
+    env.DB.prepare('DELETE FROM ask_count WHERE ask_date <> ?').bind(today),
+    env.DB.prepare(
+      `INSERT INTO ask_count (ask_date, visitor, asks)
+       SELECT ?1, ?2, 1
+       WHERE (SELECT COALESCE(SUM(asks), 0) FROM ask_count WHERE ask_date = ?1) < ?3
+         AND COALESCE(
+           (SELECT asks FROM ask_count WHERE ask_date = ?1 AND visitor = ?2), 0
+         ) < ?4
+       ON CONFLICT (ask_date, visitor) DO UPDATE SET asks = asks + 1
+       RETURNING asks`,
+    ).bind(today, visitor, ASK_LIMITS.site, ASK_LIMITS.visitor),
+  ])
+  if (counted.results.length > 0) return
+  const mine = await env.DB.prepare(
+    'SELECT asks FROM ask_count WHERE ask_date = ? AND visitor = ?',
   )
     .bind(today, visitor)
-    .run()
+    .first<{ asks: number }>()
+  throw new Problem(
+    429,
+    (mine?.asks ?? 0) >= ASK_LIMITS.visitor
+      ? AskProblem.VISITOR_LIMIT
+      : AskProblem.SITE_LIMIT,
+  )
+}
+
+/**
+ * The closures that ended in the last ASK_DAYS_BACK days, newest first, and always the
+ * latest: enough for "when was it last closed?" without a list that grows
+ * every year.
+ */
+function recentClosures(closures: Closure[], now: Date): Closure[] {
+  const since = new Date(
+    now.getTime() - ASK_DAYS_BACK * 24 * 60 * 60 * 1000,
+  ).toISOString()
+  return closures.filter(
+    (closure, i) => i === 0 || closure.to === null || closure.to >= since,
+  )
+}
+
+/** The newest edition of the USA BMX rulebook, or null when none is loaded. */
+async function rulebookText(env: Env): Promise<string | null> {
+  const { results } = await env.DB.prepare(
+    `SELECT body FROM rulebook_part
+     WHERE edition = (SELECT MAX(edition) FROM rulebook_part) ORDER BY part`,
+  ).all<{ body: string }>()
+  return results.length ? results.map((r) => r.body).join('') : null
+}
+
+/** Past this, a question goes without the weather rather than wait. */
+const WEATHER_TIMEOUT_MS = 3000
+
+/** The weather at the track (D7), or null when Open-Meteo can't be read. */
+async function forecast(): Promise<Weather | null> {
+  try {
+    const response = await fetch(weatherUrl(), {
+      signal: AbortSignal.timeout(WEATHER_TIMEOUT_MS),
+    })
+    return response.ok ? readWeather(await response.json()) : null
+  } catch {
+    return null
+  }
 }
 
 async function oneWayCode(text: string): Promise<string> {

@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ASK_PATH, AskProblem, MAX_QUESTION } from '../shared/ask'
 import { PracticeProblem } from '../shared/practice'
 import { RaceProblem } from '../shared/races'
 import { RaceState, TrackStatus } from '../shared/track'
-import { ApiProblem, handle, type Env } from './api'
+import { ASK_LIMITS, ApiProblem, handle, type Deps, type Env } from './api'
+import type { Question } from './ask'
 import { fakeD1 } from './testing/fakeD1'
 
 const SITE = 'http://localhost:5173'
@@ -970,5 +972,209 @@ describe('postponing and cancelling races', () => {
     expect(
       (await call('GET', '/admin/api/races/2026-12-19/state')).status,
     ).toBe(405)
+  })
+})
+
+describe("answering riders' questions", () => {
+  let asked: Question[]
+  let deps: Deps
+
+  beforeEach(() => {
+    asked = []
+    deps = {
+      now: () => NOW,
+      ask: async (question) => {
+        asked.push(question)
+        return 'Saturday, December 19.'
+      },
+      weather: async () => null,
+    }
+  })
+
+  const ask = (
+    question: unknown,
+    { ip = '203.0.113.7', headers = {} as Record<string, string> } = {},
+  ) =>
+    handle(
+      new Request(SITE + ASK_PATH, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': ip,
+          ...headers,
+        },
+        body: JSON.stringify({ question }),
+      }),
+      env,
+      deps,
+    )
+
+  it('answers a question, from what the site knows', async () => {
+    await env.DB.prepare(
+      "INSERT INTO race (race_date, practice_start, practice_end) VALUES ('2026-12-19', '09:00', '10:30')",
+    ).run()
+    const response = await ask("  When's the next race? ")
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      answer: 'Saturday, December 19.',
+    })
+    expect(asked).toHaveLength(1)
+    expect(asked[0].question).toBe("When's the next race?")
+    expect(asked[0].facts).toContain('Saturday, December 19, 2026')
+    expect(asked[0].facts).toContain("The weather couldn't be read just now.")
+  })
+
+  it("sends last year's races and the closures too", async () => {
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO race (race_date, practice_start, practice_end) VALUES ('2026-06-06', '09:00', '10:30')",
+      ),
+      env.DB.prepare(
+        "INSERT INTO race (race_date, practice_start, practice_end) VALUES ('2025-06-07', '09:00', '10:30')",
+      ),
+    ])
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await ask('When was the track last closed?')
+    expect(asked[0].facts).toContain('Saturday, June 6, 2026')
+    expect(asked[0].facts).not.toContain('2025')
+    expect(asked[0].facts).toContain('Wet track: closed')
+  })
+
+  it('sends the closures of the last year, and always the latest', async () => {
+    const at = (iso: string) => ({ now: () => new Date(iso) })
+    const set = (status: string, iso: string) =>
+      handle(
+        new Request(SITE + '/admin/api/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status }),
+        }),
+        env,
+        at(iso),
+      )
+    await set(TrackStatus.CLOSED_TRACK_WORK, '2025-03-02T15:00:00Z')
+    await set(TrackStatus.OPEN, '2025-03-04T15:00:00Z')
+    await set(TrackStatus.CLOSED_WET, '2025-08-02T15:00:00Z')
+    await set(TrackStatus.OPEN, '2025-08-03T15:00:00Z')
+    await ask('When was the track last closed?')
+    expect(asked[0].facts).toContain('Wet track: closed Sat, Aug 2, 2025')
+    expect(asked[0].facts).not.toContain('Track work')
+    // Began more than a year back, but ended within the year: still sent.
+    await set(TrackStatus.CLOSED_WET, '2025-12-10T15:00:00Z')
+    await set(TrackStatus.OPEN, '2025-12-20T15:00:00Z')
+    await set(TrackStatus.CLOSED_WET, '2026-12-10T15:00:00Z')
+    await ask('When was the track last closed?')
+    expect(asked[1].facts).toContain('Wet track: closed Thu, Dec 10, 2026')
+    expect(asked[1].facts).toContain('Wet track: closed Wed, Dec 10, 2025')
+    expect(asked[1].facts).not.toContain('Aug 2, 2025')
+  })
+
+  it('sends the weather at the track', async () => {
+    deps.weather = async () => ({
+      now: { temperature: 54, label: 'Clear', windMph: 3 },
+      rainLast24h: 0,
+      days: [],
+    })
+    await ask('Is it raining?')
+    expect(asked[0].facts).toContain('Now: 54°F, Clear, wind 3 mph')
+  })
+
+  it('sends the newest rulebook, its parts in order', async () => {
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO rulebook_part (edition, part, body) VALUES ('2025', 1, 'old rules')",
+      ),
+      env.DB.prepare(
+        "INSERT INTO rulebook_part (edition, part, body) VALUES ('2026', 2, ' second')",
+      ),
+      env.DB.prepare(
+        "INSERT INTO rulebook_part (edition, part, body) VALUES ('2026', 1, 'first')",
+      ),
+    ])
+    await ask('Do I need a membership?')
+    expect(asked[0].rulebook).toBe('first second')
+  })
+
+  it('asks without the rulebook when none is loaded', async () => {
+    await ask('Do I need a membership?')
+    expect(asked[0].rulebook).toBeNull()
+  })
+
+  it('needs a question, and a short one', async () => {
+    const empty = await ask('  ')
+    expect(empty.status).toBe(400)
+    expect(await empty.json()).toEqual({ error: AskProblem.EMPTY })
+    const long = await ask('a'.repeat(MAX_QUESTION + 1))
+    expect(await long.json()).toEqual({ error: AskProblem.LONG })
+    expect(asked).toHaveLength(0)
+  })
+
+  it('is off until the key is set', async () => {
+    deps.ask = undefined
+    const response = await ask('When is the next race?')
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ error: AskProblem.OFF })
+  })
+
+  it('takes questions only from this site, as JSON, by POST', async () => {
+    expect(
+      (await ask('Hi?', { headers: { Origin: 'https://elsewhere.example' } }))
+        .status,
+    ).toBe(403)
+    expect(
+      (await ask('Hi?', { headers: { 'Content-Type': 'text/plain' } })).status,
+    ).toBe(415)
+    expect((await handle(new Request(SITE + ASK_PATH), env, deps)).status).toBe(
+      405,
+    )
+    expect(asked).toHaveLength(0)
+  })
+
+  it('stops a visitor after their questions for the day, but not others', async () => {
+    for (let i = 0; i < ASK_LIMITS.visitor; i++) {
+      expect((await ask('Again?')).status).toBe(200)
+    }
+    const over = await ask('Again?')
+    expect(over.status).toBe(429)
+    expect(await over.json()).toEqual({ error: AskProblem.VISITOR_LIMIT })
+    expect((await ask('Me?', { ip: '198.51.100.2' })).status).toBe(200)
+    expect(asked).toHaveLength(ASK_LIMITS.visitor + 1)
+  })
+
+  it('gives a visitor new questions the next day', async () => {
+    for (let i = 0; i < ASK_LIMITS.visitor; i++) await ask('Again?')
+    deps.now = () => new Date('2026-12-19T18:00:00Z')
+    expect((await ask('Again?')).status).toBe(200)
+  })
+
+  it("stops everyone after the day's questions, without counting the ones turned away", async () => {
+    const visitors = Math.ceil(ASK_LIMITS.site / ASK_LIMITS.visitor)
+    for (let v = 0; v < visitors; v++) {
+      // Each asks past their own limit; only the answered ones count.
+      for (let i = 0; i <= ASK_LIMITS.visitor; i++) {
+        await ask('Again?', { ip: `10.0.0.${v}` })
+      }
+    }
+    expect(asked).toHaveLength(ASK_LIMITS.site)
+    const over = await ask('Me?', { ip: '198.51.100.2' })
+    expect(over.status).toBe(429)
+    expect(await over.json()).toEqual({ error: AskProblem.SITE_LIMIT })
+  })
+
+  it('says so when no answer comes back', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    deps.ask = async () => {
+      throw new Error('overloaded')
+    }
+    const response = await ask('When is the next race?')
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ error: AskProblem.FAILED })
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
+  })
+
+  it('never keeps an answer in a browser', async () => {
+    const response = await ask('When is the next race?')
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
   })
 })

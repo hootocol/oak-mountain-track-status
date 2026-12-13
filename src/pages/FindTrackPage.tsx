@@ -1,3 +1,4 @@
+import { DIRECTION_STEPS, TRACK_WHERE } from '../../shared/place'
 import { DIRECTIONS, MAP } from '../directions'
 
 /** How to get to the track (D8). */
@@ -5,25 +6,16 @@ export function FindTrackPage() {
   return (
     <div className="page">
       <h1>Finding the track</h1>
-      <p>
-        The track is inside Oak Mountain State Park in Pelham. It's open
-        whenever the park is, unless we've closed it.
-      </p>
+      <p>{TRACK_WHERE}</p>
       <a className="button button--big" href={DIRECTIONS}>
         Get directions
       </a>
       <section className="panel" aria-labelledby="directions">
         <h2 id="directions">From I-65</h2>
         <ol className="steps" aria-label="Directions">
-          <li>
-            Take the Highway 119 exit and follow the signs to Oak Mountain State
-            Park.
-          </li>
-          <li>
-            Inside the park, turn onto Tranquility Road, about 4.8 miles from
-            the main gate.
-          </li>
-          <li>Follow Tranquility Road around to the track.</li>
+          {DIRECTION_STEPS.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
         </ol>
       </section>
       <iframe

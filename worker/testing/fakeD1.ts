@@ -56,9 +56,9 @@ export function fakeD1(): D1Database {
       try {
         const results = []
         for (const statement of statements) {
-          // Like D1, a SELECT in a batch gives back its rows.
+          // Like D1, a SELECT or a RETURNING in a batch gives back its rows.
           results.push(
-            /^\s*SELECT/i.test(statement.sql)
+            /^\s*SELECT|\bRETURNING\b/i.test(statement.sql)
               ? await statement.all()
               : await statement.run(),
           )

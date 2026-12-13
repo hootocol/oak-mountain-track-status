@@ -1,5 +1,5 @@
-import { TRACK_LOCATION } from '../shared/place'
-import { TRACK_TIME_ZONE } from '../shared/trackTime'
+import { TRACK_LOCATION } from './place'
+import { TRACK_TIME_ZONE } from './trackTime'
 
 /** Free for non-commercial sites, no key; credit it next to the data (D7). */
 export const WEATHER_CREDIT = {

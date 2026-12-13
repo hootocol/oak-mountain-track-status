@@ -50,6 +50,19 @@ You need a free Cloudflare account. These are one-time steps.
 
 Until step 5 is done, the admin page refuses everyone on the live site.
 
+6. **Rider questions (PLAN D31):** create an API key in the Anthropic Console
+   (console.anthropic.com, API keys), and set a monthly spend limit there (Limits).
+   Then:
+   - Run `npx wrangler secret put ANTHROPIC_API_KEY` and paste the key.
+   - Save the current USA BMX rulebook PDF (usabmx.com, Riders, Rulebook) in
+     `private/`, which git ignores, and load it:
+     `node scripts/load-rulebook.mjs private/2026-rulebook.pdf 2026 --remote`. Do the
+     same each year with the new edition.
+
+   Until the key is set, the question box answers "Questions aren't turned on yet."
+   For local questions, put `ANTHROPIC_API_KEY=...` in `.dev.vars` and load the
+   rulebook with `--local`.
+
 ## Checks
 
 ```bash

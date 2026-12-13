@@ -1,0 +1,281 @@
+import { US_TRACKS } from './usTracks'
+
+/**
+ * Other tracks and the national series, for Moto (D31). Looked up on
+ * December 13, 2026 from USA BMX's track finder, each track's USA BMX page and
+ * calendar, and USA BMX's 2027 schedule announcement (Aug 30, 2026). Schedules
+ * change: answers send riders to the track's page to check.
+ */
+export const LOOKED_UP = 'December 13, 2026'
+
+export interface National {
+  name: string
+  /** First and last day, `YYYY-MM-DD`. */
+  from: string
+  to: string
+  track: string
+  where: string
+}
+
+/** The 2027 USA BMX national series, in date order. */
+export const NATIONALS_2027: readonly National[] = [
+  {
+    name: 'Winter Nationals',
+    from: '2027-01-08',
+    to: '2027-01-10',
+    track: 'Black Mountain BMX',
+    where: 'Phoenix, AZ',
+  },
+  {
+    name: 'Sunshine State Nationals',
+    from: '2027-01-15',
+    to: '2027-01-17',
+    track: 'Okeeheelee BMX',
+    where: 'West Palm Beach, FL',
+  },
+  {
+    name: 'Blue Ridge Nationals',
+    from: '2027-01-29',
+    to: '2027-01-31',
+    track: 'Virginia Horse Center',
+    where: 'Lexington, VA',
+  },
+  {
+    name: 'Show Me State Nationals',
+    from: '2027-02-12',
+    to: '2027-02-14',
+    track: 'Wilson Logistics Arena',
+    where: 'Springfield, MO',
+  },
+  {
+    name: 'So-Cal Nationals',
+    from: '2027-02-26',
+    to: '2027-02-28',
+    track: 'Industry Hills Expo Center',
+    where: 'City of Industry, CA',
+  },
+  {
+    name: 'Cajun Nationals',
+    from: '2027-03-12',
+    to: '2027-03-14',
+    track: 'Ike Hamilton Expo Center',
+    where: 'West Monroe, LA',
+  },
+  {
+    name: 'Golden State Nationals',
+    from: '2027-03-19',
+    to: '2027-03-21',
+    track: 'Grand Prix BMX',
+    where: 'Perris, CA',
+  },
+  {
+    name: 'Carolina Nationals',
+    from: '2027-04-02',
+    to: '2027-04-04',
+    track: 'Rock Hill BMX Supercross Track',
+    where: 'Rock Hill, SC',
+  },
+  {
+    name: 'Great Northwest Nationals',
+    from: '2027-04-09',
+    to: '2027-04-11',
+    track: 'First Interstate Bank Center',
+    where: 'Redmond, OR',
+  },
+  {
+    name: 'Lone Star Nationals',
+    from: '2027-04-16',
+    to: '2027-04-18',
+    track: 'H-Town BMX',
+    where: 'Houston, TX',
+  },
+  {
+    name: 'Legacy Nationals',
+    from: '2027-04-23',
+    to: '2027-04-25',
+    track: 'Hardesty National BMX Stadium',
+    where: 'Tulsa, OK',
+  },
+  {
+    name: 'Dixieland Nationals',
+    from: '2027-04-30',
+    to: '2027-05-02',
+    track: 'Cobb County BMX',
+    where: 'Powder Springs, GA',
+  },
+  {
+    name: "Land O' Lakes Nationals",
+    from: '2027-05-14',
+    to: '2027-05-16',
+    track: 'Pineview Park BMX',
+    where: 'Saint Cloud, MN',
+  },
+  {
+    name: 'Music City Nationals',
+    from: '2027-05-28',
+    to: '2027-05-30',
+    track: 'Music City BMX',
+    where: 'Nashville, TN',
+  },
+  {
+    name: 'Spring Nationals',
+    from: '2027-06-04',
+    to: '2027-06-06',
+    track: 'Duke City BMX',
+    where: 'Albuquerque, NM',
+  },
+  {
+    name: 'Midwest Nationals',
+    from: '2027-06-18',
+    to: '2027-06-20',
+    track: 'Rockford BMX',
+    where: 'Rockford, IL',
+  },
+  {
+    name: 'Vegas Nationals',
+    from: '2027-06-25',
+    to: '2027-06-27',
+    track: 'Orleans Hotel & Casino',
+    where: 'Las Vegas, NV',
+  },
+  {
+    name: 'Stars N Stripes Nationals',
+    from: '2027-07-02',
+    to: '2027-07-04',
+    track: 'South Park BMX',
+    where: 'South Park, PA',
+  },
+  {
+    name: 'Mount Rushmore Nationals',
+    from: '2027-07-09',
+    to: '2027-07-11',
+    track: 'Rapid City BMX',
+    where: 'Rapid City, SD',
+  },
+  {
+    name: 'Jet City Nationals',
+    from: '2027-07-16',
+    to: '2027-07-18',
+    track: 'SeaTac BMX',
+    where: 'SeaTac, WA',
+  },
+  {
+    name: 'Empire Nationals',
+    from: '2027-07-30',
+    to: '2027-08-01',
+    track: 'Tri-City BMX',
+    where: 'Schenectady, NY',
+  },
+  {
+    name: 'Great Salt Lake Nationals',
+    from: '2027-08-06',
+    to: '2027-08-08',
+    track: 'Rad Canyon BMX',
+    where: 'South Jordan, UT',
+  },
+  {
+    name: 'Cornhusker Nationals',
+    from: '2027-08-13',
+    to: '2027-08-15',
+    track: 'Star City BMX',
+    where: 'Lincoln, NE',
+  },
+  {
+    name: 'Hoosier Nationals',
+    from: '2027-09-03',
+    to: '2027-09-05',
+    track: 'Burdette Park BMX',
+    where: 'Evansville, IN',
+  },
+  {
+    name: 'Gator Nationals',
+    from: '2027-10-08',
+    to: '2027-10-10',
+    track: 'Sarasota BMX',
+    where: 'Sarasota, FL',
+  },
+  {
+    name: 'Derby City Nationals',
+    from: '2027-10-15',
+    to: '2027-10-17',
+    track: 'Derby City BMX',
+    where: 'Louisville, KY',
+  },
+  {
+    name: 'Battlefield Nationals',
+    from: '2027-10-22',
+    to: '2027-10-24',
+    track: 'NOVA BMX',
+    where: 'Woodbridge, VA',
+  },
+  {
+    name: 'Fall Nationals',
+    from: '2027-10-29',
+    to: '2027-10-31',
+    track: 'Metro BMX',
+    where: 'Bakersfield, CA',
+  },
+  {
+    name: 'Race of Champions',
+    from: '2027-11-25',
+    to: '2027-11-26',
+    track: 'SageNet Center',
+    where: 'Tulsa, OK',
+  },
+  {
+    name: 'Grand Nationals',
+    from: '2027-11-27',
+    to: '2027-11-28',
+    track: 'SageNet Center',
+    where: 'Tulsa, OK',
+  },
+]
+
+const DAY = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+})
+const day = (iso: string) => DAY.format(new Date(`${iso}T12:00:00Z`))
+
+export function nationalLine({
+  name,
+  from,
+  to,
+  track,
+  where,
+}: National): string {
+  return `${name}: ${day(from)} to ${day(to)}, ${to.slice(0, 4)}, ${track}, ${where}`
+}
+
+/** Every US track, one line a state. */
+function directory(): string {
+  const byState = new Map<string, string[]>()
+  for (const [state, city, name] of US_TRACKS)
+    byState.set(state, [
+      ...(byState.get(state) ?? []),
+      `${name} (${city}, ${state})`,
+    ])
+  return [...byState.values()].map((tracks) => tracks.join('; ')).join('\n')
+}
+
+export const BMX_GUIDE = `Looked up on ${LOOKED_UP}. Schedules change, so when you give another track's days or times, say they're from its USA BMX page and to check there (usabmx.com, Tracks) or on its Facebook page before driving.
+
+Other tracks near Oak Mountain:
+- Alabama has three USA BMX tracks: Oak Mountain BMX (Pelham), Fountain City BMX (Prattville) and Circle City BMX (Dothan). Weaver BMX, in older lists, is no longer listed by USA BMX.
+- Fountain City BMX, Prattville, AL, at the David D. Whetstone Jr. Sports Complex just north of Montgomery: the nearest other track, about 70 miles and an hour and 10 minutes away. Practice Tuesday and Friday nights 6 to 8 PM, $5. Races on Sundays: registration and practice 2 to 4 PM, racing right after, $10. No 2027 schedule posted yet.
+- Circle City BMX, Dothan, AL, Westgate Park: about 190 miles, 3 hours. Open all year. Practice Tuesdays (6:30 to 8 PM from January 2027). Races Sundays at 2 PM, registration 2 to 3 PM; the schedule is posted through June 2027. A long, fast downhill track with paved turns, covered when not in use.
+- Mag Ridge BMX Park, Ridgeland, MS, near Jackson: Mississippi's only USA BMX track, about 255 miles, 4 hours, Central time. Practice Tuesdays and Thursdays, races Saturdays; it has lights for night racing.
+- Tennessee has four: Bradley BMX (Cleveland, about 30 miles from Chattanooga, which has no track; Eastern time; practice Tuesday and Thursday evenings, races Friday nights and Saturdays), Music City BMX (Nashville, about 3 hours 15 minutes; practice Tuesday and Thursday 6 to 8 PM, Sunday races with registration 2 to 3 PM), Shelby Farms BMX (Memphis; 2027 calendar posted, Tuesday and Saturday races and Thursday practice from March 2 to December 11, with a Gold Cup qualifier July 24 and a state qualifier July 25, 2027) and Smoky Mountain BMX (Morristown, Eastern time; only a few events a year).
+- Georgia has five, all on Eastern time, an hour ahead of Pelham: Cobb County BMX (Powder Springs, about 2.5 hours; Sunday races, registration noon to 1:30 PM), Peachtree BMX (Peachtree City; Saturday races), Noonday BMX (Marietta; Wednesday practice, Sunday races, run with Cobb County), Sandy Ridge BMX (McDonough; Saturday races) and Blanchard Woods BMX (Evans, near Augusta; practice Tuesday and Thursday 6 to 8:30 PM, races every Saturday, registration 6 to 7 PM, racing 7:30).
+- Florida has 16, none in the Panhandle, all on Eastern time, an hour ahead of Pelham; the nearest are High Springs BMX (near Gainesville, about 6.5 to 7.5 hours; practice and local races Tuesday and Thursday nights, registration 6:15 to 7 PM), Jacksonville BMX (races Tuesday and Friday, registration 6:30 to 7:30 PM, racing at 8) and Ancient City BMX (St. Augustine). The Florida state series for 2026-27 has 2027 stops at Tampa (Jan 8 to 10, 2027), Okeeheelee (Feb 5 to 7, 2027), Charlotte in Punta Gorda (Mar 19 to 21, 2027), High Springs (Apr 23 to 25, 2027) and the final at ORL BMX in Orlando (May 14 to 16, 2027).
+- Drive times are rough. Alabama and Mississippi state series dates for 2027 aren't posted yet.
+
+The 2027 USA BMX national series (from USA BMX's schedule; most run Friday to Sunday). None is in Alabama; the nearest are the Dixieland Nationals at Cobb County BMX in Powder Springs, GA (about 2.5 hours) and the Music City Nationals in Nashville (about 3 hours 15 minutes). 2027 is USA BMX's 50th year.
+${NATIONALS_2027.map(nationalLine).join('\n')}
+The Derby City Nationals move from their usual Labor Day weekend to October in 2027.
+Gold Cup Finals 2027: Southeast at High Springs BMX, FL (Sep 24 to 26), South Central in Tulsa (Sep 10 to 12), Northeast in Marysville, OH (Sep 10 to 12), North Central in East Moline, IL (Sep 17 to 19), Southwest in Lemoore, CA (Sep 17 to 19), Northwest in Caldwell, ID (Sep 24 to 26).
+
+Every USA BMX track in the US, by state (name, then city). It doesn't say which are racing now: seasonal tracks close for the winter.
+${directory()}`
