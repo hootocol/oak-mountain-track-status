@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RaceState, TrackStatus } from '../../shared/track'
@@ -36,6 +36,13 @@ afterEach(() => {
 })
 
 const status = () => screen.findByRole('region', { name: /track status/i })
+/** Waits for the status to say it: it loads, or reloads after Try again. */
+const statusSays = (text: string) =>
+  waitFor(() =>
+    expect(
+      screen.getByRole('region', { name: /track status/i }),
+    ).toHaveTextContent(text),
+  )
 /** The buttons offered when the site can't be reached. */
 const actions = () =>
   within(screen.getByRole('button', { name: 'Try again' }).parentElement!)
@@ -100,7 +107,7 @@ describe('the track status', () => {
       },
     })
     render(<HomePage />)
-    expect(await status()).toHaveTextContent('Track work')
+    await statusSays('Track work')
   })
 
   it('makes a race day a race day', async () => {
@@ -230,15 +237,13 @@ describe('the track status', () => {
     })
     site.failNext.set('/api/track', 'Down for a moment.')
     render(<HomePage />)
-    expect(await status()).toHaveTextContent(
-      "Can't load the track status right now",
-    )
+    await statusSays("Can't load the track status right now")
     expect(screen.getByText('Down for a moment.')).toBeVisible()
     expect(
       actions().getByRole('link', { name: `Call ${CONTACT.phone}` }),
     ).toHaveAttribute('href', CONTACT.phoneLink)
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await status()).toHaveTextContent('Open')
+    await statusSays('Open')
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 })
@@ -267,13 +272,13 @@ describe('a phone on weak signal (user, 2026-12-13)', () => {
         "Can't refresh right now. This is from today at 7:42 am, so it may have changed.",
       ),
     ).toBeVisible()
-    expect(await status()).toHaveTextContent('Open')
+    await statusSays('Open')
     expect(
       actions().getByRole('link', { name: `Call ${CONTACT.phone}` }),
     ).toBeVisible()
     // Signal back: the status as it is now, and the note gone.
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await status()).toHaveTextContent('Closed')
+    await statusSays('Closed')
     expect(screen.queryByText(/Can't refresh right now/)).toBeNull()
   })
 
