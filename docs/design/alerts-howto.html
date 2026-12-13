@@ -1,0 +1,383 @@
+<!doctype html>
+<!--
+  How to turn on alerts (D28), for Facebook and Instagram: 1080 x 1350.
+  Regenerate docs/design/alerts-howto.png after changing this file:
+    chrome --headless=new --window-size=1080,1350 --hide-scrollbars
+      --screenshot=docs/design/alerts-howto.png docs/design/alerts-howto.html
+  iPhones and iPads (iOS 16.4 or later) need the site on the Home Screen
+  first; Android doesn't. The Home Screen name is "Oak Mtn BMX" (index.html).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: Barlow;
+        font-weight: 500;
+        src: url(../../node_modules/@fontsource/barlow/files/barlow-latin-500-normal.woff2);
+      }
+      @font-face {
+        font-family: Barlow;
+        font-weight: 600;
+        src: url(../../node_modules/@fontsource/barlow/files/barlow-latin-600-normal.woff2);
+      }
+      @font-face {
+        font-family: Barlow;
+        font-weight: 700;
+        src: url(../../node_modules/@fontsource/barlow/files/barlow-latin-700-normal.woff2);
+      }
+      @font-face {
+        font-family: 'Barlow Condensed';
+        font-weight: 800;
+        src: url(../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2);
+      }
+      @font-face {
+        font-family: 'Barlow Condensed';
+        font-weight: 900;
+        font-style: italic;
+        src: url(../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-900-italic.woff2);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1080px;
+        height: 1350px;
+        overflow: hidden;
+      }
+      body {
+        font-family: Barlow, sans-serif;
+        color: #e8f1ed;
+        background: linear-gradient(
+          170deg,
+          #0b241c 0%,
+          #0f2e24 55%,
+          #16402f 100%
+        );
+        padding: 44px 60px 0;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .logo {
+        width: 210px;
+      }
+      .free {
+        padding: 10px 22px;
+        border-radius: 999px;
+        background: rgb(255 255 255 / 0.08);
+        border: 1.5px solid rgb(255 255 255 / 0.18);
+        font:
+          700 26px Barlow,
+          sans-serif;
+      }
+      h1 {
+        margin: 30px 0 0;
+        font:
+          italic 900 104px/0.88 'Barlow Condensed',
+          sans-serif;
+        text-transform: uppercase;
+        color: #ffd23f;
+        letter-spacing: -0.5px;
+      }
+      .why {
+        margin: 22px 0 0;
+        font:
+          500 31px/1.35 Barlow,
+          sans-serif;
+        color: #cfe3da;
+        max-width: 900px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+        margin-top: 30px;
+      }
+      .col {
+        border-radius: 28px;
+        padding: 30px 30px 26px;
+        background: rgb(255 255 255 / 0.06);
+        border: 1.5px solid rgb(255 255 255 / 0.12);
+      }
+      .col h2 {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin: 0 0 6px;
+        font:
+          800 44px/1 'Barlow Condensed',
+          sans-serif;
+        text-transform: uppercase;
+        color: #fff;
+      }
+      .col h2 svg {
+        width: 34px;
+        height: 34px;
+      }
+      .note {
+        margin: 0 0 18px;
+        font:
+          600 22px/1.3 Barlow,
+          sans-serif;
+        color: #9fbdb1;
+      }
+      ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 13px;
+      }
+      li {
+        display: grid;
+        grid-template-columns: 52px 1fr;
+        gap: 16px;
+        align-items: start;
+        font:
+          600 25px/1.3 Barlow,
+          sans-serif;
+      }
+      /* Steps are numbered like the plate on a BMX bike. */
+      .plate {
+        display: grid;
+        place-items: center;
+        width: 52px;
+        height: 46px;
+        border-radius: 8px;
+        background: #ffd23f;
+        color: #0f2e24;
+        font:
+          italic 900 32px/1 'Barlow Condensed',
+          sans-serif;
+      }
+      .ui {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 6px 6px 0 0;
+        padding: 6px 14px;
+        border-radius: 10px;
+        background: #fff;
+        color: #0f2e24;
+        font:
+          700 22px Barlow,
+          sans-serif;
+        white-space: nowrap;
+      }
+      .ui svg {
+        width: 22px;
+        height: 22px;
+      }
+      .ui--plate {
+        background: #ffd23f;
+        border-radius: 999px;
+        padding: 6px 18px;
+      }
+      .ui--blue {
+        color: #0a64d8;
+      }
+      .dots {
+        display: inline-grid;
+        place-items: center;
+        width: 30px;
+        height: 34px;
+        margin: 0 2px;
+        border-radius: 8px;
+        background: #fff;
+        vertical-align: -6px;
+      }
+      .dots svg {
+        width: 22px;
+        height: 22px;
+        color: #0f2e24;
+      }
+      .foot {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 150px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: #ffd23f;
+        color: #0f2e24;
+      }
+      .foot b {
+        font:
+          italic 900 64px/1 'Barlow Condensed',
+          sans-serif;
+        letter-spacing: 0.5px;
+      }
+      .foot span {
+        font:
+          700 24px Barlow,
+          sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <img class="logo" src="../../public/logo.svg" alt="" />
+      <span class="free">Free · No sign-up</span>
+    </div>
+    <h1>Get track alerts on your phone</h1>
+    <p class="why">
+      Track closed for rain? Practice on tonight? Race postponed? Know as soon
+      as it changes. You pick what you hear about.
+    </p>
+
+    <div class="cols">
+      <section class="col">
+        <h2>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="6" y="2" width="12" height="20" rx="3" />
+            <path d="M11 18h2" />
+          </svg>
+          iPhone &amp; iPad
+        </h2>
+        <p class="note">
+          iOS 16.4 or later. Add the site to your Home Screen first.
+        </p>
+        <ol>
+          <li>
+            <span class="plate">1</span
+            ><span>Open <b>bmxtrackstatus.com</b> in Safari.</span>
+          </li>
+          <li>
+            <span class="plate">2</span
+            ><span
+              >Tap
+              <span class="ui ui--blue"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" />
+                  <path d="M8 10H6v11h12V10h-2" /></svg
+                >Share</span
+              >
+              (on iOS 26, it's under
+              <span class="dots" style="width: 40px"
+                ><svg viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="5" cy="12" r="2.2" />
+                  <circle cx="12" cy="12" r="2.2" />
+                  <circle cx="19" cy="12" r="2.2" /></svg></span
+              >), then
+              <span class="ui"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <rect x="3" y="3" width="18" height="18" rx="4" />
+                  <path d="M12 8v8M8 12h8" /></svg
+                >Add to Home Screen</span
+              >
+            </span>
+          </li>
+          <li>
+            <span class="plate">3</span
+            ><span>Open <b>Oak Mtn BMX</b> from your Home Screen.</span>
+          </li>
+          <li>
+            <span class="plate">4</span
+            ><span
+              >Scroll to <b>Get alerts</b>, pick what you want, tap
+              <span class="ui ui--plate">Turn on alerts</span></span
+            >
+          </li>
+          <li>
+            <span class="plate">5</span
+            ><span>Tap <span class="ui ui--blue">Allow</span></span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="col">
+        <h2>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="6" y="2" width="12" height="20" rx="3" />
+            <path d="M11 18h2" />
+          </svg>
+          Android
+        </h2>
+        <p class="note">Works right in Chrome. No Home Screen step needed.</p>
+        <ol>
+          <li>
+            <span class="plate">1</span
+            ><span>Open <b>bmxtrackstatus.com</b> in Chrome.</span>
+          </li>
+          <li>
+            <span class="plate">2</span
+            ><span
+              >Scroll to <b>Get alerts</b>, pick what you want, tap
+              <span class="ui ui--plate">Turn on alerts</span></span
+            >
+          </li>
+          <li>
+            <span class="plate">3</span
+            ><span>Tap <span class="ui ui--blue">Allow</span></span>
+          </li>
+          <li>
+            <span class="plate">+</span
+            ><span
+              >Want it on your Home Screen too? Tap
+              <span class="dots"
+                ><svg viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="12" cy="5" r="2.2" />
+                  <circle cx="12" cy="12" r="2.2" />
+                  <circle cx="12" cy="19" r="2.2" /></svg
+              ></span>
+              (top right), then
+              <span class="ui"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <rect x="3" y="3" width="18" height="18" rx="4" />
+                  <path d="M12 8v8M8 12h8" /></svg
+                >Add to Home screen</span
+              >
+            </span>
+          </li>
+        </ol>
+      </section>
+    </div>
+
+    <div class="foot">
+      <b>BMXTRACKSTATUS.COM</b>
+      <span>Turn alerts off any time, in the same place.</span>
+    </div>
+  </body>
+</html>

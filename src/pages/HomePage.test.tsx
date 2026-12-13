@@ -310,7 +310,17 @@ describe('coming up', () => {
       'Come to a free clinic with Coach Donna, then race the same day.',
     )
     expect(invite).toHaveTextContent('Your first race is free')
-    expect(invite).toHaveTextContent('Loaner bikes')
+    // Loaners are at the track's events, not every open day.
+    expect(invite).toHaveTextContent(
+      'Free loaner bikes and helmets at practice, races and clinics',
+    )
+    expect(invite).toHaveTextContent(
+      'Long sleeves, long pants and closed-toed shoes are required to ride.',
+    )
+    // Practice says so too: it's every rider, not only new ones.
+    expect(screen.getByRole('region', { name: 'Practice' })).toHaveTextContent(
+      'Long sleeves, long pants and closed-toed shoes are required to ride.',
+    )
     expect(
       within(invite).getByRole('link', { name: 'See the clinic dates' }),
     ).toHaveAttribute('href', '/schedule')
@@ -322,6 +332,11 @@ describe('coming up', () => {
     expect(
       await screen.findByText(
         'Practice is most Tuesdays, 5:00 pm to 7:00 pm, announced here on the day.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Free loaner bikes and helmets at practice, races and clinics.',
       ),
     ).toBeInTheDocument()
     // Races, but no clinic: no invitation to one.

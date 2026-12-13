@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { PushPath, PushProblem } from '../../shared/alerts'
 import type { Closure } from '../../shared/closures'
 import {
   RaceState,
@@ -25,7 +26,15 @@ export interface FakeSite {
   failNext: Map<string, string>
   /** While set, track status replies wait for it, answering as of when asked. */
   holdTrack: Promise<void> | null
+  /** The site's public key for alerts; null when alerts aren't set up. */
+  pushKey: string | null
+  /** Each subscribed browser's alert topics, by its push address. */
+  alerts: Map<string, string[]>
 }
+
+/** A made-up public key for alerts, as the site would give it. */
+export const PUSH_KEY =
+  'BAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-P0A'
 
 /** Stands in for the Worker API and Open-Meteo in component tests. */
 export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
@@ -43,6 +52,8 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     calls: [],
     failNext: new Map(),
     holdTrack: null,
+    pushKey: PUSH_KEY,
+    alerts: new Map(),
     ...start,
   }
   const reply = (body: unknown, status = 200) =>
@@ -68,6 +79,23 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       const byDate = () =>
         [...site.races].sort((a, b) => a.date.localeCompare(b.date))
       switch (`${method} ${url.pathname}`) {
+        case `GET ${PushPath.KEY}`:
+          return site.pushKey === null
+            ? reply({ error: PushProblem.NOT_SET_UP }, 503)
+            : reply({ key: site.pushKey })
+        case `POST ${PushPath.SUBSCRIPTION}`: {
+          const { endpoint, topics } = body as {
+            endpoint: string
+            topics: string[]
+          }
+          if (topics.length === 0) site.alerts.delete(endpoint)
+          else site.alerts.set(endpoint, topics)
+          return reply({ topics })
+        }
+        case `POST ${PushPath.TOPICS}`: {
+          const { endpoint } = body as { endpoint: string }
+          return reply({ topics: site.alerts.get(endpoint) ?? [] })
+        }
         case 'GET /api/track': {
           // Like the API: races from today on.
           const today = trackDate(new Date())

@@ -52,14 +52,6 @@ export function BikeIcon() {
   )
 }
 
-export function HelmetIcon() {
-  return (
-    <Icon>
-      <path d="M3 15a9 8 0 0 1 18 0v1H3zM12 7v4M7.5 9l2 3M16.5 9l-2 3M3 16h7l1 3H5" />
-    </Icon>
-  )
-}
-
 export function CalendarIcon() {
   return (
     <Icon>

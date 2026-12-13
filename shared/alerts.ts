@@ -1,0 +1,210 @@
+import { fromBase64Url } from './base64url'
+import { practiceWhen } from './practice'
+import { raceDayPhrases } from './races'
+import { RaceState, TrackStatus, type Practice, type Race } from './track'
+import { clockWindow, formatTrackDate } from './trackTime'
+
+/** What riders can ask to be alerted about (D28). */
+export const AlertTopic = {
+  TRACK: 'track',
+  PRACTICE: 'practice',
+  RACES: 'races',
+  RACE_DAY: 'race-day',
+} as const
+export type AlertTopic = (typeof AlertTopic)[keyof typeof AlertTopic]
+
+/** The topics as riders choose them, in order. */
+export const ALERT_TOPICS: readonly { topic: AlertTopic; label: string }[] = [
+  { topic: AlertTopic.TRACK, label: 'The track closes or opens' },
+  { topic: AlertTopic.PRACTICE, label: 'Practice is on or off' },
+  { topic: AlertTopic.RACES, label: 'A race is postponed or cancelled' },
+  { topic: AlertTopic.RACE_DAY, label: 'Race day, that morning' },
+]
+
+const TOPICS = new Set<string>(Object.values(AlertTopic))
+
+export const PushPath = {
+  /** The site's public key, for the browser to subscribe with. */
+  KEY: '/api/push/key',
+  /** Subscribe, change topics, or (no topics) stop. */
+  SUBSCRIPTION: '/api/push/subscription',
+  /** A subscription's topics, for the browser holding it. */
+  TOPICS: '/api/push/topics',
+} as const
+
+export type PushPath = (typeof PushPath)[keyof typeof PushPath]
+
+/**
+ * What an alert is about. A phone shows the newest alert for a tag in place
+ * of older ones, and the site queues one alert per tag at a time.
+ */
+export const AlertTag = {
+  track: () => 'track',
+  practice: (date: string) => `practice-${date}`,
+  race: (date: string) => `race-${date}`,
+  raceDay: (date: string) => `race-day-${date}`,
+} as const
+
+export const PushProblem = {
+  NOT_SET_UP: "Alerts aren't set up yet.",
+  SUBSCRIPTION: "That isn't a browser's alert subscription.",
+  SERVICE: "Alerts only go through the browsers' own push services.",
+  TOPICS: 'Pick the alerts from the list.',
+} as const
+
+/** What a phone shows: the tag lets a newer alert replace an older one. */
+export interface Alert {
+  title: string
+  body: string
+  url: string
+  tag: string
+}
+
+export function trackAlert(status: TrackStatus): Alert {
+  const tag = AlertTag.track()
+  if (status === TrackStatus.OPEN) {
+    return { title: 'The track is open', body: 'Come ride!', url: '/', tag }
+  }
+  const why =
+    status === TrackStatus.CLOSED_WET
+      ? "It's wet."
+      : "It's closed for track work."
+  return {
+    title: 'The track is closed',
+    body: `${why} You'll get another alert when it opens.`,
+    url: '/',
+    tag,
+  }
+}
+
+export function practiceAlert(practice: Practice): Alert {
+  const when = practiceWhen(practice)
+  return practice.isOn
+    ? {
+        title: `Practice is on ${when}`,
+        body: `${clockWindow(practice.start, practice.end)}. See you at the track!`,
+        url: '/',
+        tag: AlertTag.practice(practice.date),
+      }
+    : {
+        title: `No practice ${when}`,
+        body: 'The track is still open for riding.',
+        url: '/',
+        tag: AlertTag.practice(practice.date),
+      }
+}
+
+/** When today's practice announcement is taken back after its alert went to anyone. */
+export function practiceTakenBackAlert(date: string): Alert {
+  return {
+    title: 'Practice update',
+    body: 'The earlier practice alert was taken back. Check the site before you come.',
+    url: '/',
+    tag: AlertTag.practice(date),
+  }
+}
+
+export function raceChangeAlert(race: Race): Alert {
+  const which = `${race.name ? `The ${race.name}` : 'The race'} on ${formatTrackDate(race.date)}`
+  const said = (() => {
+    switch (race.state) {
+      case RaceState.ON:
+        return { title: 'Race back on', body: `${which} is back on.` }
+      case RaceState.CANCELLED:
+        return { title: 'Race cancelled', body: `${which} is cancelled.` }
+      case RaceState.POSTPONED:
+        return {
+          title: 'Race postponed',
+          body:
+            race.postponedTo === null
+              ? `${which} is postponed. The new date is still to come.`
+              : `${which} is postponed to ${formatTrackDate(race.postponedTo)}.`,
+        }
+    }
+  })()
+  return { ...said, url: '/schedule', tag: AlertTag.race(race.date) }
+}
+
+export function raceDayAlert(race: Race): Alert {
+  return {
+    title: race.name ? `Race day: ${race.name}` : 'Race day today!',
+    body: `${raceDayPhrases(race).join('. ')}.`,
+    url: '/',
+    tag: AlertTag.raceDay(race.date),
+  }
+}
+
+/**
+ * The push services of Chrome and Android, Safari and iPhone, Firefox, and
+ * Edge on Windows. The site sends to nowhere else, so a made-up subscription
+ * can't turn it against another address.
+ */
+const PUSH_SERVICES = [
+  /^fcm\.googleapis\.com$/,
+  /^([a-z0-9-]+\.)*push\.apple\.com$/,
+  /^([a-z0-9-]+\.)*push\.services\.mozilla\.com$/,
+  /^[a-z0-9-]+\.notify\.windows\.com$/,
+]
+
+/** Longer than any real push service's address. */
+const MAX_ENDPOINT = 2048
+
+const keyLength = (value: unknown) => {
+  if (typeof value !== 'string' || !/^[\w-]+$/.test(value)) return null
+  try {
+    return fromBase64Url(value)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A push address in one form (lower-case host, no default port), so one
+ * browser is one subscription however its address was written.
+ */
+export function pushAddress(endpoint: string): string {
+  try {
+    return new URL(endpoint).href
+  } catch {
+    return endpoint
+  }
+}
+
+/** What's wrong with a subscription a browser sends, if anything. */
+export function subscriptionProblem(value: unknown): string | null {
+  const { endpoint, keys, topics } = (value ?? {}) as Record<string, unknown>
+  if (typeof endpoint !== 'string' || endpoint.length > MAX_ENDPOINT) {
+    return PushProblem.SERVICE
+  }
+  let url: URL
+  try {
+    url = new URL(endpoint)
+  } catch {
+    return PushProblem.SERVICE
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.port !== '' ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.hash !== '' ||
+    !PUSH_SERVICES.some((service) => service.test(url.hostname))
+  ) {
+    return PushProblem.SERVICE
+  }
+  const { p256dh, auth } = (keys ?? {}) as Record<string, unknown>
+  const point = keyLength(p256dh)
+  const secret = keyLength(auth)
+  if (point?.length !== 65 || point[0] !== 4 || secret?.length !== 16) {
+    return PushProblem.SUBSCRIPTION
+  }
+  return topicsProblem(topics)
+}
+
+export function topicsProblem(topics: unknown): string | null {
+  return Array.isArray(topics) &&
+    topics.every((t) => typeof t === 'string' && TOPICS.has(t)) &&
+    new Set(topics).size === topics.length
+    ? null
+    : PushProblem.TOPICS
+}

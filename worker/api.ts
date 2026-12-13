@@ -1,3 +1,16 @@
+import {
+  ALERT_TOPICS,
+  AlertTag,
+  AlertTopic,
+  PushPath,
+  PushProblem,
+  practiceAlert,
+  practiceTakenBackAlert,
+  pushAddress,
+  raceChangeAlert,
+  subscriptionProblem,
+  trackAlert,
+} from '../shared/alerts'
 import { CALENDAR_PATH, raceCalendar } from '../shared/calendarFeed'
 import { closureLog } from '../shared/closures'
 import { practiceTimesProblem } from '../shared/practice'
@@ -20,10 +33,14 @@ import {
   type VisitCount,
   type VisitCounts,
 } from '../shared/visits'
+import { alertStatements, siteKey } from './alerts'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
+import { isBrowserKey, publicKeyOf } from './webPush'
 
 export interface Env extends AuthEnv {
   DB: D1Database
+  /** The site's key for alerts (VAPID), a JWK, set as a secret (D28). */
+  VAPID_KEY?: string
 }
 
 export interface Deps {
@@ -84,6 +101,9 @@ export async function handle(
       }
       return await calendar(request, env, now(), raceFile?.[1] ?? null)
     }
+    if (Object.values(PushPath).includes(pathname as PushPath)) {
+      return await pushRoute(request, env, pathname as PushPath, now())
+    }
     if (pathname === VISIT_PATH) {
       if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
       guardOrigin(request)
@@ -132,18 +152,49 @@ async function admin(
     const { status } = await body(request)
     if (!isTrackStatus(status)) throw new Problem(400, ApiProblem.STATUS)
     const changedAt = now.toISOString()
-    await env.DB.prepare(
-      'INSERT INTO status_change (status, changed_at, changed_by) VALUES (?, ?, ?)',
-    )
-      .bind(status, changedAt, email)
-      .run()
+    const was = await env.DB.prepare(
+      'SELECT status FROM status_change ORDER BY id DESC LIMIT 1',
+    ).first<{ status: TrackStatus }>()
+    await env.DB.batch([
+      env.DB.prepare(
+        'INSERT INTO status_change (status, changed_at, changed_by) VALUES (?, ?, ?)',
+      ).bind(status, changedAt, email),
+      ...(await alertStatements(
+        env,
+        {
+          topic: AlertTopic.TRACK,
+          tag: AlertTag.track(),
+          was: was?.status ?? '',
+          is: status,
+          alert: trackAlert(status),
+        },
+        now,
+      )),
+    ])
     return reply({ status, changedAt })
   }
   if (route === '/practice' && request.method === 'DELETE') {
     // Take back today's announcement, as if nothing was said.
-    await env.DB.prepare('DELETE FROM practice WHERE practice_date = ?')
-      .bind(trackDate(now))
-      .run()
+    const today = trackDate(now)
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM practice WHERE practice_date = ?').bind(
+        today,
+      ),
+      ...(await alertStatements(
+        env,
+        {
+          topic: AlertTopic.PRACTICE,
+          tag: AlertTag.practice(today),
+          // One still waiting is dropped; one that went is taken back.
+          was: (await alertWent(env, AlertTag.practice(today)))
+            ? await practiceSaid(env, today)
+            : '',
+          is: '',
+          alert: practiceTakenBackAlert(today),
+        },
+        now,
+      )),
+    ])
     return reply({ practice: null })
   }
   if (route === '/practice') {
@@ -158,24 +209,36 @@ async function admin(
       end: end as string,
       isOn,
     }
-    await env.DB.prepare(
-      `INSERT INTO practice VALUES (?, ?, ?, ?, ?, ?)
+    const said = await practiceSaid(env, practice.date)
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO practice VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (practice_date) DO UPDATE SET
          practice_start = excluded.practice_start,
          practice_end = excluded.practice_end,
          is_on = excluded.is_on,
          announced_at = excluded.announced_at,
          announced_by = excluded.announced_by`,
-    )
-      .bind(
+      ).bind(
         practice.date,
         practice.start,
         practice.end,
         isOn ? 1 : 0,
         now.toISOString(),
         email,
-      )
-      .run()
+      ),
+      ...(await alertStatements(
+        env,
+        {
+          topic: AlertTopic.PRACTICE,
+          tag: AlertTag.practice(practice.date),
+          was: said,
+          is: practiceState(practice),
+          alert: practiceAlert(practice),
+        },
+        now,
+      )),
+    ])
     return reply({ practice })
   }
   if (route === '/races') {
@@ -233,7 +296,7 @@ async function admin(
     if (!isRaceState(state)) throw new Problem(400, ApiProblem.RACE_STATE)
     const race = await raceOn(env, stateRoute[1])
     if (!race) throw new Problem(404, ApiProblem.NO_RACE)
-    await setRaceState(env, race, state, postponedTo ?? null, trackDate(now))
+    await setRaceState(env, race, state, postponedTo ?? null, now)
     return reply({ races: await races(env, trackDate(now)) })
   }
   if (raceRoute) {
@@ -259,8 +322,9 @@ async function setRaceState(
   race: Race,
   state: RaceState,
   postponedTo: unknown,
-  today: string,
+  at: Date,
 ) {
+  const today = trackDate(at)
   const moveTo = state === RaceState.POSTPONED ? postponedTo : null
   if (moveTo !== null) {
     const problem = postponedToProblem(race.date, moveTo, today)
@@ -294,6 +358,20 @@ async function setRaceState(
       'UPDATE race SET state = ?, postponed_to = ? WHERE race_date = ?',
     ).bind(state, moveTo, race.date),
   )
+  const now = { ...race, state, postponedTo: moveTo as string | null }
+  statements.push(
+    ...(await alertStatements(
+      env,
+      {
+        topic: AlertTopic.RACES,
+        tag: AlertTag.race(race.date),
+        was: raceSaid(race),
+        is: raceSaid(now),
+        alert: raceChangeAlert(now),
+      },
+      at,
+    )),
+  )
   if (addMakeup) {
     statements.push(
       env.DB.prepare(
@@ -312,6 +390,111 @@ async function setRaceState(
     )
   }
   await env.DB.batch(statements)
+}
+
+/** Whether a race is on, postponed (and to when) or cancelled, as text. */
+const raceSaid = (race: Race) => `${race.state} ${race.postponedTo ?? ''}`
+
+/** What practice announcement a day has, as text: empty when there's none. */
+const practiceState = (practice: Practice) =>
+  practice.isOn ? `on ${practice.start}-${practice.end}` : 'off'
+
+/** Whether an alert about `tag` has gone to anyone. */
+async function alertWent(env: Env, tag: string): Promise<boolean> {
+  const went = await env.DB.prepare(
+    'SELECT 1 AS went FROM push_alert WHERE tag = ? AND sent_to IS NOT NULL LIMIT 1',
+  )
+    .bind(tag)
+    .first()
+  return went !== null
+}
+
+async function practiceSaid(env: Env, date: string): Promise<string> {
+  const row = await env.DB.prepare(
+    `SELECT practice_date, practice_start, practice_end, is_on FROM practice
+     WHERE practice_date = ?`,
+  )
+    .bind(date)
+    .first<{ practice_start: string; practice_end: string; is_on: number }>()
+  return row
+    ? practiceState({
+        date,
+        start: row.practice_start,
+        end: row.practice_end,
+        isOn: row.is_on === 1,
+      })
+    : ''
+}
+
+/**
+ * Subscribing to alerts (D28). Only the browser holding a subscription knows
+ * its address, so only it can change or read its topics; no topics stops it.
+ */
+async function pushRoute(
+  request: Request,
+  env: Env,
+  path: PushPath,
+  now: Date,
+): Promise<Response> {
+  if (path === PushPath.KEY) {
+    if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
+    const key = siteKey(env)
+    if (key === null) throw new Problem(503, PushProblem.NOT_SET_UP)
+    return reply({ key: publicKeyOf(key) })
+  }
+  if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+  guardChange(request)
+  const input = await body(request)
+  const endpoint = pushAddress(
+    typeof input.endpoint === 'string' ? input.endpoint : '',
+  )
+  if (path === PushPath.SUBSCRIPTION) {
+    const problem = subscriptionProblem(input)
+    if (problem) throw new Problem(400, problem)
+    const { keys, topics } = input as {
+      keys: { p256dh: string; auth: string }
+      topics: AlertTopic[]
+    }
+    if (!(await isBrowserKey(keys.p256dh))) {
+      throw new Problem(400, PushProblem.SUBSCRIPTION)
+    }
+    await env.DB.batch(
+      topics.length === 0
+        ? [
+            env.DB.prepare(
+              'DELETE FROM push_subscription WHERE endpoint = ?',
+            ).bind(endpoint),
+          ]
+        : [
+            env.DB.prepare(
+              `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT (endpoint) DO UPDATE SET
+                 p256dh = excluded.p256dh, auth = excluded.auth`,
+            ).bind(endpoint, keys.p256dh, keys.auth, now.toISOString()),
+            env.DB.prepare('DELETE FROM push_topic WHERE endpoint = ?').bind(
+              endpoint,
+            ),
+            ...topics.map((topic) =>
+              env.DB.prepare(
+                'INSERT INTO push_topic (topic, endpoint) VALUES (?, ?)',
+              ).bind(topic, endpoint),
+            ),
+          ],
+    )
+  }
+  return reply({ topics: await topicsOf(env, endpoint) })
+}
+
+/** A subscription's topics, in the order riders see them. */
+async function topicsOf(env: Env, endpoint: string): Promise<AlertTopic[]> {
+  const { results } = await env.DB.prepare(
+    'SELECT topic FROM push_topic WHERE endpoint = ?',
+  )
+    .bind(endpoint)
+    .all<{ topic: AlertTopic }>()
+  const chosen = new Set(results.map((r) => r.topic))
+  return ALERT_TOPICS.map((t) => t.topic).filter((t) => chosen.has(t))
 }
 
 /**
@@ -401,8 +584,10 @@ async function body(request: Request): Promise<Record<string, unknown>> {
   throw new Problem(400, ApiProblem.JSON)
 }
 
-async function track(env: Env, now: Date) {
-  const today = trackDate(now)
+const track = (env: Env, now: Date) => readTrack(env, trackDate(now))
+
+/** The status, races from `today` on, and today's practice. */
+export async function readTrack(env: Env, today: string) {
   const [latest, practice] = await Promise.all([
     env.DB.prepare(
       'SELECT status, changed_at FROM status_change ORDER BY id DESC LIMIT 1',

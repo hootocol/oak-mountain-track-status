@@ -1,0 +1,524 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  AlertTopic,
+  PushPath,
+  PushProblem,
+  practiceAlert,
+  practiceTakenBackAlert,
+  raceChangeAlert,
+  raceDayAlert,
+  trackAlert,
+  type Alert,
+} from '../shared/alerts'
+import { toBase64Url } from '../shared/base64url'
+import { RaceState, TrackStatus, type Race } from '../shared/track'
+import { runAlerts } from './alerts'
+import { ApiProblem, handle, type Env } from './api'
+import { fakeD1 } from './testing/fakeD1'
+import { publicKeyOf, type PushTarget } from './webPush'
+
+const SITE = 'http://localhost:5173'
+// Noon at the track on Friday, December 18, 2026.
+const NOW = new Date('2026-12-18T18:00:00Z')
+const minutesLater = (minutes: number) =>
+  new Date(NOW.getTime() + minutes * 60_000)
+
+/** Where a browser takes alerts: a made-up address at Chrome's push service. */
+const endpoint = (id: string) => `https://fcm.googleapis.com/fcm/send/${id}`
+/** A browser's keys: a real P-256 point, as the site checks. */
+const KEYS = { p256dh: '', auth: toBase64Url(new Uint8Array(16).fill(7)) }
+/** 65 bytes that look like a key but aren't a point on the curve. */
+const NOT_A_KEY = toBase64Url(
+  Uint8Array.from({ length: 65 }, (_, i) => (i ? i : 4)),
+)
+
+let siteKey: JsonWebKey
+let env: Env
+/** What went out: to whom, and the alert. */
+let sent: (Alert & { to: string })[]
+/** What each push service answers; 201 (taken) unless set. */
+let answers: Map<string, number | 'no answer'>
+
+beforeAll(async () => {
+  const pair = (await crypto.subtle.generateKey(
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    true,
+    ['sign'],
+  )) as CryptoKeyPair
+  siteKey = (await crypto.subtle.exportKey(
+    'jwk',
+    pair.privateKey,
+  )) as JsonWebKey
+  const browser = (await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    ['deriveBits'],
+  )) as CryptoKeyPair
+  KEYS.p256dh = toBase64Url(
+    new Uint8Array(
+      (await crypto.subtle.exportKey('raw', browser.publicKey)) as ArrayBuffer,
+    ),
+  )
+})
+
+beforeEach(() => {
+  env = {
+    DB: fakeD1(),
+    DEV_ADMIN_EMAIL: 'operator@example.com',
+    VAPID_KEY: JSON.stringify(siteKey),
+  }
+  sent = []
+  answers = new Map()
+})
+
+function call(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+) {
+  const init: RequestInit = { method, headers }
+  if (body !== undefined) {
+    init.body = JSON.stringify(body)
+    init.headers = { 'Content-Type': 'application/json', ...headers }
+  }
+  return handle(new Request(SITE + path, init), env, { now: () => NOW })
+}
+
+/** The scheduled job, at `at`. */
+/** Delivers to the made-up push services, answering as set in `answers`. */
+const recordingPush = async (target: PushTarget, message: string) => {
+  sent.push({ to: target.endpoint, ...JSON.parse(message) })
+  const answer = answers.get(target.endpoint) ?? 201
+  if (answer === 'no answer') throw new Error('timed out')
+  return answer
+}
+
+/** The scheduled job, at `at`. */
+const run = (at: Date, push = recordingPush) =>
+  runAlerts(env, { now: () => at, push })
+
+const doneAlerts = async () =>
+  (
+    await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM push_alert WHERE is_done = 1',
+    ).first<{ n: number }>()
+  )?.n
+
+const subscribe = (id: string, topics: string[]) =>
+  call('POST', PushPath.SUBSCRIPTION, {
+    endpoint: endpoint(id),
+    keys: KEYS,
+    topics,
+  })
+
+const topicsOf = async (id: string) => {
+  const reply = await call('POST', PushPath.TOPICS, { endpoint: endpoint(id) })
+  return ((await reply.json()) as { topics: string[] }).topics
+}
+
+const RACE: Race = {
+  date: '2026-12-19',
+  practiceStart: '09:00',
+  practiceEnd: '10:30',
+  clinic: null,
+  name: null,
+  fee: null,
+  state: RaceState.ON,
+  postponedTo: null,
+}
+
+const addRace = () =>
+  call('POST', '/admin/api/races', {
+    dates: [RACE.date],
+    practiceStart: RACE.practiceStart,
+    practiceEnd: RACE.practiceEnd,
+  })
+
+describe('subscribing to alerts', () => {
+  it("gives browsers the site's public key, once the site has one", async () => {
+    expect(await (await call('GET', PushPath.KEY)).json()).toEqual({
+      key: publicKeyOf(siteKey),
+    })
+    delete env.VAPID_KEY
+    const response = await call('GET', PushPath.KEY)
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ error: PushProblem.NOT_SET_UP })
+  })
+
+  it('subscribes, changes topics and stops, given the browser’s address', async () => {
+    const reply = await subscribe('a', [AlertTopic.TRACK])
+    expect(reply.status).toBe(200)
+    expect(await reply.json()).toEqual({ topics: [AlertTopic.TRACK] })
+    expect(await topicsOf('a')).toEqual([AlertTopic.TRACK])
+
+    await subscribe('a', [AlertTopic.RACES, AlertTopic.PRACTICE])
+    expect(await topicsOf('a')).toEqual([AlertTopic.PRACTICE, AlertTopic.RACES])
+
+    await subscribe('a', [])
+    expect(await topicsOf('a')).toEqual([])
+    const left = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM push_subscription',
+    ).first<{ n: number }>()
+    expect(left?.n).toBe(0)
+    // Nobody else's address, nothing known.
+    expect(await topicsOf('b')).toEqual([])
+  })
+
+  it('takes subscriptions only from this site, for real push services', async () => {
+    const elsewhere = await call(
+      'POST',
+      PushPath.SUBSCRIPTION,
+      { endpoint: endpoint('a'), keys: KEYS, topics: [AlertTopic.TRACK] },
+      { Origin: 'https://elsewhere.example' },
+    )
+    expect(elsewhere.status).toBe(403)
+    expect(await elsewhere.json()).toEqual({ error: ApiProblem.ORIGIN })
+
+    const relay = await call('POST', PushPath.SUBSCRIPTION, {
+      endpoint: 'https://victim.example/inbox',
+      keys: KEYS,
+      topics: [AlertTopic.TRACK],
+    })
+    expect(relay.status).toBe(400)
+    expect(await relay.json()).toEqual({ error: PushProblem.SERVICE })
+
+    const notAKey = await call('POST', PushPath.SUBSCRIPTION, {
+      endpoint: endpoint('a'),
+      keys: { ...KEYS, p256dh: NOT_A_KEY },
+      topics: [AlertTopic.TRACK],
+    })
+    expect(notAKey.status).toBe(400)
+    expect(await notAKey.json()).toEqual({ error: PushProblem.SUBSCRIPTION })
+
+    expect((await call('GET', PushPath.SUBSCRIPTION)).status).toBe(405)
+    expect((await call('GET', PushPath.TOPICS)).status).toBe(405)
+    expect((await call('POST', PushPath.KEY, {})).status).toBe(405)
+    const left = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM push_subscription',
+    ).first<{ n: number }>()
+    expect(left?.n).toBe(0)
+  })
+})
+
+describe('sending alerts', () => {
+  it('alerts those who asked, two minutes after a change', async () => {
+    await subscribe('a', [AlertTopic.TRACK])
+    await subscribe('b', [AlertTopic.PRACTICE])
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+
+    await run(minutesLater(1))
+    expect(sent).toEqual([])
+    await run(minutesLater(2))
+    expect(sent).toEqual([
+      { to: endpoint('a'), ...trackAlert(TrackStatus.CLOSED_WET) },
+    ])
+    await run(minutesLater(3))
+    expect(sent).toHaveLength(1)
+  })
+
+  it('sends nothing for a change undone before it goes, and one alert for several', async () => {
+    await subscribe('a', [AlertTopic.TRACK])
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await call('POST', '/admin/api/status', { status: TrackStatus.OPEN })
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await call('POST', '/admin/api/status', {
+      status: TrackStatus.CLOSED_TRACK_WORK,
+    })
+    await run(minutesLater(2))
+    expect(sent).toEqual([
+      { to: endpoint('a'), ...trackAlert(TrackStatus.CLOSED_TRACK_WORK) },
+    ])
+
+    sent = []
+    await call('POST', '/admin/api/status', { status: TrackStatus.OPEN })
+    await call('POST', '/admin/api/status', {
+      status: TrackStatus.CLOSED_TRACK_WORK,
+    })
+    await run(minutesLater(5))
+    expect(sent).toEqual([])
+  })
+
+  it('alerts about practice, unless the announcement is taken back', async () => {
+    await subscribe('a', [AlertTopic.PRACTICE])
+    const practice = { isOn: true, start: '17:00', end: '19:00' }
+    await call('POST', '/admin/api/practice', practice)
+    await call('DELETE', '/admin/api/practice')
+    await run(minutesLater(2))
+    expect(sent).toEqual([])
+
+    await call('POST', '/admin/api/practice', practice)
+    await run(minutesLater(2))
+    expect(sent).toEqual([
+      {
+        to: endpoint('a'),
+        ...practiceAlert({ date: '2026-12-18', ...practice }),
+      },
+    ])
+  })
+
+  it('alerts about a race postponed or cancelled, unless it’s back on in time', async () => {
+    await addRace()
+    await subscribe('a', [AlertTopic.RACES])
+    const state = (body: object) =>
+      call('POST', `/admin/api/races/${RACE.date}/state`, body)
+    await state({ state: RaceState.CANCELLED })
+    await state({ state: RaceState.ON })
+    await run(minutesLater(2))
+    expect(sent).toEqual([])
+
+    await state({ state: RaceState.POSTPONED })
+    await run(minutesLater(2))
+    // Then the new date, once it's known.
+    await state({ state: RaceState.POSTPONED, postponedTo: '2027-01-09' })
+    await run(minutesLater(4))
+    expect(sent.map((s) => s.body)).toEqual([
+      raceChangeAlert({ ...RACE, state: RaceState.POSTPONED }).body,
+      raceChangeAlert({
+        ...RACE,
+        state: RaceState.POSTPONED,
+        postponedTo: '2027-01-09',
+      }).body,
+    ])
+    expect(sent[0].to).toBe(endpoint('a'))
+  })
+
+  it('reminds riders at 7 am on race day, once', async () => {
+    await addRace()
+    await subscribe('a', [AlertTopic.RACE_DAY])
+    await subscribe('b', [AlertTopic.TRACK])
+    // 6:59 and 7:00 am at the track, Saturday, December 19.
+    await run(new Date('2026-12-19T12:59:00Z'))
+    expect(sent).toEqual([])
+    await run(new Date('2026-12-19T13:00:00Z'))
+    await run(new Date('2026-12-19T13:01:00Z'))
+    expect(sent).toEqual([{ to: endpoint('a'), ...raceDayAlert(RACE) }])
+    // Not after practice & registration ends.
+    sent = []
+    await env.DB.prepare('DELETE FROM push_alert').run()
+    await run(new Date('2026-12-19T16:30:00Z'))
+    expect(sent).toEqual([])
+  })
+
+  it('sends no race-day reminder for a race that’s off, or a closed track', async () => {
+    await addRace()
+    await subscribe('a', [AlertTopic.RACE_DAY])
+    await call('POST', `/admin/api/races/${RACE.date}/state`, {
+      state: RaceState.CANCELLED,
+    })
+    await run(new Date('2026-12-19T13:00:00Z'))
+    expect(sent.filter((s) => s.tag.startsWith('race-day'))).toEqual([])
+
+    await call('POST', `/admin/api/races/${RACE.date}/state`, {
+      state: RaceState.ON,
+    })
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await run(new Date('2026-12-19T13:05:00Z'))
+    expect(sent.filter((s) => s.tag.startsWith('race-day'))).toEqual([])
+  })
+
+  const subscribeMany = async (count: number) => {
+    for (let i = 0; i < count; i++) {
+      await subscribe(`r${String(i).padStart(2, '0')}`, [AlertTopic.TRACK])
+    }
+  }
+
+  it('sends in parts, 10 at a time, so each run stays within its limits', async () => {
+    await subscribeMany(25)
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await run(minutesLater(2))
+    expect(sent).toHaveLength(10)
+    await run(minutesLater(3))
+    await run(minutesLater(4))
+    expect(sent).toHaveLength(25)
+    expect(new Set(sent.map((s) => s.to)).size).toBe(25)
+    await run(minutesLater(5))
+    expect(sent).toHaveLength(25)
+  })
+
+  it('never sends a part twice, even when a run is cut off', async () => {
+    await subscribeMany(25)
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    // A run stopped while its part is still going out...
+    const cutOff = run(minutesLater(2), () => new Promise<number>(() => {}))
+    await new Promise((done) => setTimeout(done, 50))
+    // ...and the next run goes on from after that part.
+    await run(minutesLater(3))
+    expect(sent.map((s) => s.to)).toEqual(
+      Array.from({ length: 10 }, (_, i) => endpoint(`r${10 + i}`)),
+    )
+    void cutOff
+  })
+
+  it('stops an older alert part-way when a newer one about the same thing comes', async () => {
+    await subscribeMany(25)
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await run(minutesLater(2))
+    await call('POST', '/admin/api/status', { status: TrackStatus.OPEN })
+    for (const minute of [3, 4, 5, 6]) await run(minutesLater(minute))
+    const said = (title: string) => sent.filter((s) => s.title === title)
+    expect(said(trackAlert(TrackStatus.CLOSED_WET).title)).toHaveLength(10)
+    expect(said(trackAlert(TrackStatus.OPEN).title)).toHaveLength(25)
+  })
+
+  it('keeps an older alert going when the newer one is undone in time', async () => {
+    await subscribeMany(25)
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await run(minutesLater(2))
+    // A slip of the finger, put right within the 2 minutes.
+    await call('POST', '/admin/api/status', { status: TrackStatus.OPEN })
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    for (const minute of [3, 4, 5]) await run(minutesLater(minute))
+    expect(sent.map((s) => s.title)).toEqual(
+      Array(25).fill(trackAlert(TrackStatus.CLOSED_WET).title),
+    )
+  })
+
+  it("doesn't take back a practice alert nobody got", async () => {
+    await call('POST', '/admin/api/practice', {
+      isOn: true,
+      start: '17:00',
+      end: '19:00',
+    })
+    await run(minutesLater(2))
+    await subscribe('a', [AlertTopic.PRACTICE])
+    await call('DELETE', '/admin/api/practice')
+    await run(minutesLater(4))
+    expect(sent).toEqual([])
+  })
+
+  it('takes back a practice alert that already went', async () => {
+    await subscribe('a', [AlertTopic.PRACTICE])
+    await call('POST', '/admin/api/practice', {
+      isOn: true,
+      start: '17:00',
+      end: '19:00',
+    })
+    await run(minutesLater(2))
+    await call('DELETE', '/admin/api/practice')
+    await run(minutesLater(4))
+    expect(sent.map((s) => s.title)).toEqual([
+      'Practice is on tonight',
+      practiceTakenBackAlert('2026-12-18').title,
+    ])
+    expect(sent[1]).toEqual({
+      to: endpoint('a'),
+      ...practiceTakenBackAlert('2026-12-18'),
+    })
+  })
+
+  it('finishes alerts nobody asked for, at most 8 a run', async () => {
+    const dates = Array.from(
+      { length: 12 },
+      (_, i) =>
+        `2027-0${1 + Math.floor(i / 4)}-${String(10 + (i % 4)).padStart(2, '0')}`,
+    )
+    await call('POST', '/admin/api/races', {
+      dates,
+      practiceStart: '09:00',
+      practiceEnd: '10:30',
+    })
+    for (const date of dates) {
+      await call('POST', `/admin/api/races/${date}/state`, {
+        state: RaceState.CANCELLED,
+      })
+    }
+    await run(minutesLater(2))
+    expect(await doneAlerts()).toBe(8)
+    await run(minutesLater(3))
+    expect(await doneAlerts()).toBe(12)
+  })
+
+  it('forgets a browser its push service turns away, but not one having trouble', async () => {
+    const gone = [400, 401, 403, 404, 410]
+    const trouble = [429, 500, 503, 'no answer'] as const
+    for (const answer of [...gone, ...trouble]) {
+      await subscribe(String(answer), [AlertTopic.TRACK])
+      answers.set(endpoint(String(answer)), answer)
+    }
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await run(minutesLater(2))
+    expect(sent).toHaveLength(gone.length + trouble.length)
+    for (const answer of gone) {
+      expect(await topicsOf(String(answer))).toEqual([])
+    }
+    for (const answer of trouble) {
+      expect(await topicsOf(String(answer))).toEqual([AlertTopic.TRACK])
+    }
+  })
+
+  it('keeps one subscription per browser, however its address is written', async () => {
+    await call('POST', PushPath.SUBSCRIPTION, {
+      endpoint: 'https://FCM.googleapis.com:443/fcm/send/a',
+      keys: KEYS,
+      topics: [AlertTopic.TRACK],
+    })
+    expect(await topicsOf('a')).toEqual([AlertTopic.TRACK])
+    await subscribe('a', [])
+    expect(await topicsOf('a')).toEqual([])
+  })
+
+  it('queues and sends nothing until the site has its key', async () => {
+    delete env.VAPID_KEY
+    await subscribe('a', [AlertTopic.TRACK])
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await run(minutesLater(2))
+    env.VAPID_KEY = JSON.stringify(siteKey)
+    await run(minutesLater(3))
+    expect(sent).toEqual([])
+  })
+
+  it('delivers by fetch: signed once per push service, never waiting forever', async () => {
+    await subscribe('a', [AlertTopic.TRACK])
+    await subscribe('b', [AlertTopic.TRACK])
+    const requests: Request[] = []
+    const signals: (AbortSignal | undefined)[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (request: Request, init?: RequestInit) => {
+        requests.push(request)
+        signals.push(init?.signal ?? undefined)
+        return new Response(null, { status: 201 })
+      }),
+    )
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await runAlerts(env, { now: () => minutesLater(2) })
+    vi.unstubAllGlobals()
+
+    expect(requests.map((r) => r.url)).toEqual([endpoint('a'), endpoint('b')])
+    const [first, second] = requests.map((r) => r.headers.get('Authorization'))
+    expect(first).toMatch(/^vapid t=/)
+    expect(second).toBe(first)
+    expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true)
+  })
+
+  it("forgets nobody when the site's own key can't sign", async () => {
+    await subscribe('a', [AlertTopic.TRACK])
+    // A key that reads as one, but for the wrong curve.
+    env.VAPID_KEY = JSON.stringify({ ...siteKey, crv: 'P-384' })
+    const fetching = vi.fn(async () => new Response(null, { status: 201 }))
+    vi.stubGlobal('fetch', fetching)
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await runAlerts(env, { now: () => minutesLater(2) })
+    vi.unstubAllGlobals()
+    expect(fetching).not.toHaveBeenCalled()
+    expect(await topicsOf('a')).toEqual([AlertTopic.TRACK])
+  })
+
+  it('keeps an older alert going while the newer one waits its 2 minutes', async () => {
+    await subscribeMany(25)
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await run(minutesLater(2))
+    await call('POST', '/admin/api/status', { status: TrackStatus.OPEN })
+    // The newer one isn't due until later.
+    await env.DB.prepare(
+      'UPDATE push_alert SET send_after = ? WHERE id = (SELECT MAX(id) FROM push_alert)',
+    )
+      .bind(minutesLater(10).toISOString())
+      .run()
+    await run(minutesLater(3))
+    expect(sent.map((s) => s.title)).toEqual(
+      Array(20).fill(trackAlert(TrackStatus.CLOSED_WET).title),
+    )
+  })
+})

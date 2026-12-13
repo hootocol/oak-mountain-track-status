@@ -712,6 +712,7 @@ a {
 }
 
 .new-riders {
+  align-self: start;
   padding: 1.5rem 1.25rem;
   border-radius: 22px;
   background: var(--pine);
@@ -2416,4 +2417,66 @@ body:has(.admin-app) {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Alerts on this phone (D28): what to be alerted about, then one button. */
+.alerts__topics {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.alerts__topics legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.alerts__topic {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
+}
+
+.alerts__topic input {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 0;
+  accent-color: var(--pine);
+}
+
+.alerts__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.alerts__actions .button {
+  margin-top: 0;
+}
+
+.alerts__actions .pill {
+  padding: 0 1.1rem;
+}
+
+.alerts__note {
+  margin: 0.75rem 0 0;
+  font-weight: 700;
+}
+
+/* What to wear (D29): stands apart from the perks, so it isn't missed. */
+.new-riders__gear {
+  margin: 0 0 1.25rem;
+  padding: 0.75rem 0.9rem;
+  border-left: 4px solid var(--plate);
+  border-radius: 0 10px 10px 0;
+  background: rgb(255 255 255 / 0.07);
+  color: #fff;
+  font-weight: 700;
 }

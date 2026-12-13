@@ -23,6 +23,8 @@
       "/calendar/*",
     ],
   },
+  // Sends alerts that are due, every minute (D28).
+  "triggers": { "crons": ["* * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

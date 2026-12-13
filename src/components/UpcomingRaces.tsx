@@ -1,5 +1,5 @@
 import { USUAL_PRACTICE } from '../../shared/practice'
-import { entryPhrase, raceOff } from '../../shared/races'
+import { LOANERS, RIDER_GEAR, entryPhrase, raceOff } from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
 import {
   clockWindow,
@@ -147,6 +147,8 @@ export function PracticeNote() {
         {clockWindow(USUAL_PRACTICE.start, USUAL_PRACTICE.end)}, announced here
         on the day.
       </p>
+      <p>{RIDER_GEAR}</p>
+      <p>{LOANERS}.</p>
     </section>
   )
 }

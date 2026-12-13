@@ -1,0 +1,241 @@
+import { AlertTopic, raceDayAlert, type Alert } from '../shared/alerts'
+import { TrackView, trackView } from '../shared/track'
+import { trackDate, trackTimeOfDay } from '../shared/trackTime'
+import type { Env } from './api'
+import { readTrack } from './api'
+import { pushRequest, vapid, type PushTarget } from './webPush'
+
+/**
+ * Alerts (D28). A change queues an alert, which waits ALERT_DELAY first: one
+ * undone in that time sends nothing, and several changes send one alert. The
+ * scheduled job sends what's due, in parts small enough for the free plan's
+ * limits on each run: 50 requests out, 50 database queries, and 10 ms of
+ * processor time (each alert is encrypted for its browser).
+ */
+export const ALERT_DELAY_MINUTES = 2
+export const SENDS_PER_RUN = 10
+/**
+ * Alerts handled in one run, sent or not: 4 queries each, which with the
+ * rest of a run (reading the track, the reminder, forgetting at most 10
+ * browsers, the clean-up) keeps it under 50.
+ */
+export const ALERTS_PER_RUN = 8
+
+/** A push service that hasn't answered by now isn't going to. */
+const PUSH_TIMEOUT_MS = 10_000
+
+/** Race-day reminders go from this time until practice & registration ends. */
+export const REMINDER_TIME = '07:00'
+
+/** Sent alerts are kept this long (so a reminder goes once), then deleted. */
+const KEEP_DAYS = 30
+
+/**
+ * A push service turning a browser away for good: gone (404, 410), or not a
+ * subscription it will take (400, 401, 403, such as one made under an old
+ * site key). Busy (429) or broken (5xx) is tried again next alert.
+ */
+const TURNED_AWAY = new Set([400, 401, 403, 404, 410])
+
+/** One change, for the alert about it. */
+export interface AlertChange {
+  topic: AlertTopic
+  /** What it's about: one alert per tag at a time. */
+  tag: string
+  /** What it was before, and what it is now, as comparable text. */
+  was: string
+  is: string
+  /** What to say about the new state. */
+  alert: Alert
+}
+
+/** The site's own key (VAPID), set as a secret; null until it is. */
+export function siteKey(env: Env): JsonWebKey | null {
+  try {
+    const key = JSON.parse(env.VAPID_KEY ?? '') as JsonWebKey
+    return key.kty === 'EC' && key.d && key.x && key.y ? key : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The statements that queue the alert for a change, to go in the change's own
+ * batch. An alert still waiting for the same thing is replaced, keeping what
+ * it changed from, and none is queued if that's where things are again.
+ */
+export async function alertStatements(
+  env: Env,
+  change: AlertChange,
+  now: Date,
+): Promise<D1PreparedStatement[]> {
+  if (siteKey(env) === null) return []
+  const waiting = await env.DB.prepare(
+    'SELECT id, was FROM push_alert WHERE tag = ? AND sent_to IS NULL AND is_done = 0',
+  )
+    .bind(change.tag)
+    .first<{ id: number; was: string }>()
+  const was = waiting?.was ?? change.was
+  const statements: D1PreparedStatement[] = []
+  if (waiting) {
+    statements.push(
+      env.DB.prepare('DELETE FROM push_alert WHERE id = ?').bind(waiting.id),
+    )
+  }
+  if (was !== change.is) {
+    const sendAfter = new Date(now.getTime() + ALERT_DELAY_MINUTES * 60_000)
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO push_alert (tag, topic, was, message, send_after)
+         VALUES (?, ?, ?, ?, ?)`,
+      ).bind(
+        change.tag,
+        change.topic,
+        was,
+        JSON.stringify(change.alert),
+        sendAfter.toISOString(),
+      ),
+    )
+  }
+  return statements
+}
+
+/** Delivers one message; gives back the push service's answer. */
+export type Push = (target: PushTarget, message: string) => Promise<number>
+
+/** Delivery by fetch, signing once per push service for the run. */
+function pushByFetch(siteKey: JsonWebKey, now: Date): Push {
+  const signed = new Map<string, Promise<string>>()
+  return async (target, message) => {
+    const service = new URL(target.endpoint).origin
+    let authorization = signed.get(service)
+    if (authorization === undefined) {
+      authorization = vapid(target.endpoint, siteKey, now)
+      signed.set(service, authorization)
+    }
+    // A failure here (the site's key, or encrypting) counts as trouble, not
+    // as the browser turned away: it must never forget everyone at once.
+    // Browsers' keys are checked when they subscribe.
+    const request = await pushRequest(target, message, await authorization)
+    const reply = await fetch(request, {
+      signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
+    })
+    return reply.status
+  }
+}
+
+/**
+ * The scheduled job, every minute: queue today's race-day reminder when it's
+ * time, then send what's due, in address order so a part can pick up where
+ * the last one stopped. Each part is marked sent before it goes: a run cut
+ * off part-way loses that part, rather than sending it again every minute.
+ */
+export async function runAlerts(
+  env: Env,
+  { now = () => new Date(), push }: { now?: () => Date; push?: Push } = {},
+): Promise<void> {
+  const key = siteKey(env)
+  if (key === null) return
+  const at = now()
+  const deliver = push ?? pushByFetch(key, at)
+  await queueReminder(env, at)
+
+  let left = SENDS_PER_RUN
+  let sentThisRun = 0
+  for (let round = 0; round < ALERTS_PER_RUN && left > 0; round++) {
+    // The oldest alert due that no newer due alert about the same thing has
+    // replaced: an older one stops only once its replacement really goes, so
+    // a replacement undone in time leaves it going.
+    const alert = await env.DB.prepare(
+      `SELECT id, tag, topic, message, sent_to FROM push_alert a
+       WHERE is_done = 0 AND send_after <= ?1 AND NOT EXISTS (
+         SELECT 1 FROM push_alert b
+         WHERE b.tag = a.tag AND b.id > a.id AND b.is_done = 0 AND b.send_after <= ?1
+       )
+       ORDER BY id LIMIT 1`,
+    )
+      .bind(at.toISOString())
+      .first<{
+        id: number
+        tag: string
+        topic: string
+        message: string
+        sent_to: string | null
+      }>()
+    if (!alert) break
+    const { results: targets } = await env.DB.prepare(
+      `SELECT s.endpoint, s.p256dh, s.auth FROM push_topic t
+       JOIN push_subscription s ON s.endpoint = t.endpoint
+       WHERE t.topic = ? AND t.endpoint > ? ORDER BY t.endpoint LIMIT ?`,
+    )
+      .bind(alert.topic, alert.sent_to ?? '', left)
+      .all<PushTarget>()
+    await env.DB.batch([
+      env.DB.prepare(
+        'UPDATE push_alert SET sent_to = ?, is_done = ? WHERE id = ?',
+      ).bind(
+        targets.at(-1)?.endpoint ?? alert.sent_to,
+        targets.length < left ? 1 : 0,
+        alert.id,
+      ),
+      // What it replaces is old news now.
+      env.DB.prepare(
+        'UPDATE push_alert SET is_done = 1 WHERE tag = ? AND id < ? AND is_done = 0',
+      ).bind(alert.tag, alert.id),
+    ])
+    const answers = await Promise.allSettled(
+      targets.map((target) => deliver(target, alert.message)),
+    )
+    const turnedAway = targets.filter((_, i) => {
+      const answer = answers[i]
+      return answer.status === 'fulfilled' && TURNED_AWAY.has(answer.value)
+    })
+    if (turnedAway.length > 0) {
+      await env.DB.batch(
+        turnedAway.map((target) =>
+          env.DB.prepare(
+            'DELETE FROM push_subscription WHERE endpoint = ?',
+          ).bind(target.endpoint),
+        ),
+      )
+    }
+    left -= targets.length
+    sentThisRun += targets.length
+  }
+  // A count only, for checking runs keep within their limits (D28).
+  if (sentThisRun > 0) console.log(`Alerts: sent ${sentThisRun} this run`)
+
+  await env.DB.prepare(
+    'DELETE FROM push_alert WHERE is_done = 1 AND send_after < ?',
+  )
+    .bind(new Date(at.getTime() - KEEP_DAYS * 24 * 60 * 60_000).toISOString())
+    .run()
+}
+
+/**
+ * On a race day the front page shows (a race that's on, the track not
+ * closed), from REMINDER_TIME until practice & registration ends: once.
+ */
+async function queueReminder(env: Env, at: Date) {
+  const time = trackTimeOfDay(at)
+  if (time < REMINDER_TIME) return
+  const today = trackDate(at)
+  const { status, races } = await readTrack(env, today)
+  const view = trackView(status?.status ?? null, races, today)
+  if (view.kind !== TrackView.RACE_DAY || time >= view.race.practiceEnd) {
+    return
+  }
+  const alert = raceDayAlert(view.race)
+  await env.DB.prepare(
+    `INSERT INTO push_alert (tag, topic, was, message, send_after)
+     SELECT ?1, ?2, '', ?3, ?4
+     WHERE NOT EXISTS (SELECT 1 FROM push_alert WHERE tag = ?1)`,
+  )
+    .bind(
+      alert.tag,
+      AlertTopic.RACE_DAY,
+      JSON.stringify(alert),
+      at.toISOString(),
+    )
+    .run()
+}

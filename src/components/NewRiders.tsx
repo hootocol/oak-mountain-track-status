@@ -1,7 +1,7 @@
-import { CLINIC_COACH } from '../../shared/races'
+import { CLINIC_COACH, LOANERS, RIDER_GEAR } from '../../shared/races'
 import { Path } from '../navigation'
 import { Link } from '../router'
-import { BikeIcon, FlagIcon, HelmetIcon } from './icons'
+import { BikeIcon, FlagIcon } from './icons'
 
 /** How a new rider starts: a free clinic, then the race that day (D19). */
 export function NewRiders() {
@@ -16,13 +16,10 @@ export function NewRiders() {
         </li>
         <li>
           <BikeIcon />
-          Loaner bikes
-        </li>
-        <li>
-          <HelmetIcon />
-          Loaner helmets
+          {LOANERS}
         </li>
       </ul>
+      <p className="new-riders__gear">{RIDER_GEAR}</p>
       <Link to={Path.SCHEDULE} className="button button--plate">
         See the clinic dates
       </Link>

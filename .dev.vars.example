@@ -4,3 +4,4 @@ DEV_ADMIN_EMAIL=you@example.com
 # sign-in above applies instead of Cloudflare Access.
 ACCESS_TEAM_DOMAIN=
 ACCESS_AUD=
+# Alerts (D28): add a local key with `node scripts/alert-key.mjs --dev`.

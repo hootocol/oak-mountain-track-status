@@ -1,3 +1,4 @@
+import { PushPath, type AlertTopic } from '../shared/alerts'
 import type { Closure } from '../shared/closures'
 import {
   RaceState,
@@ -47,6 +48,20 @@ const send = (method: string, body?: unknown): RequestInit =>
 
 export const api = {
   track: () => call<TrackReply>('/api/track'),
+  /** The site's public key for alerts (D28); fails when they aren't set up. */
+  pushKey: () => call<{ key: string }>(PushPath.KEY),
+  /** Saves which alerts a browser gets; no topics stops them. */
+  saveAlerts: (subscription: PushSubscriptionJSON, topics: AlertTopic[]) =>
+    call<{ topics: AlertTopic[] }>(
+      PushPath.SUBSCRIPTION,
+      send('POST', {
+        endpoint: subscription.endpoint,
+        keys: subscription.keys,
+        topics,
+      }),
+    ),
+  alertTopics: (endpoint: string) =>
+    call<{ topics: AlertTopic[] }>(PushPath.TOPICS, send('POST', { endpoint })),
   closures: () => call<{ closures: Closure[] }>('/api/closures'),
   me: () => call<{ email: string }>('/admin/api/me'),
   visits: () => call<VisitCounts>('/admin/api/visits'),

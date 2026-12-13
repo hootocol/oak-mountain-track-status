@@ -10,12 +10,24 @@ import {
 /** Who runs the free clinics (D19). */
 export const CLINIC_COACH = 'Coach Donna'
 
+/** What every rider has to wear to ride, new or not (D29). */
+export const RIDER_GEAR =
+  'Long sleeves, long pants and closed-toed shoes are required to ride.'
+
+/**
+ * Where the loaner bikes and helmets are, free: the track's events, not
+ * every day it's open (D29).
+ */
+const LOANER_PLACES = 'practice, races and clinics'
+
+/** The free loaners, said plainly (D29). */
+export const LOANERS = `Free loaner bikes and helmets at ${LOANER_PLACES}`
+
 /**
  * What a race with a clinic tells new riders. The first race is free; the
  * USA BMX one-day membership behind that isn't mentioned (D19).
  */
-export const NEW_RIDERS_INVITE =
-  'New riders: come to the free clinic, then race the same day. Your first race is free, and we have loaner bikes and helmets.'
+export const NEW_RIDERS_INVITE = `New riders: come to the free clinic, then race the same day. Your first race is free, and loaner bikes and helmets are free at ${LOANER_PLACES}. ${RIDER_GEAR}`
 
 /** What each part of a race day is called, wherever it's written. */
 export const RaceWords = {

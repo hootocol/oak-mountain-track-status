@@ -1,0 +1,41 @@
+<!doctype html>
+<!--
+  The Home Screen icon: the logo on the site's pine green (--pine).
+  Regenerate the four icons after changing this file, at each size, e.g.:
+    chrome --headless=new --window-size=512,512 --hide-scrollbars
+      --screenshot=public/icon-512.png "docs/design/app-icon.html?size=512"
+  Sizes: apple-touch-icon.png 180, icon-192.png 192, icon-512.png 512, and
+  icon-maskable-512.png 512 with ?maskable (the logo kept inside the middle
+  80%, which Android may crop to a circle).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #0f2e24;
+      }
+      body {
+        display: grid;
+        place-items: center;
+      }
+      img {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <img src="../../public/logo.svg" alt="" />
+    <script>
+      const params = new URLSearchParams(location.search)
+      const size = Number(params.get('size') || 512)
+      document.body.style.width = document.body.style.height = size + 'px'
+      // The logo fills 83% of the width, or 65% when Android may crop it.
+      document.querySelector('img').style.width =
+        Math.round(size * (params.has('maskable') ? 0.65 : 0.83)) + 'px'
+    </script>
+  </body>
+</html>

@@ -284,10 +284,10 @@ describe('posts for Facebook', () => {
     expect(
       statusPost({ kind: TrackView.RACE_DAY, race: withClinic }, URL),
     ).toBe(
-      "It's RACE DAY at Oak Mountain BMX! 🏁\n\nFree clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after!\n\nNew riders: come to the free clinic, then race the same day. Your first race is free, and we have loaner bikes and helmets.\n\nTrack status: https://example.org",
+      "It's RACE DAY at Oak Mountain BMX! 🏁\n\nFree clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after!\n\nNew riders: come to the free clinic, then race the same day. Your first race is free, and loaner bikes and helmets are free at practice, races and clinics. Long sleeves, long pants and closed-toed shoes are required to ride.\n\nTrack status: https://example.org",
     )
     expect(nextRacePost(withClinic, URL)).toBe(
-      'Next race at Oak Mountain BMX: Saturday, December 19! 🏁\n\nFree clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after.\n\nNew riders: come to the free clinic, then race the same day. Your first race is free, and we have loaner bikes and helmets.\n\nTrack status: https://example.org',
+      'Next race at Oak Mountain BMX: Saturday, December 19! 🏁\n\nFree clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after.\n\nNew riders: come to the free clinic, then race the same day. Your first race is free, and loaner bikes and helmets are free at practice, races and clinics. Long sleeves, long pants and closed-toed shoes are required to ride.\n\nTrack status: https://example.org',
     )
   })
 
