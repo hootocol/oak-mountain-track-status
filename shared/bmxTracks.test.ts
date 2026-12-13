@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BMX_GUIDE,
   GOLD_CUP_2027,
+  SOUTHEAST_MILES,
   NATIONALS_2027,
   goldCupLines,
   nationalLine,
@@ -81,6 +82,27 @@ describe('the 2027 Gold Cup series', () => {
     const northwest = GOLD_CUP_2027.find((r) => r.region === 'Northwest')!
     expect(goldCupLines(northwest)[0]).toContain(
       'date not set yet, Idaho Indoor BMX (ID)',
+    )
+  })
+
+  it('knows roughly how far each Southeast qualifier is from Oak Mountain', () => {
+    const others = southeast()
+      .qualifiers.map(([, , track]) => track)
+      .filter((track) => track !== 'Oak Mountain BMX')
+    expect(Object.keys(SOUTHEAST_MILES).sort()).toEqual(
+      [...others, southeast().finals.track].sort(),
+    )
+    for (const [track, miles] of Object.entries(SOUTHEAST_MILES))
+      expect(BMX_GUIDE).toContain(`${track}, about ${miles} miles`)
+    // The ones a rider asking "within 200 miles" should hear about.
+    expect(SOUTHEAST_MILES['Noonday BMX']).toBeLessThan(200)
+    expect(SOUTHEAST_MILES['Bradley BMX']).toBeLessThan(200)
+    expect(SOUTHEAST_MILES['Shelby Farms BMX']).toBeGreaterThan(200)
+  })
+
+  it('says no other track is a qualifier', () => {
+    expect(BMX_GUIDE).toContain(
+      'Only the tracks listed here are 2027 Gold Cup qualifiers',
     )
   })
 

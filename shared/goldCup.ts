@@ -177,6 +177,27 @@ export const GOLD_CUP_2027: readonly GoldCupRegion[] = [
   },
 ]
 
+/**
+ * Rough driving miles from Oak Mountain to the other Southeast qualifiers and
+ * the finals, so
+ * Moto can answer "within 200 miles" without guessing (it once left Bradley
+ * out and put Circle City, no qualifier, in). By the usual interstate routes,
+ * rounded to the nearest 5 or 10: rough.
+ */
+export const SOUTHEAST_MILES: Readonly<Record<string, number>> = {
+  'Noonday BMX': 150,
+  'Bradley BMX': 185,
+  'Mag Ridge BMX Park': 255,
+  'Shelby Farms BMX': 255,
+  'Lexington BMX': 370,
+  'High Springs BMX': 390,
+  'Rock Hill BMX Supercross Track': 400,
+  'Ancient City BMX': 470,
+  'Triple Creek BMX': 530,
+  'Capital City BMX': 560,
+  'Okeeheelee BMX': 690,
+}
+
 const DAY = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
   month: 'short',

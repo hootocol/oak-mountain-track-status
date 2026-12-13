@@ -1,7 +1,7 @@
-import { GOLD_CUP_2027, goldCupLines } from './goldCup'
+import { GOLD_CUP_2027, SOUTHEAST_MILES, goldCupLines } from './goldCup'
 import { US_TRACKS } from './usTracks'
 
-export { GOLD_CUP_2027, goldCupLines }
+export { GOLD_CUP_2027, SOUTHEAST_MILES, goldCupLines }
 
 /**
  * Other tracks and the national series, for Moto (D31). Looked up on
@@ -279,7 +279,13 @@ The 2027 USA BMX national series (from USA BMX's schedule; most run Friday to Su
 ${NATIONALS_2027.map(nationalLine).join('\n')}
 The Derby City Nationals move from their usual Labor Day weekend to October in 2027.
 
-The 2027 USA BMX Gold Cup series (from USA BMX's Gold Cup schedule, Oct 9, 2026): through the season riders race Gold Cup qualifiers in their region, then the region's Gold Cup Finals in September. For who can race the finals and how qualifying works, go by the rulebook. Oak Mountain BMX is in the Southeast region, and USA BMX's Gold Cup schedule lists its qualifier on Saturday, May 22, 2027; for what that day's race is called here, its times and fee, the track's own schedule above comes first. The nearest other Southeast qualifiers, closest first, are Noonday BMX (Marietta, GA, June 19), Bradley BMX (Cleveland, TN, July 17), Shelby Farms BMX (Memphis, July 24) and Mag Ridge BMX Park (Ridgeland, MS, May 14). Qualifier dates can change: say to check the track's USA BMX page.
+The 2027 USA BMX Gold Cup series (from USA BMX's Gold Cup schedule, Oct 9, 2026): through the season riders race Gold Cup qualifiers in their region, then the region's Gold Cup Finals in September. For who can race the finals and how qualifying works, go by the rulebook. Oak Mountain BMX is in the Southeast region, and USA BMX's Gold Cup schedule lists its qualifier on Saturday, May 22, 2027; for what that day's race is called here, its times and fee, the track's own schedule above comes first. Only the tracks listed here are 2027 Gold Cup qualifiers: never call another track one. Rough driving miles from Oak Mountain to the other Southeast qualifiers and the finals at High Springs, closest first (Noonday is in Marietta, GA, Bradley in Cleveland, TN, Mag Ridge in Ridgeland, MS, Shelby Farms in Memphis); say they're rough: ${Object.entries(
+  SOUTHEAST_MILES,
+)
+  .map(([track, miles]) => `${track}, about ${miles} miles`)
+  .join(
+    '; ',
+  )}. Qualifier dates can change: say to check the track's USA BMX page.
 ${GOLD_CUP_2027.flatMap(goldCupLines).join('\n')}
 
 Every USA BMX track in the US, by state (name, then city). It doesn't say which are racing now: seasonal tracks close for the winter.
