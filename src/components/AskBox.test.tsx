@@ -1601,6 +1601,31 @@ describe('hearing the answer', () => {
     )
   })
 
+  it('marks an answer with drive times as rough, plainly, now and later (user, 2026-12-13)', async () => {
+    fakeAnswers(
+      answered("Bradley BMX is about 1.5 hours' drive."),
+      answered('Saturday.'),
+    )
+    render(<AskBox />)
+    await userEvent.type(question(), 'Tracks near Huntsville?')
+    await userEvent.click(askButton())
+    await screen.findByText("Bradley BMX is about 1.5 hours' drive.")
+    expect(screen.getAllByRole('note')).toHaveLength(1)
+    expect(screen.getByRole('note')).toHaveTextContent(AskWords.ROUGH_DRIVING)
+    // Not on an answer with none, and still on the earlier one.
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    const notes = screen.getAllByRole('note')
+    expect(notes).toHaveLength(1)
+    expect(
+      screen
+        .getByText("Bradley BMX is about 1.5 hours' drive.")
+        .closest('.ask__answer')
+        ?.contains(notes[0]),
+    ).toBe(true)
+  })
+
   it('remembers the conversation for typed follow-ups too', async () => {
     const fetch = fakeAnswers(answered('Saturday.'), answered('July 10.'))
     render(<AskBox />)

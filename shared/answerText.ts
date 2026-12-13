@@ -25,3 +25,14 @@ export function spokenText(text: string): string {
     .map((line) => (ENDED.test(line) ? line : `${line}.`))
     .join(' ')
 }
+
+/** Words that put a distance or drive time in an answer. */
+const DRIVING = /\b(?:miles?|mi|drives?|driving|trip)\b|\bhours?\s+away\b/i
+
+/**
+ * Whether an answer gives a drive time or distance: those are rough, and the
+ * page says so plainly under it (user, 2026-12-13).
+ */
+export function mentionsDriving(text: string): boolean {
+  return DRIVING.test(text)
+}

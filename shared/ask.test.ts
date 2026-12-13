@@ -305,6 +305,15 @@ describe('the facts sent with a question', () => {
     )
   })
 
+  it('ends an answer with a drive time or distance with a reminder to check it (user, 2026-12-13)', () => {
+    expect(ASK_RULES).toContain(
+      'drive times and distances are rough estimates; double-check them with a map app before you go',
+    )
+    expect(ASK_RULES).toMatch(
+      /End every answer that gives a drive time or distance/,
+    )
+  })
+
   it('may give times from a town a rider names, without asking for it', () => {
     expect(ASK_RULES).toContain(
       "giving rough times from a town a rider names isn't asking",

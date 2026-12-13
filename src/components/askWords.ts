@@ -10,6 +10,8 @@ export const AskWords = {
   PLACEHOLDER: "When's the next clinic?",
   TRY: 'Try asking',
   TOPICS: 'Ask Moto about',
+  ROUGH_DRIVING:
+    'Drive times and distances are rough estimates. Double-check them with a map app before you go.',
   ASK: 'Ask',
   THINKING: 'Thinking…',
   MIC: 'Ask out loud',
