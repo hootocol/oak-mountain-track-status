@@ -34,6 +34,7 @@ import {
 import { CHANCE_WORDS, openChances } from './trackDrying'
 import {
   isGoldCupFinals,
+  FINALS_POINTS,
   otherRaceLines,
   sameTrack,
   type BmxEvent,
@@ -425,11 +426,11 @@ function southeastGoldCupLines(
     .map(({ date, line }) => line(date))
   if (finals.to >= today)
     ahead.push(
-      `- ${withYear(finals.from)}: the Southeast Gold Cup Finals, ${finals.track}, ${finals.where}, to ${withYear(finals.to)}`,
+      `- ${withYear(finals.from)}: the Southeast Gold Cup Finals, ${finals.track}, ${finals.where}, to ${withYear(finals.to)}: ${FINALS_POINTS}`,
     )
   return ahead.length
     ? [
-        'Southeast Gold Cup races from today on, in date order: the first is the next one, wherever it is:',
+        'Southeast Gold Cup races from today on, in date order: the first is the next one, wherever it is. Each qualifier is triple points.',
         ...ahead,
       ]
     : ['No Southeast Gold Cup races are left this season.']

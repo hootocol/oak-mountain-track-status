@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.1',
+    date: '2026-12-13',
+    title: 'Gold Cup points from Moto',
+    fixed: [
+      {
+        what: 'Ask Moto what the Southeast Gold Cup Finals are worth and it now answers: a double point pre-race on Friday, then quadruple points Saturday and Sunday. It also knows every Gold Cup qualifier is triple points.',
+        how: 'Tap Moto and ask: How many points are the Gold Cup Finals?',
+      },
+    ],
+  },
+  {
     version: '1.9.0',
     date: '2026-12-13',
     title: 'Points on the schedule',

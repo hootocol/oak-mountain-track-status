@@ -155,9 +155,12 @@ export const isGoldCupFinals = (kind: string, name: string) =>
  * of its own, only what a track writes in a race's name ("TRIPLE POINTS"),
  * which settles a state qualifier's double or triple.
  */
+/** The Gold Cup Finals' points: Friday is a double point pre-race (user, 2026-12-13). */
+export const FINALS_POINTS =
+  'a double point pre-race on Friday, then quadruple points Saturday and Sunday'
+
 export function pointsWords(kind: string, name: string): string {
-  if (isGoldCupFinals(kind, name))
-    return 'a double point pre-race on Friday, then quadruple points Saturday and Sunday'
+  if (isGoldCupFinals(kind, name)) return FINALS_POINTS
   if (/gold cup/i.test(kind)) return 'triple points'
   if (/state (final|championship)/i.test(kind)) return 'triple points'
   if (/state/i.test(kind)) {
