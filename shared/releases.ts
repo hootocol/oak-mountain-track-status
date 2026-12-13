@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.12',
+    date: '2026-12-13',
+    title: 'Right-sized bike advice',
+    fixed: [
+      {
+        what: 'Moto now sizes BMX bikes the way racers do, by top tube length from Micro Mini to Pro XXXL, not by wheel size, and knows the tires that suit each size.',
+      },
+    ],
+  },
+  {
     version: '1.6.11',
     date: '2026-12-13',
     title: 'Moto, every 10 seconds',

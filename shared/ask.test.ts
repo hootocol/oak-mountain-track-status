@@ -6,6 +6,7 @@ import {
   BIKE_SHOP,
   MAX_QUESTION,
   TRACK_GUIDE,
+  BIKE_SIZES,
   questionProblem,
   trackFacts,
   type TrackFacts,
@@ -78,12 +79,49 @@ describe('what the track guide says', () => {
   it('recommends where to get bikes, parts and gear', () => {
     expect(TRACK_GUIDE).toContain(BIKE_SHOP)
   })
+  it('sizes bikes by top tube, never by wheel, with every size in order (user, 2026-12-13)', () => {
+    expect(TRACK_GUIDE).toMatch(/sized by top tube length, never by wheel size/)
+    expect(BIKE_SIZES).toEqual([
+      'Micro Mini',
+      'Mini',
+      'Junior',
+      'Expert',
+      'Pro',
+      'Pro XL',
+      'Pro XXL',
+      'Pro XXXL',
+    ])
+    expect(TRACK_GUIDE).toContain(
+      'smallest to largest: Micro Mini, Mini, Junior, Expert, Pro, Pro XL, Pro XXL and Pro XXXL.',
+    )
+  })
+
+  it('gives the wheels and tires for each size, and the tires the track recommends', () => {
+    expect(TRACK_GUIDE).toMatch(
+      /only some Micro Minis have wheels smaller than 20 inches: 18-inch/,
+    )
+    expect(TRACK_GUIDE).toMatch(
+      /Micro Mini through Expert bikes use narrow tires: 1, 1-1\/8 or 1-3\/8 inches wide/,
+    )
+    expect(TRACK_GUIDE).toMatch(
+      /Pro and bigger use 20 x 1\.4-inch tires or wider; 20 x 1\.75 is common/,
+    )
+    expect(TRACK_GUIDE).toMatch(
+      /Maxxis DTH on the back and a Maxxis Torch on the front/,
+    )
+  })
 })
 
 describe("Moto's instructions", () => {
   it('mentions a trial membership only when the question needs it (user, 2026-12-13)', () => {
     expect(ASK_RULES).toMatch(
       /mention a one-day or trial membership only when the question needs it/i,
+    )
+  })
+
+  it('follows the track guide on bike sizes and tires over what it knows (user, 2026-12-13)', () => {
+    expect(ASK_RULES).toMatch(
+      /for bike sizes and tires, the track guide comes before what you know/i,
     )
   })
 
