@@ -2471,6 +2471,16 @@ body:has(.admin-app) {
   padding: 0 1.1rem;
 }
 
+.alerts__state {
+  font-weight: 700;
+}
+
+.alerts__hint {
+  margin: -0.5rem 0 1rem;
+  color: var(--problem);
+  font-weight: 700;
+}
+
 .alerts__note {
   margin: 0.75rem 0 0;
   font-weight: 700;

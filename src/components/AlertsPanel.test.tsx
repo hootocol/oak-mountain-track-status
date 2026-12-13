@@ -27,7 +27,15 @@ describe('getting alerts', () => {
     const user = userEvent.setup()
     render(<AlertsPanel />)
     const alerts = await panel()
-    // Every topic to start with.
+    // Off, saying plainly how to turn them on; every topic to start with.
+    expect(
+      within(alerts).getByText('Alerts are off for this phone.'),
+    ).toBeInTheDocument()
+    expect(
+      within(alerts).getByText(
+        'Pick what you want alerts about, then tap Turn on alerts.',
+      ),
+    ).toBeInTheDocument()
     const practice = within(alerts).getByRole('checkbox', {
       name: 'Practice is on or off',
     })
@@ -73,6 +81,7 @@ describe('getting alerts', () => {
     expect(
       within(alerts).getByRole('button', { name: 'Turn on alerts' }),
     ).toBeDisabled()
+    expect(within(alerts).getByText('Pick at least one.')).toBeInTheDocument()
   })
 
   it('shows and changes the topics of a phone already getting alerts', async () => {
@@ -92,20 +101,56 @@ describe('getting alerts', () => {
         .getAllByRole('checkbox', { checked: true })
         .map((box) => box.getAttribute('value')),
     ).toEqual([AlertTopic.TRACK])
-    const save = within(alerts).getByRole('button', { name: 'Save changes' })
-    expect(save).toBeDisabled()
+    // Nothing to save until something changes.
+    expect(
+      within(alerts).getByText(
+        'To change what you get, tick or untick, then tap Save changes.',
+      ),
+    ).toBeInTheDocument()
+    const saveButton = () =>
+      within(alerts).queryByRole('button', { name: 'Save changes' })
+    expect(saveButton()).toBeNull()
 
-    await user.click(
-      within(alerts).getByRole('checkbox', {
-        name: 'Race day, that morning',
-      }),
-    )
-    await user.click(save)
+    const raceDay = within(alerts).getByRole('checkbox', {
+      name: 'Race day, that morning',
+    })
+    await user.click(raceDay)
+    await user.click(raceDay)
+    expect(saveButton()).toBeNull()
+    await user.click(raceDay)
+    await user.click(saveButton()!)
     expect(await within(alerts).findByText('Saved.')).toBeInTheDocument()
     expect(site.alerts.get(FAKE_ENDPOINT)).toEqual([
       AlertTopic.TRACK,
       AlertTopic.RACE_DAY,
     ])
+    expect(saveButton()).toBeNull()
+    // Saved no longer, once something changes again.
+    await user.click(raceDay)
+    expect(within(alerts).queryByText('Saved.')).toBeNull()
+  })
+
+  it('needs at least one topic to save, or alerts turned off', async () => {
+    fakeSite({ alerts: new Map([[FAKE_ENDPOINT, [AlertTopic.TRACK]]]) })
+    fakePush({
+      permission: 'granted',
+      subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array() },
+    })
+    const user = userEvent.setup()
+    render(<AlertsPanel />)
+    const alerts = await panel()
+    await user.click(
+      await within(alerts).findByRole('checkbox', {
+        name: 'The track closes or opens',
+      }),
+    )
+    expect(
+      within(alerts).queryByRole('button', { name: 'Save changes' }),
+    ).toBeNull()
+    expect(within(alerts).getByText('Pick at least one.')).toBeInTheDocument()
+    expect(
+      within(alerts).getByRole('button', { name: 'Turn off alerts' }),
+    ).toBeEnabled()
   })
 
   it('turns alerts off', async () => {

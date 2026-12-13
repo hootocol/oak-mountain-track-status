@@ -13,9 +13,11 @@ import {
 const EVERY_TOPIC = ALERT_TOPICS.map((t) => t.topic)
 
 const Words = {
-  OFF: 'Get an alert on this phone when something changes at the track.',
+  OFF: 'Alerts are off for this phone.',
   ON: 'Alerts are on for this phone.',
-  TURNED_OFF: 'Alerts are off for this phone.',
+  HOW_ON: 'Pick what you want alerts about, then tap Turn on alerts.',
+  HOW_CHANGE: 'To change what you get, tick or untick, then tap Save changes.',
+  PICK_ONE: 'Pick at least one.',
   SAVED: 'Saved.',
   INSTALL:
     'On an iPhone or iPad (iOS 16.4 or later), alerts work once the site is on your Home Screen: tap Share, then Add to Home Screen, and open the site from there.',
@@ -67,12 +69,17 @@ export function AlertsPanel() {
   }
 
   const isOn = state.mode === AlertsMode.ON
-  const toggle = (topic: AlertTopic) =>
+  // Save shows only when there's something to save.
+  const canSave =
+    isOn && picked.length > 0 && !sameTopics(picked, state.topics ?? [])
+  const toggle = (topic: AlertTopic) => {
+    setState({ ...state, note: undefined })
     setPicked((now) =>
       now.includes(topic)
         ? now.filter((t) => t !== topic)
         : EVERY_TOPIC.filter((t) => t === topic || now.includes(t)),
     )
+  }
 
   return (
     <section className="panel alerts" aria-labelledby="alerts-heading">
@@ -82,7 +89,8 @@ export function AlertsPanel() {
       {state.mode === AlertsMode.BLOCKED && <p>{Words.BLOCKED}</p>}
       {(state.mode === AlertsMode.OFF || isOn) && (
         <>
-          <p>{isOn ? Words.ON : Words.OFF}</p>
+          <p className="alerts__state">{isOn ? Words.ON : Words.OFF}</p>
+          <p>{isOn ? Words.HOW_CHANGE : Words.HOW_ON}</p>
           <fieldset className="alerts__topics" disabled={busy}>
             <legend>Alert me when</legend>
             {ALERT_TOPICS.map(({ topic, label }) => (
@@ -97,27 +105,28 @@ export function AlertsPanel() {
               </label>
             ))}
           </fieldset>
+          {picked.length === 0 && (
+            <p className="alerts__hint">{Words.PICK_ONE}</p>
+          )}
           <div className="alerts__actions">
             {isOn ? (
               <>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={
-                    busy ||
-                    picked.length === 0 ||
-                    sameTopics(picked, state.topics ?? [])
-                  }
-                  onClick={() =>
-                    act(async () => ({
-                      mode: AlertsMode.ON,
-                      topics: await changeAlerts(picked),
-                      note: Words.SAVED,
-                    }))
-                  }
-                >
-                  Save changes
-                </button>
+                {canSave && (
+                  <button
+                    type="button"
+                    className="button button--plate"
+                    disabled={busy}
+                    onClick={() =>
+                      act(async () => ({
+                        mode: AlertsMode.ON,
+                        topics: await changeAlerts(picked),
+                        note: Words.SAVED,
+                      }))
+                    }
+                  >
+                    Save changes
+                  </button>
+                )}
                 <button
                   type="button"
                   className="pill"
@@ -125,7 +134,7 @@ export function AlertsPanel() {
                   onClick={() =>
                     act(async () => {
                       await turnOffAlerts()
-                      return { mode: AlertsMode.OFF, note: Words.TURNED_OFF }
+                      return { mode: AlertsMode.OFF }
                     })
                   }
                 >
