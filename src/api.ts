@@ -9,6 +9,7 @@ import {
   type TrackStatus,
 } from '../shared/track'
 import type { VisitCounts } from '../shared/visits'
+import { QUESTIONS_PATH, type QuestionLog } from '../shared/questionLog'
 import {
   ADMIN_ALERTS_PATH,
   WEATHER_CHECK_PATH,
@@ -88,6 +89,8 @@ export const api = {
       }),
     ),
   visits: () => call<VisitCounts>('/admin/api/visits'),
+  /** Moto's questions, the last 30 days (user, 2026-12-13). */
+  questions: () => call<QuestionLog>(QUESTIONS_PATH),
   setStatus: (status: TrackStatus) =>
     call<StatusChange>('/admin/api/status', send('POST', { status })),
   /** Puts races on the dates, or replaces what's set for them. */

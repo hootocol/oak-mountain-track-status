@@ -60,7 +60,9 @@ import {
   type AiRunner,
   type Speaker,
 } from './speak'
+import { QUESTIONS_PATH } from '../shared/questionLog'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
+import { keepQuestion, questionLog } from './questions'
 import {
   adminAlerts,
   answerWeather,
@@ -281,6 +283,9 @@ export async function handle(
   }
 }
 
+/** The questions' admin route, under /admin/api. */
+const QUESTIONS_ROUTE = QUESTIONS_PATH.slice('/admin/api'.length)
+
 async function admin(
   request: Request,
   env: Env,
@@ -307,6 +312,10 @@ async function admin(
   const raceRoute = /^\/races\/([^/]+)$/.exec(route)
   const stateRoute = /^\/races\/([^/]+)\/state$/.exec(route)
 
+  if (route === QUESTIONS_ROUTE) {
+    if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
+    return reply(await questionLog(env, now))
+  }
   if (route === '/me') {
     if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
     return reply({ email })
@@ -756,23 +765,22 @@ async function answer(
     closures: recentClosures(closureLog(statusChanges), now),
     weather: forecastNow,
   })
+  const asked = String(question).trim()
   let reply: string
   try {
-    reply = await ask({
-      facts,
-      question: String(question).trim(),
-      rulebook,
-      history: turns,
-    })
+    reply = await ask({ facts, question: asked, rulebook, history: turns })
   } catch (error) {
     // The reason only: the question stays out of the logs.
     console.error(
       'No answer to a question:',
       error instanceof Error ? error.message : error,
     )
+    await keepQuestion(env, now, asked, null).catch(notKept)
     throw new Problem(502, AskProblem.FAILED)
   }
   await rememberAnswer(env, today, reply)
+  // For the admin page; a rider's answer doesn't wait on it working.
+  await keepQuestion(env, now, asked, reply).catch(notKept)
   return reply
 }
 
@@ -846,6 +854,13 @@ async function answerHash(text: string): Promise<string> {
     .map((byte) => byte.toString(16).padStart(2, '0'))
     .join('')
 }
+
+/** Keeping a question for the admin page failed: the reason only, never the question. */
+const notKept = (error: unknown) =>
+  console.error(
+    "A question couldn't be kept:",
+    error instanceof Error ? error.message : error,
+  )
 
 /** Notes an answer as Moto's, for reading aloud today and tomorrow. */
 async function rememberAnswer(env: Env, today: string, text: string) {

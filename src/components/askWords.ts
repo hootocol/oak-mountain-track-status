@@ -44,7 +44,7 @@ export const AskWords = {
     "Moto's voice isn't available right now, so the answer is written here.",
   TALK_HELD:
     "The phone held Moto's voice back. Tap Read it to me to hear it, or Talk to Moto to go on.",
-  NOTE: "Answers are written by AI from this site, the track's own answers, USA BMX's track list and schedule, and the USA BMX rulebook. They can be wrong, so check anything important with the track.",
+  NOTE: "Answers are written by AI from this site, the track's own answers, USA BMX's track list and schedule, and the USA BMX rulebook. They can be wrong, so check anything important with the track. Questions are kept for 30 days, without who asked, to improve Moto's answers. Don't put your name or address in a question.",
 } as const
 
 /**

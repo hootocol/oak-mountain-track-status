@@ -10,7 +10,8 @@ import {
 import { askTrack, speakAnswer, voiceStatus } from '../ask'
 import { inHomeScreenApp } from '../homeScreen'
 import { canRecord } from '../listen'
-import { answerParts, spokenText } from '../../shared/answerText'
+import { spokenText } from '../../shared/answerText'
+import { AnswerText } from './AnswerText'
 import { AskWords, MOTO_TOPICS, someExamples } from './askWords'
 import { CloseIcon, MicIcon, SpeakerIcon } from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
@@ -52,23 +53,6 @@ const CANT_LISTEN: Record<string, string> = {
 
 /** Errors that only mean nothing was said, or listening was stopped. */
 const QUIET = new Set(['no-speech', 'aborted'])
-
-/** An answer's text, its lines of "- " items as a bulleted list (user, 2026-12-13). */
-function AnswerText({ text }: { text: string }) {
-  return answerParts(text).map((part, i) =>
-    Array.isArray(part) ? (
-      <ul key={i} className="ask__list">
-        {part.map((item, j) => (
-          <li key={j}>{item}</li>
-        ))}
-      </ul>
-    ) : (
-      <p key={i} className="ask__text">
-        {part}
-      </p>
-    ),
-  )
-}
 
 /** Where reading an answer aloud has got to. */
 const Reading = {

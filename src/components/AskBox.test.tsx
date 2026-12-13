@@ -191,6 +191,17 @@ describe('the topics Moto knows', () => {
   })
 })
 
+describe('the note under Moto', () => {
+  it('says questions are kept 30 days, without who asked (user, 2026-12-13)', () => {
+    render(<AskBox />)
+    expect(
+      screen.getByText(
+        /Questions are kept for 30 days, without who asked.*Don't put your name or address in a question/,
+      ),
+    ).toBeVisible()
+  })
+})
+
 describe('example questions', () => {
   const examples = () =>
     within(screen.getByRole('list', { name: AskWords.TRY })).getAllByRole(

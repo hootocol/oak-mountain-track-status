@@ -16,6 +16,7 @@ import type { Race } from '../../shared/track'
 import { RaceState, TrackStatus } from '../../shared/track'
 import { Path } from '../navigation'
 import { OpenChance } from '../../shared/trackDrying'
+import { addDays, trackDate } from '../../shared/trackTime'
 import {
   WEATHER_CHECK_PATH,
   WeatherAnswer,
@@ -23,6 +24,7 @@ import {
 } from '../../shared/weatherCheck'
 import { fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, fakePush } from '../test/fakePush'
+import { api } from '../api'
 import { AdminPage } from './AdminPage'
 
 // 8:00 am at the track on Friday, December 11, 2026.
@@ -49,6 +51,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 /** The admin, signed in, on one of its tabs. */
@@ -106,6 +109,7 @@ describe('the admin section', () => {
       ['Today', Path.ADMIN],
       ['Races', Path.ADMIN_RACES],
       ['Posts', Path.ADMIN_POSTS],
+      ['Questions', Path.ADMIN_QUESTIONS],
     ])
     expect(screen.getByRole('link', { name: 'View site' })).toHaveAttribute(
       'href',
@@ -1385,5 +1389,98 @@ describe('the weather check (D32)', () => {
     expect(
       inCard().queryByRole('button', { name: 'Turn on weather alerts' }),
     ).toBeNull()
+  })
+})
+
+describe("Moto's questions (user, 2026-12-13)", () => {
+  const today = () => trackDate(new Date())
+  const openQuestions = (start: Partial<FakeSite> = {}) =>
+    open(start, Path.ADMIN_QUESTIONS)
+  const panel = () =>
+    within(screen.getByRole('region', { name: "Moto's questions" }))
+
+  it('counts them for today, the week and the 30 days', async () => {
+    await openQuestions({
+      questionLog: {
+        days: [
+          { date: today(), asked: 2 },
+          { date: addDays(today(), -6), asked: 3 },
+          { date: addDays(today(), -7), asked: 5 },
+        ],
+        questions: [],
+      },
+    })
+    await panel().findByText('No questions in the last 30 days.')
+    const counts = panel()
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+    expect(counts).toEqual([
+      '2 today',
+      '5 in the last 7 days',
+      '10 in the last 30 days',
+    ])
+  })
+
+  it('shows each question, newest first, with what Moto said', async () => {
+    await openQuestions({
+      questionLog: {
+        days: [{ date: today(), asked: 2 }],
+        questions: [
+          {
+            askedAt: '2026-12-19T15:00Z',
+            question: 'Which nationals are near?',
+            answer: 'Two:\n- Cajun\n- Carolina',
+          },
+          {
+            askedAt: '2026-12-19T14:00Z',
+            question: 'Is it open?',
+            answer: null,
+          },
+        ],
+      },
+    })
+    const asked = await panel().findAllByRole('article')
+    expect(
+      asked.map((a) => within(a).getByRole('heading').textContent),
+    ).toEqual(['Which nationals are near?', 'Is it open?'])
+    expect(
+      within(asked[0]).getByText('Sat, Dec 19, 2026, 9:00 am'),
+    ).toBeVisible()
+    expect(
+      within(asked[0])
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Cajun', 'Carolina'])
+    expect(
+      within(asked[1]).getByText("Moto couldn't answer this one."),
+    ).toBeVisible()
+  })
+
+  it('says it is loading until they come', async () => {
+    vi.spyOn(api, 'questions').mockReturnValue(new Promise(() => {}))
+    await openQuestions()
+    expect(panel().getByText('Loading…')).toBeVisible()
+  })
+
+  it('says how long they are kept, and when there are none', async () => {
+    await openQuestions()
+    expect(
+      await panel().findByText('No questions in the last 30 days.'),
+    ).toBeVisible()
+    expect(
+      panel().getByText(
+        'Kept 30 days, with phone numbers and emails taken out, and nothing about who asked.',
+      ),
+    ).toBeVisible()
+  })
+
+  it("says so when they can't be loaded", async () => {
+    window.history.pushState(null, '', Path.ADMIN_QUESTIONS)
+    site = fakeSite()
+    site.failNext.set('/admin/api/questions', 'Nothing here.')
+    render(<AdminPage />)
+    expect(
+      await screen.findByText("Couldn't load Moto's questions."),
+    ).toBeVisible()
   })
 })

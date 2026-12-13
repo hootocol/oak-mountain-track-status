@@ -140,6 +140,15 @@ export function WrenchIcon() {
   )
 }
 
+export function QuestionIcon() {
+  return (
+    <Icon>
+      <path d="M5 5h14v10H10l-4 4v-4H5z" />
+      <path d="M10 8.5a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2M12 13.5v.01" />
+    </Icon>
+  )
+}
+
 export function PostIcon() {
   return (
     <Icon>

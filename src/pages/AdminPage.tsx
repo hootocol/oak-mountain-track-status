@@ -2,12 +2,18 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { trackDate } from '../../shared/trackTime'
 import { useAdminApp } from '../adminApp'
 import { api, messageOf } from '../api'
-import { FlagIcon, PostIcon, TodayIcon } from '../components/icons'
+import {
+  FlagIcon,
+  PostIcon,
+  QuestionIcon,
+  TodayIcon,
+} from '../components/icons'
 import { Path, usePath } from '../navigation'
 import { Link } from '../router'
 import { useNow } from '../useNow'
 import { useTrack } from '../useTrack'
 import { PostsTab } from './admin/PostsTab'
+import { QuestionsTab } from './admin/QuestionsTab'
 import { RacesTab, type RaceSheetState } from './admin/RacesTab'
 import { TodayTab } from './admin/TodayTab'
 import { Trouble } from './admin/Trouble'
@@ -18,6 +24,7 @@ const TABS: { path: string; name: string; icon: ReactNode }[] = [
   { path: Path.ADMIN, name: 'Today', icon: <TodayIcon /> },
   { path: Path.ADMIN_RACES, name: 'Races', icon: <FlagIcon /> },
   { path: Path.ADMIN_POSTS, name: 'Posts', icon: <PostIcon /> },
+  { path: Path.ADMIN_QUESTIONS, name: 'Questions', icon: <QuestionIcon /> },
 ]
 
 function AdminHeader() {
@@ -158,6 +165,8 @@ export function AdminPage() {
         />
       ) : path === Path.ADMIN_POSTS ? (
         <PostsTab tools={tools} />
+      ) : path === Path.ADMIN_QUESTIONS ? (
+        <QuestionsTab today={tools.today} />
       ) : (
         <TodayTab tools={tools} />
       )}

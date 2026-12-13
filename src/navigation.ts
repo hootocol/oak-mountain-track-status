@@ -9,6 +9,7 @@ export const Path = {
   ADMIN: ADMIN_PATH,
   ADMIN_RACES: `${ADMIN_PATH}/races`,
   ADMIN_POSTS: `${ADMIN_PATH}/posts`,
+  ADMIN_QUESTIONS: `${ADMIN_PATH}/questions`,
 } as const
 
 const NAVIGATE = 'track:navigate'

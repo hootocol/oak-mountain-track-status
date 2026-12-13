@@ -10,6 +10,7 @@ import {
 } from '../../shared/track'
 import { trackDate } from '../../shared/trackTime'
 import type { VisitCounts } from '../../shared/visits'
+import { QUESTIONS_PATH, type QuestionLog } from '../../shared/questionLog'
 import {
   ADMIN_ALERTS_PATH,
   WEATHER_CHECK_PATH,
@@ -44,6 +45,8 @@ export interface FakeSite {
   failWeatherCheck: boolean
   /** Browsers getting admin alerts, by push address. */
   adminAlerts: Set<string>
+  /** Moto's questions for the admin page. */
+  questionLog: QuestionLog
 }
 
 /** A made-up public key for alerts, as the site would give it. */
@@ -73,6 +76,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     weatherCheck: { chances: [], question: null, answer: null },
     failWeatherCheck: false,
     adminAlerts: new Set(),
+    questionLog: { days: [], questions: [] },
     ...start,
   }
   const reply = (body: unknown, status = 200) =>
@@ -138,6 +142,8 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             answer: body.answer,
           }
           return reply({ answer: body.answer })
+        case `GET ${QUESTIONS_PATH}`:
+          return reply(site.questionLog)
         case `POST ${ADMIN_ALERTS_PATH}`:
           if (body.on === true) site.adminAlerts.add(body.endpoint)
           if (body.on === false) site.adminAlerts.delete(body.endpoint)
