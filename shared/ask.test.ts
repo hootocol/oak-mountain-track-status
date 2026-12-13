@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ASK_RULES,
   AskProblem,
   BIKE_SHOP,
   MAX_QUESTION,
@@ -66,8 +67,26 @@ describe('what the track guide says', () => {
     expect(TRACK_GUIDE).toContain(CONTACT.phone)
   })
 
+  it("says the free first race is on USA BMX's one-day membership", () => {
+    expect(TRACK_GUIDE).toMatch(
+      /first race uses USA BMX's one-day trial membership/,
+    )
+  })
+
   it('recommends where to get bikes, parts and gear', () => {
     expect(TRACK_GUIDE).toContain(BIKE_SHOP)
+  })
+})
+
+describe("Moto's instructions", () => {
+  it('mentions a trial membership only when the question needs it (user, 2026-12-13)', () => {
+    expect(ASK_RULES).toMatch(
+      /mention a one-day or trial membership only when the question needs it/i,
+    )
+  })
+
+  it("puts the track's own costs and riding rules ahead of the rulebook", () => {
+    expect(ASK_RULES).toMatch(/the track guide comes before the rulebook/i)
   })
 })
 
