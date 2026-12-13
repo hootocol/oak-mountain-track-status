@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** How often each header bubble comes round (D31). */
-export const BUBBLE_EVERY_MS = 120_000
+/**
+ * How often Moto's bubble comes round: each turn says something different,
+ * so riders see more than the hi (user, 2026-12-13).
+ */
+export const MOTO_EVERY_MS = 35_000
+/**
+ * How often the alerts bubble comes round (D31): about every 2 minutes, a
+ * whole number of Moto's turns, so the two never fall together and the
+ * alerts one is never skipped for Moto's.
+ */
+export const BUBBLE_EVERY_MS = 4 * MOTO_EVERY_MS
 /** Moto's hi: a little after the page opens, for a few seconds. */
 export const HI_FIRST_MS = 5_000
 export const HI_SHOW_MS = 7_000
@@ -33,17 +42,24 @@ export function useFloor(holding: boolean) {
 interface Turns {
   /** From being unpaused to the first turn. */
   firstMs: number
+  /** Between turns; BUBBLE_EVERY_MS unless said. */
+  everyMs?: number
   showMs: number
   paused: boolean
 }
 
 /**
  * A bubble's turns (D31): `firstMs` after it's unpaused, for `showMs`, then
- * every BUBBLE_EVERY_MS. A turn is skipped while anything else holds the
+ * every `everyMs`. A turn is skipped while anything else holds the
  * floor or the page is out of sight; while showing, the bubble holds it.
  * While a turn shows, its number (1 for the first), else 0.
  */
-export function useTurns({ firstMs, showMs, paused }: Turns): number {
+export function useTurns({
+  firstMs,
+  everyMs = BUBBLE_EVERY_MS,
+  showMs,
+  paused,
+}: Turns): number {
   const [shown, setShown] = useState(0)
   // Counted across pauses: a turn after the pane is closed isn't the first.
   const turns = useRef(0)
@@ -68,7 +84,7 @@ export function useTurns({ firstMs, showMs, paused }: Turns): number {
     }
     const first = setTimeout(() => {
       turn()
-      every = setInterval(turn, BUBBLE_EVERY_MS)
+      every = setInterval(turn, everyMs)
     }, firstMs)
     return () => {
       clearTimeout(first)
@@ -76,6 +92,6 @@ export function useTurns({ firstMs, showMs, paused }: Turns): number {
       clearInterval(every)
       done()
     }
-  }, [paused, firstMs, showMs, me])
+  }, [paused, firstMs, everyMs, showMs, me])
   return shown
 }

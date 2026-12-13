@@ -206,3 +206,18 @@ describe('taking turns', () => {
     }
   })
 })
+
+describe("Moto's lines and the alerts invitation together (user, 2026-12-13)", () => {
+  it('never skips the invitation for Moto, over a long visit', async () => {
+    await header()
+    let invites = 0
+    let showing = false
+    for (let at = 0; at < 10 * BUBBLE_EVERY_MS; at += 500) {
+      await wait(500)
+      const now = getAlerts() !== null
+      if (now && !showing) invites++
+      showing = now
+    }
+    expect(invites).toBe(10)
+  })
+})

@@ -3,7 +3,7 @@ import { hasMetMoto, meetMoto } from '../ask'
 import { AskBox } from './AskBox'
 import { AskWords, MOTO_LINES } from './askWords'
 import {
-  BUBBLE_EVERY_MS,
+  MOTO_EVERY_MS,
   HI_FIRST_MS,
   HI_SHOW_MS,
   useFloor,
@@ -43,7 +43,8 @@ export function AskMoto() {
   // The hello and the open pane keep the header's other bubbles quiet.
   useFloor(isNew || isOpen)
   const saying = useTurns({
-    firstMs: justMet ? BUBBLE_EVERY_MS : HI_FIRST_MS,
+    firstMs: justMet ? MOTO_EVERY_MS : HI_FIRST_MS,
+    everyMs: MOTO_EVERY_MS,
     showMs: HI_SHOW_MS,
     paused: isNew || isOpen,
   })
