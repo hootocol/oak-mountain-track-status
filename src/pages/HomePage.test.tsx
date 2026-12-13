@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RaceState, TrackStatus } from '../../shared/track'
 import { MEMBERSHIP_NOTE } from '../../shared/races'
 import { PlannedForecast } from '../../shared/outlook'
+import { CONTACT } from '../../shared/contact'
 import { fakeSite } from '../test/fakeApi'
+import { LAST_TRACK_KEY } from '../useTrack'
 import { HomePage } from './HomePage'
 
 // 10:00 am at the track on Saturday, December 19, 2026.
@@ -33,6 +35,9 @@ afterEach(() => {
 })
 
 const status = () => screen.findByRole('region', { name: /track status/i })
+/** The buttons offered when the site can't be reached. */
+const actions = () =>
+  within(screen.getByRole('button', { name: 'Try again' }).parentElement!)
 
 /** The times across the top of race day or practice, one string each. */
 async function todaysTimes() {
@@ -218,13 +223,71 @@ describe('the track status', () => {
     expect(region).toHaveTextContent('Updated today at 7:42 am')
   })
 
-  it("says so when the status can't load", async () => {
-    const site = fakeSite()
+  it("says so when the status can't load, and how to try again (user, 2026-12-13)", async () => {
+    const site = fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
+    })
     site.failNext.set('/api/track', 'Down for a moment.')
     render(<HomePage />)
     expect(await status()).toHaveTextContent(
       "Can't load the track status right now",
     )
+    expect(screen.getByText('Down for a moment.')).toBeVisible()
+    expect(
+      actions().getByRole('link', { name: `Call ${CONTACT.phone}` }),
+    ).toHaveAttribute('href', CONTACT.phoneLink)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await status()).toHaveTextContent('Open')
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+})
+
+describe('a phone on weak signal (user, 2026-12-13)', () => {
+  // The status this phone saw at 7:42 am.
+  const SEEN = {
+    checkedAt: '2026-12-19T13:42:00Z',
+    reply: {
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-19T13:00:00Z' },
+      races: [],
+      practice: null,
+      planned: [],
+    },
+  }
+
+  it('says how old the status shown is, and offers to try again or call', async () => {
+    localStorage.setItem(LAST_TRACK_KEY, JSON.stringify(SEEN))
+    const site = fakeSite({
+      status: { status: TrackStatus.CLOSED_WET, changedAt: NOW.toISOString() },
+    })
+    site.failNext.set('/api/track', 'Down for a moment.')
+    render(<HomePage />)
+    expect(
+      await screen.findByText(
+        "Can't refresh right now. This is from today at 7:42 am, so it may have changed.",
+      ),
+    ).toBeVisible()
+    expect(await status()).toHaveTextContent('Open')
+    expect(
+      actions().getByRole('link', { name: `Call ${CONTACT.phone}` }),
+    ).toBeVisible()
+    // Signal back: the status as it is now, and the note gone.
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await status()).toHaveTextContent('Closed')
+    expect(screen.queryByText(/Can't refresh right now/)).toBeNull()
+  })
+
+  it('says so when trying again fails too, so the tap did something', async () => {
+    localStorage.setItem(LAST_TRACK_KEY, JSON.stringify(SEEN))
+    const site = fakeSite()
+    site.failNext.set('/api/track', 'Down for a moment.')
+    render(<HomePage />)
+    const again = await screen.findByRole('button', { name: 'Try again' })
+    site.failNext.set('/api/track', 'Down for a moment.')
+    await userEvent.click(again)
+    expect(
+      await screen.findByText(/^Tried again, but still no luck\./),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
   })
 })
 

@@ -19,7 +19,7 @@ import {
 } from '../components/UpcomingRaces'
 import { DIRECTIONS } from '../directions'
 import { useNow } from '../useNow'
-import { LastChecked } from '../components/LastChecked'
+import { CantReach } from '../components/CantReach'
 import { useMonth } from '../useMonth'
 import { useTrack } from '../useTrack'
 
@@ -142,7 +142,7 @@ function Subscribe() {
 
 /** Every race ahead, as a list or a month calendar. */
 export function SchedulePage() {
-  const { reply, error, checkedAt } = useTrack({ remember: true })
+  const { reply, error, checkedAt, retry } = useTrack({ remember: true })
   const now = useNow()
   const today = trackDate(now)
   const [view, setView] = useState<View>(View.LIST)
@@ -173,12 +173,13 @@ export function SchedulePage() {
         </div>
       </div>
       <div className="page">
-        <LastChecked error={error} checkedAt={checkedAt} now={now} />
-        {error && races === null ? (
-          <p role="alert">{error}</p>
-        ) : (
-          <NoRacesYet races={races} />
-        )}
+        <CantReach
+          error={error}
+          checkedAt={reply ? checkedAt : null}
+          now={now}
+          onRetry={retry}
+        />
+        {!(error && races === null) && <NoRacesYet races={races} />}
         {races &&
           races.length > 0 &&
           (view === View.LIST ? (

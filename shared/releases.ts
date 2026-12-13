@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.8',
+    date: '2026-12-13',
+    title: 'Try again, or call',
+    improved: [
+      {
+        what: "When your phone can't reach the site, there's now a Try again button and a Call button for the track, so you know what to do before you head out.",
+        how: 'On weak signal, tap Try again, or Call 205-586-2863.',
+      },
+    ],
+  },
+  {
     version: '1.6.7',
     date: '2026-12-13',
     title: 'The status, even on weak signal',

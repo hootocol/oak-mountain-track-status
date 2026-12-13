@@ -51,11 +51,14 @@ export function useTrack({ remember = false }: { remember?: boolean } = {}) {
   // change answers as of before it, so it's dropped.
   const version = useRef(0)
 
+  // The latest load, so riders can ask for one (user, 2026-12-13).
+  const loadNow = useRef<() => Promise<void>>(async () => {})
+
   useEffect(() => {
     let live = true
     const load = () => {
       const asked = ++version.current
-      api.track().then(
+      return api.track().then(
         (next) => {
           if (!live || asked !== version.current) return
           const seen = { checkedAt: new Date().toISOString(), reply: next }
@@ -76,10 +79,11 @@ export function useTrack({ remember = false }: { remember?: boolean } = {}) {
         },
       )
     }
+    loadNow.current = load
     const onShow = () => {
-      if (document.visibilityState === 'visible') load()
+      if (document.visibilityState === 'visible') void load()
     }
-    load()
+    void load()
     // Nothing while hidden: coming back into view loads at once.
     const timer = setInterval(onShow, REFRESH_MS)
     document.addEventListener('visibilitychange', onShow)
@@ -96,5 +100,8 @@ export function useTrack({ remember = false }: { remember?: boolean } = {}) {
     setReply((r) => r && change(r))
   }, [])
 
-  return { reply, error, update, checkedAt }
+  /** Loads at once, as when a rider taps "Try again"; never fails. */
+  const retry = useCallback(() => loadNow.current(), [])
+
+  return { reply, error, update, checkedAt, retry }
 }

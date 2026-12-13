@@ -44,7 +44,6 @@ export function StatusHero({ view, status, error, now }: Props) {
             ? "Can't load the track status right now"
             : 'Checking the track…'}
         </h1>
-        {error && <p className="hero__sub">Try again in a minute.</p>}
       </section>
     )
   }

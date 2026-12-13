@@ -246,7 +246,7 @@ describe('a phone that loses signal (user, 2026-12-13)', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        /^Can't refresh right now: last checked today at .+\. Check again before you go\.$/,
+        /^Can't refresh right now\. This is from today at .+, so it may have changed\.$/,
       ),
     ).toBeVisible()
   })
