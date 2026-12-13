@@ -3580,7 +3580,10 @@ body:has(.admin-app) {
   font-size: 1.05rem;
   font-style: italic;
   font-weight: 800;
-  white-space: nowrap;
+  /* Its longer lines wrap, beside Moto on any phone. */
+  width: max-content;
+  max-width: min(13rem, calc(100vw - var(--moto) - 2rem));
+  line-height: 1.15;
   /* It sits over the page for a moment: taps go through to it. */
   pointer-events: none;
   translate: 0 -50%;
@@ -3696,6 +3699,34 @@ body:has(.admin-app) {
 
 .bell--on .icon path:first-child {
   fill: currentColor;
+}
+
+/* For a rider who could turn alerts on, the bell itself pulses, now that
+   Moto has left the header (user, 2026-12-13): it swells, turns yellow and
+   gives a little ring, then rests. Stilled by a phone asking for less motion. */
+.bell--calling:not([aria-expanded='true']) .icon {
+  animation: bell-call 2.8s ease-in-out infinite;
+}
+
+@keyframes bell-call {
+  0%,
+  45%,
+  100% {
+    transform: scale(1) rotate(0);
+    color: var(--paper);
+  }
+  12% {
+    transform: scale(1.22) rotate(-14deg);
+    color: var(--plate);
+  }
+  20% {
+    transform: scale(1.22) rotate(12deg);
+    color: var(--plate);
+  }
+  28% {
+    transform: scale(1.18) rotate(-8deg);
+    color: var(--plate);
+  }
 }
 
 .bell[aria-expanded='true'] .icon {

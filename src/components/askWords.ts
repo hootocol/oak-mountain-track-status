@@ -122,3 +122,17 @@ export function someExamples(): string[] {
   const half = EXAMPLES_SHOWN / 2
   return [...pick(TRACK_EXAMPLES, half), ...pick(BMX_EXAMPLES, half)]
 }
+
+/**
+ * What Moto's bubble says after its first hi, one now and then, each in turn
+ * in a shuffled order (user, 2026-12-13): what it can help with.
+ */
+export const MOTO_LINES = [
+  'Ask me anything about BMX!',
+  'I can help plan your season!',
+  'I can tell you where the next Gold Cup race is!',
+  'I can clarify USA BMX rules!',
+  "Ask me if the track's open today!",
+  'Ask me when the next free clinic is!',
+  'Ask me what gear you need to ride!',
+] as const

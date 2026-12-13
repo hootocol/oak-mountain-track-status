@@ -9,7 +9,7 @@ import {
   HI_FIRST_MS,
   HI_SHOW_MS,
 } from './bubbles'
-import { AskWords } from './askWords'
+import { AskWords, MOTO_LINES } from './askWords'
 import { TURN_AFTER_MS } from './useAlive'
 
 afterEach(() => {
@@ -71,19 +71,47 @@ describe('saying hi now and then', () => {
   const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
   const met = () => localStorage.setItem(MOTO_MET_KEY, '1')
 
-  it('says hi a little after the page opens, then again every so often', () => {
+  /** What Moto's bubble says, if it's up. */
+  const said = () => document.querySelector('.moto-hi')?.textContent ?? null
+
+  it('says hi a little after the page opens, then something else every so often', () => {
     vi.useFakeTimers()
     met()
     render(<AskMoto />)
-    expect(hi()).toBeNull()
+    expect(said()).toBeNull()
     wait(HI_FIRST_MS)
     expect(hi()).toBeInTheDocument()
     wait(HI_SHOW_MS)
-    expect(hi()).toBeNull()
+    expect(said()).toBeNull()
     wait(HI_EVERY_MS - HI_SHOW_MS - 1)
-    expect(hi()).toBeNull()
+    expect(said()).toBeNull()
     wait(1)
-    expect(hi()).toBeInTheDocument()
+    expect(MOTO_LINES).toContain(said())
+  })
+
+  it('says what it can help with, a different line each time, all before any again (user, 2026-12-13)', () => {
+    vi.useFakeTimers()
+    met()
+    render(<AskMoto />)
+    wait(HI_FIRST_MS)
+    expect(said()).toBe(AskWords.HI)
+    const lines: (string | null)[] = []
+    for (const _ of MOTO_LINES) {
+      wait(HI_EVERY_MS)
+      lines.push(said())
+    }
+    expect(new Set(lines)).toEqual(new Set(MOTO_LINES))
+  })
+
+  it('names what riders asked for among its lines (user, 2026-12-13)', () => {
+    expect(MOTO_LINES).toEqual(
+      expect.arrayContaining([
+        'Ask me anything about BMX!',
+        'I can help plan your season!',
+        'I can tell you where the next Gold Cup race is!',
+        'I can clarify USA BMX rules!',
+      ]),
+    )
   })
 
   it('keeps its hi up 7 seconds, long enough to read (user, 2026-12-13)', () => {

@@ -31,6 +31,21 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.6',
+    date: '2026-12-13',
+    title: 'Moto has more to say',
+    improved: [
+      {
+        what: 'Now and then Moto tells you what it can help with, like planning your season, finding the next Gold Cup race, or clearing up a USA BMX rule.',
+        how: 'Watch the bubble beside Moto in the bottom right corner, then tap Moto to ask.',
+      },
+      {
+        what: "The alerts bell at the top now pulses until you turn alerts on, so it's easy to find.",
+        how: 'Tap the bell at the top right.',
+      },
+    ],
+  },
+  {
     version: '1.6.5',
     date: '2026-12-13',
     title: 'Easier forecast settings for the track staff',

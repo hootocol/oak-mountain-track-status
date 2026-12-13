@@ -35,11 +35,12 @@ export function AlertsBell() {
   const button = useRef<HTMLButtonElement>(null)
   const isOpen = revealFrom !== null
   useFloor(isOpen)
-  const invite = useTurns({
-    firstMs: ALERTS_FIRST_MS,
-    showMs: ALERTS_SHOW_MS,
-    paused: state === null || !INVITED.includes(state.mode),
-  })
+  const invite =
+    useTurns({
+      firstMs: ALERTS_FIRST_MS,
+      showMs: ALERTS_SHOW_MS,
+      paused: state === null || !INVITED.includes(state.mode),
+    }) > 0
 
   useEffect(() => {
     let live = true
@@ -79,7 +80,14 @@ export function AlertsBell() {
       <button
         ref={button}
         type="button"
-        className={isOn ? 'bell bell--on' : 'bell'}
+        className={
+          isOn
+            ? 'bell bell--on'
+            : // Pulsing, for a rider who could turn alerts on (user, 2026-12-13).
+              INVITED.includes(state.mode)
+              ? 'bell bell--calling'
+              : 'bell'
+        }
         aria-label={isOn ? AlertsWords.BELL_ON : AlertsWords.BELL}
         aria-haspopup="dialog"
         aria-expanded={revealFrom !== null}

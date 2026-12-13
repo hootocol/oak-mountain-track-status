@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { hasMetMoto, meetMoto } from '../ask'
 import { AskBox } from './AskBox'
-import { AskWords } from './askWords'
+import { AskWords, MOTO_LINES } from './askWords'
 import {
   BUBBLE_EVERY_MS,
   HI_FIRST_MS,
@@ -18,9 +18,21 @@ import { useAlive } from './useAlive'
  * Moto (D31), floating in the bottom right corner of every rider page, alive
  * (user, 2026-12-13): bobbing, arms moving, turning now and then. It opens the
  * question pane, growing out of Moto. Until a rider first opens it, a hello
- * announces it; after that, it says hi now and then. Its bubbles float with it.
+ * announces it; after that, it says hi now and then, then what it can help
+ * with, one line each time, all of them before any again. Its bubbles float with it.
  */
+/** The lines in a random order (Fisher–Yates). */
+function shuffled<T>(items: readonly T[]): T[] {
+  const order = [...items]
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[order[i], order[j]] = [order[j], order[i]]
+  }
+  return order
+}
+
 export function AskMoto() {
+  const [order] = useState(() => shuffled(MOTO_LINES))
   const [revealFrom, setRevealFrom] = useState<RevealFrom | null>(null)
   const [isNew, setIsNew] = useState(() => !hasMetMoto())
   const button = useRef<HTMLButtonElement>(null)
@@ -30,7 +42,7 @@ export function AskMoto() {
   const turn = useAlive()
   // The hello and the open pane keep the header's other bubbles quiet.
   useFloor(isNew || isOpen)
-  const hi = useTurns({
+  const saying = useTurns({
     firstMs: justMet ? BUBBLE_EVERY_MS : HI_FIRST_MS,
     showMs: HI_SHOW_MS,
     paused: isNew || isOpen,
@@ -67,11 +79,11 @@ export function AskMoto() {
         >
           <MotoBot />
         </button>
-        {hi && (
+        {saying > 0 && (
           // Only a greeting: taps go through it to the page, and screen
           // readers have the Moto button.
           <p className="moto-hi" aria-hidden="true">
-            {AskWords.HI}
+            {saying === 1 ? AskWords.HI : order[(saying - 2) % order.length]}
           </p>
         )}
         {isNew && (

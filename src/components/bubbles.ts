@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /** How often each header bubble comes round (D31). */
 export const BUBBLE_EVERY_MS = 120_000
@@ -38,12 +38,15 @@ interface Turns {
 }
 
 /**
- * A header bubble's turns (D31): `firstMs` after it's unpaused, for `showMs`,
- * then every BUBBLE_EVERY_MS. A turn is skipped while anything else holds the
+ * A bubble's turns (D31): `firstMs` after it's unpaused, for `showMs`, then
+ * every BUBBLE_EVERY_MS. A turn is skipped while anything else holds the
  * floor or the page is out of sight; while showing, the bubble holds it.
+ * While a turn shows, its number (1 for the first), else 0.
  */
-export function useTurns({ firstMs, showMs, paused }: Turns): boolean {
-  const [shown, setShown] = useState(false)
+export function useTurns({ firstMs, showMs, paused }: Turns): number {
+  const [shown, setShown] = useState(0)
+  // Counted across pauses: a turn after the pane is closed isn't the first.
+  const turns = useRef(0)
   // Taken at once on showing, so two turns falling together can't both show.
   const [me] = useState(() => Symbol())
   useEffect(() => {
@@ -54,13 +57,13 @@ export function useTurns({ firstMs, showMs, paused }: Turns): boolean {
       clearTimeout(hide)
       floor.delete(me)
       showing.delete(me)
-      setShown(false)
+      setShown(0)
     }
     const turn = () => {
       if (document.visibilityState !== 'visible' || floor.size > 0) return
       floor.add(me)
       showing.set(me, done)
-      setShown(true)
+      setShown(++turns.current)
       hide = setTimeout(done, showMs)
     }
     const first = setTimeout(() => {

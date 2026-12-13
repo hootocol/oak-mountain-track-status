@@ -471,3 +471,40 @@ describe('getting alerts', () => {
     expect(await bell()).toHaveAccessibleName('Alerts, on')
   })
 })
+
+describe('calling riders to get alerts (user, 2026-12-13)', () => {
+  const calling = async () => (await bell()).classList.contains('bell--calling')
+
+  it('pulses the bell for a rider who could turn alerts on', async () => {
+    fakeSite()
+    fakePush({ userAgent: ANDROID })
+    render(<AlertsBell />)
+    expect(await calling()).toBe(true)
+  })
+
+  it('pulses for an iPhone rider, who adds the site to the Home Screen first', async () => {
+    fakeSite()
+    fakePush({ userAgent: IPHONE })
+    render(<AlertsBell />)
+    expect(await calling()).toBe(true)
+  })
+
+  it('stops once alerts are on', async () => {
+    fakeSite({ alerts: new Map([[FAKE_ENDPOINT, [AlertTopic.TRACK]]]) })
+    fakePush({
+      permission: 'granted',
+      subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array() },
+    })
+    render(<AlertsBell />)
+    expect(
+      await screen.findByRole('button', { name: AlertsWords.BELL_ON }),
+    ).not.toHaveClass('bell--calling')
+  })
+
+  it("doesn't call for what can't be done", async () => {
+    fakeSite()
+    fakePush({ supported: false })
+    render(<AlertsBell />)
+    expect(await calling()).toBe(false)
+  })
+})
