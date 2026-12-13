@@ -1,2 +1,6 @@
 # Copy to .dev.vars for local dev: signs you in to the admin page on localhost.
 DEV_ADMIN_EMAIL=you@example.com
+# wrangler.jsonc sets these for the live site; blank here, so the localhost
+# sign-in above applies instead of Cloudflare Access.
+ACCESS_TEAM_DOMAIN=
+ACCESS_AUD=

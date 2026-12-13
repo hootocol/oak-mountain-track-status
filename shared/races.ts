@@ -32,6 +32,12 @@ export function raceDayPhrases(race: Race): string[] {
   ]
 }
 
+/** Practice & registration at most races (24 of 2027's 33), for a new race. */
+export const USUAL_RACE = {
+  practiceStart: '12:00',
+  practiceEnd: '13:30',
+} as const
+
 /** Longest race name: room for "State Championship Prerace" and then some. */
 export const MAX_NAME = 60
 /** Highest entry fee, in dollars: well past any race's. */

@@ -63,7 +63,6 @@ export function formatClock(time: string): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${minute} ${h < 12 ? 'am' : 'pm'}`
 }
 
-/** `'09:00'`, `'10:30'` as `'9:00 am to 10:30 am'`. */
 const LAST_MINUTE = 24 * 60 - 1
 
 /** An `HH:MM` time moved by some minutes, kept within the same day. */
@@ -74,6 +73,7 @@ export function shiftClock(time: string, minutes: number): string {
   return `${pad(Math.floor(at / 60))}:${pad(at % 60)}`
 }
 
+/** `'09:00'`, `'10:30'` as `'9:00 am to 10:30 am'`. */
 export function clockWindow(start: string, end: string): string {
   return `${formatClock(start)} to ${formatClock(end)}`
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 /**
@@ -9,11 +9,14 @@ import { createPortal } from 'react-dom'
 export function Sheet({
   heading,
   subheading,
+  returnFocus,
   onClose,
   children,
 }: {
   heading: string
   subheading?: string
+  /** Where the focus goes on closing if what opened the sheet is gone. */
+  returnFocus?: RefObject<HTMLElement | null>
   onClose: () => void
   children: ReactNode
 }) {
@@ -22,8 +25,10 @@ export function Sheet({
   const sheet = useRef<HTMLDivElement>(null)
   // The latest onClose, so a new one each render doesn't reopen the sheet.
   const onCloseRef = useRef(onClose)
+  const returnFocusRef = useRef(returnFocus)
   useEffect(() => {
     onCloseRef.current = onClose
+    returnFocusRef.current = returnFocus
   })
 
   useEffect(() => {
@@ -43,7 +48,12 @@ export function Sheet({
     return () => {
       document.removeEventListener('keydown', onKey)
       for (const el of behind) el.removeAttribute('inert')
-      opener?.focus()
+      // Read on closing on purpose: the element to fall back to as it is then.
+      const back = opener?.isConnected
+        ? opener
+        : // oxlint-disable-next-line react-hooks/exhaustive-deps
+          returnFocusRef.current?.current
+      back?.focus()
     }
   }, [])
 

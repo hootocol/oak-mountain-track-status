@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PracticeProblem } from '../../shared/practice'
-import { RaceProblem } from '../../shared/races'
+import { RaceProblem, USUAL_RACE } from '../../shared/races'
 import type { Race } from '../../shared/track'
 import { TrackStatus } from '../../shared/track'
 import { Path } from '../navigation'
@@ -101,6 +101,50 @@ describe('the admin section', () => {
       await screen.findByLabelText('Post about the track status'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Coming up' })).toBeNull()
+  })
+})
+
+describe('switching tabs', () => {
+  /** The browser's Back button, or any change of page outside a link. */
+  const goTo = (path: string) =>
+    act(() => {
+      window.history.pushState(null, '', path)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+
+  it('leaves an open race and its messages behind', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.clear(race.getByLabelText('Starts'))
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    goTo(Path.ADMIN)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    // What goes wrong on the new tab still shows.
+    await user.click(screen.getByRole('button', { name: 'Change times' }))
+    const ends = within(
+      screen.getByRole('group', { name: 'Practice times' }),
+    ).getByLabelText('Ends')
+    await user.clear(ends)
+    await user.type(ends, '1600')
+    await user.click(screen.getByRole('button', { name: /^Practice is on/ }))
+    expect(screen.getByRole('alert')).toHaveTextContent(PracticeProblem.ORDER)
+    goTo(Path.ADMIN_RACES)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it("doesn't carry what was done on one tab to the next", async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.click(race.getByRole('button', { name: 'Remove' }))
+    expect(
+      await screen.findByRole('button', { name: 'Undo' }),
+    ).toBeInTheDocument()
+    const menu = screen.getByRole('navigation', { name: 'Admin' })
+    await user.click(within(menu).getByRole('link', { name: 'Today' }))
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 })
 
@@ -392,9 +436,30 @@ describe('races: adding', () => {
     expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
+  it('starts from the usual race times when none are scheduled', async () => {
+    const user = await openRaces()
+    await user.click(day(/^Saturday, December 19: add a race$/))
+    expect(inSheet().getByLabelText('Starts')).toHaveValue(
+      USUAL_RACE.practiceStart,
+    )
+    expect(inSheet().getByLabelText('Ends')).toHaveValue(USUAL_RACE.practiceEnd)
+    await user.keyboard('{Escape}')
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Add a race every Saturday left in December',
+      }),
+    )
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-12', '2026-12-19', '2026-12-26'],
+      ...RACE,
+      ...USUAL_RACE,
+    })
+  })
+
   it('needs the times before adding a race', async () => {
     const user = await openRaces()
     await user.click(day(/^Saturday, December 19: add a race$/))
+    await user.clear(inSheet().getByLabelText('Starts'))
     await user.click(inSheet().getByRole('button', { name: 'Add the race' }))
     expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.TIME)
     expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
@@ -425,6 +490,23 @@ describe('races: adding', () => {
         'Every Saturday left in December already has a race.',
       ),
     ).toBeInTheDocument()
+  })
+})
+
+describe('races: the end of a month', () => {
+  it('says when no Saturdays are left, rather than that they all have races', async () => {
+    // Sunday, December 27, 2026.
+    vi.setSystemTime(new Date('2026-12-27T15:00:00Z'))
+    const user = await openRaces({ races: [{ date: '2027-01-09', ...RACE }] })
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Add a race every Saturday left in December',
+      }),
+    )
+    expect(
+      await screen.findByText('No Saturdays left in December.'),
+    ).toBeInTheDocument()
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
   })
 })
 
@@ -564,6 +646,8 @@ describe('races: changing one', () => {
       await screen.findByText('Removed the race on Saturday, December 19.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
+    // The race it was opened from is gone; the focus lands somewhere useful.
+    expect(screen.getByRole('button', { name: 'Add a race' })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     const { date, ...setup } = goldCup
     expect(site.calls.at(-1)?.body).toEqual({ dates: [date], ...setup })

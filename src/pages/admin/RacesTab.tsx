@@ -1,6 +1,7 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState, type RefObject } from 'react'
 import {
   MAX_NAME,
+  USUAL_RACE,
   entryPhrase,
   raceDetailsProblem,
   raceTimesProblem,
@@ -69,14 +70,17 @@ export function RacesTab({
   problem: Problem | null
 }) {
   const { reply, today, busy, update, change, refuse, tell } = tools
+  // Where the focus goes when the race a sheet was opened from is gone.
+  const addButton = useRef<HTMLButtonElement>(null)
   const month = useMonth(today)
   const races = reply.races
   const taken = new Set(races.map((r) => r.date))
   const comingUp = races.filter((r) => r.date >= today).slice(0, COMING_UP)
-  // New races start from the times of the next race on the schedule.
+  // New races start from the times of the next race on the schedule, or the
+  // usual ones when there's none.
   const usual: RaceSetup = {
-    practiceStart: races[0]?.practiceStart ?? '',
-    practiceEnd: races[0]?.practiceEnd ?? '',
+    practiceStart: races[0]?.practiceStart ?? USUAL_RACE.practiceStart,
+    practiceEnd: races[0]?.practiceEnd ?? USUAL_RACE.practiceEnd,
     clinic: null,
     name: null,
     fee: null,
@@ -125,9 +129,9 @@ export function RacesTab({
 
   const monthName = month.title.split(' ')[0]
   const addSaturdays = () => {
-    const dates = saturdaysIn(month.year, month.month).filter(
-      (d) => d >= today && !taken.has(d),
-    )
+    const left = saturdaysIn(month.year, month.month).filter((d) => d >= today)
+    const dates = left.filter((d) => !taken.has(d))
+    if (left.length === 0) return tell(`No Saturdays left in ${monthName}.`)
     if (dates.length === 0) {
       return tell(`Every Saturday left in ${monthName} already has a race.`)
     }
@@ -148,6 +152,7 @@ export function RacesTab({
       <div className="races__top">
         <h2 className="races__title">Races</h2>
         <button
+          ref={addButton}
           type="button"
           className="button button--plate"
           disabled={busy}
@@ -221,6 +226,7 @@ export function RacesTab({
             start={raceSetup(sheet.race)}
             busy={busy}
             problem={problem}
+            returnFocus={addButton}
             onClose={closeSheet}
             onSave={(_, setup) => void fromSheet(save(sheet.race, setup))}
             onRemove={() => void fromSheet(remove(sheet.race))}
@@ -234,6 +240,7 @@ export function RacesTab({
             start={usual}
             busy={busy}
             problem={problem}
+            returnFocus={addButton}
             onClose={closeSheet}
             onSave={(date, setup) => void fromSheet(add(date, setup))}
           />
@@ -251,6 +258,7 @@ function RaceSheet({
   start: setup,
   busy,
   problem,
+  returnFocus,
   onClose,
   onSave,
   onRemove,
@@ -263,6 +271,7 @@ function RaceSheet({
   start: RaceSetup
   busy: boolean
   problem: Problem | null
+  returnFocus: RefObject<HTMLElement | null>
   onClose: () => void
   onSave: (date: string, setup: RaceSetup) => void
   onRemove?: () => void
@@ -296,7 +305,12 @@ function RaceSheet({
   }
 
   return (
-    <Sheet heading={heading} subheading={subheading} onClose={onClose}>
+    <Sheet
+      heading={heading}
+      subheading={subheading}
+      returnFocus={returnFocus}
+      onClose={onClose}
+    >
       {problem && <Trouble problem={problem} />}
       <div className="race-form">
         {newOn !== undefined && (

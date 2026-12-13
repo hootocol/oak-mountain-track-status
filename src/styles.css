@@ -1663,6 +1663,23 @@ input[type='time'],
   margin-top: 0;
 }
 
+/* Save stays in reach at the bottom of the sheet, however far it scrolls. */
+.sheet .race-form__actions {
+  position: sticky;
+  bottom: calc(-1.5rem - env(safe-area-inset-bottom));
+  margin-inline: -1.25rem;
+  margin-bottom: calc(-1.5rem - env(safe-area-inset-bottom));
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+/* Each tab starts right under the messages. */
+.admin__messages + .panel,
+.admin__messages + .races__top {
+  margin-top: 0.75rem;
+}
+
 .sheet .message--problem {
   margin-top: 0.5rem;
 }

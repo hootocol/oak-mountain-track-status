@@ -57,6 +57,15 @@ export function AdminPage() {
   const [busy, setBusy] = useState(false)
   // While a race is open over the page, what went wrong shows in it.
   const [sheet, setSheet] = useState<RaceSheetState | null>(null)
+  // Each tab starts clean: an open race and the last tab's messages don't
+  // follow the operator, whether by the menu or the Back button.
+  const [shownPath, setShownPath] = useState(path)
+  if (path !== shownPath) {
+    setShownPath(path)
+    setSheet(null)
+    setNotice(null)
+    setProblem(null)
+  }
 
   useEffect(() => {
     api.me().then(
