@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from 'react'
+import { ADMIN_PATH, isAdminPath } from '../shared/adminApp'
 
 export const Path = {
   HOME: '/',
   SCHEDULE: '/schedule',
   FIND: '/finding-the-track',
   CLOSURES: '/closures',
-  ADMIN: '/admin',
-  ADMIN_RACES: '/admin/races',
-  ADMIN_POSTS: '/admin/posts',
+  ADMIN: ADMIN_PATH,
+  ADMIN_RACES: `${ADMIN_PATH}/races`,
+  ADMIN_POSTS: `${ADMIN_PATH}/posts`,
 } as const
 
 const NAVIGATE = 'track:navigate'
@@ -22,9 +23,7 @@ function subscribe(onChange: () => void) {
 }
 
 /** Whether a path is in the admin section, which has its own menu. */
-export function isAdminPath(path: string): boolean {
-  return path === Path.ADMIN || path.startsWith(`${Path.ADMIN}/`)
-}
+export { isAdminPath }
 
 export function usePath(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname)

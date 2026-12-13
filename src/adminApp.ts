@@ -1,55 +1,36 @@
 import { useEffect } from 'react'
+import { ADMIN_APP, SITE_APP } from '../shared/adminApp'
 
-/**
- * The admin as an app of its own on the operator's phone (D30). Its files sit
- * outside /admin, which Cloudflare Access guards: a phone fetches them
- * without signing in.
- */
-export const ADMIN_APP = {
-  manifest: '/manifest-admin.webmanifest',
-  icon: '/apple-touch-icon-admin.png',
-  title: 'Oak Mtn Admin',
-} as const
+export { ADMIN_APP }
 
-/** Where each is set in the page's head (index.html), and how. */
-const HEAD = [
-  {
-    selector: 'link[rel="manifest"]',
-    attribute: 'href',
-    value: ADMIN_APP.manifest,
-  },
-  {
-    selector: 'link[rel="apple-touch-icon"]',
-    attribute: 'href',
-    value: ADMIN_APP.icon,
-  },
-  {
+type App = typeof ADMIN_APP | typeof SITE_APP
+
+/** Where the page's head (index.html) names and pictures the app. */
+const HEAD: Record<keyof App, { selector: string; attribute: string }> = {
+  manifest: { selector: 'link[rel="manifest"]', attribute: 'href' },
+  icon: { selector: 'link[rel="apple-touch-icon"]', attribute: 'href' },
+  title: {
     selector: 'meta[name="apple-mobile-web-app-title"]',
     attribute: 'content',
-    value: ADMIN_APP.title,
   },
-] as const
+}
+
+function nameThePage(app: App) {
+  for (const key of Object.keys(HEAD) as (keyof App)[]) {
+    const { selector, attribute } = HEAD[key]
+    document.head.querySelector(selector)?.setAttribute(attribute, app[key])
+  }
+}
 
 /**
- * While the admin is open, Add to Home Screen adds the admin app, not the
- * riders' one. Puts the page back on leaving.
+ * While the admin is open, the page is the admin app's, and the riders'
+ * again on leaving for the site. The Worker sends the admin's pages that way
+ * from the start (D30), which Safari needs; this covers moving between the
+ * two without loading a page.
  */
 export function useAdminApp() {
   useEffect(() => {
-    const undo = HEAD.flatMap(({ selector, attribute, value }) => {
-      const tag = document.head.querySelector(selector)
-      if (!tag) return []
-      const was = tag.getAttribute(attribute)
-      tag.setAttribute(attribute, value)
-      return [
-        () =>
-          was === null
-            ? tag.removeAttribute(attribute)
-            : tag.setAttribute(attribute, was),
-      ]
-    })
-    return () => {
-      for (const put of undo) put()
-    }
+    nameThePage(ADMIN_APP)
+    return () => nameThePage(SITE_APP)
   }, [])
 }

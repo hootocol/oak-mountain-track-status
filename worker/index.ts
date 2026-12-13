@@ -1,8 +1,8 @@
 import { runAlerts } from './alerts'
-import { handle, type Env } from './api'
+import { serve, type SiteEnv } from './site'
 
 export default {
-  fetch: (request, env) => handle(request, env),
+  fetch: (request, env) => serve(request, env),
   // Every minute: send alerts that are due (D28).
   scheduled: (_controller, env, context) => context.waitUntil(runAlerts(env)),
-} satisfies ExportedHandler<Env>
+} satisfies ExportedHandler<SiteEnv>

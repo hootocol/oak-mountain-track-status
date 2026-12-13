@@ -14,11 +14,14 @@
     { "pattern": "www.bmxtrackstatus.com", "custom_domain": true },
   ],
   "assets": {
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // The API and the race calendar answer these; everything else is the site.
+    // The API and the race calendar answer these, and the admin's pages come
+    // as the admin app's (PLAN D30); everything else is the site.
     "run_worker_first": [
       "/api/*",
-      "/admin/api/*",
+      "/admin",
+      "/admin/*",
       "/calendar.ics",
       "/calendar/*",
     ],

@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import siteManifest from '../public/manifest.webmanifest?raw'
 import adminManifest from '../public/manifest-admin.webmanifest?raw'
+import { SITE_APP } from '../shared/adminApp'
 import { ADMIN_APP, useAdminApp } from './adminApp'
 import { Path } from './navigation'
 
@@ -68,5 +69,15 @@ describe('the admin app on a phone', () => {
       '/apple-touch-icon.png',
       'Oak Mtn BMX',
     ])
+  })
+
+  it('puts back the riders’ app on leaving, even when the page came as the admin’s', () => {
+    // As the Worker sends an admin page.
+    document.head.innerHTML = `<link rel="manifest" href="${ADMIN_APP.manifest}" />`
+    const { unmount } = renderHook(() => useAdminApp())
+    unmount()
+    expect(
+      document.querySelector('link[rel="manifest"]')!.getAttribute('href'),
+    ).toBe(SITE_APP.manifest)
   })
 })
