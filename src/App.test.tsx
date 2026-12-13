@@ -10,6 +10,7 @@ import { RELEASE_SEEN_KEY, WhatsNewWords } from './components/whatsNewWords'
 import { Path } from './navigation'
 import { MOTO_MET_KEY } from './ask'
 import { AskWords } from './components/askWords'
+import { FeedbackWords } from './components/feedbackWords'
 import { fakeSite } from './test/fakeApi'
 import { fakePush } from './test/fakePush'
 
@@ -33,6 +34,20 @@ describe('the site header', () => {
       await within(header).findByRole('button', { name: 'Alerts' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Get alerts' })).toBeNull()
+  })
+
+  it('has Send feedback at the top, easy to see, on every page (user, 2026-12-13)', async () => {
+    fakeSite()
+    fakePush()
+    history.pushState({}, '', Path.SCHEDULE)
+    render(<App />)
+    const header = screen.getByRole('banner')
+    await userEvent.click(
+      within(header).getByRole('button', { name: FeedbackWords.BUTTON }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: FeedbackWords.HEADING }),
+    ).toBeVisible()
   })
 })
 

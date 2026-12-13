@@ -70,7 +70,11 @@ function RiderSite({ path }: { path: string }) {
                 </Link>
               ))}
             </nav>
-            <AlertsBell />
+            {/* Feedback is easy to see, at the top of every page (user, 2026-12-13). */}
+            <div className="site-header__actions">
+              <FeedbackButton page={path} />
+              <AlertsBell />
+            </div>
           </header>
           <main>
             {whatsNew.notice}
@@ -79,9 +83,6 @@ function RiderSite({ path }: { path: string }) {
           <footer className="site-footer">
             <p>Oak Mountain BMX, Oak Mountain State Park, Pelham, Alabama</p>
             <p>{whatsNew.link}</p>
-            <p>
-              <FeedbackButton page={path} />
-            </p>
           </footer>
           <AskMoto />
           {whatsNew.sheet}

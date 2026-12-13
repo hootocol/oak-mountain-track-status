@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.2',
+    date: '2026-12-13',
+    title: 'Feedback, easy to find',
+    improved: [
+      {
+        what: 'Telling us what you think is now a button at the top of every page, right next to alerts.',
+      },
+    ],
+  },
+  {
     version: '1.9.1',
     date: '2026-12-13',
     title: 'Gold Cup points from Moto',
@@ -67,7 +77,7 @@ export const RELEASES: readonly Release[] = [
     newThings: [
       {
         what: "Tell the track what you'd like added to the site, what's not working, or what you like. It goes straight to the track, and nothing about who sent it is kept.",
-        how: 'Tap Send feedback at the bottom of any page, write a few words, and send it.',
+        how: 'Tap Feedback at the top of any page, write a few words, and send it.',
       },
     ],
     improved: [

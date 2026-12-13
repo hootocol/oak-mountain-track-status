@@ -14,6 +14,7 @@ import {
 } from '../../shared/feedback'
 import { api, messageOf } from '../api'
 import { askingToday, markAsked, markFirstSeen } from '../feedbackAsk'
+import { FeedbackIcon } from './icons'
 import { Sheet } from './Sheet'
 import { FeedbackWords } from './feedbackWords'
 
@@ -127,10 +128,14 @@ export function FeedbackButton({ page }: { page: string }) {
     <>
       <button
         type="button"
-        className="site-footer__feedback"
+        className="feedback-pill"
+        aria-label={FeedbackWords.BUTTON}
         onClick={() => setOpen(true)}
       >
-        {FeedbackWords.BUTTON}
+        <FeedbackIcon />
+        {/* A phone has room for the short word; it's in the name. */}
+        <span className="feedback-pill__long">{FeedbackWords.BUTTON}</span>
+        <span className="feedback-pill__short">{FeedbackWords.BUTTON_SHORT}</span>
       </button>
       {open && <FeedbackSheet page={page} onClose={() => setOpen(false)} />}
     </>

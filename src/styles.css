@@ -335,16 +335,56 @@ a {
 }
 
 /* Feedback about the site (user, 2026-12-13). */
-.site-footer__feedback {
+/* Send feedback, a white pill beside the bell at the top of every page
+   (user, 2026-12-13): easy to see on the dark green. */
+.site-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.feedback-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   min-height: 2.75rem;
-  padding: 0;
+  padding: 0 0.85rem;
   border: 0;
-  background: none;
-  color: #9fb8ad;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--pine-deep);
+  font: 700 0.95rem/1 var(--body);
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.feedback-pill:hover {
+  background: var(--plate);
+}
+
+.feedback-pill .icon {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.feedback-pill__short {
+  display: none;
+}
+
+/* Phones and tablets: the short word, so the menu and bell fit. */
+@media (max-width: 64rem) {
+  .feedback-pill {
+    padding: 0 0.8rem;
+  }
+
+  .feedback-pill__long {
+    display: none;
+  }
+
+  .feedback-pill__short {
+    display: inline;
+  }
 }
 
 .feedback {
@@ -3088,11 +3128,19 @@ body:has(.admin-app) {
   }
 
   .site-header {
+    gap: 0.5rem;
     padding-bottom: 0;
   }
 
-  .site-header__logo img {
-    width: 8.5rem;
+  /* Shrinks on the narrowest phones, to keep Feedback and the bell in. */
+  .site-header:not(.admin-header) .site-header__logo {
+    flex: 0 1 8.5rem;
+    min-width: 0;
+  }
+
+  .site-header:not(.admin-header) .site-header__logo img {
+    width: 100%;
+    max-width: 8.5rem;
   }
 
   .site-nav {
@@ -3364,7 +3412,7 @@ body:has(.admin-app) {
 /* A phone turned sideways: a short screen, so a small logo and a tight top. */
 @media (max-height: 30rem) {
   .site-header__logo img {
-    width: 7rem;
+    max-width: 7rem;
   }
 
   .hero__word {
@@ -3990,8 +4038,8 @@ body:has(.admin-app) {
   }
 }
 
-/* Narrow tablets: the menu without its icons, so the bell still fits. */
-@media (min-width: 40.0625rem) and (max-width: 54rem) {
+/* Tablets: the menu without its icons, so Feedback and the bell still fit. */
+@media (min-width: 40.0625rem) and (max-width: 64rem) {
   .site-header {
     gap: 0.6rem;
   }
@@ -4004,8 +4052,30 @@ body:has(.admin-app) {
     padding: 0 0.55rem;
   }
 
-  .site-nav a .icon {
+  .site-nav a .icon,
+  .feedback-pill .icon {
     display: none;
+  }
+}
+
+/* Narrow tablets: a tighter menu, one line beside Feedback and the bell
+   from a portrait iPad up; narrower than that it takes two. */
+@media (min-width: 40.0625rem) and (max-width: 54rem) {
+  .site-header:not(.admin-header) {
+    gap: 0.4rem;
+  }
+
+  .site-header:not(.admin-header) .site-nav {
+    gap: 0;
+  }
+
+  .site-header:not(.admin-header) .site-header__logo img {
+    width: 8rem;
+  }
+
+  .site-header:not(.admin-header) .site-nav a {
+    padding: 0 0.35rem;
+    font-size: 0.9rem;
   }
 }
 
