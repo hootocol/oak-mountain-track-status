@@ -189,6 +189,8 @@ site can't make them on the operator's behalf.
 - [x] Barry Nobles, "the Alabama Slamma", Oak Mountain's own: his accomplishments researched and checked against sources (`docs/content/barry-nobles.md`), in Moto's guide, and Moto's answer to "who is the most popular BMX rider in the world?" (user, 2026-12-13; said as the track's answer, with hometown pride)
 - [x] Feedback about the site from riders and families: a Feedback button, and the site asking now and then; each one alerts the admins, and the alert opens a Feedback page in the admin center (user, 2026-12-13; D37)
 - [x] Send feedback as a pill at the top of every page, easy to see, not a link at the bottom (user, 2026-12-13; D37)
+- [x] The races after the next one on the front page read as races, not practices: when racing starts and their points (user, 2026-12-13)
+- [x] Moto's bubbles don't bring up Barry Nobles; Moto still answers about him when asked (user, 2026-12-13)
 - [x] Each Oak Mountain race's points (single, double or triple) on the schedule, the front page, the race's calendar event and Moto's answers, set with one tap in the admin race form (user, 2026-12-13; D38)
 - [x] The Gold Cup Finals: a double point pre-race on Friday, then two days of racing, quadruple points each day (user, 2026-12-13), in Moto's guide and on the Finals line from USA BMX's list
 - [ ] Post Oak Mountain's local races on USA BMX (the track's Find Events listing): the user signs in to the track login and shows Claude the workflow, then Claude goes through it for each local race; multi-point races later (user, 2026-12-13)

@@ -103,6 +103,10 @@ describe('saying hi now and then', () => {
     expect(new Set(lines)).toEqual(new Set(MOTO_LINES))
   })
 
+  it("doesn't bring up Barry Nobles in its bubbles (user, 2026-12-13)", () => {
+    expect(MOTO_LINES.filter((line) => /barry|nobles/i.test(line))).toEqual([])
+  })
+
   it('says a line every 10 seconds, so riders see more than the hi (user, 2026-12-13)', () => {
     vi.useFakeTimers()
     met()

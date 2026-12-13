@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.3',
+    date: '2026-12-13',
+    title: 'Races look like races',
+    fixed: [
+      {
+        what: "On the front page, the races coming up after the next one now say when racing starts and how many points they're worth, so they don't look like practices.",
+      },
+    ],
+  },
+  {
     version: '1.9.2',
     date: '2026-12-13',
     title: 'Feedback, easy to find',

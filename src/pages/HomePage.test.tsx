@@ -316,7 +316,9 @@ describe('coming up', () => {
     expect(races[0]).toHaveTextContent('Today')
     expect(races[0]).toHaveTextContent('9:00 amPractice & registration')
     expect(races[1]).toHaveTextContent('Sat, Jan 9')
-    expect(races[1]).toHaveTextContent('Practice 8:30 am to 10:00 am')
+    // A later race reads as a race, not a practice (user, 2026-12-13).
+    expect(races[1]).toHaveTextContent('Racing at 10:00 am · Single point')
+    expect(races[1]).not.toHaveTextContent('Practice')
     // Each race's points (user, 2026-12-13).
     expect(races[0]).toHaveTextContent('Single point')
     expect(

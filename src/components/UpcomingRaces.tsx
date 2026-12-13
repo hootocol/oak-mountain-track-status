@@ -6,6 +6,7 @@ import {
   RIDER_GEAR,
   entryPhrase,
   pointsPhrase,
+  raceGlance,
   raceOff,
 } from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
@@ -14,7 +15,6 @@ import {
   datePlate,
   formatShortDate,
   formatTrackDate,
-  practiceWindow,
 } from '../../shared/trackTime'
 import { Path } from '../navigation'
 import { Link } from '../router'
@@ -119,7 +119,7 @@ export function NoRacesYet({ races }: { races: Race[] | null }) {
   ) : null
 }
 
-/** A race after the next one: its date and name, then its practice or why it's off. */
+/** A race after the next one: its date and name, then when racing starts and its points, or why it's off. */
 function LaterRace({ race }: { race: Race }) {
   const off = raceOff(race)
   return (
@@ -133,7 +133,7 @@ function LaterRace({ race }: { race: Race }) {
       ) : (
         <span className="next-race__times">
           {race.clinic && <ClinicTag />}
-          Practice {practiceWindow(race)}
+          {raceGlance(race)}
         </span>
       )}
     </li>
