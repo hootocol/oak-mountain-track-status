@@ -848,12 +848,18 @@ a {
 
 .contact {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.9rem;
 }
 
 .contact p {
   margin: 0;
+}
+
+/* A name never breaks; with no room beside the badge, it goes below it. */
+.contact strong {
+  white-space: nowrap;
 }
 
 .contact__badge {
