@@ -48,6 +48,37 @@ const QUIET = new Set(['no-speech', 'aborted'])
 const SILENCE =
   'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
 
+/** How long a voice gets to start before the page takes it as held back. */
+const START_WAIT_MS = 3000
+
+/** Whether playing starts in time: an iPhone can leave it waiting for ever. */
+const startsInTime = (play: Promise<void>) =>
+  Promise.race([
+    play.then(
+      () => true,
+      () => false,
+    ),
+    new Promise<boolean>((resolve) =>
+      setTimeout(() => resolve(false), START_WAIT_MS),
+    ),
+  ])
+
+/** Where reading an answer aloud has got to. */
+const Reading = {
+  IDLE: 'idle',
+  /** Waiting for Moto's voice. */
+  LOADING: 'loading',
+  /** Moto's voice is here, but the phone wants another tap to play it. */
+  HELD: 'held',
+} as const
+type Reading = (typeof Reading)[keyof typeof Reading]
+
+const READ_BUTTON: Record<Reading, string> = {
+  [Reading.IDLE]: AskWords.READ,
+  [Reading.LOADING]: AskWords.READ_LOADING,
+  [Reading.HELD]: AskWords.PLAY,
+}
+
 const canSpeak = () =>
   'speechSynthesis' in globalThis && 'SpeechSynthesisUtterance' in globalThis
 
@@ -70,6 +101,10 @@ export function AskBox() {
   // The answer being read aloud in Moto's voice, if one is.
   const player = useRef<HTMLAudioElement | null>(null)
   const playing = useRef<string | null>(null)
+  const speechWait = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Moto's voice couldn't be had, so taps read in the phone's own voice.
+  const phoneOnly = useRef(false)
+  const [reading, setReading] = useState<Reading>(Reading.IDLE)
   // Set at once, unlike `busy`, so a second ask in the same moment is turned away.
   const asking = useRef(false)
   const Listener = recognitionClass()
@@ -161,38 +196,83 @@ export function AskBox() {
     player.current = null
     if (playing.current) URL.revokeObjectURL(playing.current)
     playing.current = null
+    if (speechWait.current) clearTimeout(speechWait.current)
+    speechWait.current = null
     if (canSpeak()) speechSynthesis.cancel()
+    setReading(Reading.IDLE)
   }
 
   /** In Moto's voice; in the phone's own when Moto's can't be had. */
   async function readAloud(text: string) {
     stopReading()
+    setProblem(null)
+    if (phoneOnly.current) {
+      readOnPhone(text, { inTap: true })
+      return
+    }
     const audio = new Audio()
     player.current = audio
     audio.src = SILENCE
     audio.play().catch(() => {})
-    // The phone's own voice, woken in the tap too, in case it's needed.
-    if (canSpeak()) speechSynthesis.speak(new SpeechSynthesisUtterance(''))
+    setReading(Reading.LOADING)
     const voice = await speakAnswer(text)
     // Closed, or another answer tapped, while waiting.
     if (player.current !== audio) return
-    if (voice) {
-      playing.current = URL.createObjectURL(voice)
-      audio.src = playing.current
-      try {
-        await audio.play()
-        return
-      } catch {
-        // Falls through to the phone's own voice.
-      }
+    if (!voice) {
+      stopReading()
+      phoneOnly.current = true
+      readOnPhone(text, { inTap: false })
+      return
+    }
+    playing.current = URL.createObjectURL(voice)
+    audio.src = playing.current
+    // Starting late, after all, counts too. (Not `paused`: that turns false
+    // as soon as play is asked for, even while the phone holds it back.)
+    let heard = false
+    audio.onplaying = () => {
+      heard = true
+      if (player.current === audio) setReading(Reading.IDLE)
+    }
+    const started = await startsInTime(audio.play())
+    if (player.current !== audio) return
+    // Held back by the phone: one more tap plays it, as a phone always allows.
+    setReading(started || heard ? Reading.IDLE : Reading.HELD)
+  }
+
+  /** Plays Moto's held-back answer, right in the tap. */
+  async function playHeld() {
+    const audio = player.current
+    if (!audio) return
+    const started = await startsInTime(audio.play())
+    if (player.current !== audio) return
+    if (started) {
+      setReading(Reading.IDLE)
+      return
     }
     stopReading()
+    setProblem(AskWords.READ_FAILED)
+  }
+
+  /**
+   * In the phone's own voice. An iPhone silently holds it back when it comes
+   * after a wait, so then the next tap reads it in the tap itself, which it
+   * allows; in a tap, holding back means it can't be read.
+   */
+  function readOnPhone(text: string, { inTap }: { inTap: boolean }) {
     if (!canSpeak()) {
       setProblem(AskWords.READ_FAILED)
       return
     }
     const speech = new SpeechSynthesisUtterance(text)
     speech.lang = LANGUAGE
+    const heldBack = inTap ? AskWords.READ_FAILED : AskWords.READ_AGAIN
+    const wait = setTimeout(() => setProblem(heldBack), START_WAIT_MS)
+    speechWait.current = wait
+    speech.onstart = () => {
+      clearTimeout(wait)
+      // Started late after all: no tap needed.
+      setProblem((shown) => (shown === heldBack ? null : shown))
+    }
     speechSynthesis.speak(speech)
   }
 
@@ -248,9 +328,14 @@ export function AskBox() {
             <button
               type="button"
               className="button button--quiet ask__read"
-              onClick={() => void readAloud(answer.text)}
+              disabled={reading === Reading.LOADING}
+              onClick={() =>
+                reading === Reading.HELD
+                  ? void playHeld()
+                  : void readAloud(answer.text)
+              }
             >
-              <SpeakerIcon /> {AskWords.READ}
+              <SpeakerIcon /> {READ_BUTTON[reading]}
             </button>
           </div>
         )}

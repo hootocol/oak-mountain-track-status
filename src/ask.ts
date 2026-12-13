@@ -21,12 +21,16 @@ export function meetMoto(): void {
 }
 
 /** An answer read aloud in Moto's voice (D31), or null when it can't be. */
+/** How long to wait for Moto's voice before using the phone's own. */
+export const SPEAK_TIMEOUT_MS = 15_000
+
 export async function speakAnswer(text: string): Promise<Blob | null> {
   try {
     const response = await fetch(SPEAK_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(SPEAK_TIMEOUT_MS),
     })
     return response.ok ? await response.blob() : null
   } catch {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 /** The site answering questions: each call gets the next reply. */
-function fakeAnswers(...replies: (Response | Error)[]) {
+function fakeAnswers(...replies: (Response | Error | Promise<Response>)[]) {
   const fetch = vi.fn(async () => {
     const next = replies.shift()
     if (next instanceof Error) throw next
@@ -312,14 +312,17 @@ describe('asking out loud', () => {
 })
 
 describe('hearing the answer', () => {
-  /** The phone's own voice, standing in for the browser's. */
-  function fakePhoneVoice() {
-    const speak = vi.fn()
+  /** The phone's own voice; an iPhone may hold it back after a wait. */
+  function fakePhoneVoice({ starts = true } = {}) {
+    const speak = vi.fn((speech: { onstart?: () => void }) => {
+      if (starts) setTimeout(() => speech.onstart?.(), 0)
+    })
     vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() })
     vi.stubGlobal(
       'SpeechSynthesisUtterance',
       class {
         text: string
+        onstart?: () => void
         constructor(text: string) {
           this.text = text
         }
@@ -328,21 +331,37 @@ describe('hearing the answer', () => {
     return speak
   }
 
-  /** What each audio player was playing when told to play, and pauses. */
-  function fakePlayer() {
+  /**
+   * What each audio player was playing when told to play, and pauses. An
+   * iPhone may refuse Moto's audio, or leave it waiting for ever, once the tap
+   * that asked for it is a few seconds old.
+   */
+  function fakePlayer({
+    answer = 'plays' as 'plays' | 'refuses' | 'waits',
+  } = {}) {
     const played: string[] = []
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (
       this: HTMLMediaElement,
     ) {
       played.push(this.src)
-      return Promise.resolve()
+      if (!this.src.startsWith('blob:') || answer === 'plays') {
+        return Promise.resolve()
+      }
+      if (answer === 'refuses') {
+        return Promise.reject(new DOMException('No.', 'NotAllowedError'))
+      }
+      return new Promise<void>(() => {})
     })
     const pause = vi
       .spyOn(HTMLMediaElement.prototype, 'pause')
       .mockImplementation(() => {})
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:moto')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    return { played, pause }
+    /** The phone now plays it, as it does from a fresh tap. */
+    const allow = () => {
+      answer = 'plays'
+    }
+    return { played, pause, allow }
   }
 
   const mp3 = () =>
@@ -369,26 +388,31 @@ describe('hearing the answer', () => {
     const [path, sent] = fetch.mock.calls[1] as unknown as [string, RequestInit]
     expect(path).toBe(SPEAK_PATH)
     expect(JSON.parse(sent.body as string)).toEqual({ text: 'Saturday.' })
+    // Given up on in time, so the phone's own voice can step in.
+    expect(sent.signal).toBeInstanceOf(AbortSignal)
     expect(phone).not.toHaveBeenCalledWith(
       expect.objectContaining({ text: 'Saturday.' }),
     )
   })
 
   it("uses the phone's own voice when Moto's can't be had", async () => {
-    const phone = fakePhoneVoice()
-    fakePlayer()
-    fakeAnswers(answered('Saturday.'), refused(SpeakProblem.LIMIT, 429))
-    await askThenRead()
-    // Woken in the tap, so a phone lets it speak after the wait.
-    expect(phone).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ text: '' }),
-    )
-    await waitFor(() =>
-      expect(phone).toHaveBeenCalledWith(
-        expect.objectContaining({ text: 'Saturday.' }),
-      ),
-    )
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const phone = fakePhoneVoice()
+      fakePlayer()
+      fakeAnswers(answered('Saturday.'), refused(SpeakProblem.LIMIT, 429))
+      await askThenRead()
+      await waitFor(() =>
+        expect(phone).toHaveBeenCalledWith(
+          expect.objectContaining({ text: 'Saturday.' }),
+        ),
+      )
+      // It started, so no word of it being held back.
+      act(() => vi.advanceTimersByTime(10_000))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('says so when no voice can read it', async () => {
@@ -398,6 +422,91 @@ describe('hearing the answer', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       AskWords.READ_FAILED,
     )
+  })
+
+  it("shows it's getting Moto's voice while it waits", async () => {
+    fakePlayer()
+    fakeAnswers(answered('Saturday.'), new Promise<Response>(() => {}))
+    await askThenRead()
+    expect(
+      screen.getByRole('button', { name: AskWords.READ_LOADING }),
+    ).toBeDisabled()
+  })
+
+  it.each(['refuses', 'waits'] as const)(
+    "offers a tap to play Moto's answer when the phone %s to play it",
+    async (answer) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        const { played, allow } = fakePlayer({ answer })
+        fakeAnswers(answered('Saturday.'), mp3())
+        await askThenRead()
+        await waitFor(() => expect(played).toContain('blob:moto'))
+        act(() => vi.advanceTimersByTime(10_000))
+        const again = await screen.findByRole('button', {
+          name: AskWords.PLAY,
+        })
+        allow()
+        // In the tap itself, nothing awaited first: that's what a phone allows.
+        fireEvent.click(again)
+        expect(played.filter((src) => src === 'blob:moto')).toHaveLength(2)
+        expect(
+          await screen.findByRole('button', { name: AskWords.READ }),
+        ).toBeEnabled()
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
+
+  it("says so when the phone's own voice doesn't start either", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      fakePhoneVoice({ starts: false })
+      fakePlayer()
+      fakeAnswers(answered('Saturday.'), refused(SpeakProblem.LIMIT, 429))
+      await askThenRead()
+      await waitFor(() => expect(speechSynthesis.speak).toHaveBeenCalled())
+      act(() => vi.advanceTimersByTime(10_000))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        AskWords.READ_AGAIN,
+      )
+      // Starting late after all takes the message away.
+      const [[speech]] = vi.mocked(speechSynthesis.speak).mock
+        .calls as unknown as [[{ onstart: () => void }]]
+      act(() => speech.onstart())
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("reads in the phone's own voice, in the tap, once Moto's can't be had", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const phone = fakePhoneVoice({ starts: false })
+      fakePlayer()
+      const fetch = fakeAnswers(
+        answered('Saturday.'),
+        refused(SpeakProblem.LIMIT, 429),
+      )
+      await askThenRead()
+      await waitFor(() => expect(phone).toHaveBeenCalledTimes(1))
+      act(() => vi.advanceTimersByTime(10_000))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        AskWords.READ_AGAIN,
+      )
+      // In the tap itself, nothing awaited first: that's what a phone allows.
+      fireEvent.click(screen.getByRole('button', { name: AskWords.READ }))
+      expect(phone).toHaveBeenCalledTimes(2)
+      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      // Held back even in a tap: say so, rather than asking for yet another.
+      act(() => vi.advanceTimersByTime(10_000))
+      expect(screen.getByRole('alert')).toHaveTextContent(AskWords.READ_FAILED)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('stops reading, and lets go of the audio, when the pane closes', async () => {
