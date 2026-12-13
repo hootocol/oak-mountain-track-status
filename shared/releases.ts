@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.4.1',
+    date: '2026-12-13',
+    title: "Never miss what's new",
+    improved: [
+      {
+        what: "Already had alerts on? You'll now also hear when something new comes to the site, so you don't miss a change that helps you.",
+        how: 'Rather not? Tap the bell, untick "Something new on the site" and tap Save changes.',
+      },
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-12-13',
     title: "Hear when something's new",

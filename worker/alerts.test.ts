@@ -16,7 +16,7 @@ import { RELEASES } from '../shared/releases'
 import { RaceState, TrackStatus, type Race } from '../shared/track'
 import { runAlerts } from './alerts'
 import { ApiProblem, handle, type Env } from './api'
-import { fakeD1 } from './testing/fakeD1'
+import { fakeD1, migration } from './testing/fakeD1'
 import { publicKeyOf, type PushTarget } from './webPush'
 
 const SITE = 'http://localhost:5173'
@@ -343,6 +343,22 @@ describe('sending alerts', () => {
   it('ends its sentence once, whatever the title ends with', () => {
     const alert = releaseAlert({ ...RELEASES[0], title: 'Hello, riders!' })
     expect(alert.body).toMatch(/^Hello, riders! [A-Z]/)
+  })
+
+  it('ticks "Something new" for phones that had alerts on before it (user, 2026-12-13)', async () => {
+    const db = fakeD1({ before: '0014' })
+    env.DB = db
+    await subscribe('a', [AlertTopic.TRACK])
+    await subscribe('b', [AlertTopic.RACES, AlertTopic.WHATS_NEW])
+    db.exec(migration('0014_whats_new_for_everyone.sql'))
+    expect(await topicsOf('a')).toEqual([
+      AlertTopic.TRACK,
+      AlertTopic.WHATS_NEW,
+    ])
+    expect(await topicsOf('b')).toEqual([
+      AlertTopic.RACES,
+      AlertTopic.WHATS_NEW,
+    ])
   })
 
   it('names the release in its alert, and opens the site', () => {

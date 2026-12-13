@@ -156,7 +156,10 @@ describe("what's new (user, 2026-12-13)", () => {
         'Released Saturday, December 12, 2026',
       ),
     ).toBeVisible()
-    expect(releases[0]).toHaveTextContent(newest.newThings![0].what)
+    const firstChange = (newest.newThings ??
+      newest.improved ??
+      newest.fixed)![0]
+    expect(releases[0]).toHaveTextContent(firstChange.what)
     expect(releases.at(-1)).toHaveTextContent('Version 1.0.0')
     // Opening it counts as seen.
     await userEvent.click(within(pane).getByRole('button', { name: 'Close' }))
@@ -183,8 +186,10 @@ describe("what's new (user, 2026-12-13)", () => {
       await screen.findByRole('button', { name: WhatsNewWords.SEE }),
     )
     const pane = screen.getByRole('dialog', { name: WhatsNewWords.HEADING })
-    const first = within(pane).getAllByRole('article')[0]
-    const change = RELEASES[0].newThings![0]
+    // The newest release with something new in it.
+    const at = RELEASES.findIndex((r) => r.newThings)
+    const first = within(pane).getAllByRole('article')[at]
+    const change = RELEASES[at].newThings![0]
     const item = within(first).getByText(change.what).closest('li')!
     expect(item).toHaveTextContent(`${WhatsNewWords.TRY} ${change.how}`)
     // A change with nothing to try says nothing more.
