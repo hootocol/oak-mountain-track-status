@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.4.2',
+    date: '2026-12-13',
+    title: "A tidier what's new",
+    fixed: [
+      {
+        what: 'The "Something\'s new" note at the top of the page is easier to read and sits neatly under the header, so it no longer gets in the way of the track status.',
+      },
+    ],
+  },
+  {
     version: '1.4.1',
     date: '2026-12-13',
     title: "Never miss what's new",

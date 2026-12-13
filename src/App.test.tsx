@@ -65,6 +65,9 @@ describe('asking Moto', () => {
   })
 })
 
+/** The notice is one button: what it says, then "See what's new". */
+const SEE_BUTTON = `${WhatsNewWords.NOTICE} ${WhatsNewWords.SEE}`
+
 describe("what's new (user, 2026-12-13)", () => {
   const [newest, older] = RELEASES
   const notice = () =>
@@ -107,7 +110,7 @@ describe("what's new (user, 2026-12-13)", () => {
   it('goes back to the top of the page, not the footer, once read', async () => {
     start()
     await userEvent.click(
-      await screen.findByRole('button', { name: WhatsNewWords.SEE }),
+      await screen.findByRole('button', { name: SEE_BUTTON }),
     )
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     const footer = screen.getByRole('contentinfo')
@@ -138,7 +141,7 @@ describe("what's new (user, 2026-12-13)", () => {
   it('shows what changed, newest first, with earlier releases to scroll through', async () => {
     start()
     await userEvent.click(
-      await screen.findByRole('button', { name: WhatsNewWords.SEE }),
+      await screen.findByRole('button', { name: SEE_BUTTON }),
     )
     const pane = screen.getByRole('dialog', { name: WhatsNewWords.HEADING })
     const releases = within(pane).getAllByRole('article')
@@ -183,7 +186,7 @@ describe("what's new (user, 2026-12-13)", () => {
   it('says how to try each new thing (user, 2026-12-13)', async () => {
     start()
     await userEvent.click(
-      await screen.findByRole('button', { name: WhatsNewWords.SEE }),
+      await screen.findByRole('button', { name: SEE_BUTTON }),
     )
     const pane = screen.getByRole('dialog', { name: WhatsNewWords.HEADING })
     // The newest release with something new in it.
@@ -202,7 +205,7 @@ describe("what's new (user, 2026-12-13)", () => {
   it("names each kind of change, and leaves out kinds a release hasn't", async () => {
     start()
     await userEvent.click(
-      await screen.findByRole('button', { name: WhatsNewWords.SEE }),
+      await screen.findByRole('button', { name: SEE_BUTTON }),
     )
     const pane = screen.getByRole('dialog', { name: WhatsNewWords.HEADING })
     const shown = within(pane).getAllByRole('article')

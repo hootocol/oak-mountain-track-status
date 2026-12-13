@@ -4,7 +4,7 @@ export const RELEASE_SEEN_KEY = 'release-seen'
 export const WhatsNewWords = {
   HEADING: "What's new",
   NOTICE_LABEL: 'Something new',
-  NOTICE: "Something's new on the site.",
+  NOTICE: "Something's new on the site",
   SEE: "See what's new",
   DISMISS: "Dismiss what's new",
   FOOTER: (version: string) => `What's new, version ${version}`,

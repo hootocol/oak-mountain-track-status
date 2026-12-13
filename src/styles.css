@@ -151,6 +151,7 @@ a {
 }
 
 .site-header :focus-visible,
+.whats-new :focus-visible,
 .top :focus-visible,
 .page-top :focus-visible,
 .new-riders :focus-visible,
@@ -203,20 +204,61 @@ a {
 }
 
 /* What's new (user, 2026-12-13): a quiet line once per release, not a banner. */
+/* A quiet rounded strip on the dark green, like the "Updated" chip below
+   it, so header, notice and status read as one (user, 2026-12-13). */
+.whats-new-spot {
+  background: var(--pine-deep);
+}
+
+.whats-new-spot:has(.whats-new) {
+  padding: 0.15rem 0.75rem 0.5rem;
+}
+
 .whats-new {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
   max-width: 44rem;
-  margin: 0.75rem auto 0;
-  padding: 0.3rem 0.4rem 0.3rem 1.25rem;
-  color: var(--muted);
-  font-size: 0.9rem;
+  margin: 0 auto;
+  padding: 0.4rem 0.35rem 0.4rem 0.55rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  /* Round at one or two lines, still tidy when a narrow phone wraps it. */
+  border-radius: 1.75rem;
+  background: rgb(255 255 255 / 0.05);
+  color: var(--paper);
 }
 
-.whats-new p {
+.whats-new__open {
+  display: flex;
   flex: 1;
-  margin: 0;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.whats-new__words {
+  display: grid;
+  gap: 0.05rem;
+  line-height: 1.2;
+}
+
+.whats-new__notice {
+  font-weight: 600;
+}
+
+.whats-new__see {
+  color: var(--plate);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* A small yellow sparkle that pulses, like Moto's ring, to draw the eye. */
@@ -253,7 +295,6 @@ a {
   }
 }
 
-.whats-new__see,
 .site-footer__whats-new {
   padding: 0;
   border: 0;
@@ -263,14 +304,6 @@ a {
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
-}
-
-.whats-new__see {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--open);
-  font-weight: 600;
 }
 
 .whats-new-spot:focus {
@@ -285,7 +318,7 @@ a {
   border: 0;
   border-radius: 999px;
   background: none;
-  color: var(--muted);
+  color: var(--on-dark);
   font-size: 1.3rem;
   cursor: pointer;
 }

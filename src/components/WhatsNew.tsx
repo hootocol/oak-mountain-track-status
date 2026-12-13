@@ -117,16 +117,19 @@ export function WhatsNew({
             className="whats-new"
             aria-label={WhatsNewWords.NOTICE_LABEL}
           >
-            {/* It pulses, to draw the eye without a banner (user, 2026-12-13). */}
-            <span className="whats-new__icon" aria-hidden="true">
-              <SparkleIcon />
-            </span>
-            <p>
-              {WhatsNewWords.NOTICE}{' '}
-              <button type="button" className="whats-new__see" onClick={open}>
-                {WhatsNewWords.SEE}
-              </button>
-            </p>
+            {/* One tap target: the sparkle, which pulses to draw the eye
+                without a banner (user, 2026-12-13), and two short lines. */}
+            <button type="button" className="whats-new__open" onClick={open}>
+              <span className="whats-new__icon" aria-hidden="true">
+                <SparkleIcon />
+              </span>
+              <span className="whats-new__words">
+                <span className="whats-new__notice">
+                  {WhatsNewWords.NOTICE}
+                </span>{' '}
+                <span className="whats-new__see">{WhatsNewWords.SEE}</span>
+              </span>
+            </button>
             <button
               type="button"
               className="whats-new__dismiss"
