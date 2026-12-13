@@ -111,6 +111,13 @@ async function admin(
       .run()
     return reply({ status, changedAt })
   }
+  if (route === '/practice' && request.method === 'DELETE') {
+    // Take back today's announcement, as if nothing was said.
+    await env.DB.prepare('DELETE FROM practice WHERE practice_date = ?')
+      .bind(trackDate(now))
+      .run()
+    return reply({ practice: null })
+  }
   if (route === '/practice') {
     if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
     const { isOn, start, end } = await body(request)

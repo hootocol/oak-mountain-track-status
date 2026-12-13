@@ -55,6 +55,9 @@ export const api = {
       '/admin/api/races',
       send('POST', { dates, ...setup }),
     ),
+  /** Takes back today's practice announcement. */
+  clearPractice: () =>
+    call<{ practice: null }>('/admin/api/practice', send('DELETE')),
   announcePractice: (isOn: boolean, start: string, end: string) =>
     call<{ practice: Practice }>(
       '/admin/api/practice',

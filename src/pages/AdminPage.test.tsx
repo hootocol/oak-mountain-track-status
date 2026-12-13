@@ -424,6 +424,42 @@ describe('practice', () => {
     expect(screen.getByText('No practice tonight.')).toBeInTheDocument()
   })
 
+  it('takes back what was said today, as if nothing was', async () => {
+    const user = await open({
+      practice: {
+        date: '2026-12-11',
+        start: '17:00',
+        end: '19:00',
+        isOn: false,
+      },
+    })
+    await user.click(screen.getByRole('button', { name: 'Say nothing today' }))
+    expect(site.calls.at(-1)).toEqual({
+      method: 'DELETE',
+      path: '/admin/api/practice',
+    })
+    expect(
+      await screen.findByText(
+        "Cleared. The front page doesn't mention practice today.",
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Not announced yet today.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'No practice' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Say nothing today' }),
+    ).toBeNull()
+  })
+
+  it('has nothing to take back before practice is announced', async () => {
+    await open()
+    expect(
+      screen.queryByRole('button', { name: 'Say nothing today' }),
+    ).toBeNull()
+  })
+
   it('says the closure still shows when practice is on', async () => {
     const user = await open({
       status: {

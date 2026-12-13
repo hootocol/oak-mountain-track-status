@@ -76,6 +76,9 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             changedAt: new Date().toISOString(),
           }
           return reply(site.status)
+        case 'DELETE /admin/api/practice':
+          site.practice = null
+          return reply({ practice: null })
         case 'POST /admin/api/practice':
           site.practice = {
             date: trackDate(new Date()),

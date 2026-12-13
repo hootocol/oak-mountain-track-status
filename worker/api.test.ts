@@ -143,6 +143,22 @@ describe('announcing practice', () => {
     })
   })
 
+  it("takes back today's announcement, as if nothing was said", async () => {
+    await env.DB.prepare(
+      `INSERT INTO practice VALUES
+       ('2026-12-15', '17:00', '19:00', 1, '2026-12-15T15:00:00Z', 'x')`,
+    ).run()
+    await call('POST', '/admin/api/practice', { isOn: true, ...tonight })
+    const cleared = await call('DELETE', '/admin/api/practice')
+    expect(cleared.status).toBe(200)
+    expect(await cleared.json()).toEqual({ practice: null })
+    expect((await json(call('GET', '/api/track'))).practice).toBeNull()
+    // Other days' announcements stay.
+    expect(
+      await env.DB.prepare('SELECT practice_date FROM practice').all(),
+    ).toMatchObject({ results: [{ practice_date: '2026-12-15' }] })
+  })
+
   it("goes by the track's date late at night, not UTC's", async () => {
     // 9 pm at the track on December 18 is already December 19 in UTC.
     const lateNight = () => new Date('2026-12-19T03:00:00Z')

@@ -168,6 +168,17 @@ export function AdminPage() {
     })
   }
 
+  const clearPractice = () =>
+    void change(async () => {
+      await api.clearPractice()
+      update((r) => ({ ...r, practice: null }))
+      setPracticeFrom(null)
+      setPracticeTo(null)
+      return {
+        text: "Cleared. The front page doesn't mention practice today.",
+      }
+    })
+
   const schedule = (
     dates: string[],
     done: string,
@@ -317,6 +328,16 @@ export function AdminPage() {
             <span className="choice__label">No practice</span>
           </button>
         </div>
+        {practice && (
+          <button
+            type="button"
+            className="button button--quiet"
+            disabled={busy}
+            onClick={clearPractice}
+          >
+            Say nothing today
+          </button>
+        )}
       </section>
 
       <section className="panel" aria-labelledby="facebook">
