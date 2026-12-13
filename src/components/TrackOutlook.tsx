@@ -12,6 +12,7 @@ import type { RainDay } from '../../shared/weather'
 import { datePlate, formatTrackDate } from '../../shared/trackTime'
 import type { WeatherState } from '../useWeather'
 import { CloseIcon } from './icons'
+import { MotoBot } from './MotoBot'
 import { OutlookWords } from './outlookWords'
 
 /**
@@ -60,7 +61,19 @@ function DayWhy({
   return (
     <div id={id} className="outlook__why-pane" role="region" aria-label={name}>
       <div className="outlook__why-top">
-        <h3>{name}</h3>
+        <div className="outlook__by">
+          <span className="moto-badge" aria-hidden="true">
+            <MotoBot />
+          </span>
+          <div>
+            <p className="outlook__by-words">
+              {day.kind === OutlookKind.UNKNOWN
+                ? OutlookWords.BY_TOO_FAR
+                : OutlookWords.BY}
+            </p>
+            <h3>{name}</h3>
+          </div>
+        </div>
         <button
           type="button"
           className="outlook__close"

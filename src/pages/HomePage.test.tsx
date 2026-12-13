@@ -562,6 +562,14 @@ describe('why the forecast says what it does (user, 2026-12-13)', () => {
     const pane = screen.getByRole('region', {
       name: 'Monday, December 21: Likely closed: wet track',
     })
+    // Moto's forecast (user, 2026-12-13): Moto at the top, predicting.
+    expect(pane.querySelector('.outlook__by .moto-bot')).not.toBeNull()
+    expect(within(pane).getByText('Moto predicts')).toBeVisible()
+    expect(
+      screen.getByText(
+        /Moto works it out from the rain and the track's plans\./,
+      ),
+    ).toBeVisible()
     expect(
       within(pane)
         .getAllByRole('listitem')
@@ -609,6 +617,10 @@ describe('why the forecast says what it does (user, 2026-12-13)', () => {
         name: 'Saturday, December 26: No forecast yet',
       }),
     ).toHaveTextContent("The weather forecast doesn't reach this day yet.")
+    expect(
+      screen.getByText('Too far ahead for Moto to predict yet'),
+    ).toBeVisible()
+    expect(screen.queryByText('Moto predicts')).toBeNull()
   })
 })
 

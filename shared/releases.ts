@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.13',
+    date: '2026-12-13',
+    title: "Moto's track forecast",
+    improved: [
+      {
+        what: "The 7-day track forecast is now Moto's: tap a day and Moto tells you what it predicts and why.",
+        how: 'On the front page, tap any day under Track forecast.',
+      },
+    ],
+  },
+  {
     version: '1.6.12',
     date: '2026-12-13',
     title: 'Right-sized bike advice',

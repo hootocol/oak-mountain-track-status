@@ -1407,8 +1407,28 @@ a {
 }
 
 .outlook__why-top h3 {
-  margin: 0.55rem 0 0;
+  margin: 0;
   font-size: 1rem;
+}
+
+/* Moto at the top of a day opened: the forecast is Moto's (user, 2026-12-13). */
+.outlook__by {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.outlook__by .moto-badge {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+}
+
+.outlook__by-words {
+  margin: 0 0 0.1rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #8a5a00;
 }
 
 .outlook__close {
