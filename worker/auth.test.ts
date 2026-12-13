@@ -1,6 +1,6 @@
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { ACCESS_HEADER, adminEmail } from './auth'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { ACCESS_HEADER, Refused, adminEmail } from './auth'
 
 const TEAM = 'https://oakmountain.cloudflareaccess.com'
 const AUD = 'aud-tag-for-admin'
@@ -147,6 +147,34 @@ describe('signing in through Cloudflare Access', () => {
         keysFor,
       ),
     ).toBeNull()
+  })
+})
+
+describe('the log of a refused sign-in', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('says why, so a live problem can be found, but never the email', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await adminEmail(request(PROD), live, keysFor)
+    expect(warn).toHaveBeenLastCalledWith(Refused.NO_TOKEN)
+
+    const stranger = await sign({ email: 'someone@example.com' })
+    await adminEmail(request(PROD, stranger), live, keysFor)
+    expect(warn).toHaveBeenLastCalledWith(Refused.NOT_ADMIN)
+
+    const forged = await otherSign({ email: 'operator@example.com' })
+    await adminEmail(request(PROD, forged), live, keysFor)
+    expect(warn.mock.lastCall?.[0]).toBe(Refused.UNVERIFIED)
+    expect(String(warn.mock.lastCall?.[1])).toMatch(/^ERR_/)
+
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('example.com')
+  })
+
+  it('says nothing when an admin signs in', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const token = await sign({ email: 'operator@example.com' })
+    expect(await adminEmail(request(PROD, token), live, keysFor)).not.toBeNull()
+    expect(warn).not.toHaveBeenCalled()
   })
 })
 

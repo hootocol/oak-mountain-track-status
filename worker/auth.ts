@@ -32,6 +32,16 @@ export const accessKeys: KeysFor = (team) => {
   return keys
 }
 
+/**
+ * Why a live sign-in was refused, logged so it can be found with
+ * `wrangler tail`. Never the email: who tried isn't needed to fix it.
+ */
+export const Refused = {
+  NO_TOKEN: 'Admin sign-in refused: no Access token on the request.',
+  UNVERIFIED: 'Admin sign-in refused: the Access token did not verify.',
+  NOT_ADMIN: 'Admin sign-in refused: the email is not on ADMIN_EMAILS.',
+} as const
+
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 /**
@@ -49,19 +59,26 @@ export async function adminEmail(
   const audience = env.ACCESS_AUD
   if (team || audience) {
     const token = request.headers.get(ACCESS_HEADER)
-    if (!team || !audience || !token) return null
-    try {
-      const { payload } = await jwtVerify(token, keysFor(team), {
-        issuer: team,
-        audience,
-      })
-      const email = payload.email
-      return typeof email === 'string' && admins(env).has(email.toLowerCase())
-        ? email
-        : null
-    } catch {
+    if (!team || !audience) return null
+    if (!token) {
+      console.warn(Refused.NO_TOKEN)
       return null
     }
+    let email: unknown
+    try {
+      ;({
+        payload: { email },
+      } = await jwtVerify(token, keysFor(team), { issuer: team, audience }))
+    } catch (error) {
+      // jose's error code says which check failed: issuer, audience, signature.
+      console.warn(Refused.UNVERIFIED, (error as { code?: string }).code)
+      return null
+    }
+    if (typeof email === 'string' && admins(env).has(email.toLowerCase())) {
+      return email
+    }
+    console.warn(Refused.NOT_ADMIN)
+    return null
   }
   const local = LOCAL_HOSTS.has(new URL(request.url).hostname)
   return local && env.DEV_ADMIN_EMAIL ? env.DEV_ADMIN_EMAIL : null
