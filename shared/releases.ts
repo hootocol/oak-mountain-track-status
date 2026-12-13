@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.11',
+    date: '2026-12-13',
+    title: 'Moto, every 10 seconds',
+    improved: [
+      {
+        what: "Moto now shares something it can help with every 10 seconds, in a random order, so you'll see what it can do in your first half minute.",
+      },
+    ],
+  },
+  {
     version: '1.6.10',
     date: '2026-12-13',
     title: 'Moto speaks up even more',

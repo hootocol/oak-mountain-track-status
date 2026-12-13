@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react'
  * How often Moto's bubble comes round: each turn says something different,
  * so riders see more than the hi (user, 2026-12-13).
  */
-export const MOTO_EVERY_MS = 15_000
+export const MOTO_EVERY_MS = 10_000
 /**
  * How often the alerts bubble comes round (D31): every 2 minutes, a whole
  * number of Moto's turns, so the two never fall together and the
  * alerts one is never skipped for Moto's.
  */
-export const BUBBLE_EVERY_MS = 8 * MOTO_EVERY_MS
+export const BUBBLE_EVERY_MS = 12 * MOTO_EVERY_MS
 /** Moto's hi: a little after the page opens, for a few seconds. */
 export const HI_FIRST_MS = 5_000
 export const HI_SHOW_MS = 7_000
