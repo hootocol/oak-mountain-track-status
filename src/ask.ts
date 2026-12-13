@@ -1,5 +1,25 @@
 import { ASK_PATH, AskProblem } from '../shared/ask'
 
+/** Set on a rider's phone once they've opened Moto or hidden its hello. */
+export const MOTO_MET_KEY = 'moto-met'
+
+/** Whether this phone has met Moto. Without storage, it says hello each visit. */
+export function hasMetMoto(): boolean {
+  try {
+    return localStorage.getItem(MOTO_MET_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+export function meetMoto(): void {
+  try {
+    localStorage.setItem(MOTO_MET_KEY, '1')
+  } catch {
+    // No storage (a private window): the hello comes back next visit.
+  }
+}
+
 export type AskReply = { answer: string } | { error: string }
 
 /** A rider's question to the site (D31): its answer, or why there isn't one. */

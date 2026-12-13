@@ -236,6 +236,14 @@ export function SpeakerIcon() {
   )
 }
 
+export function CloseIcon() {
+  return (
+    <Icon>
+      <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+    </Icon>
+  )
+}
+
 /** Moto (D31): a yellow number plate with a smile. In colour, not the text's. */
 export function MotoIcon({ className }: { className?: string }) {
   return (
