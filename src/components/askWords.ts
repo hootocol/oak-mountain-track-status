@@ -76,10 +76,10 @@ export const BMX_EXAMPLES = [
   'When are the BMX nationals?',
   'Which nationals are closest to Alabama?',
   "When is Oak Mountain's Gold Cup qualifier?",
-  'When and where is the Southeast Gold Cup?',
+  'When and where is the next Southeast Gold Cup race?',
   "Where's the nearest other BMX track?",
   "Which BMX races are within 3 hours' drive?",
-  "Where should I go race nationals next year? I really want to race probably six of them. I'm leaning toward indoor nationals, but I don't wanna drive more than seven hours.",
+  'Which indoor nationals are within a 7-hour drive?',
   'What BMX tracks are in Georgia?',
 ] as const
 
@@ -135,4 +135,14 @@ export const MOTO_LINES = [
   "Ask me if the track's open today!",
   'Ask me when the next free clinic is!',
   'Ask me what gear you need to ride!',
+  'Ask me what size BMX bike to get!',
+  'Ask me which tires racers run!',
+  'Ask me what it costs to race!',
+  'Ask me about borrowing a bike and helmet!',
+  'Ask me how young kids can start racing!',
+  "I can find nationals within a day's drive!",
+  'Ask me if this weekend looks dry!',
+  'Ask me how to move up a class!',
+  'Ask me how a race day works!',
+  'Ask me how to find the track in the park!',
 ] as const

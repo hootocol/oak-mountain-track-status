@@ -31,6 +31,20 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.6.14',
+    date: '2026-12-13',
+    title: 'More from Moto',
+    improved: [
+      {
+        what: "Moto has ten more things to tell you it can help with, from bike sizes and tires to how a race day works, so you'll see something new more often.",
+      },
+      {
+        what: "Moto's example questions are all short now, so they're quick to read and tap.",
+        how: 'Tap Moto, then tap any question under Try asking.',
+      },
+    ],
+  },
+  {
     version: '1.6.13',
     date: '2026-12-13',
     title: "Moto's track forecast",

@@ -1266,7 +1266,8 @@ describe("answering riders' questions", () => {
     const over = await ask('Me?', { ip: '198.51.100.2' })
     expect(over.status).toBe(429)
     expect(await over.json()).toEqual({ error: AskProblem.SITE_LIMIT })
-  })
+    // Hundreds of requests: slower than most when the whole suite runs at once.
+  }, 20_000)
 
   it('says so when no answer comes back', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -1404,7 +1405,8 @@ describe('reading answers aloud', () => {
     const over = await speak('Me.', { ip: '198.51.100.2' })
     expect(over.status).toBe(429)
     expect(await over.json()).toEqual({ error: SpeakProblem.LIMIT })
-  })
+    // Hundreds of requests: slower than most when the whole suite runs at once.
+  }, 20_000)
 
   it('says so when the voice fails', async () => {
     await answers('Hi.')

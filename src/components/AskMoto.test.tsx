@@ -125,6 +125,11 @@ describe('saying hi now and then', () => {
     )
   })
 
+  it('has plenty of different lines, so repeats are rare (user, 2026-12-13)', () => {
+    expect(MOTO_LINES.length).toBeGreaterThanOrEqual(15)
+    expect(new Set(MOTO_LINES).size).toBe(MOTO_LINES.length)
+  })
+
   it('keeps its hi up 7 seconds, long enough to read (user, 2026-12-13)', () => {
     vi.useFakeTimers()
     met()

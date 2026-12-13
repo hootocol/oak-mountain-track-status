@@ -246,11 +246,22 @@ describe('example questions', () => {
       expect(wider).toMatch(topic)
   })
 
-  it("suggests the user's own: races within a drive, and planning nationals", () => {
+  it("suggests the user's own: races within a drive, planning nationals, and the next Gold Cup", () => {
     expect(BMX_EXAMPLES).toContain("Which BMX races are within 3 hours' drive?")
+    // Shortened from the user's own, word for word, which was too long for a
+    // button (user, 2026-12-13).
     expect(BMX_EXAMPLES).toContain(
-      "Where should I go race nationals next year? I really want to race probably six of them. I'm leaning toward indoor nationals, but I don't wanna drive more than seven hours.",
+      'Which indoor nationals are within a 7-hour drive?',
     )
+    expect(BMX_EXAMPLES).toContain(
+      'When and where is the next Southeast Gold Cup race?',
+    )
+  })
+
+  it('keeps every example short enough for a button (user, 2026-12-13)', () => {
+    for (const example of [...TRACK_EXAMPLES, ...BMX_EXAMPLES]) {
+      expect(example.length).toBeLessThanOrEqual(60)
+    }
   })
 
   it('suggests different ones on different openings', () => {
