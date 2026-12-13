@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CALENDAR_PATH, raceCalendarPath } from '../../shared/calendarFeed'
-import { NEW_RIDERS_INVITE, entryPhrase } from '../../shared/races'
+import { NEW_RIDERS_INVITE } from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
 import { formatMonth, formatTrackDate, trackDate } from '../../shared/trackTime'
 import { BikeIcon, CalendarIcon } from '../components/icons'
@@ -10,6 +10,8 @@ import { RaceMonth } from '../components/RaceMonth'
 import { Sheet } from '../components/Sheet'
 import {
   DatePlate,
+  EntryFee,
+  MembershipNote,
   NoRacesYet,
   PracticeNote,
   RaceAbout,
@@ -84,7 +86,12 @@ function RaceDetails({ race, onClose }: { race: Race; onClose: () => void }) {
         <>
           <TimeSlots slots={raceSlots(race)} label="Times" />
           {race.fee !== null && (
-            <p className="sheet__entry">{entryPhrase(race.fee)}</p>
+            <>
+              <p className="sheet__entry">
+                <EntryFee fee={race.fee} />
+              </p>
+              <MembershipNote />
+            </>
           )}
           {race.clinic && <p className="sheet__invite">{NEW_RIDERS_INVITE}</p>}
           <a
@@ -172,7 +179,10 @@ export function SchedulePage() {
         {races &&
           races.length > 0 &&
           (view === View.LIST ? (
-            <RaceList races={races} />
+            <>
+              <RaceList races={races} />
+              <MembershipNote />
+            </>
           ) : (
             <RaceMonth
               month={month}

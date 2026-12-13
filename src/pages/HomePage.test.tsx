@@ -2,6 +2,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RaceState, TrackStatus } from '../../shared/track'
+import { MEMBERSHIP_NOTE } from '../../shared/races'
 import { fakeSite } from '../test/fakeApi'
 import { HomePage } from './HomePage'
 
@@ -276,8 +277,15 @@ describe('coming up', () => {
     render(<HomePage />)
     const races = await racesComingUp()
     expect(races[0]).toHaveTextContent('Gold Cup')
-    expect(races[0]).toHaveTextContent('Entry $35')
+    expect(races[0]).toHaveTextContent('Entry $35*')
     expect(races[1]).toHaveTextContent('Race For Life')
+    expect(
+      within(screen.getByRole('region', { name: 'Next race' })).getByText(
+        MEMBERSHIP_NOTE,
+      ).parentElement,
+    ).toHaveTextContent(
+      '* Your first race is free. After that, a USA BMX membership is required.',
+    )
   })
 
   it("doesn't invite new riders to a clinic that's off", async () => {

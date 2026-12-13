@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RaceState } from '../../shared/track'
 import { DIRECTIONS } from '../directions'
 import { fakeSite } from '../test/fakeApi'
-import { RaceWords } from '../../shared/races'
+import { MEMBERSHIP_NOTE, RaceWords } from '../../shared/races'
 import { CLINIC_DAY, SchedulePage } from './SchedulePage'
 
 // 10:00 am at the track on Saturday, December 12, 2026.
@@ -91,8 +91,12 @@ describe('the race schedule', () => {
       await screen.findByRole('list', { name: 'Races in December 2026' })
     ).children
     expect(goldCup).toHaveTextContent('Gold Cup')
-    expect(goldCup).toHaveTextContent('Entry $35')
-    expect(local).toHaveTextContent('Free entry')
+    // Marked, and the mark explained under the races.
+    expect(goldCup).toHaveTextContent('Entry $35*')
+    expect(local).toHaveTextContent('Free entry*')
+    expect(screen.getByText(MEMBERSHIP_NOTE).parentElement).toHaveTextContent(
+      '* Your first race is free. After that, a USA BMX membership is required.',
+    )
 
     const user = await showCalendar()
     await user.click(
@@ -101,7 +105,8 @@ describe('the race schedule', () => {
       }),
     )
     const details = screen.getByRole('dialog', { name: 'Gold Cup' })
-    expect(details).toHaveTextContent('Entry $35')
+    expect(details).toHaveTextContent('Entry $35*')
+    expect(within(details).getByText(MEMBERSHIP_NOTE)).toBeInTheDocument()
   })
 
   it('says which races are off, in the list and on the month', async () => {

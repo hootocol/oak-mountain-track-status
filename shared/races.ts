@@ -155,6 +155,13 @@ export function raceDetailsProblem(
   return null
 }
 
+/** Marks a race's entry fee, pointing to MEMBERSHIP_NOTE. */
+export const NOTE_MARK = '*'
+
+/** What a rider needs beyond the entry fee (user, 2026-12-12). */
+export const MEMBERSHIP_NOTE =
+  'Your first race is free. After that, a USA BMX membership is required.'
+
 /** `'Entry $35'`, or `'Free entry'`. */
 export function entryPhrase(fee: number): string {
   return fee === 0 ? 'Free entry' : `Entry $${fee}`

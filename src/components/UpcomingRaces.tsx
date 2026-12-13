@@ -1,5 +1,12 @@
 import { USUAL_PRACTICE } from '../../shared/practice'
-import { LOANERS, RIDER_GEAR, entryPhrase, raceOff } from '../../shared/races'
+import {
+  LOANERS,
+  MEMBERSHIP_NOTE,
+  NOTE_MARK,
+  RIDER_GEAR,
+  entryPhrase,
+  raceOff,
+} from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
 import {
   clockWindow,
@@ -61,7 +68,26 @@ export function RaceAbout({ race }: { race: Race }) {
     <p className="race-card__about">
       {race.name && <strong>{race.name}</strong>}
       {race.name && fee !== null && ' '}
-      {fee !== null && <span>{entryPhrase(fee)}</span>}
+      {fee !== null && <EntryFee fee={fee} />}
+    </p>
+  )
+}
+
+/** `Entry $35*`, the mark pointing to the membership note. */
+export function EntryFee({ fee }: { fee: number }) {
+  return (
+    <span>
+      {entryPhrase(fee)}
+      <span className="note-mark">{NOTE_MARK}</span>
+    </span>
+  )
+}
+
+/** What the mark on an entry fee means, under the races. */
+export function MembershipNote() {
+  return (
+    <p className="membership-note">
+      <span className="note-mark">{NOTE_MARK}</span> {MEMBERSHIP_NOTE}
     </p>
   )
 }
@@ -129,6 +155,7 @@ export function UpcomingRaces({
               <LaterRace key={race.date} race={race} />
             ))}
           </ol>
+          <MembershipNote />
         </>
       )}
       <Link to={Path.SCHEDULE} className="button">

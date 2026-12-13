@@ -2382,6 +2382,7 @@ body:has(.admin-app) {
 
   .next-race .slots__note,
   .next-race .next-race__times,
+  .next-race .membership-note,
   .next-race .muted {
     color: var(--on-dark);
   }
@@ -2695,4 +2696,16 @@ body:has(.admin-app) {
 
 .slots--tiles .slots__slot--clinic .slots__what {
   color: var(--open-bright);
+}
+
+/* The mark on an entry fee, and what it means under the races. */
+.note-mark {
+  margin-left: 0.05em;
+  font-weight: 700;
+}
+
+.membership-note {
+  margin: 0.75rem 0 1rem;
+  font-size: 0.9rem;
+  color: var(--muted);
 }
