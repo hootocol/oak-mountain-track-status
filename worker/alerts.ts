@@ -1,4 +1,10 @@
-import { AlertTopic, raceDayAlert, type Alert } from '../shared/alerts'
+import {
+  AlertTopic,
+  EARLIEST_REMINDER,
+  raceDayAlert,
+  raceDayReminderTime,
+  type Alert,
+} from '../shared/alerts'
 import { TrackView, trackView } from '../shared/track'
 import { trackDate, trackTimeOfDay } from '../shared/trackTime'
 import type { Env } from './api'
@@ -23,9 +29,6 @@ export const ALERTS_PER_RUN = 8
 
 /** A push service that hasn't answered by now isn't going to. */
 const PUSH_TIMEOUT_MS = 10_000
-
-/** Race-day reminders go from this time until practice & registration ends. */
-export const REMINDER_TIME = '07:00'
 
 /** Sent alerts are kept this long (so a reminder goes once), then deleted. */
 const KEEP_DAYS = 30
@@ -214,15 +217,21 @@ export async function runAlerts(
 
 /**
  * On a race day the front page shows (a race that's on, the track not
- * closed), from REMINDER_TIME until practice & registration ends: once.
+ * closed), from its reminder time (raceDayReminderTime) until practice &
+ * registration ends: once.
  */
 async function queueReminder(env: Env, at: Date) {
   const time = trackTimeOfDay(at)
-  if (time < REMINDER_TIME) return
+  // Nothing to read before the earliest any reminder goes.
+  if (time < EARLIEST_REMINDER) return
   const today = trackDate(at)
   const { status, races } = await readTrack(env, today)
   const view = trackView(status?.status ?? null, races, today)
-  if (view.kind !== TrackView.RACE_DAY || time >= view.race.practiceEnd) {
+  if (
+    view.kind !== TrackView.RACE_DAY ||
+    time < raceDayReminderTime(view.race) ||
+    time >= view.race.practiceEnd
+  ) {
     return
   }
   const alert = raceDayAlert(view.race)

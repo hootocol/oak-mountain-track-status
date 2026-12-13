@@ -8,6 +8,7 @@ import {
   pushAddress,
   raceChangeAlert,
   raceDayAlert,
+  raceDayReminderTime,
   subscriptionProblem,
   trackAlert,
 } from './alerts'
@@ -106,6 +107,17 @@ describe('alert wording', () => {
       tag: 'race-day-2026-12-19',
     })
     expect(raceDayAlert(RACE).title).toBe('Race day today!')
+  })
+
+  it('reminds 3 hours before practice & registration, never before 7:30 am', () => {
+    const at = (practiceStart: string) =>
+      raceDayReminderTime({ ...RACE, practiceStart })
+    expect(at('09:00')).toBe('07:30')
+    expect(at('10:30')).toBe('07:30')
+    expect(at('10:31')).toBe('07:31')
+    expect(at('12:00')).toBe('09:00')
+    expect(at('17:00')).toBe('14:00')
+    expect(at('01:00')).toBe('07:30')
   })
 })
 

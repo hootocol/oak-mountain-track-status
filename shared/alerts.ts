@@ -2,7 +2,7 @@ import { fromBase64Url } from './base64url'
 import { practiceWhen } from './practice'
 import { raceDayPhrases } from './races'
 import { RaceState, TrackStatus, type Practice, type Race } from './track'
-import { clockWindow, formatTrackDate } from './trackTime'
+import { clockWindow, formatTrackDate, shiftClock } from './trackTime'
 
 /** What riders can ask to be alerted about (D28). */
 export const AlertTopic = {
@@ -123,6 +123,20 @@ export function raceChangeAlert(race: Race): Alert {
     }
   })()
   return { ...said, url: '/schedule', tag: AlertTag.race(race.date) }
+}
+
+/** How long before practice & registration the race-day reminder goes. */
+const REMINDER_LEAD_MINUTES = 3 * 60
+/** The race-day reminder never goes earlier than this. */
+export const EARLIEST_REMINDER = '07:30'
+
+/**
+ * When the race-day reminder goes: 3 hours before practice & registration,
+ * but never before 7:30 am (the user, 2026-12-12).
+ */
+export function raceDayReminderTime(race: Race): string {
+  const lead = shiftClock(race.practiceStart, -REMINDER_LEAD_MINUTES)
+  return lead > EARLIEST_REMINDER ? lead : EARLIEST_REMINDER
 }
 
 export function raceDayAlert(race: Race): Alert {

@@ -283,15 +283,15 @@ describe('sending alerts', () => {
     expect(sent[0].to).toBe(endpoint('a'))
   })
 
-  it('reminds riders at 7 am on race day, once', async () => {
+  it('reminds riders on race day at 7:30 am for a 9 am practice, once', async () => {
     await addRace()
     await subscribe('a', [AlertTopic.RACE_DAY])
     await subscribe('b', [AlertTopic.TRACK])
-    // 6:59 and 7:00 am at the track, Saturday, December 19.
-    await run(new Date('2026-12-19T12:59:00Z'))
+    // 7:29 and 7:30 am at the track, Saturday, December 19.
+    await run(new Date('2026-12-19T13:29:00Z'))
     expect(sent).toEqual([])
-    await run(new Date('2026-12-19T13:00:00Z'))
-    await run(new Date('2026-12-19T13:01:00Z'))
+    await run(new Date('2026-12-19T13:30:00Z'))
+    await run(new Date('2026-12-19T13:31:00Z'))
     expect(sent).toEqual([{ to: endpoint('a'), ...raceDayAlert(RACE) }])
     // Not after practice & registration ends.
     sent = []
@@ -306,15 +306,33 @@ describe('sending alerts', () => {
     await call('POST', `/admin/api/races/${RACE.date}/state`, {
       state: RaceState.CANCELLED,
     })
-    await run(new Date('2026-12-19T13:00:00Z'))
+    await run(new Date('2026-12-19T13:30:00Z'))
     expect(sent.filter((s) => s.tag.startsWith('race-day'))).toEqual([])
 
     await call('POST', `/admin/api/races/${RACE.date}/state`, {
       state: RaceState.ON,
     })
     await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
-    await run(new Date('2026-12-19T13:05:00Z'))
+    await run(new Date('2026-12-19T13:35:00Z'))
     expect(sent.filter((s) => s.tag.startsWith('race-day'))).toEqual([])
+    // Open again, the reminder goes: the check above wasn't too early.
+    await call('POST', '/admin/api/status', { status: TrackStatus.OPEN })
+    await run(new Date('2026-12-19T13:40:00Z'))
+    expect(sent.filter((s) => s.tag.startsWith('race-day'))).toHaveLength(1)
+  })
+
+  it('reminds riders 3 hours before a later practice', async () => {
+    await call('POST', '/admin/api/races', {
+      dates: [RACE.date],
+      practiceStart: '12:00',
+      practiceEnd: '13:30',
+    })
+    await subscribe('a', [AlertTopic.RACE_DAY])
+    // 8:59 and 9:00 am at the track.
+    await run(new Date('2026-12-19T14:59:00Z'))
+    expect(sent).toEqual([])
+    await run(new Date('2026-12-19T15:00:00Z'))
+    expect(sent.map((s) => s.tag)).toEqual(['race-day-2026-12-19'])
   })
 
   const subscribeMany = async (count: number) => {
