@@ -10,6 +10,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PracticeProblem } from '../../shared/practice'
+import { ADMIN_APP } from '../adminApp'
 import { RaceProblem, USUAL_RACE } from '../../shared/races'
 import type { Race } from '../../shared/track'
 import { RaceState, TrackStatus } from '../../shared/track'
@@ -76,6 +77,16 @@ async function openRace(
 }
 
 describe('the admin section', () => {
+  it('is added to a Home Screen as the admin app, not the riders’ one', async () => {
+    document.head.innerHTML =
+      '<link rel="manifest" href="/manifest.webmanifest" />'
+    await open()
+    expect(
+      document.querySelector('link[rel="manifest"]')!.getAttribute('href'),
+    ).toBe(ADMIN_APP.manifest)
+    document.head.innerHTML = ''
+  })
+
   it("has its own menu instead of the site's, and a way back to the site", async () => {
     await open()
     const menu = screen.getByRole('navigation', { name: 'Admin' })

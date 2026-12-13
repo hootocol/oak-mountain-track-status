@@ -7,11 +7,20 @@
   Sizes: apple-touch-icon.png 180, icon-192.png 192, icon-512.png 512, and
   icon-maskable-512.png 512 with ?maskable (the logo kept inside the middle
   80%, which Android may crop to a circle).
+  With &admin, the admin app's icons (a yellow ADMIN plate under the logo):
+  apple-touch-icon-admin.png 180, icon-admin-192.png, icon-admin-512.png and
+  icon-admin-maskable-512.png.
 -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <style>
+      @font-face {
+        font-family: 'Barlow Condensed';
+        font-style: italic;
+        font-weight: 900;
+        src: url(../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-900-italic.woff2);
+      }
       html,
       body {
         margin: 0;
@@ -21,6 +30,21 @@
       body {
         display: grid;
         place-items: center;
+        align-content: center;
+      }
+      .plate {
+        display: none;
+        border-radius: 0.14em;
+        background: #ffd23f;
+        color: #0f2e24;
+        font:
+          italic 900 1em/1 'Barlow Condensed',
+          sans-serif;
+        letter-spacing: 0.03em;
+        padding: 0.06em 0.22em 0.02em;
+      }
+      .admin .plate {
+        display: block;
       }
       img {
         display: block;
@@ -29,13 +53,20 @@
   </head>
   <body>
     <img src="../../public/logo.svg" alt="" />
+    <div class="plate">ADMIN</div>
     <script>
       const params = new URLSearchParams(location.search)
       const size = Number(params.get('size') || 512)
       document.body.style.width = document.body.style.height = size + 'px'
       // The logo fills 83% of the width, or 65% when Android may crop it.
+      const fill = params.has('maskable') ? 0.65 : 0.83
+      // The admin app's logo makes room for its plate below.
+      const admin = params.has('admin')
+      document.body.classList.toggle('admin', admin)
       document.querySelector('img').style.width =
-        Math.round(size * (params.has('maskable') ? 0.65 : 0.83)) + 'px'
+        Math.round(size * fill * (admin ? 0.78 : 1)) + 'px'
+      document.body.style.fontSize = Math.round(size * fill * 0.25) + 'px'
+      document.body.style.gap = Math.round(size * fill * 0.04) + 'px'
     </script>
   </body>
 </html>

@@ -1,0 +1,21 @@
+{
+  "id": "/admin",
+  "name": "Oak Mountain BMX Admin",
+  "short_name": "Oak Mtn Admin",
+  "description": "Set the track status, practice and races for Oak Mountain BMX.",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#0f2e24",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icon-admin-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-admin-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icon-admin-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

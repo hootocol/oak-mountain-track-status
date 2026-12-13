@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { trackDate } from '../../shared/trackTime'
+import { useAdminApp } from '../adminApp'
 import { api, messageOf } from '../api'
 import { FlagIcon, PostIcon, TodayIcon } from '../components/icons'
 import { Path, usePath } from '../navigation'
@@ -43,6 +44,7 @@ function AdminHeader() {
 
 /** The operator's page: one tab at a time, behind Cloudflare Access. */
 export function AdminPage() {
+  useAdminApp()
   const path = usePath().replace(/\/+$/, '')
   const [email, setEmail] = useState<string | null>(null)
   const [signIn, setSignIn] = useState<string | null>(null)
