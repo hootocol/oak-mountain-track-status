@@ -42,7 +42,15 @@ export const STAGE_WORDS: Record<ChangeStage, string> = {
 /** The changes sent, followed as they go. */
 export const ChangeWords = {
   TITLE: 'Changes',
-  APPROVE: 'Ready for you: approve it on GitHub',
+  READY: 'Ready for your approval. What Claude Code says it changed:',
+  NO_SUMMARY: 'Ready for your approval. See what it changes on GitHub.',
+  SEE_CHANGE: 'See every line it changes on GitHub',
+  APPROVE: 'Approve and go live',
+  /** Named as the user asked (user, 2026-12-14). */
+  TURN_DOWN: 'Abandon change',
+  DECIDING: 'Telling GitHub…',
+  DECIDE_HELP:
+    'Approving puts it on the site in a few minutes. Abandoning it leaves the site as it is.',
   STOPPED: 'Stopped: see why on GitHub',
   DONE: 'Live on the site.',
   /** Said after a stage done, to screen readers: the bar shows it. */

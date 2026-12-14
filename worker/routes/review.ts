@@ -2,8 +2,10 @@ import { adminRoute } from '../../shared/apiPaths'
 import {
   DAY_NOTE_PATH,
   FORECAST_CHANGE_PATH,
+  FORECAST_DECISION_PATH,
   FORECAST_REVIEW_PATH,
   changeIssue,
+  isChangeDecision,
   changeProblem,
   REVIEW_BODY_MAX,
   REVIEW_DAYS,
@@ -22,12 +24,13 @@ import { RULES_IN_WORDS, type OpenChance } from '../../shared/trackDrying'
 import { addDays, isTrackDate, trackDate } from '../../shared/trackTime'
 import { statusHappenings } from '../accuracy'
 import type { Env } from '../api'
-import type { GitHub } from '../github'
+import { NotWaiting, type GitHub } from '../github'
 import type { Reviewer } from '../review'
 import { Problem, allow, body, reason, reply } from './http'
 
 const NOTE_ROUTE = adminRoute(DAY_NOTE_PATH)
 const REVIEW_ROUTE = adminRoute(FORECAST_REVIEW_PATH)
+const DECISION_ROUTE = adminRoute(FORECAST_DECISION_PATH)
 const CHANGE_ROUTE = adminRoute(FORECAST_CHANGE_PATH)
 
 /** Claude's suggestions, and GitHub for the changes agreed and how they're going; null when not set up. */
@@ -98,6 +101,25 @@ export async function reviewAdmin(
     } catch (error) {
       console.error('The change went nowhere:', reason(error))
       throw new Problem(502, ReviewProblem.NOT_FILED)
+    }
+  }
+  if (route === DECISION_ROUTE) {
+    allow(request, Method.POST)
+    const { number, decision } = await body(request)
+    if (
+      !Number.isInteger(number) ||
+      Number(number) < 1 ||
+      !isChangeDecision(decision)
+    )
+      throw new Problem(400, ReviewProblem.BAD_DECISION)
+    if (!github) throw new Problem(503, ReviewProblem.NOT_SET_UP)
+    try {
+      return reply(await github.decide(Number(number), decision))
+    } catch (error) {
+      if (error instanceof NotWaiting)
+        throw new Problem(409, ReviewProblem.NOT_WAITING)
+      console.error("The decision didn't reach GitHub:", reason(error))
+      throw new Problem(502, ReviewProblem.NOT_DECIDED)
     }
   }
   return null

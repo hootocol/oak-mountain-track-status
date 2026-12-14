@@ -48,8 +48,9 @@ function Arm({
  * Moto as a little floating robot (user, 2026-12-13): glossy off-white in a
  * BMX helmet, a dark face screen with glowing yellow eyes and smile, and the
  * track's yellow number plate on its chest with Moto's M. Its own character,
- * not a copy of YallBot. The CSS floats it, swings the arms, blinks, and
- * turns it by `--turn`, sliding the face that way so it looks 3D.
+ * not a copy of YallBot. The CSS floats it, swings the arms, blinks, turns
+ * it by `--turn`, sliding the face that way so it looks 3D, and makes its
+ * moves by `data-move` on the button around it.
  */
 export function MotoBot() {
   // Its own ids, so two Motos on a page (the corner and the pane) don't clash.
@@ -80,19 +81,7 @@ export function MotoBot() {
           </feMerge>
         </filter>
       </defs>
-      {/* The arms and body behind the head. */}
-      <Arm
-        side="left"
-        path="M25 50Q17 53 15 60"
-        hand={[14.5, 61.5]}
-        shell={shell}
-      />
-      <Arm
-        side="right"
-        path="M55 50Q63 53 65 60"
-        hand={[65.5, 61.5]}
-        shell={shell}
-      />
+      {/* The body behind the head. */}
       <path
         d="M28 40H52a5 5 0 0 1 5 5V58a17 17 0 0 1-34 0V45a5 5 0 0 1 5-5z"
         fill={shell}
@@ -180,6 +169,20 @@ export function MotoBot() {
           />
         </g>
       </g>
+      {/* The arms in front of the body and head, so a wave never goes
+          behind them (user, 2026-12-14). */}
+      <Arm
+        side="left"
+        path="M25 50Q17 53 15 60"
+        hand={[14.5, 61.5]}
+        shell={shell}
+      />
+      <Arm
+        side="right"
+        path="M55 50Q63 53 65 60"
+        hand={[65.5, 61.5]}
+        shell={shell}
+      />
     </svg>
   )
 }

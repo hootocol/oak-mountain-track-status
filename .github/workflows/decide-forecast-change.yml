@@ -1,0 +1,109 @@
+# The operator's decision on a forecast change, made on the admin page
+# (user, 2026-12-14; PLAN D40). The site labels the change's issue
+# `approved` or `turned-down` (DECISION_LABEL in shared/forecastReview.ts),
+# with the stage it moves to, and this acts on it: approved, it merges the
+# change's pull request and deploys it (deploy-change.yml); turned down, it
+# closes it. The site's token may only label issues: the merge is done by
+# this workflow's own token, which is also why it deploys itself (a merge by
+# that token starts no other workflow).
+name: Decide a forecast change
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+env:
+  ISSUE: ${{ github.event.issue.number }}
+  # The change's branch: `changeBranch` in worker/github.ts.
+  BRANCH: forecast-change/issue-${{ github.event.issue.number }}
+
+jobs:
+  merge:
+    # Only the owner's decision (the site labels with the owner's token), on
+    # a change's issue.
+    if: >-
+      github.event.label.name == 'approved' &&
+      github.actor == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'forecast-change')
+    runs-on: ubuntu-latest
+    # One decision on a change at a time: an approval and a turn-down sent
+    # close together run one after the other, and the second finds its label
+    # gone. On the jobs, not the workflow: the stage label set with each
+    # decision starts a run too, which mustn't take the decision's place.
+    concurrency: decide-${{ github.event.issue.number }}
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      ref: ${{ steps.merge.outputs.ref }}
+    steps:
+      - id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Says why on the issue, and that the change stopped.
+          stop() {
+            gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "$1" || true
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" \
+              -f "labels[]=forecast-change" -f "labels[]=stage:stopped" --silent || true
+            exit 1
+          }
+          # Still approved: an abandon since replaced the label. Labels that
+          # can't be read stop it, said, rather than drop it unsaid.
+          labels="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" -q '.[].name')" ||
+            stop "Approved on the admin page, but GitHub couldn't be asked whether it still was, so it wasn't merged."
+          printf '%s\n' "$labels" | grep -qx approved || exit 0
+          # Only the pull request the workflow opened for this change.
+          pr="$(gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --base main \
+            --state open --json number,author \
+            -q '.[] | select(.author.login == "app/github-actions") | .number')"
+          [ -n "$pr" ] ||
+            stop "Approved on the admin page, but there's no pull request for this change to merge."
+          gh pr merge "$pr" -R "$GITHUB_REPOSITORY" --merge ||
+            stop "Approved on the admin page, but GitHub couldn't merge it: it may clash with a newer change."
+          # Merged: if its commit can't be read, main has it.
+          ref="$(gh pr view "$pr" -R "$GITHUB_REPOSITORY" --json mergeCommit -q .mergeCommit.oid)" ||
+            ref=main
+          echo "ref=${ref:-main}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: merge
+    # Merged: not when the approval was found taken back.
+    if: needs.merge.outputs.ref != ''
+    permissions:
+      contents: write
+      issues: write
+    uses: ./.github/workflows/deploy-change.yml
+    with:
+      branch: forecast-change/issue-${{ github.event.issue.number }}
+      ref: ${{ needs.merge.outputs.ref }}
+    secrets: inherit
+
+  turn-down:
+    if: >-
+      github.event.label.name == 'turned-down' &&
+      github.actor == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'forecast-change')
+    runs-on: ubuntu-latest
+    concurrency: decide-${{ github.event.issue.number }}
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Still abandoned: an approval since replaced the label. Labels
+          # that can't be read fail the run, to be seen.
+          labels="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" -q '.[].name')"
+          printf '%s\n' "$labels" | grep -qx turned-down || exit 0
+          pr="$(gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --base main \
+            --state open --json number,author \
+            -q '.[] | select(.author.login == "app/github-actions") | .number')"
+          if [ -n "$pr" ]; then
+            gh pr close "$pr" -R "$GITHUB_REPOSITORY" --comment "Abandoned on the admin page."
+          fi
+          gh issue close "$ISSUE" -R "$GITHUB_REPOSITORY" --reason "not planned"

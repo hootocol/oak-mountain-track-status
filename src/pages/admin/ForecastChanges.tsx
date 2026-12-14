@@ -1,6 +1,8 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import {
   CHANGE_LOOK_MS,
+  CHANGE_STALL_MS,
+  ChangeDecision,
   ChangeStage,
   ReviewProblem,
   STAGES_IN_ORDER,
@@ -32,6 +34,17 @@ export function ForecastChanges({
   const headingId = useId()
   const [changes, setChanges] = useState<ForecastChange[]>([])
   const [problem, setProblem] = useState('')
+  /** Counts the decisions made, so the page looks again at once. */
+  const [decisions, setDecisions] = useState(0)
+  const decide: Decider = async (number, decision) => {
+    const { stage } = await api.decideForecastChange(number, decision)
+    setChanges((now) =>
+      now.map((change) =>
+        change.number === number ? { ...change, stage } : change,
+      ),
+    )
+    setDecisions((count) => count + 1)
+  }
 
   useEffect(() => {
     let gone = false
@@ -49,8 +62,12 @@ export function ForecastChanges({
         setChanges(changes)
         setProblem('')
         const listed = sent === null || changes.some(({ url }) => url === sent)
+        // Stuck for hours: looked at as seldom as one waiting.
+        const stuckSince = Date.now() - CHANGE_STALL_MS
+        const moving = ({ stage, updatedAt }: ForecastChange) =>
+          isMoving(stage) && Date.parse(updatedAt) > stuckSince
         wait =
-          !listed || changes.some(({ stage }) => isMoving(stage))
+          !listed || changes.some(moving)
             ? lookEvery
             : changes.some(({ stage }) => !isFinished(stage))
               ? lookEvery * SLOWER
@@ -80,7 +97,7 @@ export function ForecastChanges({
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', shown)
     }
-  }, [sent, lookEvery])
+  }, [sent, lookEvery, decisions])
 
   if (changes.length === 0 && !problem) return null
   return (
@@ -95,7 +112,7 @@ export function ForecastChanges({
             <span className="change__when">
               {formatInstant(change.openedAt)}
             </span>
-            <Stages change={change} />
+            <Stages change={change} decide={decide} />
           </li>
         ))}
       </ol>
@@ -107,7 +124,13 @@ export function ForecastChanges({
 }
 
 /** A change's stages in order: those done, the one it's at, those ahead. */
-function Stages({ change }: { change: ForecastChange }) {
+function Stages({
+  change,
+  decide,
+}: {
+  change: ForecastChange
+  decide: Decider
+}) {
   const { stage } = change
   if (stage === ChangeStage.STOPPED)
     return (
@@ -143,16 +166,7 @@ function Stages({ change }: { change: ForecastChange }) {
         })}
       </ol>
       {stage === ChangeStage.APPROVING && (
-        <p className="change__note">
-          <a
-            className="button button--dark"
-            href={change.pullUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {ChangeWords.APPROVE}
-          </a>
-        </p>
+        <Decide change={change} decide={decide} />
       )}
       {stage === ChangeStage.DONE && (
         <p className="change__note">{ChangeWords.DONE}</p>
@@ -160,3 +174,99 @@ function Stages({ change }: { change: ForecastChange }) {
     </>
   )
 }
+
+type Decider = (number: number, decision: ChangeDecision) => Promise<void>
+
+/**
+ * A change waiting on the operator: what it does, and their decision, made
+ * here instead of on GitHub (user, 2026-12-14).
+ */
+function Decide({
+  change,
+  decide,
+}: {
+  change: ForecastChange
+  decide: Decider
+}) {
+  const [busy, setBusy] = useState(false)
+  const [refused, setRefused] = useState('')
+  const act = async (decision: ChangeDecision) => {
+    setBusy(true)
+    setRefused('')
+    try {
+      await decide(change.number, decision)
+    } catch (error) {
+      setRefused(messageOf(error))
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="change__decide">
+      <p className="change__note">
+        {change.summary ? ChangeWords.READY : ChangeWords.NO_SUMMARY}
+      </p>
+      {change.summary && <Summary text={change.summary} />}
+      <p className="change__code">
+        <a href={change.pullUrl} target="_blank" rel="noreferrer">
+          {ChangeWords.SEE_CHANGE}
+        </a>
+      </p>
+      <div className="change__buttons">
+        <button
+          type="button"
+          className="button button--dark"
+          disabled={busy}
+          onClick={() => void act(ChangeDecision.APPROVE)}
+        >
+          {ChangeWords.APPROVE}
+        </button>
+        <button
+          type="button"
+          className="button"
+          disabled={busy}
+          onClick={() => void act(ChangeDecision.TURN_DOWN)}
+        >
+          {ChangeWords.TURN_DOWN}
+        </button>
+      </div>
+      <p role="status" className="change__help">
+        {busy ? ChangeWords.DECIDING : refused || ChangeWords.DECIDE_HELP}
+      </p>
+    </div>
+  )
+}
+
+/** Claude Code's summary: its paragraphs and points, with its bold. */
+function Summary({ text }: { text: string }) {
+  const blocks: ReactNode[] = []
+  let points: string[] = []
+  const endPoints = () => {
+    if (points.length === 0) return
+    blocks.push(
+      <ul key={blocks.length}>
+        {points.map((point, index) => (
+          <li key={index}>{bolded(point)}</li>
+        ))}
+      </ul>,
+    )
+    points = []
+  }
+  for (const line of text.split('\n').map((each) => each.trim())) {
+    if (line.startsWith('- ')) {
+      points.push(line.slice(2))
+      continue
+    }
+    endPoints()
+    if (line) blocks.push(<p key={blocks.length}>{bolded(line)}</p>)
+  }
+  endPoints()
+  return <div className="change__summary">{blocks}</div>
+}
+
+/** Text with its `**bold**` parts in bold. */
+const bolded = (text: string) =>
+  text
+    .split('**')
+    .map((part, index) =>
+      index % 2 === 1 ? <strong key={index}>{part}</strong> : part,
+    )

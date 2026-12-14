@@ -19,6 +19,8 @@ export const DAY_NOTE_PATH = `${ADMIN_API}/day-note`
 export const FORECAST_REVIEW_PATH = `${ADMIN_API}/forecast-review`
 /** A change agreed, sent to GitHub for Claude Code to make. */
 export const FORECAST_CHANGE_PATH = `${ADMIN_API}/forecast-change`
+/** The operator's decision on a change waiting for it (user, 2026-12-14). */
+export const FORECAST_DECISION_PATH = `${FORECAST_CHANGE_PATH}/decision`
 /**
  * The label on a change's issue: it starts Claude Code's workflow
  * (`.github/workflows/forecast-change.yml` names it too).
@@ -82,9 +84,55 @@ export interface ForecastChange {
   pullUrl: string
   stage: ChangeStage
   openedAt: string
+  /** When its issue last changed: a stage set, a comment left. */
+  updatedAt: string
+  /**
+   * What Claude Code said it changed, left on the issue by the workflow;
+   * read only while the change waits on the operator, else null.
+   */
+  summary: string | null
 }
 
 /** The changes the page shows: the newest. */
+/**
+ * The operator's decision on a change waiting for it, made on the admin page
+ * instead of GitHub (user, 2026-12-14).
+ */
+export const ChangeDecision = {
+  APPROVE: 'approve',
+  TURN_DOWN: 'turn-down',
+} as const
+export type ChangeDecision =
+  (typeof ChangeDecision)[keyof typeof ChangeDecision]
+export const isChangeDecision = (value: unknown): value is ChangeDecision =>
+  Object.values(ChangeDecision).includes(value as ChangeDecision)
+
+/**
+ * The label that has GitHub act on a decision, and the stage the change
+ * moves to at once (.github/workflows/decide-forecast-change.yml).
+ */
+export const DECISION_LABEL: Record<ChangeDecision, string> = {
+  [ChangeDecision.APPROVE]: 'approved',
+  [ChangeDecision.TURN_DOWN]: 'turned-down',
+}
+export const DECISION_STAGE: Record<ChangeDecision, ChangeStage> = {
+  [ChangeDecision.APPROVE]: ChangeStage.DEPLOYING,
+  [ChangeDecision.TURN_DOWN]: ChangeStage.STOPPED,
+}
+
+/**
+ * Starts the comment the workflow leaves on a change's issue with what
+ * Claude Code said it changed (.github/workflows/forecast-change.yml).
+ */
+export const SUMMARY_MARK = '<!-- forecast-change-summary -->'
+
+/**
+ * A change GitHub hasn't moved on in this long is stuck (a run that never
+ * started, a deploy cancelled in the queue): the page looks at it as seldom
+ * as at one waiting on the operator (review, 2026-12-14).
+ */
+export const CHANGE_STALL_MS = 2 * 60 * 60 * 1000
+
 export const CHANGES_SHOWN = 5
 /** How often the page looks again while a change is going. */
 export const CHANGE_LOOK_MS = 5000
@@ -134,6 +182,9 @@ export const ReviewProblem = {
   FAILED: "Couldn't get suggestions. Try again.",
   NOT_FILED: "Couldn't send the change to GitHub. Try again.",
   NOT_FOLLOWED: "Couldn't check the changes on GitHub. Trying again shortly.",
+  BAD_DECISION: 'Approve or turn down one change.',
+  NOT_WAITING: "That change isn't waiting for you any more.",
+  NOT_DECIDED: "Couldn't tell GitHub. Try again.",
 } as const
 
 /** Why a note can't be kept, or null; an empty note takes it away. */

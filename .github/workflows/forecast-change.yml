@@ -176,18 +176,36 @@ jobs:
           fi
           git apply --index "$dir/change.patch"
           files="$(git diff --cached --name-only)"
-          # A forecast change touches the site's code, notes and version,
-          # never the workflows, deploy scripts or settings that run with
-          # secrets on merge.
-          if printf '%s\n' "$files" | grep -qE '^(\.github/|scripts/|wrangler\.jsonc|\.dev\.vars)'; then
+          # A forecast change touches only the site's code, the plan and the
+          # version (review, 2026-12-14): never the workflows, scripts,
+          # settings, config files or database migrations, which run with
+          # secrets or change the live database on deploy.
+          outside="$(printf '%s\n' "$files" |
+            grep -vE '^((src|shared|worker)/|docs/PLAN\.md$|package(-lock)?\.json$)' || true)"
+          if [ -n "$outside" ]; then
             printf '%s\n\n%s\n\nThe run: %s\n' \
               "Claude Code changed files a forecast change mustn't touch:" \
-              "$files" "$RUN_URL" > "$RUNNER_TEMP/comment.md"
+              "$outside" "$RUN_URL" > "$RUNNER_TEMP/comment.md"
             say
             exit 1
           fi
-          if git diff --cached -U0 -- package.json package-lock.json \
-            | grep -E '^[-+] ' | grep -vqE '^[-+][[:space:]]*"version": "[^"]*",?$'; then
+          # Nothing in the package files but the version: the files compared
+          # whole, as read, with the version left out, so no script, hook or
+          # dependency slips in however it's written (review, 2026-12-14).
+          if ! node -e '
+            const { execFileSync } = require("child_process")
+            const { readFileSync } = require("fs")
+            const unversioned = (text) => {
+              const json = JSON.parse(text)
+              delete json.version
+              if (json.packages && json.packages[""]) delete json.packages[""].version
+              return JSON.stringify(json)
+            }
+            for (const file of ["package.json", "package-lock.json"]) {
+              const was = execFileSync("git", ["show", "HEAD:" + file], { encoding: "utf8" })
+              if (unversioned(was) !== unversioned(readFileSync(file, "utf8"))) process.exit(1)
+            }
+          '; then
             printf '%s\n\nThe run: %s\n' \
               "Claude Code changed more than the version in package.json." \
               "$RUN_URL" > "$RUNNER_TEMP/comment.md"
@@ -209,6 +227,15 @@ jobs:
           gh pr create --base main --head "$branch" --title "$TITLE" \
             --body-file "$RUNNER_TEMP/body.md"
           touch "$RUNNER_TEMP/said-so"
+          # What it changes, for the admin page to show the operator before
+          # they decide: the mark is SUMMARY_MARK in shared/forecastReview.ts.
+          # The files are the workflow's own list, not Claude Code's word.
+          { printf '%s\n' '<!-- forecast-change-summary -->'
+            printf '%s\n\n' "${said:-Claude Code made the change agreed in the issue.}"
+            printf '%s\n' '**Files changed:**'
+            printf '%s\n' "$files" | sed 's/^/- /'
+          } > "$RUNNER_TEMP/summary.md"
+          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/summary.md" || true
           stage approving
       - name: Say so if no pull request opened
         if: failure()

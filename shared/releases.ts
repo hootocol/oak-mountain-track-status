@@ -31,6 +31,21 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.24',
+    date: '2026-12-14',
+    title: 'Moto hops and waves',
+    improved: [
+      {
+        what: 'Moto now waves with his arm out in front, beside his head, and every now and then hops up and down, cheers, tilts his head or wiggles, so he feels more alive.',
+        how: 'Watch Moto in the bottom corner of any page.',
+      },
+      {
+        what: 'For track staff: approve or abandon a track forecast change right on the admin page, after reading what it changes, so a better forecast reaches riders without opening GitHub.',
+        how: 'On the admin page, open Forecast and look under Changes.',
+      },
+    ],
+  },
+  {
     version: '1.9.23',
     date: '2026-12-14',
     title: 'Follow a change live',

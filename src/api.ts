@@ -2,6 +2,9 @@ import { ACCURACY_PATH, type AccuracyReply } from '../shared/forecastAccuracy'
 import {
   DAY_NOTE_PATH,
   FORECAST_CHANGE_PATH,
+  FORECAST_DECISION_PATH,
+  type ChangeDecision,
+  type ChangeStage,
   FORECAST_REVIEW_PATH,
   type DayNote,
   type ReviewTurn,
@@ -151,6 +154,12 @@ export const api = {
   /** The newest changes sent, each at its stage. */
   forecastChanges: () =>
     call<{ changes: ForecastChange[] }>(FORECAST_CHANGE_PATH),
+  /** The operator's decision on a change waiting for it. */
+  decideForecastChange: (number: number, decision: ChangeDecision) =>
+    call<{ stage: ChangeStage }>(
+      FORECAST_DECISION_PATH,
+      send(Method.POST, { number, decision }),
+    ),
   /** Sends a change agreed to GitHub for Claude Code to make. */
   requestForecastChange: (turns: ReviewTurn[]) =>
     call<{ url: string }>(FORECAST_CHANGE_PATH, send(Method.POST, { turns })),

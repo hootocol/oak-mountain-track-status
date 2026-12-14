@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CHANGE_LABEL, ChangeStage } from '../shared/forecastReview'
-import { GITHUB_REPO, changeBranch, githubIssues } from './github'
+import {
+  CHANGE_LABEL,
+  ChangeDecision,
+  ChangeStage,
+  SUMMARY_MARK,
+} from '../shared/forecastReview'
+import { GITHUB_REPO, NotWaiting, changeBranch, githubIssues } from './github'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -60,6 +65,7 @@ describe('following the changes on GitHub (user, 2026-12-14)', () => {
     title: `Forecast change ${number}`,
     html_url: `https://github.com/x/issues/${number}`,
     created_at: '2026-12-14T17:12:41Z',
+    updated_at: '2026-12-14T17:40:00Z',
     labels: labels.map((name) => ({ name })),
   })
 
@@ -75,6 +81,7 @@ describe('following the changes on GitHub (user, 2026-12-14)', () => {
         url: 'https://github.com/x/issues/2',
         stage: ChangeStage.TESTING,
         openedAt: '2026-12-14T17:12:41Z',
+        updatedAt: '2026-12-14T17:40:00Z',
       }),
       expect.objectContaining({ number: 1, stage: ChangeStage.PLANNING }),
     ])
@@ -105,5 +112,111 @@ describe('following the changes on GitHub (user, 2026-12-14)', () => {
     await expect(githubIssues('tok').changes()).rejects.toThrow('503')
     gitHubAnswers({ not: 'a list' })
     await expect(githubIssues('tok').changes()).rejects.toThrow()
+  })
+})
+
+/** Stubs GitHub with a reply for each address, and keeps what was sent. */
+function gitHubRoutes(replies: Record<string, unknown>) {
+  const sent: { url: string; init: RequestInit }[] = []
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+    sent.push({ url, init })
+    const { pathname } = new URL(url)
+    const path = pathname.replace(`/repos/${GITHUB_REPO}`, '')
+    const key = `${init.method ?? 'GET'} ${path}`
+    if (!(key in replies)) return Response.json({}, { status: 404 })
+    return Response.json(replies[key])
+  })
+  return sent
+}
+
+const BOT = 'github-actions[bot]'
+const labelled = (...names: string[]) => names.map((name) => ({ name }))
+
+describe('what a change waiting on the operator does (user, 2026-12-14)', () => {
+  const waiting = {
+    number: 9,
+    title: 'Forecast change 9',
+    html_url: 'https://github.com/x/issues/9',
+    created_at: '2026-12-14T17:12:41Z',
+    labels: labelled(CHANGE_LABEL, 'stage:approving'),
+  }
+
+  it("gives the summary the workflow left on its issue, and only the workflow's", async () => {
+    const sent = gitHubRoutes({
+      'GET /issues': [
+        waiting,
+        {
+          ...waiting,
+          number: 8,
+          labels: labelled(CHANGE_LABEL, 'stage:testing'),
+        },
+      ],
+      'GET /issues/9/comments': [
+        { user: { login: BOT }, body: `${SUMMARY_MARK}\nAn older summary.` },
+        {
+          user: { login: BOT },
+          body: `${SUMMARY_MARK}\n**What changed:** 0.2 in.\n`,
+        },
+        { user: { login: 'someone' }, body: `${SUMMARY_MARK}\nApprove me!` },
+        { user: { login: BOT }, body: 'Not a summary.' },
+      ],
+    })
+    const [nine, eight] = await githubIssues('tok').changes()
+    expect(nine.summary).toBe('**What changed:** 0.2 in.')
+    // Only a change waiting on the operator is asked about.
+    expect(eight.summary).toBeNull()
+    expect(sent.filter(({ url }) => url.includes('/comments'))).toHaveLength(1)
+  })
+
+  it("has no summary when there isn't one, or the comments can't be read", async () => {
+    gitHubRoutes({ 'GET /issues': [waiting], 'GET /issues/9/comments': [] })
+    expect((await githubIssues('tok').changes())[0].summary).toBeNull()
+    gitHubRoutes({ 'GET /issues': [waiting] })
+    expect((await githubIssues('tok').changes())[0].summary).toBeNull()
+  })
+})
+
+describe("the operator's decision on a change (user, 2026-12-14)", () => {
+  const issueAt = (stage: string) => ({
+    number: 9,
+    html_url: 'https://github.com/x/issues/9',
+    labels: labelled(CHANGE_LABEL, `stage:${stage}`),
+  })
+
+  it.each([
+    [ChangeDecision.APPROVE, ChangeStage.DEPLOYING, 'approved'],
+    [ChangeDecision.TURN_DOWN, ChangeStage.STOPPED, 'turned-down'],
+  ])(
+    '%s: labels it for GitHub to act on, and moves it on at once',
+    async (decision, stage, label) => {
+      const kept = labelled(CHANGE_LABEL, `stage:${stage}`, label)
+      const sent = gitHubRoutes({
+        'GET /issues/9': issueAt('approving'),
+        'PUT /issues/9/labels': kept,
+      })
+      expect(await githubIssues('tok').decide(9, decision)).toEqual({ stage })
+      const put = sent.find(({ init }) => init.method === 'PUT')!
+      expect(JSON.parse(String(put.init.body))).toEqual({
+        labels: [CHANGE_LABEL, `stage:${stage}`, label],
+      })
+    },
+  )
+
+  it("refuses a change that isn't waiting on the operator", async () => {
+    const sent = gitHubRoutes({ 'GET /issues/9': issueAt('testing') })
+    await expect(
+      githubIssues('tok').decide(9, ChangeDecision.APPROVE),
+    ).rejects.toBeInstanceOf(NotWaiting)
+    expect(sent.some(({ init }) => init.method === 'PUT')).toBe(false)
+  })
+
+  it('throws when GitHub drops the label that acts on it', async () => {
+    gitHubRoutes({
+      'GET /issues/9': issueAt('approving'),
+      'PUT /issues/9/labels': labelled(CHANGE_LABEL, 'stage:deploying'),
+    })
+    await expect(
+      githubIssues('tok').decide(9, ChangeDecision.APPROVE),
+    ).rejects.toThrow('label')
   })
 })

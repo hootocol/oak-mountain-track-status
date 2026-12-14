@@ -90,8 +90,9 @@
   animation: moto-blink 5.3s infinite;
 }
 
-/* Each arm swings from its shoulder, out of step with the other; now and
-   then the right one waves. */
+/* Each arm swings gently from its shoulder, out of step with the other.
+   The arms are drawn in front of Moto, and a raised arm goes out to the
+   side, beside the head, never behind it (user, 2026-12-14). */
 .moto-bot__arm {
   transform-box: view-box;
   animation: moto-arm-left 3.1s ease-in-out infinite;
@@ -104,7 +105,7 @@
 .moto-bot__arm--right {
   transform-origin: 55px 50px;
   animation-name: moto-arm-right;
-  animation-duration: 7.3s;
+  animation-duration: 3.7s;
 }
 
 @keyframes moto-arm-left {
@@ -122,26 +123,186 @@
   100% {
     rotate: 4deg;
   }
-  25% {
-    rotate: -14deg;
-  }
   50% {
-    rotate: 2deg;
+    rotate: -16deg;
   }
-  62% {
-    rotate: -125deg;
-  }
-  67% {
-    rotate: -100deg;
-  }
-  72% {
-    rotate: -125deg;
-  }
-  77% {
-    rotate: -100deg;
-  }
-  88% {
+}
+
+/* Moto's moves, one now and then at random (`useMove`; user, 2026-12-14),
+   each as long as MOVE_MS says. */
+.moto-bot {
+  transform-origin: 50% 90%;
+}
+
+.moto[data-move='wave'] .moto-bot__arm--right {
+  animation: moto-wave-right 1.8s ease-in-out;
+}
+
+.moto[data-move='wave-left'] .moto-bot__arm--left {
+  animation: moto-wave-left 1.8s ease-in-out;
+}
+
+.moto[data-move='cheer'] .moto-bot__arm--right {
+  animation: moto-cheer-right 1.6s ease-in-out;
+}
+
+.moto[data-move='cheer'] .moto-bot__arm--left {
+  animation: moto-cheer-left 1.6s ease-in-out;
+}
+
+.moto[data-move='cheer'] .moto-bot {
+  animation: moto-bounce 1.6s ease-in-out;
+}
+
+.moto[data-move='hop'] .moto-bot {
+  animation: moto-hop 1.5s ease-in-out;
+}
+
+.moto[data-move='tilt'] .moto-bot {
+  animation: moto-tilt 1.6s ease-in-out;
+}
+
+.moto[data-move='wiggle'] .moto-bot {
+  animation: moto-wiggle 0.9s ease-in-out;
+}
+
+/* Up and out to the side, hand beside the head, then a few waves. */
+@keyframes moto-wave-right {
+  0%,
+  100% {
     rotate: 4deg;
+  }
+  18% {
+    rotate: -85deg;
+  }
+  30%,
+  54% {
+    rotate: -100deg;
+  }
+  42%,
+  66% {
+    rotate: -72deg;
+  }
+  80% {
+    rotate: -90deg;
+  }
+}
+
+@keyframes moto-wave-left {
+  0%,
+  100% {
+    rotate: -4deg;
+  }
+  18% {
+    rotate: 85deg;
+  }
+  30%,
+  54% {
+    rotate: 100deg;
+  }
+  42%,
+  66% {
+    rotate: 72deg;
+  }
+  80% {
+    rotate: 90deg;
+  }
+}
+
+@keyframes moto-cheer-right {
+  0%,
+  100% {
+    rotate: 4deg;
+  }
+  20%,
+  80% {
+    rotate: -100deg;
+  }
+  40%,
+  60% {
+    rotate: -82deg;
+  }
+}
+
+@keyframes moto-cheer-left {
+  0%,
+  100% {
+    rotate: -4deg;
+  }
+  20%,
+  80% {
+    rotate: 100deg;
+  }
+  40%,
+  60% {
+    rotate: 82deg;
+  }
+}
+
+@keyframes moto-bounce {
+  0%,
+  30%,
+  70%,
+  100% {
+    translate: 0 0;
+  }
+  45%,
+  85% {
+    translate: 0 -6px;
+  }
+}
+
+/* Three hops: a crouch, up, and down again (user, 2026-12-14). */
+@keyframes moto-hop {
+  0%,
+  22%,
+  44%,
+  66%,
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  4%,
+  26%,
+  48% {
+    translate: 0 0;
+    scale: 1.07 0.92;
+  }
+  13%,
+  35%,
+  57% {
+    translate: 0 -15px;
+    scale: 0.96 1.05;
+  }
+}
+
+@keyframes moto-tilt {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  25%,
+  70% {
+    rotate: 11deg;
+  }
+}
+
+@keyframes moto-wiggle {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  20% {
+    rotate: -8deg;
+  }
+  40% {
+    rotate: 8deg;
+  }
+  60% {
+    rotate: -6deg;
+  }
+  80% {
+    rotate: 5deg;
   }
 }
 

@@ -1,7 +1,13 @@
 import {
   CHANGES_SHOWN,
   CHANGE_LABEL,
+  ChangeStage,
+  DECISION_LABEL,
+  DECISION_STAGE,
+  STAGE_LABEL,
+  SUMMARY_MARK,
   stageOf,
+  type ChangeDecision,
   type ForecastChange,
 } from '../shared/forecastReview'
 import { ContentType, Header, Method } from '../shared/http'
@@ -31,7 +37,25 @@ export interface GitHub {
   file: (issue: Issue) => Promise<{ url: string }>
   /** The newest changes, newest first, each at its stage. */
   changes: () => Promise<ForecastChange[]>
+  /**
+   * Has GitHub act on the operator's decision on a change waiting for it,
+   * and gives the stage it moves to; throws `NotWaiting` for one that isn't.
+   */
+  decide: (
+    number: number,
+    decision: ChangeDecision,
+  ) => Promise<{ stage: ChangeStage }>
 }
+
+/** A decision on a change that isn't waiting on the operator. */
+export class NotWaiting extends Error {
+  constructor() {
+    super('The change is not waiting on the operator.')
+  }
+}
+
+/** Who leaves the summary: the workflow, not anyone who can comment. */
+const WORKFLOW_LOGIN = 'github-actions[bot]'
 
 /** Past this, GitHub's answer is given up on. */
 const GITHUB_TIMEOUT_MS = 15_000
@@ -42,6 +66,7 @@ interface IssueReply {
   title?: unknown
   html_url?: unknown
   created_at?: unknown
+  updated_at?: unknown
   labels?: { name?: unknown }[]
 }
 
@@ -52,7 +77,7 @@ const labelsOf = (reply: IssueReply) =>
 
 /** A change from GitHub's issue, or null if it can't be read. */
 function changeOf(reply: IssueReply): ForecastChange | null {
-  const { number, title, html_url, created_at } = reply
+  const { number, title, html_url, created_at, updated_at } = reply
   if (
     typeof number !== 'number' ||
     typeof title !== 'string' ||
@@ -69,7 +94,27 @@ function changeOf(reply: IssueReply): ForecastChange | null {
     pullUrl: pulls.toString(),
     stage: stageOf(labelsOf(reply)),
     openedAt: created_at,
+    updatedAt: typeof updated_at === 'string' ? updated_at : created_at,
+    summary: null,
   }
+}
+
+interface CommentReply {
+  user?: { login?: unknown }
+  body?: unknown
+}
+
+/** The newest summary the workflow left among an issue's comments. */
+function summaryIn(comments: unknown): string | null {
+  if (!Array.isArray(comments)) return null
+  const left = (comments as CommentReply[]).filter(
+    ({ user, body }) =>
+      user?.login === WORKFLOW_LOGIN &&
+      typeof body === 'string' &&
+      body.startsWith(SUMMARY_MARK),
+  )
+  const newest = left.at(-1)
+  return newest ? String(newest.body).slice(SUMMARY_MARK.length).trim() : null
 }
 
 /**
@@ -117,10 +162,49 @@ export function githubIssues(token: string): GitHub {
       })
       const reply = await call(`/issues?${query}`)
       if (!Array.isArray(reply)) throw new Error('Not a list of issues.')
-      return (reply as IssueReply[]).flatMap((issue) => {
+      const changes = (reply as IssueReply[]).flatMap((issue) => {
         const change = changeOf(issue)
         return change ? [change] : []
       })
+      // What a change waiting on the operator does, for them to decide on;
+      // without it, the page points to GitHub.
+      return Promise.all(
+        changes.map(async (change) =>
+          change.stage === ChangeStage.APPROVING
+            ? {
+                ...change,
+                summary: await call(
+                  `/issues/${change.number}/comments?per_page=100`,
+                ).then(summaryIn, () => null),
+              }
+            : change,
+        ),
+      )
+    },
+    async decide(number, decision) {
+      const issue = (await call(`/issues/${number}`)) as IssueReply
+      if (stageOf(labelsOf(issue)) !== ChangeStage.APPROVING)
+        throw new NotWaiting()
+      const stage = DECISION_STAGE[decision]
+      // The stage at once, so the page moves on; the decision's label has
+      // the workflow merge and deploy, or close, the pull request.
+      const labels = [
+        CHANGE_LABEL,
+        `${STAGE_LABEL}${stage}`,
+        DECISION_LABEL[decision],
+      ]
+      const kept = await call(`/issues/${number}/labels`, {
+        method: Method.PUT,
+        body: JSON.stringify({ labels }),
+      })
+      const names = new Set(
+        Array.isArray(kept)
+          ? labelsOf({ labels: kept as IssueReply['labels'] })
+          : [],
+      )
+      if (!labels.every((label) => names.has(label)))
+        throw new Error(`GitHub dropped a label on issue ${number}.`)
+      return { stage }
     },
   }
 }

@@ -3,7 +3,9 @@ import { Happened } from '../shared/forecastAccuracy'
 import {
   DAY_NOTE_PATH,
   FORECAST_CHANGE_PATH,
+  FORECAST_DECISION_PATH,
   FORECAST_REVIEW_PATH,
+  ChangeDecision,
   CHANGE_LABEL,
   NOTE_MAX,
   REPLY_MAX,
@@ -19,7 +21,7 @@ import { OutlookKind } from '../shared/outlook'
 import { TrackStatus } from '../shared/track'
 import { OpenChance, RULES_IN_WORDS } from '../shared/trackDrying'
 import { handle, type Env } from './api'
-import type { GitHub, Issue } from './github'
+import { NotWaiting, type GitHub, type Issue } from './github'
 import type { Review, Reviewer } from './review'
 import { fakeD1 } from './testing/fakeD1'
 
@@ -28,6 +30,7 @@ const SITE = 'http://localhost:5173'
 const CHANGE_GITHUB = (): GitHub => ({
   file: async () => ({ url: 'https://github.com/example/issues/7' }),
   changes: async () => [CHANGE],
+  decide: async () => ({ stage: ChangeStage.DEPLOYING }),
 })
 
 const errorOf = async (response: Response) =>
@@ -49,7 +52,11 @@ const CHANGE: ForecastChange = {
   pullUrl: 'https://github.com/example/pulls?q=7',
   stage: ChangeStage.TESTING,
   openedAt: '2026-12-14T17:12:41Z',
+  updatedAt: '2026-12-14T17:40:00Z',
+  summary: null,
 }
+/** The decisions sent to GitHub. */
+let decided: [number, ChangeDecision][]
 beforeEach(() => {
   issues = []
   github = {
@@ -58,7 +65,12 @@ beforeEach(() => {
       return { url: 'https://github.com/example/issues/7' }
     },
     changes: async () => [CHANGE],
+    decide: async (number, decision) => {
+      decided.push([number, decision])
+      return { stage: ChangeStage.DEPLOYING }
+    },
   }
+  decided = []
   env = { DB: fakeD1(), DEV_ADMIN_EMAIL: 'operator@example.com' }
   reviews = []
   reviewer = async (review) => {
@@ -354,5 +366,72 @@ describe('following the changes sent (user, 2026-12-14)', () => {
       { now: () => NOW, github },
     )
     expect(response.status).toBe(403)
+  })
+})
+
+describe("the operator's decision, from the admin page (user, 2026-12-14)", () => {
+  it('tells GitHub, and gives the stage the change moves to', async () => {
+    const response = await call(FORECAST_DECISION_PATH, {
+      number: 7,
+      decision: ChangeDecision.APPROVE,
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ stage: ChangeStage.DEPLOYING })
+    expect(decided).toEqual([[7, ChangeDecision.APPROVE]])
+  })
+
+  it.each([
+    [{ number: 7, decision: 'merge' }],
+    [{ number: '7', decision: ChangeDecision.APPROVE }],
+    [{ number: 0, decision: ChangeDecision.TURN_DOWN }],
+    [{ number: 1.5, decision: ChangeDecision.TURN_DOWN }],
+    [{ decision: ChangeDecision.APPROVE }],
+  ])("refuses a decision it can't read: %j", async (body) => {
+    const response = await call(FORECAST_DECISION_PATH, body)
+    expect(response.status).toBe(400)
+    expect(await errorOf(response)).toBe(ReviewProblem.BAD_DECISION)
+    expect(decided).toEqual([])
+  })
+
+  it("says so when the change isn't waiting, GitHub fails, or isn't set up", async () => {
+    const decision = { number: 7, decision: ChangeDecision.TURN_DOWN }
+    github = {
+      ...CHANGE_GITHUB(),
+      decide: async () => {
+        throw new NotWaiting()
+      },
+    }
+    const late = await call(FORECAST_DECISION_PATH, decision)
+    expect(late.status).toBe(409)
+    expect(await errorOf(late)).toBe(ReviewProblem.NOT_WAITING)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    github = {
+      ...CHANGE_GITHUB(),
+      decide: async () => {
+        throw new Error('Down')
+      },
+    }
+    const failed = await call(FORECAST_DECISION_PATH, decision)
+    expect(failed.status).toBe(502)
+    expect(await errorOf(failed)).toBe(ReviewProblem.NOT_DECIDED)
+    github = undefined
+    const off = await call(FORECAST_DECISION_PATH, decision)
+    expect(off.status).toBe(503)
+    expect(await errorOf(off)).toBe(ReviewProblem.NOT_SET_UP)
+  })
+
+  it('only takes a decision from the admin, sent', async () => {
+    const outsider = await handle(
+      new Request(SITE + FORECAST_DECISION_PATH, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: SITE },
+        body: JSON.stringify({ number: 7, decision: ChangeDecision.APPROVE }),
+      }),
+      { DB: fakeD1() } as Env,
+      { now: () => NOW, github },
+    )
+    expect(outsider.status).toBe(403)
+    expect((await call(FORECAST_DECISION_PATH)).status).toBe(405)
+    expect(decided).toEqual([])
   })
 })

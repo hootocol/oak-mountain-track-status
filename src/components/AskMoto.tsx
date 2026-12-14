@@ -12,7 +12,7 @@ import {
 import { CloseIcon } from './icons'
 import { MotoBot } from './MotoBot'
 import { Sheet, type RevealFrom } from './Sheet'
-import { useAlive } from './useAlive'
+import { useAlive, useMove } from './useAlive'
 
 /**
  * Moto (D31), floating in the bottom right corner of every rider page, alive
@@ -40,6 +40,7 @@ export function AskMoto() {
   const [justMet, setJustMet] = useState(false)
   const isOpen = revealFrom !== null
   const turn = useAlive()
+  const move = useMove()
   // The hello and the open pane keep the header's other bubbles quiet.
   useFloor(isNew || isOpen)
   const saying = useTurns({
@@ -77,6 +78,7 @@ export function AskMoto() {
           aria-expanded={revealFrom !== null}
           onClick={open}
           style={{ '--turn': turn } as CSSProperties}
+          data-move={move ?? undefined}
         >
           <MotoBot />
         </button>

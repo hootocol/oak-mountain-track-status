@@ -10,7 +10,13 @@ import {
   HI_SHOW_MS,
 } from './bubbles'
 import { AskWords, MOTO_LINES } from './askWords'
-import { TURN_AFTER_MS } from './useAlive'
+import {
+  MOVE_AFTER_MS,
+  MOVE_MS,
+  MotoMove,
+  TURN_AFTER_MS,
+  nextMove,
+} from './useAlive'
 
 afterEach(() => {
   localStorage.clear()
@@ -253,6 +259,36 @@ describe('looking alive (user, 2026-12-13)', () => {
     expect(turn()).toBe('0')
   })
 
+  const move = () => moto().dataset.move
+
+  it('makes a move now and then, never the same twice running, resting between', () => {
+    vi.useFakeTimers()
+    localStorage.setItem(MOTO_MET_KEY, '1')
+    vi.spyOn(Math, 'random').mockReturnValue(0.9)
+    render(<AskMoto />)
+    expect(move()).toBeUndefined()
+    act(() => vi.advanceTimersByTime(MOVE_AFTER_MS.MAX))
+    const first = move() as MotoMove
+    expect(first).toBe(nextMove(null, 0.9))
+    act(() => vi.advanceTimersByTime(MOVE_MS[first]))
+    expect(move()).toBeUndefined()
+    act(() => vi.advanceTimersByTime(MOVE_AFTER_MS.MAX))
+    expect(move()).toBe(nextMove(first, 0.9))
+    expect(move()).not.toBe(first)
+  })
+
+  it('picks every move, hopping included, and never the one just made', () => {
+    const moves = Object.values(MotoMove)
+    expect(moves).toContain(MotoMove.HOP)
+    for (const last of [null, ...moves]) {
+      const picked = new Set(
+        [0, 0.17, 0.34, 0.5, 0.67, 0.84, 0.999].map((r) => nextMove(last, r)),
+      )
+      expect(picked.has(last as MotoMove)).toBe(false)
+      expect(picked.size).toBe(last === null ? moves.length : moves.length - 1)
+    }
+  })
+
   it('holds still for a rider whose phone asks for less motion', () => {
     vi.useFakeTimers()
     localStorage.setItem(MOTO_MET_KEY, '1')
@@ -263,6 +299,8 @@ describe('looking alive (user, 2026-12-13)', () => {
     render(<AskMoto />)
     act(() => vi.advanceTimersByTime(TURN_AFTER_MS.MAX * 3))
     expect(turn()).toBe('0')
+    act(() => vi.advanceTimersByTime(MOVE_AFTER_MS.MAX * 3))
+    expect(move()).toBeUndefined()
     vi.unstubAllGlobals()
   })
 })

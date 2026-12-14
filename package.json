@@ -1,7 +1,7 @@
 {
   "name": "oak-mountain-track-status",
   "private": true,
-  "version": "1.9.23",
+  "version": "1.9.24",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "deploy": "node scripts/release.mjs && npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy"
+    "deploy": "npm run deploy:build && npm run deploy:push",
+    "deploy:build": "node scripts/release.mjs && npm run build",
+    "deploy:push": "wrangler d1 migrations apply DB --remote && wrangler deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

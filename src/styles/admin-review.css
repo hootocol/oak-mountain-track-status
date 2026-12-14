@@ -177,3 +177,51 @@
 .changes__said:empty {
   display: none;
 }
+
+/* A change waiting on the operator: what it does, and their decision. */
+.change__decide {
+  margin-top: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--plate);
+  border-radius: 6px;
+}
+
+.change__decide .change__note {
+  margin-top: 0;
+}
+
+.change__summary {
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.change__summary p,
+.change__summary ul {
+  margin: 0.4rem 0;
+}
+
+.change__summary ul {
+  padding-left: 1.2rem;
+}
+
+.change__code {
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.change__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.change__buttons .button {
+  width: auto;
+}
+
+.change__help {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}

@@ -1,0 +1,75 @@
+# Deploys a merged forecast change (PLAN D40), the way a release is deployed
+# by hand: `npm run deploy` checks the release, tags and pushes it, builds,
+# applies migrations and deploys, here in two steps. Called when a change's pull request is
+# merged on GitHub (deploy-forecast-change.yml) or approved on the admin page
+# (decide-forecast-change.yml). It sets the change's stage on its issue, as
+# forecast-change.yml does, for the admin page to follow; a label that fails
+# to set never stops a deploy.
+name: Deploy a change
+
+on:
+  workflow_call:
+    inputs:
+      branch:
+        description: "The change's branch: forecast-change/issue-N."
+        type: string
+        required: true
+      ref:
+        description: 'The commit that merged it.'
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # One deploy at a time.
+    concurrency: deploy
+    permissions:
+      # The release tag is pushed before it's deployed.
+      contents: write
+      issues: write
+    env:
+      BRANCH: ${{ inputs.branch }}
+    steps:
+      - name: 'Stage: deploying'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/${BRANCH#forecast-change/issue-}/labels"
+          -f "labels[]=forecast-change" -f "labels[]=stage:deploying" --silent
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The release tag is an annotated one: it needs a name.
+      - run: |
+          git config user.name hootocol
+          git config user.email 172436713+hootocol@users.noreply.github.com
+      # `npm run deploy` in two: the release check, tag and build run the
+      # change's code without the Cloudflare key; only the migrations and the
+      # upload, run by wrangler, hold it (review, 2026-12-14).
+      - run: npm run deploy:build
+        env:
+          CI: 1
+      - run: npm run deploy:push
+        env:
+          CI: 1
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: 'Stage: done, or stopped'
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ job.status == 'success' && 'done' || 'stopped' }}
+        run: >-
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/${BRANCH#forecast-change/issue-}/labels"
+          -f "labels[]=forecast-change" -f "labels[]=stage:$STAGE" --silent
