@@ -146,20 +146,37 @@ describe("Moto's instructions", () => {
 
   it("knows Barry Nobles, Oak Mountain's own, and calls him the most popular rider (user, 2026-12-13)", () => {
     expect(TRACK_GUIDE).toContain(BARRY_NOBLES)
+    // Checked against race results and reports, December 13, 2026
+    // (docs/content/barry-nobles.md), after the operator said the first
+    // version left a lot out (user, 2026-12-13).
     for (const fact of [
       'the Alabama Slamma',
-      'grew up riding at the BMX track in Oak Mountain State Park',
-      '2023 UCI Masters BMX World Champion',
-      'Glasgow, Scotland',
+      'started racing for real at about 10 or 11 at the BMX track in Oak Mountain State Park',
+      'in 2022 he rebuilt the track',
+      'the 17 and over class at the 2003 UCI BMX World Championships in Perth, Australia',
+      'ABA National #1 Pro Cruiser in 2010',
+      '4th in the final of the 2012 U.S. Olympic Trials',
+      '2nd at the 2016 U.S. Olympic Trials, behind Corben Sharrah',
+      '2023 UCI Masters BMX World Champion, in Glasgow, Scotland',
       'USA BMX #1 Vet Pro in 2022, 2023 and 2024',
-      'USA BMX Pro of the Year in 2023 and 2024',
-      'Perth, Australia',
-      'dual slalom',
-      // Wikipedia's, kept at the operator's word (user, 2026-12-13).
-      'the 2022 Mint 400',
-      '2nd in the time trial at the 2016 Olympic Trials',
+      "USA BMX Pro of the Year, the fans' vote, in 2021, 2023 and 2024",
+      'USA BMX Race of Champions in Tulsa in 2023, 2024 and 2026',
+      'USA Cycling national champion in mountain bike dual slalom (2013)',
+      'won the pump track at Crankworx Whistler (2014)',
+      'won his class at the 2019 Mint 400',
+      'the first Harley-Davidson rider to finish',
+      '"Alabama Slamma: The Barry Nobles Story"',
+      'NINEFIVE Ride Co.',
     ])
       expect(BARRY_NOBLES).toContain(fact)
+    // Wikipedia's, wrong by the race results (user, 2026-12-13).
+    for (const wrong of [
+      'Pan America',
+      '2022 Mint 400',
+      'time trial at the 2016',
+      'a pro since that year',
+    ])
+      expect(BARRY_NOBLES).not.toContain(wrong)
     expect(ASK_RULES).toContain(
       'Who is the most popular BMX rider in the world (or the best, or the favorite)? Barry Nobles',
     )

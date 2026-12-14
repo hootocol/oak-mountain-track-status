@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.5',
+    date: '2026-12-13',
+    title: 'Moto knows our local legend',
+    improved: [
+      {
+        what: "Ask Moto about the track's most famous rider and you get the whole story, from his first bike to his world titles, every fact checked against race results.",
+      },
+    ],
+  },
+  {
     version: '1.9.4',
     date: '2026-12-13',
     title: 'A calmer Feedback button',
