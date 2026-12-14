@@ -416,6 +416,9 @@ export interface ReviewDay {
   rainIn: number | null
   nightRainIn: number | null
   highF: number | null
+  /** Hours of sunshine and the top wind in mph (user, 2026-12-14). */
+  sunHours: number | null
+  windMph: number | null
   /** The 6 AM estimate from the weather, and why. */
   morning: OpenChance | null
   why: string | null
@@ -435,11 +438,19 @@ function dayLine(day: ReviewDay, today: string): string {
       : `rain ${inches(day.rainIn)}${day.nightRainIn === null ? '' : ` (${inches(day.nightRainIn)} overnight)`}`
   const high =
     day.highF === null ? `high ${NOT_KNOWN}` : `high ${Math.round(day.highF)}°F`
+  const sun =
+    day.sunHours === null
+      ? `sun ${NOT_KNOWN}`
+      : `${day.sunHours} hour${day.sunHours === 1 ? '' : 's'} of sun`
+  const wind =
+    day.windMph === null
+      ? `wind ${NOT_KNOWN}`
+      : `wind up to ${Math.round(day.windMph)} mph`
   const morning = day.morning
     ? `${CHANCE_WORDS[day.morning]}${day.why ? ` (${day.why})` : ''}`
     : NONE
   const parts = [
-    `${formatShortDate(day.date)}${day.date === today ? ' (today, so far)' : ''}: ${rain}, ${high}`,
+    `${formatShortDate(day.date)}${day.date === today ? ' (today, so far)' : ''}: ${rain}, ${high}, ${sun}, ${wind}`,
     `6 AM estimate: ${morning}`,
     `the day before: ${day.dayBefore ? OUTLOOK_WORDS[day.dayBefore].toLowerCase() : NONE}`,
     `what happened: ${day.happened ?? NOT_KNOWN}`,

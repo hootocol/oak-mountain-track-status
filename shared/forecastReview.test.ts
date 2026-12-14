@@ -102,6 +102,8 @@ describe('the days the review reads', () => {
     rainIn: null,
     nightRainIn: null,
     highF: null,
+    sunHours: null,
+    windMph: null,
     morning: null,
     why: null,
     dayBefore: null,
@@ -117,6 +119,8 @@ describe('the days the review reads', () => {
           rainIn: 0.42,
           nightRainIn: 0.3,
           highF: 61.4,
+          sunHours: 7.2,
+          windMph: 14,
           morning: OpenChance.LIKELY_CLOSED,
           why: 'Rain overnight.',
           dayBefore: OutlookKind.WET,
@@ -127,13 +131,13 @@ describe('the days the review reads', () => {
       '2026-12-20',
     )
     expect(text).toBe(
-      'Sun, Dec 13: rain 0.42 in (0.3 in overnight), high 61°F; 6 AM estimate: likely closed (Rain overnight.); the day before: likely closed: wet track; what happened: open; operator\'s note: "Sun is out, it dried fast."',
+      'Sun, Dec 13: rain 0.42 in (0.3 in overnight), high 61°F, 7.2 hours of sun, wind up to 14 mph; 6 AM estimate: likely closed (Rain overnight.); the day before: likely closed: wet track; what happened: open; operator\'s note: "Sun is out, it dried fast."',
     )
   })
 
   it("says what isn't known, and that today isn't over", () => {
     expect(reviewDaysText([day({ date: '2026-12-14' })], '2026-12-14')).toBe(
-      'Mon, Dec 14 (today, so far): rain not known, high not known; 6 AM estimate: none; the day before: none; what happened: not known',
+      'Mon, Dec 14 (today, so far): rain not known, high not known, sun not known, wind not known; 6 AM estimate: none; the day before: none; what happened: not known',
     )
   })
 

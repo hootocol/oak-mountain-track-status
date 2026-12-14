@@ -92,22 +92,38 @@ export async function runTrackDays(
   const statements: D1PreparedStatement[] = []
 
   if (morningDue) {
-    const yesterday = forecast.rainDays.filter((d) => d.date < today).at(-1)
+    const past = forecast.rainDays.filter((d) => d.date < today)
+    const yesterday = past.at(-1)
     if (yesterday) {
       statements.push(
         env.DB.prepare(
-          `INSERT INTO track_day (day_date, rain_in, night_rain_in, high_f)
-           VALUES (?, ?, ?, ?)
+          `INSERT INTO track_day
+             (day_date, rain_in, night_rain_in, high_f, sun_hours, wind_mph)
+           VALUES (?, ?, ?, ?, ?, ?)
            ON CONFLICT (day_date) DO UPDATE SET rain_in = excluded.rain_in,
-             night_rain_in = excluded.night_rain_in, high_f = excluded.high_f`,
+             night_rain_in = excluded.night_rain_in, high_f = excluded.high_f,
+             sun_hours = excluded.sun_hours, wind_mph = excluded.wind_mph`,
         ).bind(
           yesterday.date,
           yesterday.rain,
           yesterday.nightRain,
           yesterday.high,
+          yesterday.sunHours,
+          yesterday.windMph,
         ),
       )
     }
+    // The week's days already kept get the latest sunshine and wind, so days
+    // kept before they were read (user, 2026-12-14) have them too; a day not
+    // kept isn't started here.
+    for (const before of past.slice(0, -1))
+      statements.push(
+        env.DB.prepare(
+          `UPDATE track_day SET sun_hours = COALESCE(?, sun_hours),
+             wind_mph = COALESCE(?, wind_mph)
+           WHERE day_date = ?`,
+        ).bind(before.sunHours, before.windMph, before.date),
+      )
     statements.push(
       env.DB.prepare(
         `INSERT INTO track_day (day_date, chance, why, morning_at)

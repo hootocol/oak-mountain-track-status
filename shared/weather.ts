@@ -33,7 +33,7 @@ export function weatherUrl(): string {
     current: 'temperature_2m,weather_code,wind_speed_10m',
     hourly: 'precipitation,precipitation_probability',
     daily:
-      'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum',
+      'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunshine_duration,wind_speed_10m_max',
     temperature_unit: 'fahrenheit',
     wind_speed_unit: 'mph',
     precipitation_unit: 'inch',
@@ -89,6 +89,13 @@ export interface RainDay {
   chance: number | null
   /** Inches from 7 PM the day before to 8 AM; null unless every hour is known. */
   nightRain: number | null
+  /**
+   * Hours of sunshine in the day, and its top wind in mph, each averaged over
+   * the models; null when not given (user, 2026-12-14: "It needs to read
+   * sunshine and wind").
+   */
+  sunHours: number | null
+  windMph: number | null
 }
 
 export interface Weather {
@@ -196,6 +203,8 @@ export function readWeather(
   const chances = averaged(daily, 'precipitation_probability_max', 0)
   if (!dayDates || !codes || !highs || !lows || !chances) return null
   const sums = averaged(daily, 'precipitation_sum', 3) ?? []
+  const sunSeconds = averaged(daily, 'sunshine_duration', 0) ?? []
+  const winds = averaged(daily, 'wind_speed_10m_max', 0) ?? []
   // Rain measured nearby, in place of any forecast for the hours it covers,
   // matched by the forecast's one offset from UTC.
   const { utc_offset_seconds: offset } = reply as Record<string, unknown>
@@ -237,6 +246,10 @@ export function readWeather(
       high: highs[i],
       chance: trackDay.chance(date) ?? chances[i],
       nightRain: nights(date),
+      sunHours: isNumber(sunSeconds[i])
+        ? rounded(sunSeconds[i] / 3600, 1)
+        : null,
+      windMph: winds[i] ?? null,
     })),
   }
 }

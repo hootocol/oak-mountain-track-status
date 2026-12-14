@@ -171,6 +171,8 @@ const dayRow = (date: string, over: Record<string, unknown> = {}) => {
     rain_in: 0.42,
     night_rain_in: 0.3,
     high_f: 61,
+    sun_hours: 7.2,
+    wind_mph: 14,
     chance: OpenChance.LIKELY_CLOSED,
     why: 'Rain overnight.',
     ahead_forecast: OutlookKind.WET,
@@ -212,6 +214,7 @@ describe('suggestions for the forecast rules (user, 2026-12-14)', () => {
       /^Thu, Dec 10: rain not known.*"Puddles all day."$/,
     )
     expect(lines[1]).toContain('Sun, Dec 13: rain 0.42 in (0.3 in overnight)')
+    expect(lines[1]).toContain('7.2 hours of sun, wind up to 14 mph')
     expect(lines[1]).toContain(`what happened: ${Happened.OPEN}`)
     expect(lines[1]).toContain(`operator's note: "Sun's out, fine."`)
     expect(lines).toHaveLength(2)

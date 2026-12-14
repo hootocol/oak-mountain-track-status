@@ -31,6 +31,20 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.30',
+    date: '2026-12-14',
+    title: 'The forecast now sees sun and wind',
+    improved: [
+      {
+        what: "For track staff: the forecast now reads each day's sunshine and wind, so when you improve the forecast, you can make sunny, windy days count as drying the track faster.",
+        how: 'On the admin page, open Forecast and tap Improve the forecast.',
+      },
+      {
+        what: "For track staff: before you approve a forecast change, see every weather situation where its answer would change, and every check it edited, so nothing you didn't ask for changes.",
+      },
+    ],
+  },
+  {
     version: '1.9.29',
     date: '2026-12-14',
     title: 'Forecast changes at a glance',

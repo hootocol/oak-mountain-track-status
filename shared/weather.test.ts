@@ -68,6 +68,10 @@ describe('the weather at the track', () => {
     // A week back, for how wet the track still is (D32).
     expect(url.searchParams.get('past_days')).toBe('7')
     expect(url.searchParams.get('daily')).toContain('precipitation_sum')
+    // Each day's sunshine and top wind, for how fast the track dries (user,
+    // 2026-12-14: "It needs to read sunshine and wind").
+    expect(url.searchParams.get('daily')).toContain('sunshine_duration')
+    expect(url.searchParams.get('daily')).toContain('wind_speed_10m_max')
     // Three models, so one running dry doesn't hide rain (user, 2026-12-13).
     expect(url.searchParams.get('models')).toBe(WEATHER_MODELS.join(','))
     // Each hour's chance, for a day's chance from 7 PM to 7 PM (user, 2026-12-13).
@@ -170,6 +174,11 @@ describe('the weather at the track', () => {
       chance: 90,
     })
     expect(days[4]).toMatchObject({ rain: null, high: 58, chance: 5 })
+  })
+
+  it("has no sunshine or wind for a day when the reply doesn't give them", () => {
+    const days = readWeather(reply())!.rainDays
+    expect(days[0]).toMatchObject({ sunHours: null, windMph: null })
   })
 
   it('adds up the rain the night before each day, 7 PM to 8 AM', () => {
@@ -373,6 +382,46 @@ describe('the weather at the track', () => {
       // Only two models go that far.
       expect(days[5]).toMatchObject({ chance: 75, rain: 0.45 })
       expect(days[6]).toMatchObject({ chance: 80, rain: 0.8 })
+    })
+
+    it("averages the models' hours of sunshine and top wind for each day", () => {
+      const asked = models() as any
+      asked.daily.sunshine_duration_best_match = [0, 3600, 36000, 0, 0, 0, 0]
+      asked.daily.sunshine_duration_ecmwf_ifs025 = [
+        0,
+        7200,
+        28800,
+        0,
+        0,
+        0,
+        null,
+      ]
+      asked.daily.sunshine_duration_icon_seamless = [
+        0,
+        0,
+        30600,
+        0,
+        0,
+        null,
+        null,
+      ]
+      asked.daily.wind_speed_10m_max_best_match = [9, 12.4, 20, 5, 5, 5, 8]
+      asked.daily.wind_speed_10m_max_ecmwf_ifs025 = [11, 14, 16, 5, 5, 5, null]
+      asked.daily.wind_speed_10m_max_icon_seamless = [
+        10,
+        13,
+        18.6,
+        5,
+        5,
+        null,
+        null,
+      ]
+      const days = readWeather(asked)!.rainDays
+      // 1, 2 and 0 hours: 1 hour. 10, 8 and 8.5 hours: 8.8 hours.
+      expect(days[1]).toMatchObject({ sunHours: 1, windMph: 13 })
+      expect(days[2]).toMatchObject({ sunHours: 8.8, windMph: 18 })
+      // Only the main model goes that far.
+      expect(days[6]).toMatchObject({ sunHours: 0, windMph: 8 })
     })
 
     it("shows the averaged chance in the days ahead, and the main model's sky and warmth", () => {

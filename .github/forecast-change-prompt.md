@@ -15,8 +15,15 @@ Work the way this repo does (read CLAUDE.md and docs/PLAN.md first):
 
 - The rules live in `shared/trackDrying.ts`, their one home. Write a failing
   test first, then the change.
-- If the change needs something the site doesn't read yet (sunshine, wind,
-  humidity), add it to the weather reading in `shared/weather.ts` (and the
+- **Keep every rule the list doesn't change.** Add tests; edit or remove an
+  existing test only where a change on the list makes it wrong, and name each
+  one under "Things to check". The workflow shows the operator every test you
+  edited or removed, and every weather case whose answer moved, before they
+  approve.
+- Each day's hours of sunshine and top wind are read already
+  (`sunHours` and `windMph` on `RainDay` in `shared/weather.ts`), and may be
+  null. If the change needs something the site doesn't read yet (humidity),
+  add it to the weather reading in `shared/weather.ts` (and the
   Open-Meteo request in `weatherUrl`) with tests.
 - Keep `RULES_IN_WORDS` in `shared/trackDrying.ts` true to the new rules.
 - Record the decision in `docs/PLAN.md` (D32), and add a ticked item to the

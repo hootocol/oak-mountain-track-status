@@ -1,7 +1,7 @@
 {
   "name": "oak-mountain-track-status",
   "private": true,
-  "version": "1.9.29",
+  "version": "1.9.30",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest",
-    "test:run": "vitest run",
+    "test:run": "vitest run && npm run test:scripts",
+    "test:scripts": "vitest run --config scripts/vitest.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",

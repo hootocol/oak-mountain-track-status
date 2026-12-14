@@ -125,9 +125,56 @@ jobs:
           npm run lint
           npm run build
 
+  # What the change does to the forecast and to its tests, for the operator
+  # to see before deciding (user, 2026-12-14: changes "will never lose logic
+  # that has not been changed"; scripts/forecastCases.ts). A job of its own,
+  # so none of the change's tests, build or packages run here: the packages
+  # are installed from before the change, and the weather cases, the test
+  # comparison and their runner are the ones from before it (a change may not
+  # touch scripts/: propose stops it if it did). The changed rules do run, in
+  # the step that writes the reports, as the answers after must come from
+  # them: this catches a change's mistakes, not one written to hide itself.
+  compare:
+    needs: make
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: change
+          path: ${{ runner.temp }}/change
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: The forecast before
+        env:
+          CASES_OUT: ${{ runner.temp }}/before.json
+        run: npx vitest run --config scripts/forecastCases.config.ts
+      - name: The forecast after, and the tests it changed
+        env:
+          CASES_OUT: ${{ runner.temp }}/after.json
+          CASES_BEFORE: ${{ runner.temp }}/before.json
+          CASES_REPORT: ${{ runner.temp }}/report/forecast.md
+          TESTS_REPORT: ${{ runner.temp }}/report/tests.md
+        run: |
+          mkdir -p "$RUNNER_TEMP/report"
+          git apply --index "$RUNNER_TEMP/change/change.patch"
+          git checkout HEAD -- scripts
+          npx vitest run --config scripts/forecastCases.config.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: ${{ runner.temp }}/report
+
   propose:
     # After the label jobs too, so their stage can't land after this one's.
-    needs: [developing, make, testing, check]
+    needs: [developing, make, testing, check, compare]
     if: >-
       always() &&
       github.event.issue.user.login == github.repository_owner &&
@@ -149,10 +196,16 @@ jobs:
         with:
           name: change
           path: ${{ runner.temp }}/change
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: report
+          path: ${{ runner.temp }}/report
       - name: Open a pull request, or say why not
         env:
           MADE: ${{ needs.make.result }}
           CHECKED: ${{ needs.check.result }}
+          COMPARED: ${{ needs.compare.result }}
         run: |
           dir="$RUNNER_TEMP/change"
           said="$(cat "$dir/said.txt" 2>/dev/null || true)"
@@ -231,6 +284,19 @@ jobs:
             say
             exit 1
           fi
+          # What it changes in the forecast and in its tests, from the
+          # compare job (scripts/forecastCases.ts), for the operator to see
+          # before approving; a warning when it couldn't be worked out, as
+          # then nothing shows the rest of the rules are as they were.
+          report="$RUNNER_TEMP/report"
+          mkdir -p "$report"
+          if [ "$COMPARED" != success ]; then
+            rm -f "$report/forecast.md" "$report/tests.md"
+          fi
+          [ -s "$report/forecast.md" ] || printf '%s\n' \
+            "**Warning: what this changes in the forecast couldn't be worked out,** so nothing here shows the rules you didn't ask to change are as they were. Abandon it unless you've checked. The run: $RUN_URL" > "$report/forecast.md"
+          [ -s "$report/tests.md" ] || printf '%s\n' \
+            "**Warning: the tests it changed couldn't be worked out.** The run: $RUN_URL" > "$report/tests.md"
           git config user.name hootocol
           git config user.email 172436713+hootocol@users.noreply.github.com
           branch="forecast-change/issue-$ISSUE"
@@ -239,8 +305,9 @@ jobs:
             "$TITLE" "$ISSUE" > "$RUNNER_TEMP/message.txt"
           git commit -F "$RUNNER_TEMP/message.txt"
           git push origin "$branch"
-          printf '%s\n\nTests, lint and build passed. Files changed:\n\n%s\n\nCloses #%s. Merging deploys it to the site.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n' \
+          printf '%s\n\n%s\n\n%s\n\nTests, lint and build passed. Files changed:\n\n%s\n\nCloses #%s. Merging deploys it to the site.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n' \
             "${said:-Claude Code made the change agreed in the issue.}" \
+            "$(cat "$report/forecast.md")" "$(cat "$report/tests.md")" \
             "$(printf '%s\n' "$files" | sed 's/^/- /')" \
             "$ISSUE" > "$RUNNER_TEMP/body.md"
           gh pr create --base main --head "$branch" --title "$TITLE" \
@@ -251,6 +318,8 @@ jobs:
           # The files are the workflow's own list, not Claude Code's word.
           { printf '%s\n' '<!-- forecast-change-summary -->'
             printf '%s\n\n' "${said:-Claude Code made the change agreed in the issue.}"
+            cat "$report/forecast.md"; printf '\n'
+            cat "$report/tests.md"; printf '\n'
             printf '%s\n' '**Files changed:**'
             printf '%s\n' "$files" | sed 's/^/- /'
           } > "$RUNNER_TEMP/summary.md"

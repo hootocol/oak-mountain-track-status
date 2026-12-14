@@ -68,6 +68,8 @@ const weather = async (): Promise<Weather | null> => {
       high: 65,
       chance: 0,
       nightRain: 0,
+      sunHours: 6,
+      windMph: 8,
       ...rain[i - 7],
     })),
   }
@@ -152,6 +154,43 @@ describe('the morning weather check (D32)', () => {
     await run(at('06:01'))
     await run(at('11:30'))
     expect(fetched).toBe(1)
+  })
+
+  it("keeps yesterday's sunshine and wind, and fills them in for the week's days already kept", async () => {
+    rain = {
+      [-3]: { sunHours: 2.5, windMph: 9 },
+      [-2]: { sunHours: 9.4, windMph: 21 },
+      [-1]: { sunHours: 7, windMph: 14 },
+    }
+    // Kept before sunshine and wind were read: its rain stays as kept.
+    await env.DB.prepare(
+      'INSERT INTO track_day (day_date, rain_in, high_f) VALUES (?, 0.3, 70)',
+    )
+      .bind(dayFrom(-2))
+      .run()
+    await run(at('06:00'))
+    expect(await day(dayFrom(-1))).toMatchObject({ sun_hours: 7, wind_mph: 14 })
+    expect(await day(dayFrom(-2))).toMatchObject({
+      rain_in: 0.3,
+      sun_hours: 9.4,
+      wind_mph: 21,
+    })
+    // Days not kept aren't started here: they'd look like days logged.
+    expect(await day(dayFrom(-3))).toBeNull()
+  })
+
+  it("keeps a day's sunshine and wind when a later forecast doesn't give them", async () => {
+    rain = { [-2]: { sunHours: null, windMph: null } }
+    await env.DB.prepare(
+      'INSERT INTO track_day (day_date, sun_hours, wind_mph) VALUES (?, 9.4, 21)',
+    )
+      .bind(dayFrom(-2))
+      .run()
+    await run(at('06:00'))
+    expect(await day(dayFrom(-2))).toMatchObject({
+      sun_hours: 9.4,
+      wind_mph: 21,
+    })
   })
 
   it('tries again next minute when the weather can’t be had', async () => {

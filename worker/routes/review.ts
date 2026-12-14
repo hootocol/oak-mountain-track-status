@@ -171,7 +171,8 @@ async function reviewDays(env: Env, today: string): Promise<ReviewDay[]> {
   const from = firstDay(today)
   const [rows, happened] = await Promise.all([
     env.DB.prepare(
-      `SELECT d.day_date, t.rain_in, t.night_rain_in, t.high_f, t.chance,
+      `SELECT d.day_date, t.rain_in, t.night_rain_in, t.high_f, t.sun_hours,
+         t.wind_mph, t.chance,
          t.why, t.ahead_forecast, n.note
        FROM (SELECT day_date FROM track_day WHERE day_date BETWEEN ?1 AND ?2
              UNION SELECT day_date FROM day_note WHERE day_date BETWEEN ?1 AND ?2) d
@@ -185,6 +186,8 @@ async function reviewDays(env: Env, today: string): Promise<ReviewDay[]> {
         rain_in: number | null
         night_rain_in: number | null
         high_f: number | null
+        sun_hours: number | null
+        wind_mph: number | null
         chance: OpenChance | null
         why: string | null
         ahead_forecast: OutlookKind | null
@@ -197,6 +200,8 @@ async function reviewDays(env: Env, today: string): Promise<ReviewDay[]> {
     rainIn: row.rain_in,
     nightRainIn: row.night_rain_in,
     highF: row.high_f,
+    sunHours: row.sun_hours,
+    windMph: row.wind_mph,
     morning: row.chance,
     why: row.why,
     dayBefore: row.ahead_forecast,

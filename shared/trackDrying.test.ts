@@ -23,6 +23,8 @@ const day = (n: number, over: Partial<RainDay> = {}): RainDay => ({
   high: 65,
   chance: 0,
   nightRain: 0,
+  sunHours: null,
+  windMph: null,
   ...over,
 })
 

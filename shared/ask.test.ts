@@ -604,6 +604,8 @@ describe('the facts sent with a question', () => {
       high: 45,
       chance: 0,
       nightRain: 0,
+      sunHours: null,
+      windMph: null,
     }))
     const text = facts({
       weather: {
@@ -627,6 +629,8 @@ describe('the facts sent with a question', () => {
       high: 70,
       chance: 0,
       nightRain: 0,
+      sunHours: null,
+      windMph: null,
     }))
     const text = facts({
       weather: {
