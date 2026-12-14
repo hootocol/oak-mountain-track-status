@@ -1517,6 +1517,18 @@ describe('the weather check (D32)', () => {
   })
 })
 
+describe('the note on today (user, 2026-12-14)', () => {
+  const note = { name: 'Tell the forecast about today' }
+
+  it("is on the Forecast tab, where it belongs, not Today's", async () => {
+    await open()
+    expect(screen.queryByRole('region', note)).toBeNull()
+    cleanup()
+    await open({}, Path.ADMIN_FORECAST)
+    expect(await screen.findByRole('region', note)).toBeInTheDocument()
+  })
+})
+
 describe('forecast accuracy (user, 2026-12-13)', () => {
   const openForecast = (start: Partial<FakeSite> = {}) =>
     open(start, Path.ADMIN_FORECAST)

@@ -269,4 +269,5 @@ site can't make them on the operator's behalf.
 - [x] Approve or turn down a forecast change from the admin page, with what it changes, instead of on GitHub (user, 2026-12-14; D40)
 - [x] Moto's waving arm stays in front of him, not behind his head and body, and his movements are more varied and random: a wave with either hand, a cheer, a tilt, a wiggle, and now and then a few hops, one at a time at random, never the same twice running (user, 2026-12-14)
 - [x] A forecast change a newer release has overtaken is set aside by itself, not left looking approvable; abandoning one never needs new numbers (user, 2026-12-14; D40)
+- [x] The note on today moves from the Today tab to the top of the Forecast tab, where it belongs (user, 2026-12-14)
 - [ ] Refresh Moto's guide to other tracks (`shared/bmxTracks.ts`, `shared/usTracks.ts`) when 2027 state series and track schedules are posted, and the 2028 nationals when USA BMX announces them

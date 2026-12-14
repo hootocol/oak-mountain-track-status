@@ -181,7 +181,7 @@ export function AdminPage() {
       ) : path === Path.ADMIN_FEEDBACK ? (
         <FeedbackTab />
       ) : path === Path.ADMIN_FORECAST ? (
-        <ForecastTab today={tools.today} />
+        <ForecastTab tools={tools} />
       ) : (
         <TodayTab tools={tools} />
       )}

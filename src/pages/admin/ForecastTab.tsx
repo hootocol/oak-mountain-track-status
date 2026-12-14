@@ -11,7 +11,9 @@ import {
 import { OutlookKind } from '../../../shared/outlook'
 import { addDays, formatShortDate } from '../../../shared/trackTime'
 import { api } from '../../api'
+import { DayNote } from './DayNote'
 import { ForecastReview } from './ForecastReview'
+import type { AdminTools } from './tools'
 
 const ForecastWords = {
   HEADING: 'Forecast accuracy',
@@ -85,9 +87,16 @@ function Said({ day, forecast }: { day: GradedDay; forecast: Forecast }) {
 /**
  * Did the Track forecast come true? (user, 2026-12-13; PLAN D36): the share
  * right over the week, 30 days and year, for the forecast riders saw the day
- * before and the 6 AM one, the misses, and each of the last 30 days.
+ * before and the 6 AM one, the misses, and each of the last 30 days. The
+ * note on today leads it, with the forecast it teaches (user, 2026-12-14:
+ * "That's where it belongs").
  */
-export function ForecastTab({ today }: { today: string }) {
+export function ForecastTab({
+  tools,
+}: {
+  tools: Pick<AdminTools, 'today' | 'busy' | 'change'>
+}) {
+  const { today } = tools
   const [days, setDays] = useState<GradedDay[] | null>(null)
   const [failed, setFailed] = useState(false)
   const headingId = useId()
@@ -110,6 +119,7 @@ export function ForecastTab({ today }: { today: string }) {
 
   return (
     <>
+      <DayNote tools={tools} />
       <section className="panel accuracy" aria-labelledby={headingId}>
         <h2 id={headingId}>{ForecastWords.HEADING}</h2>
         <p className="admin-card__note">{ForecastWords.INTRO}</p>

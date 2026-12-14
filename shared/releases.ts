@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.25',
+    date: '2026-12-14',
+    title: 'Forecast notes in one place',
+    improved: [
+      {
+        what: "For track staff: the note on what the track's really like today now sits on the Forecast tab, beside the forecast it helps improve.",
+        how: 'On the admin page, open Forecast: the note box is at the top.',
+      },
+    ],
+  },
+  {
     version: '1.9.24',
     date: '2026-12-14',
     title: 'Moto hops and waves',
