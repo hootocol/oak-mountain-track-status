@@ -30,6 +30,8 @@ jobs:
       # The release tag is pushed before it's deployed.
       contents: write
       issues: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     env:
       BRANCH: ${{ inputs.branch }}
     steps:
@@ -44,6 +46,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
+      # The release, as it will be tagged, for the changes it overtakes:
+      # read before any of the change's code runs.
+      - id: tag
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -73,3 +79,14 @@ jobs:
         run: >-
           gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/${BRANCH#forecast-change/issue-}/labels"
           -f "labels[]=forecast-change" -f "labels[]=stage:$STAGE" --silent
+
+  # Changes made before this release can't go live now: set aside.
+  outdate:
+    needs: deploy
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    uses: ./.github/workflows/outdate-forecast-changes.yml
+    with:
+      tag: ${{ needs.deploy.outputs.tag }}

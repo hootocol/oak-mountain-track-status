@@ -20,6 +20,8 @@ jobs:
     permissions:
       contents: write
       issues: write
+      # For setting aside the changes the release overtakes.
+      pull-requests: write
     uses: ./.github/workflows/deploy-change.yml
     with:
       branch: ${{ github.event.pull_request.head.ref }}

@@ -1,0 +1,59 @@
+# Sets aside forecast changes a newer release has overtaken (user,
+# 2026-12-14: "it doesn't need to hang out and look like it can be
+# approved"). A change takes the next version and puts its release notes on
+# top, so once another release goes live first, it can't go live as it is:
+# its pull request is closed, its issue says why and is closed, and the
+# admin page shows it stopped. Run on every release: a tag pushed from a
+# deploy by hand, or after a deploy here (deploy-change.yml, whose tag,
+# pushed by a workflow's token, starts nothing by itself).
+name: Set aside overtaken forecast changes
+
+on:
+  push:
+    tags: ['v*']
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The release that went live, as tagged: vX.Y.Z.'
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release that went live, as tagged: vX.Y.Z.'
+        required: true
+
+permissions: {}
+
+jobs:
+  outdate:
+    runs-on: ubuntu-latest
+    permissions:
+      # To compare the release with each change.
+      contents: read
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Close the changes made before this release
+        run: |
+          gh pr list -R "$GITHUB_REPOSITORY" --base main --state open --limit 100 \
+            --json number,headRefName,headRefOid,author \
+            -q '.[] | select(.author.login == "app/github-actions" and (.headRefName | startswith("forecast-change/issue-"))) | "\(.number) \(.headRefName) \(.headRefOid)"' |
+            while read -r pr branch head; do
+              # Made on this release or after it: it can still go live.
+              status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$TAG...$head" -q .status)" || {
+                echo "::warning::Couldn't compare $TAG with pull request $pr: left as it is."
+                continue
+              }
+              if [ "$status" = ahead ] || [ "$status" = identical ]; then continue; fi
+              issue="${branch#forecast-change/issue-}"
+              why="A newer release ($TAG) was made first and took this change's version, so it can no longer go live as it is. Set aside automatically: ask for it again on the admin page if it's still wanted."
+              gh pr close "$pr" -R "$GITHUB_REPOSITORY" --comment "$why" || continue
+              gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$issue/labels" \
+                -f "labels[]=forecast-change" -f "labels[]=stage:stopped" --silent || true
+              gh issue comment "$issue" -R "$GITHUB_REPOSITORY" --body "$why" || true
+              gh issue close "$issue" -R "$GITHUB_REPOSITORY" --reason "not planned" || true
+            done
