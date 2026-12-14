@@ -33,7 +33,7 @@ export function weatherUrl(): string {
     current: 'temperature_2m,weather_code,wind_speed_10m',
     hourly: 'precipitation,precipitation_probability',
     daily:
-      'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum',
+      'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunshine_duration,daylight_duration,wind_speed_10m_max',
     temperature_unit: 'fahrenheit',
     wind_speed_unit: 'mph',
     precipitation_unit: 'inch',
@@ -89,6 +89,13 @@ export interface RainDay {
   chance: number | null
   /** Inches from 7 PM the day before to 8 AM; null unless every hour is known. */
   nightRain: number | null
+  /**
+   * The share of its daylight that's sunny, 0 to 1, and its strongest wind
+   * in mph, for how fast it dries (user, 2026-12-14); null (or left out)
+   * when not given.
+   */
+  sun?: number | null
+  windMph?: number | null
 }
 
 export interface Weather {
@@ -196,6 +203,16 @@ export function readWeather(
   const chances = averaged(daily, 'precipitation_probability_max', 0)
   if (!dayDates || !codes || !highs || !lows || !chances) return null
   const sums = averaged(daily, 'precipitation_sum', 3) ?? []
+  // Sun and wind, like the sky and warmth, are the first model's.
+  const sunshine = listOf(firstOf(daily, 'sunshine_duration'), isReading) ?? []
+  const daylight = listOf(firstOf(daily, 'daylight_duration'), isReading) ?? []
+  const winds = listOf(firstOf(daily, 'wind_speed_10m_max'), isReading) ?? []
+  const sunShare = (i: number) => {
+    const [sun, light] = [sunshine[i], daylight[i]]
+    return isNumber(sun) && isNumber(light) && light > 0
+      ? rounded(Math.min(sun / light, 1), 2)
+      : null
+  }
   // Rain measured nearby, in place of any forecast for the hours it covers,
   // matched by the forecast's one offset from UTC.
   const { utc_offset_seconds: offset } = reply as Record<string, unknown>
@@ -237,6 +254,8 @@ export function readWeather(
       high: highs[i],
       chance: trackDay.chance(date) ?? chances[i],
       nightRain: nights(date),
+      sun: sunShare(i),
+      windMph: isNumber(winds[i]) ? winds[i] : null,
     })),
   }
 }

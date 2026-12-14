@@ -172,6 +172,56 @@ describe('the weather at the track', () => {
     expect(days[4]).toMatchObject({ rain: null, high: 58, chance: 5 })
   })
 
+  // Sun and wind dry the track faster (user, 2026-12-14).
+  it("asks for each day's sunshine, daylight and strongest wind", () => {
+    const daily = new URL(weatherUrl()).searchParams.get('daily')!.split(',')
+    expect(daily).toEqual(
+      expect.arrayContaining([
+        'sunshine_duration',
+        'daylight_duration',
+        'wind_speed_10m_max',
+      ]),
+    )
+  })
+
+  it("keeps each day's share of sunshine and strongest wind (D32)", () => {
+    const sunny = {
+      ...reply(),
+      daily: {
+        ...reply().daily,
+        // Seconds: 8 of 10 hours sunny on the 18th, none on the 19th.
+        sunshine_duration: [28_800, 0, 18_000, null, 36_000, 0, 0],
+        daylight_duration: [36_000, 36_000, 36_000, 36_000, 36_000, 0, 36_000],
+        wind_speed_10m_max: [18.4, 6, null, 10, 12, 9, 8],
+      },
+    }
+    const days = readWeather(sunny)!.rainDays
+    expect(days[0]).toMatchObject({ sun: 0.8, windMph: 18.4 })
+    expect(days[1]).toMatchObject({ sun: 0, windMph: 6 })
+    expect(days[2]).toMatchObject({ sun: 0.5, windMph: null })
+    expect(days[3].sun).toBeNull()
+    // No daylight to share: not known.
+    expect(days[5].sun).toBeNull()
+    // Without them in the reply, neither is known.
+    expect(readWeather(reply())!.rainDays[0]).toMatchObject({
+      sun: null,
+      windMph: null,
+    })
+  })
+
+  it("reads the first model's sunshine and wind when asked for several", () => {
+    const several = reply() as any
+    several.daily.sunshine_duration_best_match = [36_000, 0, 0, 0, 0, 0, 0]
+    several.daily.sunshine_duration_ecmwf_ifs025 = [0, 0, 0, 0, 0, 0, 0]
+    several.daily.daylight_duration_best_match = Array(7).fill(36_000)
+    several.daily.wind_speed_10m_max_best_match = [20, 0, 0, 0, 0, 0, 0]
+    several.daily.wind_speed_10m_max_ecmwf_ifs025 = [2, 0, 0, 0, 0, 0, 0]
+    expect(readWeather(several)!.rainDays[0]).toMatchObject({
+      sun: 1,
+      windMph: 20,
+    })
+  })
+
   it('adds up the rain the night before each day, 7 PM to 8 AM', () => {
     const night = reply()
     // Readings are stamped at the end of their hour: 8 PM on the 18th covers

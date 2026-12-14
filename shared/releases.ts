@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.23',
+    date: '2026-12-14',
+    title: 'Sun and wind count',
+    improved: [
+      {
+        what: 'The track forecast now knows a little rain no longer closes the track, that sunny, windy days dry it faster, and that a few damp days in a row add up, so you can trust it more before you load up.',
+        how: 'On the front page, tap a day under Track forecast to see why.',
+      },
+    ],
+  },
+  {
     version: '1.9.22',
     date: '2026-12-14',
     title: 'Rain that really fell',
