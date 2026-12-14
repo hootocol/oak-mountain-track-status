@@ -13,6 +13,7 @@ import { HomePage } from './pages/HomePage'
 import { SchedulePage } from './pages/SchedulePage'
 import { Path, isAdminPath, usePath } from './navigation'
 import { Link } from './router'
+import { useSwipeTabs } from './swipeTabs'
 
 function Page({ path }: { path: string }) {
   switch (path) {
@@ -42,6 +43,7 @@ const PAGES: { path: string; name: string; icon: ReactNode }[] = [
   { path: Path.FIND, name: 'Finding the track', icon: <MapIcon /> },
   { path: Path.CLOSURES, name: 'Closure log', icon: <LogIcon /> },
 ]
+const PAGE_PATHS = PAGES.map((page) => page.path)
 
 export function App() {
   const path = usePath().replace(/\/+$/, '') || Path.HOME
@@ -53,6 +55,7 @@ export function App() {
 }
 
 function RiderSite({ path }: { path: string }) {
+  useSwipeTabs(PAGE_PATHS, path)
   return (
     <WhatsNew>
       {(whatsNew) => (

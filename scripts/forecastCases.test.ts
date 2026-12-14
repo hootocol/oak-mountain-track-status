@@ -52,8 +52,23 @@ describe("the forecast's answers on a fixed set of weather", () => {
   const EDITS: Edit[] = [
     [
       'the wetting limit',
-      /mild: (0\.\d+),/,
-      (_, n) => `mild: ${Number(n) + 0.01},`,
+      /(WETTING_IN: Record<Warmth, number> = \{\s*hot: )(0\.\d+)/,
+      (_, start, n) => `${start}${Number(n) + 0.01}`,
+    ],
+    [
+      'the limit on a sunny or windy day',
+      /(WETTING_IN_SUNNY_OR_WINDY: Record<Warmth, number> = \{\s*hot: )(0\.\d+)/,
+      (_, start, n) => `${start}${Number(n) + 0.01}`,
+    ],
+    [
+      'what counts as sunny',
+      /SUNNY_HOURS = (\d+)/,
+      (_, n) => `SUNNY_HOURS = ${Number(n) + 4}`,
+    ],
+    [
+      'what counts as windy',
+      /WINDY_MPH = (\d+)/,
+      (_, n) => `WINDY_MPH = ${Number(n) + 6}`,
     ],
     ['the hot limit', 'high >= HOT_F', 'high > HOT_F'],
     ['the cold limit', 'high < COLD_F', 'high <= COLD_F'],
@@ -75,13 +90,13 @@ describe("the forecast's answers on a fixed set of weather", () => {
     ['a fair chance', 'likely >= FAIR_RAIN_PERCENT', 'likely > 100'],
     [
       'an amount not known',
-      '(day.rain === null || day.rain >= WETTING_IN[warmth])',
-      '(false || day.rain >= WETTING_IN[warmth])',
+      '(day.rain === null || day.rain >= wettingIn(day))',
+      '(false || day.rain >= wettingIn(day))',
     ],
     [
       'a night not known',
-      'day.nightRain !== null && day.nightRain >= WETTING_IN[warmth]',
-      '(day.nightRain ?? 9) >= WETTING_IN[warmth]',
+      'day.nightRain !== null && day.nightRain >= wettingIn(day)',
+      '(day.nightRain ?? 9) >= wettingIn(day)',
     ],
     [
       'a missing high',

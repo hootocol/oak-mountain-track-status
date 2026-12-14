@@ -13,6 +13,7 @@ import {
 } from '../components/icons'
 import { Path, usePath } from '../navigation'
 import { Link } from '../router'
+import { useSwipeTabs } from '../swipeTabs'
 import { useNow } from '../useNow'
 import { useTrack } from '../useTrack'
 import { FeedbackTab } from './admin/FeedbackTab'
@@ -36,6 +37,7 @@ const TABS: { path: string; name: string; icon: ReactNode }[] = [
   { path: Path.ADMIN_FORECAST, name: 'Forecast', icon: <ForecastIcon /> },
   { path: Path.ADMIN_FEEDBACK, name: 'Feedback', icon: <FeedbackIcon /> },
 ]
+const TAB_PATHS = TABS.map((tab) => tab.path)
 
 function AdminHeader() {
   return (
@@ -63,6 +65,7 @@ function AdminHeader() {
 export function AdminPage() {
   useAdminApp()
   const path = usePath().replace(/\/+$/, '')
+  useSwipeTabs(TAB_PATHS, path)
   const [email, setEmail] = useState<string | null>(null)
   const [signIn, setSignIn] = useState<string | null>(null)
   const { reply, error, update } = useTrack()

@@ -31,6 +31,20 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.32',
+    date: '2026-12-14',
+    title: 'Swipe between pages',
+    improved: [
+      {
+        what: 'On your phone, swipe left or right to move between the pages at the bottom of the screen, without reaching for the buttons.',
+        how: 'On your phone, swipe left on Track status to go to Race schedule.',
+      },
+      {
+        what: 'For track staff: swipe left or right on the admin pages too, to move between Today, Races, Posts and the rest.',
+      },
+    ],
+  },
+  {
     version: '1.9.31',
     date: '2026-12-14',
     title: 'Sunny, windy days count in the track forecast',

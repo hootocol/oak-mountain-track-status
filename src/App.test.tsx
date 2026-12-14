@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RELEASES } from '../shared/releases'
@@ -30,6 +36,24 @@ describe('a new version (user, 2026-12-14)', () => {
     fakePush()
     render(<App />)
     expect(useAppUpdate).toHaveBeenCalled()
+  })
+})
+
+describe('swiping between pages (user, 2026-12-14)', () => {
+  it('moves to the page before on a swipe right', async () => {
+    fakeSite()
+    fakePush()
+    history.pushState({}, '', Path.SCHEDULE)
+    render(<App />)
+    const main = screen.getByRole('main')
+    fireEvent.touchStart(main, { touches: [{ clientX: 100, clientY: 300 }] })
+    fireEvent.touchEnd(main, {
+      changedTouches: [{ clientX: 250, clientY: 290 }],
+    })
+    expect(window.location.pathname).toBe(Path.HOME)
+    expect(
+      await screen.findByRole('region', { name: /track status/i }),
+    ).toBeInTheDocument()
   })
 })
 

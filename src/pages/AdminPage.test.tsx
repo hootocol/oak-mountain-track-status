@@ -3,6 +3,7 @@ import { Happened, type GradedDay } from '../../shared/forecastAccuracy'
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -180,6 +181,16 @@ describe('switching tabs', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(PracticeProblem.ORDER)
     goTo(Path.ADMIN_RACES)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('moves to the next tab on a swipe left (user, 2026-12-14)', async () => {
+    await open()
+    const main = screen.getByRole('main')
+    fireEvent.touchStart(main, { touches: [{ clientX: 300, clientY: 300 }] })
+    fireEvent.touchEnd(main, {
+      changedTouches: [{ clientX: 150, clientY: 310 }],
+    })
+    expect(window.location.pathname).toBe(Path.ADMIN_RACES)
   })
 
   it("doesn't carry what was done on one tab to the next", async () => {
