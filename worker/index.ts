@@ -1,5 +1,6 @@
 import { runAlerts } from './alerts'
-import { forecast } from './api'
+import { forecast, weatherReply } from './api'
+import { rememberForecast } from './rainMemory'
 import { forgetOldQuestions } from './questions'
 import { forgetOldFeedback } from './feedback'
 import { runTrackDays } from './trackDays'
@@ -38,7 +39,15 @@ export default {
     else if (controller.cron === EVERY_MINUTE_CRON)
       context.waitUntil(
         Promise.all([
-          runTrackDays(env, { weather: forecast })
+          // The newest forecast run kept first, so the check reads it too.
+          rememberForecast(env, new Date(), weatherReply)
+            .catch((error: unknown) =>
+              console.error(
+                "The forecast run wasn't kept:",
+                (error as Error).message,
+              ),
+            )
+            .then(() => runTrackDays(env, { weather: () => forecast(env) }))
             .catch((error: unknown) =>
               console.error('Weather check failed:', (error as Error).message),
             )

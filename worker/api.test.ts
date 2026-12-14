@@ -1851,14 +1851,14 @@ describe('reading the weather (D7)', () => {
   it("says why when Open-Meteo can't be read, so it can be looked into (user, 2026-12-13)", async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.stubGlobal('fetch', async () => new Response('busy', { status: 429 }))
-    expect(await forecast()).toBeNull()
+    expect(await forecast({ DB: fakeD1() } as unknown as Env)).toBeNull()
     expect(warn).toHaveBeenCalledWith(
       'Weather not read: Open-Meteo replied 429',
     )
     vi.stubGlobal('fetch', async () => {
       throw new DOMException('timed out', 'TimeoutError')
     })
-    expect(await forecast()).toBeNull()
+    expect(await forecast({ DB: fakeD1() } as unknown as Env)).toBeNull()
     expect(warn).toHaveBeenLastCalledWith('Weather not read: TimeoutError')
     vi.unstubAllGlobals()
   })

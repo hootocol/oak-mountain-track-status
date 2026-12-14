@@ -6,6 +6,7 @@ import { vi } from 'vitest'
 import { PushPath, PushProblem } from '../../shared/alerts'
 import type { Closure } from '../../shared/closures'
 import { OutlookPath, type PlannedDay } from '../../shared/outlook'
+import { RAIN_MEMORY_PATH } from '../../shared/rainMemory'
 import { RacePoints } from '../../shared/races'
 import {
   RaceState,
@@ -34,6 +35,8 @@ export interface FakeSite {
   visits: VisitCounts
   /** What Open-Meteo answers; null fails the request. */
   weather: unknown
+  /** What the site remembers of recent forecast runs (user, 2026-12-13). */
+  rainMemory: unknown
   /** Every call the page made to the site's API, in order. */
   calls: { method: string; path: string; body: unknown }[]
   /** Make the next call to this path fail with this message. */
@@ -78,6 +81,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       alerts: 0,
     },
     weather: null,
+    rainMemory: null,
     calls: [],
     failNext: new Map(),
     holdTrack: null,
@@ -104,6 +108,10 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         return site.weather === null
           ? reply({ error: true }, 500)
           : reply(site.weather)
+      }
+      // Read with the weather, so not among the site's calls.
+      if (url.pathname === RAIN_MEMORY_PATH) {
+        return reply({ memory: site.rainMemory })
       }
       const method = init.method ?? 'GET'
       const body = init.body ? JSON.parse(String(init.body)) : undefined

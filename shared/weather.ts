@@ -1,4 +1,5 @@
 import { TRACK_LOCATION } from './place'
+import { withRemembered, type RememberedRun } from './rainMemory'
 import { TRACK_TIME_ZONE } from './trackTime'
 
 /** Free for non-commercial sites, no key; credit it next to the data (D7). */
@@ -161,8 +162,16 @@ function averaged(
   })
 }
 
-/** Open-Meteo's reply (requested by `weatherUrl`), or null if it can't be read. */
-export function readWeather(reply: unknown): Weather | null {
+/**
+ * Open-Meteo's reply (requested by `weatherUrl`), or null if it can't be
+ * read. With `memory`, the track forecast's rain and chance of rain are each
+ * hour's most from recent runs (user, 2026-12-13); the rain shown as fallen
+ * stays as forecast.
+ */
+export function readWeather(
+  reply: unknown,
+  memory: RememberedRun | null = null,
+): Weather | null {
   if (typeof reply !== 'object' || reply === null) return null
   const { current, hourly, daily } = reply as Record<
     string,
@@ -185,8 +194,10 @@ export function readWeather(reply: unknown): Weather | null {
   if (!dayDates || !codes || !highs || !lows || !chances) return null
   const sums = averaged(daily, 'precipitation_sum', 3) ?? []
   const hourlyRain = averaged(hourly, 'precipitation', 4)
-  const nights = nightRain(hourly, hourlyRain)
-  const trackDay = trackDayRain(hourly, hourlyRain)
+  const remembered = withRemembered(hourly, memory)
+  const rememberedRain = averaged(remembered, 'precipitation', 4)
+  const nights = nightRain(remembered, rememberedRain)
+  const trackDay = trackDayRain(remembered, rememberedRain)
 
   const today = current.time.slice(0, 10)
   const days: WeatherDay[] = []

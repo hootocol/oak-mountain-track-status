@@ -603,6 +603,27 @@ describe('why the forecast says what it does (user, 2026-12-13)', () => {
     expect(pane).not.toBeInTheDocument()
   })
 
+  // A newer forecast run can drop rain an earlier one saw (user, 2026-12-13).
+  it('remembers rain a newer forecast run dropped', async () => {
+    const weather = dryWeek()
+    const hourly = weather.hourly as Record<string, unknown[]>
+    hourly.precipitation_probability = hourly.time.map(() => 0)
+    const at = hourly.time.indexOf('2026-12-21T12:00')
+    fakeSite({
+      weather,
+      rainMemory: {
+        time: ['2026-12-21T12:00'],
+        hourly: { precipitation: [0.6], precipitation_probability: [80] },
+      },
+    })
+    expect(at).toBeGreaterThan(0)
+    render(<HomePage />)
+    await screen.findByText('68°')
+    expect(
+      dayButton('Monday, December 21: Likely closed: wet track'),
+    ).toBeVisible()
+  })
+
   it('says the track set a day, and what the weather alone says', async () => {
     fakeSite({
       weather: rainyMonday(),

@@ -9,6 +9,7 @@ import {
   WEATHER_MODELS,
   weatherUrl,
 } from './weather'
+import { runToRemember } from './rainMemory'
 
 /** An Open-Meteo reply in track time, 2:15 pm on Saturday, December 19. */
 function reply() {
@@ -259,6 +260,32 @@ describe('the weather at the track', () => {
     expect(days[0].chance).toBe(90)
   })
 
+  // A run can drop rain an earlier one saw (user, 2026-12-13).
+  it("raises the track forecast's rain and chance to what recent runs saw", () => {
+    const earlier = reply() as any
+    earlier.hourly.precipitation = earlier.hourly.time.map((h: string) =>
+      h === '2026-12-19T01:00' ? 0.27 : 0,
+    )
+    earlier.hourly.precipitation_probability = earlier.hourly.time.map(
+      (h: string) => (h === '2026-12-19T01:00' ? 65 : 0),
+    )
+    const memory = runToRemember(earlier)
+    const fresh = reply() as any
+    fresh.hourly.precipitation = fresh.hourly.time.map(() => 0)
+    fresh.hourly.precipitation_probability = fresh.hourly.time.map(() => 0)
+    const day = (w: ReturnType<typeof readWeather>) =>
+      w!.rainDays.find((d) => d.date === '2026-12-19')!
+    expect(day(readWeather(fresh))).toMatchObject({ rain: 0, chance: 0 })
+    const remembered = readWeather(fresh, memory)!
+    expect(day(remembered)).toMatchObject({
+      rain: 0.27,
+      chance: 65,
+      nightRain: 0.27,
+    })
+    // What's shown as fallen stays as the forecast has it.
+    expect(remembered.rainLast24h).toBe(0)
+  })
+
   describe('with several models, as the site asks for (user, 2026-12-13)', () => {
     /** The reply as Open-Meteo sends it for three models: each reading named for its model. */
     function models() {
@@ -345,6 +372,20 @@ describe('the weather at the track', () => {
       ).map((p: number, i: number) => (i < 36 ? p : null))
       const days = readWeather(asked)!.rainDays
       expect(days[1].chance).toBe(55)
+    })
+
+    it("raises each model's rain to what recent runs saw, then averages", () => {
+      const earlier = models() as any
+      earlier.hourly.precipitation_ecmwf_ifs025 = earlier.hourly.time.map(
+        (h: string) => (h === '2026-12-19T15:00' ? 0.9 : 0),
+      )
+      const fresh = models() as any
+      const day = (w: ReturnType<typeof readWeather>) =>
+        w!.rainDays.find((d) => d.date === '2026-12-19')!.rain
+      // The 19th's 7 PM to 7 PM: 0.05 and 0.1 in at 1 and 2 PM (ICON knows
+      // nothing after noon), and ECMWF's remembered 0.9 in at 3 PM.
+      expect(day(readWeather(fresh))).toBe(0.15)
+      expect(day(readWeather(fresh, runToRemember(earlier)))).toBe(0.6)
     })
 
     it('averages the rain each hour, for the last 24 hours and each night', () => {

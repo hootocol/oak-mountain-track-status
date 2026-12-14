@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.11',
+    date: '2026-12-13',
+    title: "The forecast doesn't forget rain",
+    improved: [
+      {
+        what: "When a newer weather forecast drops rain an earlier one expected, the track forecast keeps it in mind for 12 hours, so rain that shows up anyway isn't missed.",
+      },
+    ],
+  },
+  {
     version: '1.9.10',
     date: '2026-12-13',
     title: 'Overnight rain counts in full',

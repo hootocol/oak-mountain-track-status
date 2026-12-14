@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { RAIN_MEMORY_PATH, readRemembered } from '../shared/rainMemory'
 import { readWeather, weatherUrl, type Weather } from '../shared/weather'
 
 export type WeatherState = Weather | 'loading' | 'unavailable'
@@ -8,7 +9,9 @@ const STALE_MS = 30 * 60 * 1000
 
 /**
  * The weather at the track, fetched when the page opens and again when it
- * comes back into view after a while. A failed check keeps what's showing.
+ * comes back into view after a while, with what the site remembers of recent
+ * forecast runs (user, 2026-12-13). A failed check keeps what's showing;
+ * without what's remembered, the forecast alone.
  */
 export function useWeather(): WeatherState {
   const [weather, setWeather] = useState<WeatherState>('loading')
@@ -18,19 +21,22 @@ export function useWeather(): WeatherState {
     // look tries again.
     let fetchedAt = Date.now()
     const load = () => {
-      fetch(weatherUrl())
-        .then((response) => (response.ok ? response.json() : null))
-        .catch(() => null)
-        .then((reply) => {
+      const json = (url: string) =>
+        fetch(url)
+          .then((response) => (response.ok ? response.json() : null))
+          .catch(() => null)
+      Promise.all([json(weatherUrl()), json(RAIN_MEMORY_PATH)]).then(
+        ([reply, remembered]) => {
           if (!live) return
-          const next = readWeather(reply)
+          const next = readWeather(reply, readRemembered(remembered?.memory))
           if (next) fetchedAt = Date.now()
           // A failed check keeps the weather already showing.
           setWeather(
             (shown) =>
               next ?? (typeof shown === 'object' ? shown : 'unavailable'),
           )
-        })
+        },
+      )
     }
     load()
     const onShow = () => {

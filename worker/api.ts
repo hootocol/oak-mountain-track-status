@@ -1,3 +1,5 @@
+import { RAIN_MEMORY_PATH } from '../shared/rainMemory'
+import { readMemory } from './rainMemory'
 import { OUTLOOK_DAYS, OutlookPath } from '../shared/outlook'
 import {
   ALERT_TOPICS,
@@ -215,7 +217,7 @@ export async function handle(
     now = () => new Date(),
     keysFor,
     ask,
-    weather = forecast,
+    weather = () => forecast(env, now()),
     speak,
     hear,
   }: Deps = {},
@@ -306,6 +308,10 @@ export async function handle(
       guardOrigin(request)
       await countVisit(request, env, trackDate(now()))
       return new Response(null, { status: 204 })
+    }
+    if (pathname === RAIN_MEMORY_PATH) {
+      if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
+      return reply({ memory: await readMemory(env, now()) })
     }
     if (request.method !== 'GET') {
       if (pathname === '/api/track' || pathname === '/api/closures') {
@@ -1150,16 +1156,16 @@ async function rulebookText(env: Env): Promise<string | null> {
 const WEATHER_TIMEOUT_MS = 3000
 
 /**
- * The weather at the track (D7), or null when Open-Meteo can't be read,
+ * Open-Meteo's reply for the track (D7), or null when it can't be read,
  * logging why (user, 2026-12-13: the admin sometimes had none), for
  * `npx wrangler tail`.
  */
-export async function forecast(): Promise<Weather | null> {
+export async function weatherReply(): Promise<unknown> {
   try {
     const response = await fetch(weatherUrl(), {
       signal: AbortSignal.timeout(WEATHER_TIMEOUT_MS),
     })
-    if (response.ok) return readWeather(await response.json())
+    if (response.ok) return await response.json()
     console.warn(`Weather not read: Open-Meteo replied ${response.status}`)
   } catch (error) {
     console.warn(
@@ -1167,6 +1173,28 @@ export async function forecast(): Promise<Weather | null> {
     )
   }
   return null
+}
+
+/**
+ * The weather at the track, its rain and chance of rain raised to what
+ * recent forecast runs saw (user, 2026-12-13); null when Open-Meteo can't be
+ * read. Without what's remembered, the forecast alone.
+ */
+export async function forecast(
+  env: Env,
+  now: Date = new Date(),
+): Promise<Weather | null> {
+  const [reply, memory] = await Promise.all([
+    weatherReply(),
+    readMemory(env, now).catch((error: unknown) => {
+      console.error(
+        "Remembered forecasts weren't read:",
+        (error as Error).message,
+      )
+      return null
+    }),
+  ])
+  return reply === null ? null : readWeather(reply, memory)
 }
 
 async function oneWayCode(text: string): Promise<string> {
