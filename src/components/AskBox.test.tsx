@@ -1201,13 +1201,65 @@ describe('hearing the answer', () => {
         fireEvent.click(again)
         expect(played.filter((src) => src === 'blob:moto')).toHaveLength(2)
         expect(
-          await screen.findByRole('button', { name: AskWords.READ }),
+          await screen.findByRole('button', { name: AskWords.STOP_READING }),
         ).toBeEnabled()
       } finally {
         vi.useRealTimers()
       }
     },
   )
+
+  it('offers Stop reading while Moto reads, and stops when tapped (user, 2026-12-13)', async () => {
+    fakePhoneVoice()
+    const { pause } = fakePlayer()
+    fakeAnswers(answered('Saturday.'), mp3())
+    await askThenRead()
+    const stop = await screen.findByRole('button', {
+      name: AskWords.STOP_READING,
+    })
+    expect(stop).toBeEnabled()
+    pause.mockClear()
+    await userEvent.click(stop)
+    expect(pause).toHaveBeenCalled()
+    expect(
+      await screen.findByRole('button', { name: AskWords.READ }),
+    ).toBeEnabled()
+  })
+
+  it('goes back to Read it to me when Moto finishes reading (user, 2026-12-13)', async () => {
+    fakePhoneVoice()
+    fakePlayer()
+    fakeAnswers(answered('Saturday.'), mp3())
+    await askThenRead()
+    await screen.findByRole('button', { name: AskWords.STOP_READING })
+    finishPlaying()
+    expect(
+      await screen.findByRole('button', { name: AskWords.READ }),
+    ).toBeEnabled()
+  })
+
+  it("offers Stop reading in the phone's own voice too (user, 2026-12-13)", async () => {
+    const phone = fakePhoneVoice()
+    fakePlayer()
+    fakeAnswers(answered('Saturday.'), refused(SpeakProblem.LIMIT, 429))
+    await askThenRead()
+    const stop = await screen.findByRole('button', {
+      name: AskWords.STOP_READING,
+    })
+    await userEvent.click(stop)
+    expect(speechSynthesis.cancel).toHaveBeenCalled()
+    expect(
+      await screen.findByRole('button', { name: AskWords.READ }),
+    ).toBeEnabled()
+    // And back to Read it to me when it finishes by itself.
+    await userEvent.click(screen.getByRole('button', { name: AskWords.READ }))
+    await screen.findByRole('button', { name: AskWords.STOP_READING })
+    const speech = phone.mock.calls.at(-1)![0] as { onend?: () => void }
+    act(() => speech.onend?.())
+    expect(
+      await screen.findByRole('button', { name: AskWords.READ }),
+    ).toBeEnabled()
+  })
 
   it("reads a list in the phone's own voice as sentences", async () => {
     const phone = fakePhoneVoice()

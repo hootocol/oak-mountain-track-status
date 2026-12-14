@@ -24,6 +24,7 @@ export const AskWords = {
   DICTATION_OFF:
     'Speech is turned off on this phone. On an iPhone, turn on Dictation in Settings, General, Keyboard, or type your question.',
   READ: 'Read it to me',
+  STOP_READING: 'Stop reading',
   READ_LOADING: "Getting Moto's voice…",
   PLAY: "Play Moto's answer",
   READ_FAILED: "Couldn't read it aloud just now.",

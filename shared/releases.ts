@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.15',
+    date: '2026-12-13',
+    title: 'Stop reading',
+    improved: [
+      {
+        what: 'While Moto reads an answer aloud, its button turns into Stop reading, so you can stop it any time.',
+        how: 'Tap Moto, ask a question, tap Read it to me, then tap Stop reading.',
+      },
+    ],
+  },
+  {
     version: '1.9.14',
     date: '2026-12-13',
     title: 'Said once',

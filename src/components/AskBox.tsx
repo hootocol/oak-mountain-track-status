@@ -13,7 +13,7 @@ import { canRecord } from '../listen'
 import { spokenText } from '../../shared/answerText'
 import { AnswerText } from './AnswerText'
 import { AskWords, MOTO_TOPICS, someExamples } from './askWords'
-import { CloseIcon, MicIcon, SpeakerIcon } from './icons'
+import { CloseIcon, MicIcon, SpeakerIcon, StopIcon } from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
 import { Aloud, useAskAloud } from './useAskAloud'
 import { Talk, useTalk } from './useTalk'
@@ -61,6 +61,8 @@ const Reading = {
   LOADING: 'loading',
   /** Moto's voice is here, but the phone wants another tap to play it. */
   HELD: 'held',
+  /** Reading it now: the button stops it (user, 2026-12-13). */
+  SPEAKING: 'speaking',
 } as const
 type Reading = (typeof Reading)[keyof typeof Reading]
 
@@ -75,6 +77,7 @@ const READ_BUTTON: Record<Reading, string> = {
   [Reading.IDLE]: AskWords.READ,
   [Reading.LOADING]: AskWords.READ_LOADING,
   [Reading.HELD]: AskWords.PLAY,
+  [Reading.SPEAKING]: AskWords.STOP_READING,
 }
 
 const canSpeak = () =>
@@ -101,6 +104,8 @@ export function AskBox() {
   const player = useRef<HTMLAudioElement | null>(null)
   const playing = useRef<string | null>(null)
   const speechWait = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** The phone's own voice reading now, if it is. */
+  const speaking = useRef<SpeechSynthesisUtterance | null>(null)
   // Moto's voice couldn't be had, so taps read in the phone's own voice.
   const phoneOnly = useRef(false)
   const [reading, setReading] = useState<Reading>(Reading.IDLE)
@@ -287,6 +292,7 @@ export function AskBox() {
     playing.current = null
     if (speechWait.current) clearTimeout(speechWait.current)
     speechWait.current = null
+    speaking.current = null
     if (canSpeak()) speechSynthesis.cancel()
     setReading(Reading.IDLE)
   }
@@ -322,12 +328,15 @@ export function AskBox() {
     let heard = false
     audio.onplaying = () => {
       heard = true
-      if (player.current === audio) setReading(Reading.IDLE)
+      if (player.current === audio) setReading(Reading.SPEAKING)
+    }
+    audio.onended = () => {
+      if (player.current === audio) stopReading()
     }
     const started = await startsInTime(audio.play())
     if (player.current !== audio) return
     // Held back by the phone: one more tap plays it, as a phone always allows.
-    setReading(started || heard ? Reading.IDLE : Reading.HELD)
+    setReading(started || heard ? Reading.SPEAKING : Reading.HELD)
   }
 
   /** Plays Moto's held-back answer, right in the tap. */
@@ -337,7 +346,7 @@ export function AskBox() {
     const started = await startsInTime(audio.play())
     if (player.current !== audio) return
     if (started) {
-      setReading(Reading.IDLE)
+      setReading(Reading.SPEAKING)
       return
     }
     stopReading()
@@ -363,7 +372,15 @@ export function AskBox() {
       clearTimeout(wait)
       // Started late after all: no tap needed.
       setProblem((shown) => (shown === heldBack ? null : shown))
+      if (speaking.current === speech) setReading(Reading.SPEAKING)
     }
+    // Finished, or stopped: but not when a newer reading has taken its place.
+    speech.onend = () => {
+      if (speaking.current !== speech) return
+      speaking.current = null
+      setReading(Reading.IDLE)
+    }
+    speaking.current = speech
     speechSynthesis.speak(speech)
   }
 
@@ -518,12 +535,15 @@ export function AskBox() {
               // Not over the mic, which would hear it.
               disabled={reading === Reading.LOADING || micInUse}
               onClick={() =>
-                reading === Reading.HELD
-                  ? void playHeld()
-                  : void readAloud(answer.answer)
+                reading === Reading.SPEAKING
+                  ? stopReading()
+                  : reading === Reading.HELD
+                    ? void playHeld()
+                    : void readAloud(answer.answer)
               }
             >
-              <SpeakerIcon /> {READ_BUTTON[reading]}
+              {reading === Reading.SPEAKING ? <StopIcon /> : <SpeakerIcon />}{' '}
+              {READ_BUTTON[reading]}
             </button>
           </div>
         )}
