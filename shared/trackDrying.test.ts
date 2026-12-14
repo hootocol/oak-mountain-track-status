@@ -85,7 +85,7 @@ describe('the chances the track is open (D32)', () => {
     expect(
       on(
         openChances(
-          week({ [-1]: { rain: 0.15, high: 85 }, 0: { high: 85 } }),
+          week({ [-1]: { rain: 0.25, high: 85 }, 0: { high: 85 } }),
           TODAY,
         ),
         0,
@@ -94,7 +94,7 @@ describe('the chances the track is open (D32)', () => {
     expect(
       on(
         openChances(
-          week({ [-1]: { rain: 0.12, high: 45 }, 0: { high: 45 } }),
+          week({ [-1]: { rain: 0.22, high: 45 }, 0: { high: 45 } }),
           TODAY,
         ),
         0,
@@ -102,16 +102,24 @@ describe('the chances the track is open (D32)', () => {
     ).toBe(OpenChance.LIKELY_CLOSED)
   })
 
-  it('closes it for rain the night before: 0.2 in hot, 0.15 mild, 0.1 cold', () => {
+  it('closes it for rain the night before: 0.3 in hot, 0.25 mild, 0.2 cold (operator, 2026-12-14)', () => {
     const night = (nightRain: number, high: number) =>
       on(openChances(week({ 0: { nightRain, high } }), TODAY), 0)
-    expect(night(0.2, 85).chance).toBe(OpenChance.LIKELY_CLOSED)
-    expect(night(0.19, 85).chance).toBe(OpenChance.LIKELY_OPEN)
-    expect(night(0.15, 65).chance).toBe(OpenChance.LIKELY_CLOSED)
-    expect(night(0.14, 65).chance).toBe(OpenChance.LIKELY_OPEN)
-    expect(night(0.1, 45).chance).toBe(OpenChance.LIKELY_CLOSED)
-    expect(night(0.09, 45).chance).toBe(OpenChance.LIKELY_OPEN)
-    expect(night(0.15, 65).why).toContain('0.15 in of rain overnight')
+    expect(night(0.3, 85).chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(night(0.29, 85).chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(night(0.25, 65).chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(night(0.24, 65).chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(night(0.2, 45).chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(night(0.19, 45).chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(night(0.25, 65).why).toContain('0.25 in of rain overnight')
+  })
+
+  it("lets Dec 14's 0.21 in overnight on a mild day go by", () => {
+    const today = on(
+      openChances(week({ 0: { nightRain: 0.21, high: 65 } }), TODAY),
+      0,
+    )
+    expect(today.chance).toBe(OpenChance.LIKELY_OPEN)
   })
 
   it('reads the forecast: likely rain closes it, a fair chance makes it uncertain', () => {
