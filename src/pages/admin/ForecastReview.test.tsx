@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  FORECAST_CHANGE_PATH,
   FORECAST_REVIEW_PATH,
   REVIEW_TURNS,
   ReviewProblem,
@@ -15,12 +16,22 @@ import { ReviewWords } from './reviewWords'
 let asked: ReviewTurn[][]
 let answers: string[]
 let refuse: string | null
+let filed: ReviewTurn[][]
+let refuseChange: string | null
 
 beforeEach(() => {
   asked = []
   answers = ['Count sunshine: Dec 14 dried by noon.', 'Wind helps too.']
   refuse = null
+  filed = []
+  refuseChange = null
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
+    if (path === FORECAST_CHANGE_PATH) {
+      filed.push(JSON.parse(String(init.body)).turns)
+      if (refuseChange)
+        return Response.json({ error: refuseChange }, { status: 502 })
+      return Response.json({ url: 'https://github.com/example/issues/7' })
+    }
     expect(path).toBe(FORECAST_REVIEW_PATH)
     asked.push(JSON.parse(String(init.body)).turns)
     if (refuse) return Response.json({ error: refuse }, { status: 503 })
@@ -93,7 +104,9 @@ describe('suggestions for the forecast (user, 2026-12-14)', () => {
     await start()
     await screen.findByText('More.')
     for (let turn = 2; turn <= REVIEW_TURNS; turn += 2) {
-      await userEvent.type(screen.getByLabelText(ReviewWords.REPLY), 'Go on')
+      // Pasted, not typed key by key: ten replies typed are slow.
+      await userEvent.click(screen.getByLabelText(ReviewWords.REPLY))
+      await userEvent.paste('Go on')
       await userEvent.click(
         screen.getByRole('button', { name: ReviewWords.SEND }),
       )
@@ -109,5 +122,61 @@ describe('suggestions for the forecast (user, 2026-12-14)', () => {
     expect(
       screen.getByRole('button', { name: ReviewWords.SUGGEST }),
     ).toBeTruthy()
+  })
+
+  // A change agreed is made by Claude Code on GitHub (user, 2026-12-14).
+  it('sends the change agreed to GitHub, and links to it', async () => {
+    render(<ForecastReview />)
+    expect(screen.queryByRole('button', { name: ReviewWords.MAKE })).toBeNull()
+    await start()
+    await screen.findByText('Count sunshine: Dec 14 dried by noon.')
+    expect(screen.getByText(ReviewWords.APPROVE)).toBeTruthy()
+    await userEvent.click(
+      screen.getByRole('button', { name: ReviewWords.MAKE }),
+    )
+    const link = await screen.findByRole('link', { name: ReviewWords.SEE })
+    expect(link.getAttribute('href')).toBe(
+      'https://github.com/example/issues/7',
+    )
+    expect(screen.getByText(ReviewWords.SENT)).toBeTruthy()
+    expect(filed).toEqual([
+      [
+        {
+          role: ReviewRole.REVIEWER,
+          text: 'Count sunshine: Dec 14 dried by noon.',
+        },
+      ],
+    ])
+    // Sent once: the button goes.
+    expect(screen.queryByRole('button', { name: ReviewWords.MAKE })).toBeNull()
+  })
+
+  it("says why a change couldn't be sent, and lets it be tried again", async () => {
+    render(<ForecastReview />)
+    await start()
+    await screen.findByText('Count sunshine: Dec 14 dried by noon.')
+    refuseChange = ReviewProblem.NOT_FILED
+    await userEvent.click(
+      screen.getByRole('button', { name: ReviewWords.MAKE }),
+    )
+    expect(await screen.findByText(ReviewProblem.NOT_FILED)).toBeTruthy()
+    expect(screen.getByRole('button', { name: ReviewWords.MAKE })).toBeTruthy()
+  })
+
+  it("offers the change again once Claude's answer changes", async () => {
+    render(<ForecastReview />)
+    await start()
+    await screen.findByText('Count sunshine: Dec 14 dried by noon.')
+    await userEvent.click(
+      screen.getByRole('button', { name: ReviewWords.MAKE }),
+    )
+    await screen.findByRole('link', { name: ReviewWords.SEE })
+    await userEvent.type(screen.getByLabelText(ReviewWords.REPLY), 'And wind?')
+    await userEvent.click(
+      screen.getByRole('button', { name: ReviewWords.SEND }),
+    )
+    await screen.findByText('Wind helps too.')
+    expect(screen.queryByRole('link', { name: ReviewWords.SEE })).toBeNull()
+    expect(screen.getByRole('button', { name: ReviewWords.MAKE })).toBeTruthy()
   })
 })

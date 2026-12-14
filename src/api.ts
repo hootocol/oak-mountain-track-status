@@ -1,6 +1,7 @@
 import { ACCURACY_PATH, type AccuracyReply } from '../shared/forecastAccuracy'
 import {
   DAY_NOTE_PATH,
+  FORECAST_CHANGE_PATH,
   FORECAST_REVIEW_PATH,
   type DayNote,
   type ReviewTurn,
@@ -146,6 +147,9 @@ export const api = {
   /** Claude's next turn suggesting changes to the forecast's rules. */
   reviewForecast: (turns: ReviewTurn[]) =>
     call<{ text: string }>(FORECAST_REVIEW_PATH, send(Method.POST, { turns })),
+  /** Sends a change agreed to GitHub for Claude Code to make. */
+  requestForecastChange: (turns: ReviewTurn[]) =>
+    call<{ url: string }>(FORECAST_CHANGE_PATH, send(Method.POST, { turns })),
   /** How the track forecast did, a year back (D36). */
   accuracy: () => call<AccuracyReply>(ACCURACY_PATH),
   setStatus: (status: TrackStatus) =>

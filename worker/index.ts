@@ -1,6 +1,8 @@
 import { runAlerts } from './alerts'
 import { forecast, weatherReply } from './routes/forecast'
+import { rememberMeasured } from './measuredRain'
 import { rememberForecast } from './rainMemory'
+import { reason } from './routes/http'
 import { forgetOldQuestions } from './questions'
 import { forgetOldFeedback } from './feedback'
 import { runTrackDays } from './trackDays'
@@ -23,16 +25,10 @@ export default {
         Promise.all([
           runEventReads(env, { now: () => new Date() }).catch(
             (error: unknown) =>
-              console.error(
-                "USA BMX's event list wasn't read:",
-                (error as Error).message,
-              ),
+              console.error("USA BMX's event list wasn't read:", reason(error)),
           ),
           forgetOldFeedback(env, new Date()).catch((error: unknown) =>
-            console.error(
-              "Old feedback wasn't deleted:",
-              (error as Error).message,
-            ),
+            console.error("Old feedback wasn't deleted:", reason(error)),
           ),
         ]),
       )
@@ -42,21 +38,20 @@ export default {
           // The newest forecast run kept first, so the check reads it too.
           rememberForecast(env, new Date(), weatherReply)
             .catch((error: unknown) =>
-              console.error(
-                "The forecast run wasn't kept:",
-                (error as Error).message,
-              ),
+              console.error("The forecast run wasn't kept:", reason(error)),
             )
             .then(() => runTrackDays(env, { weather: () => forecast(env) }))
             .catch((error: unknown) =>
-              console.error('Weather check failed:', (error as Error).message),
+              console.error('Weather check failed:', reason(error)),
             )
             .then(() => runAlerts(env)),
           forgetOldQuestions(env, new Date()).catch((error: unknown) =>
-            console.error(
-              "Old questions weren't deleted:",
-              (error as Error).message,
-            ),
+            console.error("Old questions weren't deleted:", reason(error)),
+          ),
+          // Not waited on by the check: a slow Weather Service mustn't hold
+          // up the status or alerts, and its rain is read next minute.
+          rememberMeasured(env, new Date()).catch((error: unknown) =>
+            console.error("Measured rain wasn't kept:", reason(error)),
           ),
         ]),
       )

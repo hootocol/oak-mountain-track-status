@@ -58,7 +58,12 @@
   color: var(--muted);
 }
 
-.review > .button {
+.review__approve p {
+  margin: 0 0 0.5rem;
+}
+
+.review > .button,
+.review__approve .button {
   width: auto;
   margin-top: 0.5rem;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { readMeasured } from '../shared/measuredRain'
 import { RAIN_MEMORY_PATH, readRemembered } from '../shared/rainMemory'
 import { readWeather, weatherUrl, type Weather } from '../shared/weather'
 
@@ -28,7 +29,11 @@ export function useWeather(): WeatherState {
       Promise.all([json(weatherUrl()), json(RAIN_MEMORY_PATH)]).then(
         ([reply, remembered]) => {
           if (!live) return
-          const next = readWeather(reply, readRemembered(remembered?.memory))
+          const next = readWeather(
+            reply,
+            readRemembered(remembered?.memory),
+            readMeasured(remembered?.measured),
+          )
           if (next) fetchedAt = Date.now()
           // A failed check keeps the weather already showing.
           setWeather(

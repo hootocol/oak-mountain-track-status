@@ -39,6 +39,8 @@ export interface FakeSite {
   weather: unknown
   /** What the site remembers of recent forecast runs (user, 2026-12-13). */
   rainMemory: unknown
+  /** Rain measured nearby, sent with the remembered runs. */
+  measuredRain: unknown
   /** Every call the page made to the site's API, in order. */
   calls: { method: string; path: string; body: unknown }[]
   /** Make the next call to this path fail with this message. */
@@ -84,6 +86,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     },
     weather: null,
     rainMemory: null,
+    measuredRain: null,
     calls: [],
     failNext: new Map(),
     holdTrack: null,
@@ -113,7 +116,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       }
       // Read with the weather, so not among the site's calls.
       if (url.pathname === RAIN_MEMORY_PATH) {
-        return reply({ memory: site.rainMemory })
+        return reply({ memory: site.rainMemory, measured: site.measuredRain })
       }
       const method = init.method ?? Method.GET
       const body = init.body ? JSON.parse(String(init.body)) : undefined

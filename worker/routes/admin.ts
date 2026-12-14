@@ -5,7 +5,6 @@ import { trackDate } from '../../shared/trackTime'
 import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import { questionLog } from '../questions'
-import type { Reviewer } from '../review'
 import { feedbackAdmin } from './feedback'
 import { forecastAdmin } from './forecast'
 import {
@@ -18,7 +17,7 @@ import {
 } from './http'
 import { isLibraryRoute, isUpload, libraryAdmin } from './library'
 import { pushAdmin } from './push'
-import { reviewAdmin } from './review'
+import { reviewAdmin, type ReviewHelpers } from './review'
 import { scheduleAdmin } from './schedule'
 import { statusAdmin } from './status'
 import { visitCounts } from './visits'
@@ -38,7 +37,7 @@ export async function admin(
   now: Date,
   route: string,
   weather: () => Promise<Weather | null>,
-  review: Reviewer | null,
+  helpers: ReviewHelpers,
 ): Promise<Response> {
   if (request.method !== Method.GET) {
     if (isUpload(request, route)) guardOrigin(request)
@@ -63,7 +62,7 @@ export async function admin(
     (await forecastAdmin(request, env, email, now, route, weather)) ??
     (await pushAdmin(request, env, now, route)) ??
     (await feedbackAdmin(request, env, now, route)) ??
-    (await reviewAdmin(request, env, now, route, review)) ??
+    (await reviewAdmin(request, env, now, route, helpers)) ??
     (await statusAdmin(request, env, email, now, route)) ??
     (await scheduleAdmin(request, env, email, now, route))
   if (answered) return answered

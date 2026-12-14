@@ -1,0 +1,148 @@
+# A change to the Track forecast's rules, agreed on the admin page (PLAN D40):
+# the site files an issue labelled forecast-change, Claude Code makes the
+# change, and a pull request asks the operator to approve it. Merging it
+# deploys (deploy-forecast-change.yml).
+name: Forecast change
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  make:
+    # Only the owner's issues: the site files them with the owner's token.
+    if: >-
+      github.event.issue.user.login == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'forecast-change')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # No shared npm cache here: code the change runs mustn't reach it.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Claude Code makes the change
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        # The prompt goes in on stdin: a long conversation is too long to be
+        # one argument.
+        run: |
+          prompt="$RUNNER_TEMP/prompt.md"
+          { cat .github/forecast-change-prompt.md
+            printf '\n# %s\n\n%s\n' "$ISSUE_TITLE" "$ISSUE_BODY"; } > "$prompt"
+          npx -y @anthropic-ai/claude-code@2.1.346 -p < "$prompt" \
+            --model claude-opus-5-5 \
+            --max-turns 120 \
+            --permission-mode acceptEdits \
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npx vitest:*),Bash(npx prettier:*),Bash(npx tsc:*),Bash(npm run lint),Bash(npm run build)" \
+            > "$RUNNER_TEMP/said.txt"
+      - name: Check it
+        run: |
+          npx vitest run
+          npm run lint
+          npm run build
+      - name: Keep it
+        if: always()
+        run: |
+          git add -A -- . ':!.claude'
+          git diff --cached --binary > "$RUNNER_TEMP/change.patch"
+          touch "$RUNNER_TEMP/said.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: change
+          path: |
+            ${{ runner.temp }}/change.patch
+            ${{ runner.temp }}/said.txt
+
+  propose:
+    needs: make
+    if: >-
+      always() &&
+      github.event.issue.user.login == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'forecast-change')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+      TITLE: ${{ github.event.issue.title }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: change
+          path: ${{ runner.temp }}/change
+      - name: Open a pull request, or say why not
+        env:
+          MADE: ${{ needs.make.result }}
+        run: |
+          dir="$RUNNER_TEMP/change"
+          said="$(cat "$dir/said.txt" 2>/dev/null || true)"
+          # Says why on the issue, once.
+          say() {
+            gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/comment.md"
+            touch "$RUNNER_TEMP/said-so"
+          }
+          if [ "$MADE" != success ] || [ ! -s "$dir/change.patch" ]; then
+            printf '%s\n\n%s\n\nThe run: %s\n' \
+              "Claude Code didn't make this change, or its checks failed. What it said:" \
+              "${said:-(nothing)}" "$RUN_URL" > "$RUNNER_TEMP/comment.md"
+            say
+            exit 0
+          fi
+          git apply --index "$dir/change.patch"
+          files="$(git diff --cached --name-only)"
+          # A forecast change touches the site's code, notes and version,
+          # never the workflows, deploy scripts or settings that run with
+          # secrets on merge.
+          if printf '%s\n' "$files" | grep -qE '^(\.github/|scripts/|wrangler\.jsonc|\.dev\.vars)'; then
+            printf '%s\n\n%s\n\nThe run: %s\n' \
+              "Claude Code changed files a forecast change mustn't touch:" \
+              "$files" "$RUN_URL" > "$RUNNER_TEMP/comment.md"
+            say
+            exit 1
+          fi
+          if git diff --cached -U0 -- package.json package-lock.json \
+            | grep -E '^[-+] ' | grep -vqE '^[-+][[:space:]]*"version": "[^"]*",?$'; then
+            printf '%s\n\nThe run: %s\n' \
+              "Claude Code changed more than the version in package.json." \
+              "$RUN_URL" > "$RUNNER_TEMP/comment.md"
+            say
+            exit 1
+          fi
+          git config user.name hootocol
+          git config user.email 172436713+hootocol@users.noreply.github.com
+          branch="forecast-change/issue-$ISSUE"
+          git switch -c "$branch"
+          printf '%s\n\nCloses #%s\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n' \
+            "$TITLE" "$ISSUE" > "$RUNNER_TEMP/message.txt"
+          git commit -F "$RUNNER_TEMP/message.txt"
+          git push origin "$branch"
+          printf '%s\n\nTests, lint and build passed. Files changed:\n\n%s\n\nCloses #%s. Merging deploys it to the site.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n' \
+            "${said:-Claude Code made the change agreed in the issue.}" \
+            "$(printf '%s\n' "$files" | sed 's/^/- /')" \
+            "$ISSUE" > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$branch" --title "$TITLE" \
+            --body-file "$RUNNER_TEMP/body.md"
+          touch "$RUNNER_TEMP/said-so"
+      - name: Say so if no pull request opened
+        if: failure()
+        run: |
+          [ -e "$RUNNER_TEMP/said-so" ] || gh issue comment "$ISSUE" \
+            --body "The change couldn't be turned into a pull request. The run: $RUN_URL"

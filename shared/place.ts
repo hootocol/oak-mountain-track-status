@@ -12,6 +12,8 @@ export const TRACK_NAME = 'Oak Mountain BMX'
 
 /** The site's own domain (D17): calendar events are named after it, whichever address served them. */
 export const SITE_DOMAIN = 'bmxtrackstatus.com'
+/** Who's asking, when the site fetches from another site. */
+export const SITE_USER_AGENT = `${SITE_DOMAIN} (${TRACK_NAME})`
 
 /** Where the track is, and when riders can ride it (D8). */
 export const TRACK_WHERE =

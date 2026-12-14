@@ -1,7 +1,10 @@
 import { adminRoute } from '../../shared/apiPaths'
 import {
   DAY_NOTE_PATH,
+  FORECAST_CHANGE_PATH,
   FORECAST_REVIEW_PATH,
+  changeIssue,
+  changeProblem,
   REVIEW_BODY_MAX,
   REVIEW_DAYS,
   ReviewProblem,
@@ -19,22 +22,31 @@ import { RULES_IN_WORDS, type OpenChance } from '../../shared/trackDrying'
 import { addDays, isTrackDate, trackDate } from '../../shared/trackTime'
 import { statusHappenings } from '../accuracy'
 import type { Env } from '../api'
+import type { FileIssue } from '../github'
 import type { Reviewer } from '../review'
 import { Problem, allow, body, reason, reply } from './http'
 
 const NOTE_ROUTE = adminRoute(DAY_NOTE_PATH)
 const REVIEW_ROUTE = adminRoute(FORECAST_REVIEW_PATH)
+const CHANGE_ROUTE = adminRoute(FORECAST_CHANGE_PATH)
+
+/** Claude's suggestions, and GitHub for the changes agreed; null when not set up. */
+export interface ReviewHelpers {
+  review: Reviewer | null
+  fileIssue: FileIssue | null
+}
 
 /**
- * The operator's notes on days, and Claude's suggestions for the forecast's
- * rules (user, 2026-12-14); null for any other address.
+ * The operator's notes on days, Claude's suggestions for the forecast's
+ * rules, and the changes agreed, sent to GitHub (user, 2026-12-14); null for
+ * any other address.
  */
 export async function reviewAdmin(
   request: Request,
   env: Env,
   now: Date,
   route: string,
-  review: Reviewer | null,
+  { review, fileIssue }: ReviewHelpers,
 ): Promise<Response | null> {
   const today = trackDate(now)
   if (route === NOTE_ROUTE) {
@@ -64,6 +76,19 @@ export async function reviewAdmin(
     } catch (error) {
       console.error('No forecast review:', reason(error))
       throw new Problem(502, ReviewProblem.FAILED)
+    }
+  }
+  if (route === CHANGE_ROUTE) {
+    allow(request, Method.POST)
+    const { turns } = await body(request, REVIEW_BODY_MAX)
+    const problem = changeProblem(turns)
+    if (problem) throw new Problem(400, problem)
+    if (!fileIssue) throw new Problem(503, ReviewProblem.NOT_SET_UP)
+    try {
+      return reply(await fileIssue(changeIssue(turns as ReviewTurn[], today)))
+    } catch (error) {
+      console.error('The change went nowhere:', reason(error))
+      throw new Problem(502, ReviewProblem.NOT_FILED)
     }
   }
   return null

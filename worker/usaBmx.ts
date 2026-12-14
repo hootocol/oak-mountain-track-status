@@ -1,3 +1,4 @@
+import { SITE_USER_AGENT } from '../shared/place'
 import { Header } from '../shared/http'
 import { addDays, trackDate, trackTimeOfDay } from '../shared/trackTime'
 import {
@@ -35,7 +36,7 @@ export type FetchEventPage = (state: string, page: number) => Promise<unknown>
 export const fetchEventPage: FetchEventPage = async (state, page) => {
   if (page > 1) await new Promise((resolve) => setTimeout(resolve, 1000))
   const response = await fetch(eventPageUrl(state, page), {
-    headers: { [Header.USER_AGENT]: 'bmxtrackstatus.com (Oak Mountain BMX)' },
+    headers: { [Header.USER_AGENT]: SITE_USER_AGENT },
     signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
   })
   if (!response.ok)

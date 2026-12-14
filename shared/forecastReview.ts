@@ -8,14 +8,22 @@ import { formatShortDate } from './trackTime'
  * Improving the Track forecast (user, 2026-12-14): the operator leaves a
  * note on a day ("rain enough to close, but the sun's out and it's fine"),
  * and Claude reads the days, the notes and the rules and suggests changes.
- * Nothing changes on its own: the operator approves a change and it's made
- * in `trackDrying.ts`, the rules' one home.
+ * Nothing changes on its own: a change the operator agrees goes to GitHub as
+ * an issue, Claude Code makes it in `trackDrying.ts` (the rules' one home)
+ * and asks for the operator's approval before it goes live.
  */
 
 /** Today's note, or (POST) a day's. */
 export const DAY_NOTE_PATH = `${ADMIN_API}/day-note`
 /** A turn of the conversation about changing the rules. */
 export const FORECAST_REVIEW_PATH = `${ADMIN_API}/forecast-review`
+/** A change agreed, sent to GitHub for Claude Code to make. */
+export const FORECAST_CHANGE_PATH = `${ADMIN_API}/forecast-change`
+/**
+ * The label on a change's issue: it starts Claude Code's workflow
+ * (`.github/workflows/forecast-change.yml` names it too).
+ */
+export const CHANGE_LABEL = 'forecast-change'
 
 /** The longest note, and the longest reply to Claude. */
 export const NOTE_MAX = 1000
@@ -27,12 +35,13 @@ export const REVIEW_DAYS = 90
 /** The longest conversation, in turns. */
 export const REVIEW_TURNS = 20
 /**
- * The most a conversation can be sent as: half its turns Claude's and half
- * replies, each at its longest and each character written out as JSON at
- * most twice (an escaped quote), with room for the rest of the JSON.
+ * The most a conversation can be sent as, with Claude's last answer when a
+ * change is agreed: half its turns Claude's and half replies, each at its
+ * longest and each character written out as JSON at most twice (an escaped
+ * quote), with room for the rest of the JSON.
  */
 export const REVIEW_BODY_MAX =
-  REVIEW_TURNS * (REVIEWER_MAX + REPLY_MAX) + 4096
+  (REVIEW_TURNS + 1) * (REVIEWER_MAX + REPLY_MAX) + 4096
 
 export const ReviewRole = {
   /** Claude, suggesting changes. */
@@ -59,6 +68,7 @@ export const ReviewProblem = {
   TOO_LONG: 'That conversation is long. Start a new one.',
   NOT_SET_UP: "Suggestions aren't set up.",
   FAILED: "Couldn't get suggestions. Try again.",
+  NOT_FILED: "Couldn't send the change to GitHub. Try again.",
 } as const
 
 /** Why a note can't be kept, or null; an empty note takes it away. */
@@ -95,9 +105,26 @@ const roleAt = (index: number): ReviewRole =>
  * taken in order, ending on the operator.
  */
 export function turnsProblem(turns: unknown): string | null {
-  if (!Array.isArray(turns) || turns.length % 2 !== 0)
+  return conversationProblem(turns, true)
+}
+
+/**
+ * Why a conversation can't be sent as a change agreed, or null: turns taken
+ * in order, ending on Claude's answer.
+ */
+export function changeProblem(turns: unknown): string | null {
+  return conversationProblem(turns, false)
+}
+
+/** Turns taken in order, ending on the operator or on Claude, not too many. */
+function conversationProblem(
+  turns: unknown,
+  endsOnOperator: boolean,
+): string | null {
+  const ending = endsOnOperator ? 0 : 1
+  if (!Array.isArray(turns) || turns.length % 2 !== ending)
     return ReviewProblem.BAD_TURNS
-  if (turns.length > REVIEW_TURNS) return ReviewProblem.TOO_LONG
+  if (turns.length > REVIEW_TURNS + ending) return ReviewProblem.TOO_LONG
   const fine = turns.every(
     (turn: unknown, index) =>
       typeof turn === 'object' &&
@@ -110,6 +137,34 @@ export function turnsProblem(turns: unknown): string | null {
       turn.text.length <= TURN_LIMIT[roleAt(index)],
   )
   return fine ? null : ReviewProblem.BAD_TURNS
+}
+
+/** Who's who in a change's issue. */
+const ISSUE_WHO: Record<ReviewRole, string> = {
+  [ReviewRole.REVIEWER]: 'Claude',
+  [ReviewRole.OPERATOR]: 'Operator',
+}
+
+/**
+ * A change agreed, written up as a GitHub issue for Claude Code: the
+ * conversation, who said what, and that the change to make is the one it
+ * ends on. Anyone can read it: the repo is public.
+ */
+export function changeIssue(
+  turns: ReviewTurn[],
+  today: string,
+): { title: string; body: string; labels: string[] } {
+  const said = turns.map(
+    (turn) => `### ${ISSUE_WHO[turn.role]}${PARAGRAPH}${turn.text}`,
+  )
+  return {
+    title: `Forecast change agreed ${formatShortDate(today)}`,
+    labels: [CHANGE_LABEL],
+    body: [
+      "The track's operator agreed a change to the Track forecast's rules with Claude on the admin page (Improve the forecast). Make the change the last of Claude's answers describes, as the operator agreed it.",
+      ...said,
+    ].join(PARAGRAPH),
+  }
 }
 
 /** One day the review reads: its weather, its forecasts and what happened. */

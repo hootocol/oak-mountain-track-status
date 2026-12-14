@@ -10,6 +10,9 @@ import {
   reviewDaysText,
   reviewerText,
   turnsProblem,
+  changeIssue,
+  changeProblem,
+  CHANGE_LABEL,
   type ReviewDay,
   type ReviewTurn,
 } from './forecastReview'
@@ -165,5 +168,52 @@ describe("Claude's turns, kept to a length (user, 2026-12-14)", () => {
     expect(
       turnsProblem([reviewer('Yes'), operator('x'.repeat(REPLY_MAX + 1))]),
     ).toBe(ReviewProblem.BAD_TURNS)
+  })
+})
+
+// A change agreed is made by Claude Code on GitHub (user, 2026-12-14).
+describe('a change agreed in the conversation', () => {
+  it('takes a conversation that ends on Claude', () => {
+    expect(changeProblem([reviewer('Count sunshine.')])).toBeNull()
+    expect(
+      changeProblem([reviewer('A'), operator('Yes, but less'), reviewer('B')]),
+    ).toBeNull()
+  })
+
+  it("turns away one that doesn't end on Claude, is out of order, or too long", () => {
+    expect(changeProblem([])).toBe(ReviewProblem.BAD_TURNS)
+    expect(changeProblem([reviewer('A'), operator('B')])).toBe(
+      ReviewProblem.BAD_TURNS,
+    )
+    expect(changeProblem([operator('A'), reviewer('B'), operator('C')])).toBe(
+      ReviewProblem.BAD_TURNS,
+    )
+    expect(changeProblem('turns')).toBe(ReviewProblem.BAD_TURNS)
+    const longest = Array.from({ length: REVIEW_TURNS + 1 }, (_, i) =>
+      i % 2 ? operator('More') : reviewer('Try this'),
+    )
+    expect(changeProblem(longest)).toBeNull()
+    expect(changeProblem([...longest, operator('A'), reviewer('B')])).toBe(
+      ReviewProblem.TOO_LONG,
+    )
+  })
+
+  it('writes it up for GitHub: who said what, in order, and what to do', () => {
+    const issue = changeIssue(
+      [
+        reviewer('Count sunshine.'),
+        operator('Only in summer?'),
+        reviewer('Yes.'),
+      ],
+      '2026-12-14',
+    )
+    expect(issue.title).toBe('Forecast change agreed Mon, Dec 14')
+    expect(issue.labels).toEqual([CHANGE_LABEL])
+    expect(issue.body).toContain('the last of Claude')
+    const said = ['Count sunshine.', 'Only in summer?', 'Yes.'].map((text) =>
+      issue.body.indexOf(text),
+    )
+    expect(said.every((at, i) => at > (said[i - 1] ?? 0))).toBe(true)
+    expect(issue.body).toContain('### Operator')
   })
 })

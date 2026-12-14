@@ -624,6 +624,18 @@ describe('why the forecast says what it does (user, 2026-12-13)', () => {
     ).toBeVisible()
   })
 
+  // Forecast rain can be far off what fell (user, 2026-12-14).
+  it('takes rain measured nearby over the forecast', async () => {
+    fakeSite({
+      weather: rainyMonday(),
+      // Noon at the track, in UTC.
+      measuredRain: { time: ['2026-12-21T18:00Z'], inches: [0] },
+    })
+    render(<HomePage />)
+    await screen.findByText('68°')
+    expect(dayButton('Monday, December 21: Likely open')).toBeVisible()
+  })
+
   it('says the track set a day, and what the weather alone says', async () => {
     fakeSite({
       weather: rainyMonday(),

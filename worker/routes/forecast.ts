@@ -9,6 +9,7 @@ import { WEATHER_CHECK_PATH, WeatherProblem } from '../../shared/weatherCheck'
 import { readAccuracy } from '../accuracy'
 import type { Env } from '../api'
 import { readPlanned, setPlanned } from '../outlook'
+import { readMeasuredRain } from '../measuredRain'
 import { readMemory } from '../rainMemory'
 import { answerWeather, weatherCard } from '../trackDays'
 import { Problem, allow, body, reason, reply } from './http'
@@ -44,24 +45,29 @@ export async function weatherReply(): Promise<unknown> {
 
 /**
  * The weather at the track, its rain and chance of rain raised to what
- * recent forecast runs saw (user, 2026-12-13); null when Open-Meteo can't be
- * read. Without what's remembered, the forecast alone.
+ * recent forecast runs saw (user, 2026-12-13), and each hour measured nearby
+ * as measured (user, 2026-12-14); null when Open-Meteo can't be read.
+ * Without what's remembered or measured, the forecast alone.
  */
 export async function forecast(
   env: Env,
   now: Date = new Date(),
 ): Promise<Weather | null> {
-  const [reply, memory] = await Promise.all([
+  const [reply, memory, measured] = await Promise.all([
     weatherReply(),
     readMemory(env, now).catch((error: unknown) => {
       console.error("Remembered forecasts weren't read:", reason(error))
       return null
     }),
+    readMeasuredRain(env, now).catch((error: unknown) => {
+      console.error("Measured rain wasn't read:", reason(error))
+      return null
+    }),
   ])
-  return reply === null ? null : readWeather(reply, memory)
+  return reply === null ? null : readWeather(reply, memory, measured)
 }
 
-/** What recent forecast runs saw, for riders; null for other paths. */
+/** What recent forecast runs saw and the rain measured nearby, for riders; null for other paths. */
 export async function forecastRoute(
   request: Request,
   env: Env,
@@ -70,7 +76,14 @@ export async function forecastRoute(
 ): Promise<Response | null> {
   if (path !== RAIN_MEMORY_PATH) return null
   allow(request, Method.GET)
-  return reply({ memory: await readMemory(env, now) })
+  const [memory, measured] = await Promise.all([
+    readMemory(env, now),
+    readMeasuredRain(env, now).catch((error: unknown) => {
+      console.error("Measured rain wasn't read:", reason(error))
+      return null
+    }),
+  ])
+  return reply({ memory, measured })
 }
 
 /**

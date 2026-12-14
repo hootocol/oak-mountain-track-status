@@ -286,6 +286,38 @@ describe('the weather at the track', () => {
     expect(remembered.rainLast24h).toBe(0)
   })
 
+  // Forecast rain for hours already past can be far off (user, 2026-12-14).
+  it("puts rain measured nearby in place of the forecast's and the remembered runs'", () => {
+    const earlier = reply() as any
+    earlier.hourly.precipitation = earlier.hourly.time.map((h: string) =>
+      h === '2026-12-19T13:00' ? 0.9 : 0,
+    )
+    const memory = runToRemember(earlier)
+    // 1 and 2 PM at the track, in UTC.
+    const measured = {
+      time: ['2026-12-19T19:00Z', '2026-12-19T20:00Z'],
+      inches: [0, 0.02],
+    }
+    const day = (w: ReturnType<typeof readWeather>) =>
+      w!.rainDays.find((d) => d.date === '2026-12-19')!
+    // The forecast had 0.05 in at 1 and 2 pm; a run remembered 0.9 in at 1.
+    expect(day(readWeather(reply(), memory)).rain).toBe(0.95)
+    const weather = readWeather(reply(), memory, measured)!
+    expect(day(weather).rain).toBe(0.02)
+    // What's shown as fallen is what was measured.
+    expect(weather.rainLast24h).toBe(0.02)
+  })
+
+  it("matches measured hours by the forecast's own offset from UTC", () => {
+    // A week stamped on daylight time: 1 and 2 PM are 6 and 7 PM UTC.
+    const daylight = { ...reply(), utc_offset_seconds: -5 * 3600 }
+    const measured = {
+      time: ['2026-12-19T18:00Z', '2026-12-19T19:00Z'],
+      inches: [0, 0],
+    }
+    expect(readWeather(daylight, null, measured)!.rainLast24h).toBe(0)
+  })
+
   describe('with several models, as the site asks for (user, 2026-12-13)', () => {
     /** The reply as Open-Meteo sends it for three models: each reading named for its model. */
     function models() {

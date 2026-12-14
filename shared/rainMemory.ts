@@ -24,8 +24,13 @@ export interface RememberedRun {
 
 const isReading = (v: unknown): v is number | null =>
   v === null || (typeof v === 'number' && Number.isFinite(v))
+const RAIN = 'precipitation'
+const CHANCE = `${RAIN}_probability`
 /** The rain and its chance, for each model: `precipitation_probability_ecmwf_ifs025`. */
-const isRemembered = (name: string) => name.startsWith('precipitation')
+const isRemembered = (name: string) => name.startsWith(RAIN)
+/** The rain fallen, for each model (not its chance): `precipitation_icon_seamless`. */
+export const isRainAmount = (name: string) =>
+  isRemembered(name) && !name.startsWith(CHANCE)
 
 /** A run's hours to keep, from Open-Meteo's reply; null if it can't be read. */
 export function runToRemember(reply: unknown): RememberedRun | null {

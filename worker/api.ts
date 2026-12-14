@@ -5,6 +5,7 @@ import type { Weather } from '../shared/weather'
 import { claudeClient, type Asker } from './ask'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import type { Hearer } from './hear'
+import { githubIssues, type FileIssue } from './github'
 import { REVIEW_TIMEOUT_MS, claudeReviewer, type Reviewer } from './review'
 import type { AiRunner, Speaker } from './speak'
 import { admin } from './routes/admin'
@@ -35,6 +36,11 @@ export interface Env extends AuthEnv {
   ANTHROPIC_API_KEY?: string
   /** Cloudflare's Workers AI, for Moto's voice (D31). */
   AI?: AiRunner
+  /**
+   * A GitHub token that may only read and write the repo's issues, set as a
+   * secret, for sending agreed forecast changes; off without it (D40).
+   */
+  GITHUB_TOKEN?: string
   /** The photo library's files (D39), in R2; it's off until R2 is. */
   MEDIA?: R2Bucket
 }
@@ -52,6 +58,8 @@ export interface Deps {
   hear?: Hearer
   /** Suggests changes to the forecast's rules; Claude, when the key is set. */
   review?: Reviewer
+  /** Files an agreed forecast change; GitHub's issues, when the token is set. */
+  fileIssue?: FileIssue
 }
 
 export async function handle(
@@ -65,6 +73,7 @@ export async function handle(
     speak,
     hear,
     review,
+    fileIssue,
   }: Deps = {},
 ): Promise<Response> {
   try {
@@ -79,12 +88,18 @@ export async function handle(
         now(),
         adminRoute(pathname),
         weather,
-        review ??
-          (env.ANTHROPIC_API_KEY
-            ? claudeReviewer(
-                claudeClient(env.ANTHROPIC_API_KEY, REVIEW_TIMEOUT_MS),
-              )
-            : null),
+        {
+          review:
+            review ??
+            (env.ANTHROPIC_API_KEY
+              ? claudeReviewer(
+                  claudeClient(env.ANTHROPIC_API_KEY, REVIEW_TIMEOUT_MS),
+                )
+              : null),
+          fileIssue:
+            fileIssue ??
+            (env.GITHUB_TOKEN ? githubIssues(env.GITHUB_TOKEN) : null),
+        },
       )
     }
     const at = now()

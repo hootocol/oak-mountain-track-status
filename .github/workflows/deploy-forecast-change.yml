@@ -1,0 +1,42 @@
+# Deploys a forecast change when its pull request is merged (PLAN D40), the
+# way a release is deployed by hand: `npm run deploy` checks the release,
+# tags and pushes it, builds, applies migrations and deploys.
+name: Deploy a forecast change
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    if: >-
+      github.event.pull_request.merged &&
+      startsWith(github.event.pull_request.head.ref, 'forecast-change/')
+    runs-on: ubuntu-latest
+    permissions:
+      # The release tag is pushed before it's deployed.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The release tag is an annotated one: it needs a name.
+      - run: |
+          git config user.name hootocol
+          git config user.email 172436713+hootocol@users.noreply.github.com
+      - run: npm run deploy
+        env:
+          CI: 1
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

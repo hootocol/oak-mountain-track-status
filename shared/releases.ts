@@ -31,6 +31,23 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.22',
+    date: '2026-12-14',
+    title: 'Rain that really fell',
+    improved: [
+      {
+        what: 'For track staff: a change to the track forecast agreed with Claude on the admin page now gets made for you, ready to approve from your phone, so a better forecast reaches riders sooner.',
+        how: 'On the admin page, open Forecast, tap Suggest changes, then Make this change.',
+      },
+    ],
+    fixed: [
+      {
+        what: 'The track forecast now counts the rain actually measured at the weather stations nearest the track once it has fallen, instead of what was forecast, so a damp night no longer reads as a soaking.',
+        how: 'On the front page, tap a day under Track forecast to see its rain.',
+      },
+    ],
+  },
+  {
     version: '1.9.21',
     date: '2026-12-14',
     title: 'A forecast that learns',

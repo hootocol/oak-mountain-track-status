@@ -1,4 +1,5 @@
 import { TRACK_LOCATION } from './place'
+import { withMeasured, type MeasuredRain } from './measuredRain'
 import { withRemembered, type RememberedRun } from './rainMemory'
 import { TRACK_TIME_ZONE } from './trackTime'
 
@@ -165,12 +166,14 @@ function averaged(
 /**
  * Open-Meteo's reply (requested by `weatherUrl`), or null if it can't be
  * read. With `memory`, the track forecast's rain and chance of rain are each
- * hour's most from recent runs (user, 2026-12-13); the rain shown as fallen
- * stays as forecast.
+ * hour's most from recent runs (user, 2026-12-13); with `measured`, each hour
+ * measured nearby takes what was measured, over both, and so does the rain
+ * shown as fallen (user, 2026-12-14).
  */
 export function readWeather(
   reply: unknown,
   memory: RememberedRun | null = null,
+  measured: MeasuredRain | null = null,
 ): Weather | null {
   if (typeof reply !== 'object' || reply === null) return null
   const { current, hourly, daily } = reply as Record<
@@ -193,8 +196,14 @@ export function readWeather(
   const chances = averaged(daily, 'precipitation_probability_max', 0)
   if (!dayDates || !codes || !highs || !lows || !chances) return null
   const sums = averaged(daily, 'precipitation_sum', 3) ?? []
-  const hourlyRain = averaged(hourly, 'precipitation', 4)
-  const remembered = withRemembered(hourly, memory)
+  // Rain measured nearby, in place of any forecast for the hours it covers,
+  // matched by the forecast's one offset from UTC.
+  const { utc_offset_seconds: offset } = reply as Record<string, unknown>
+  const measuredHours = <T extends Record<string, unknown> | undefined>(
+    readings: T,
+  ) => withMeasured(readings, measured, isNumber(offset) ? offset : null)
+  const hourlyRain = averaged(measuredHours(hourly), 'precipitation', 4)
+  const remembered = measuredHours(withRemembered(hourly, memory))
   const rememberedRain = averaged(remembered, 'precipitation', 4)
   const nights = nightRain(remembered, rememberedRain)
   const trackDay = trackDayRain(remembered, rememberedRain)

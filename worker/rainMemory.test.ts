@@ -147,7 +147,7 @@ describe('remembering forecast runs (user, 2026-12-13)', () => {
       { DB: fakeD1() } as unknown as Env,
       { now: () => NOW },
     )
-    expect(await none.json()).toEqual({ memory: null })
+    expect(await none.json()).toEqual({ memory: null, measured: null })
   })
 
   it('gives Moto and the morning check the rain a newer run dropped', async () => {
@@ -156,6 +156,20 @@ describe('remembering forecast runs (user, 2026-12-13)', () => {
     const weather = (await forecast(env, NOW))!
     expect(weather.rainDays.find((d) => d.date === '2026-12-14')).toMatchObject(
       { rain: 0.27, chance: 60 },
+    )
+  })
+
+  it('gives Moto and the morning check the rain measured nearby over the forecast (user, 2026-12-14)', async () => {
+    await env.DB.prepare(
+      `INSERT INTO measured_rain (station, hour, inches, fetched_at)
+       VALUES ('KEET', '2026-12-14T07:00Z', 0.01, ?)`,
+    )
+      .bind(NOW.toISOString())
+      .run()
+    vi.stubGlobal('fetch', async () => Response.json(reply(0.27)))
+    const weather = (await forecast(env, NOW))!
+    expect(weather.rainDays.find((d) => d.date === '2026-12-14')?.rain).toBe(
+      0.01,
     )
   })
 

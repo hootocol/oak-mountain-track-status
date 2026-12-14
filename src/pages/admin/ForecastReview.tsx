@@ -15,31 +15,48 @@ const WHO: Record<ReviewRole, string> = {
 
 /**
  * Claude's suggestions for the forecast's rules, and a conversation about
- * them (user, 2026-12-14). Nothing changes from here: the operator approves
- * a change and it's made in the rules' one home.
+ * them (user, 2026-12-14). Nothing changes from here: a change agreed goes
+ * to GitHub, where Claude Code makes it and the operator approves it.
  */
 export function ForecastReview() {
   const headingId = useId()
   const replyId = useId()
   const [turns, setTurns] = useState<ReviewTurn[]>([])
   const [reply, setReply] = useState('')
-  const [busy, setBusy] = useState(false)
+  /** What's being waited on, said in the status line; null when nothing. */
+  const [busy, setBusy] = useState<string | null>(null)
   const [problem, setProblem] = useState('')
+  /** The change sent to GitHub, for the conversation as it ends now. */
+  const [sentTo, setSentTo] = useState<string | null>(null)
 
-  /** Sends the conversation, with the operator's reply when there is one. */
-  const ask = async (asked: ReviewTurn[]) => {
-    setBusy(true)
+  /** Waits on `work`, saying `waiting`, and says why if it fails. */
+  const run = async (waiting: string, work: () => Promise<void>) => {
+    setBusy(waiting)
     setProblem('')
     try {
-      const { text } = await api.reviewForecast(asked)
-      setTurns([...asked, { role: ReviewRole.REVIEWER, text }])
-      setReply('')
+      await work()
     } catch (error) {
       setProblem(messageOf(error))
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
+
+  /** Sends the conversation, with the operator's reply when there is one. */
+  const ask = (asked: ReviewTurn[]) =>
+    run(ReviewWords.THINKING, async () => {
+      const { text } = await api.reviewForecast(asked)
+      setTurns([...asked, { role: ReviewRole.REVIEWER, text }])
+      setReply('')
+      setSentTo(null)
+    })
+
+  /** Sends the change agreed, the one Claude's last answer describes. */
+  const makeChange = () =>
+    run(ReviewWords.SENDING, async () => {
+      const { url } = await api.requestForecastChange(turns)
+      setSentTo(url)
+    })
 
   const canReply = turns.length > 0 && turns.length < REVIEW_TURNS
   return (
@@ -50,7 +67,7 @@ export function ForecastReview() {
         <button
           type="button"
           className="button button--dark"
-          disabled={busy}
+          disabled={busy !== null}
           onClick={() => void ask([])}
         >
           {ReviewWords.SUGGEST}
@@ -68,7 +85,26 @@ export function ForecastReview() {
               </li>
             ))}
           </ol>
-          <p className="review__approve">{ReviewWords.APPROVE}</p>
+          {sentTo ? (
+            <p className="review__approve">
+              {ReviewWords.SENT}{' '}
+              <a href={sentTo} target="_blank" rel="noreferrer">
+                {ReviewWords.SEE}
+              </a>
+            </p>
+          ) : (
+            <div className="review__approve">
+              <p>{ReviewWords.APPROVE}</p>
+              <button
+                type="button"
+                className="button button--dark"
+                disabled={busy !== null}
+                onClick={() => void makeChange()}
+              >
+                {ReviewWords.MAKE}
+              </button>
+            </div>
+          )}
           {canReply ? (
             <form
               className="review__reply"
@@ -88,13 +124,13 @@ export function ForecastReview() {
                 rows={3}
                 maxLength={REPLY_MAX}
                 value={reply}
-                readOnly={busy}
+                readOnly={busy !== null}
                 onChange={(e) => setReply(e.target.value)}
               />
               <button
                 type="submit"
                 className="button button--dark"
-                disabled={busy || reply.trim() === ''}
+                disabled={busy !== null || reply.trim() === ''}
               >
                 {ReviewWords.SEND}
               </button>
@@ -105,7 +141,7 @@ export function ForecastReview() {
           <button
             type="button"
             className="button button--quiet"
-            disabled={busy}
+            disabled={busy !== null}
             onClick={() => {
               setTurns([])
               setReply('')
@@ -117,7 +153,7 @@ export function ForecastReview() {
         </>
       )}
       <p role="status" className="review__said">
-        {busy ? ReviewWords.THINKING : problem}
+        {busy ?? problem}
       </p>
     </section>
   )

@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { Happened } from '../shared/forecastAccuracy'
 import {
   DAY_NOTE_PATH,
+  FORECAST_CHANGE_PATH,
   FORECAST_REVIEW_PATH,
+  CHANGE_LABEL,
   NOTE_MAX,
   REPLY_MAX,
   REVIEWER_MAX,
@@ -15,6 +17,7 @@ import { OutlookKind } from '../shared/outlook'
 import { TrackStatus } from '../shared/track'
 import { OpenChance, RULES_IN_WORDS } from '../shared/trackDrying'
 import { handle, type Env } from './api'
+import type { FileIssue, Issue } from './github'
 import type { Review, Reviewer } from './review'
 import { fakeD1 } from './testing/fakeD1'
 
@@ -30,7 +33,14 @@ const NOW = new Date('2026-12-14T18:00:00Z')
 let env: Env
 let reviews: Review[]
 let reviewer: Reviewer | undefined
+let issues: Issue[]
+let fileIssue: FileIssue | undefined
 beforeEach(() => {
+  issues = []
+  fileIssue = async (issue) => {
+    issues.push(issue)
+    return { url: 'https://github.com/example/issues/7' }
+  }
   env = { DB: fakeD1(), DEV_ADMIN_EMAIL: 'operator@example.com' }
   reviews = []
   reviewer = async (review) => {
@@ -52,7 +62,12 @@ const call = (path: string, body?: unknown) =>
           },
     ),
     env,
-    { now: () => NOW, weather: async () => null, review: reviewer },
+    {
+      now: () => NOW,
+      weather: async () => null,
+      review: reviewer,
+      fileIssue,
+    },
   )
 
 describe("the operator's note on a day (user, 2026-12-14)", () => {
@@ -220,5 +235,69 @@ describe('suggestions for the forecast rules (user, 2026-12-14)', () => {
     expect((await call(FORECAST_REVIEW_PATH, { turns: [] })).status).toBe(403)
     expect((await call(DAY_NOTE_PATH)).status).toBe(403)
     expect(reviews).toEqual([])
+  })
+})
+
+describe('a change agreed, sent to GitHub to be made (user, 2026-12-14)', () => {
+  const agreed = [
+    { role: ReviewRole.REVIEWER, text: 'Count sunshine.' },
+    { role: ReviewRole.OPERATOR, text: 'Yes, make it.' },
+    { role: ReviewRole.REVIEWER, text: 'Done: sunshine counts.' },
+  ]
+
+  it('files the conversation as an issue, and says where', async () => {
+    const filed = await call(FORECAST_CHANGE_PATH, { turns: agreed })
+    expect(filed.status).toBe(200)
+    expect(await filed.json()).toEqual({
+      url: 'https://github.com/example/issues/7',
+    })
+    expect(issues).toHaveLength(1)
+    expect(issues[0].labels).toEqual([CHANGE_LABEL])
+    expect(issues[0].body).toContain('Done: sunshine counts.')
+  })
+
+  it('files the longest conversation, every turn at its longest', async () => {
+    const turns = Array.from({ length: REVIEW_TURNS + 1 }, (_, i) =>
+      i % 2
+        ? { role: ReviewRole.OPERATOR, text: '"'.repeat(REPLY_MAX) }
+        : { role: ReviewRole.REVIEWER, text: '"'.repeat(REVIEWER_MAX) },
+    )
+    expect((await call(FORECAST_CHANGE_PATH, { turns })).status).toBe(200)
+  })
+
+  it("turns away a conversation that doesn't end on Claude", async () => {
+    const turned = await call(FORECAST_CHANGE_PATH, {
+      turns: agreed.slice(0, 2),
+    })
+    expect(turned.status).toBe(400)
+    expect(await errorOf(turned)).toBe(ReviewProblem.BAD_TURNS)
+    expect(issues).toEqual([])
+  })
+
+  it("says so when GitHub isn't set up, or doesn't take it", async () => {
+    fileIssue = undefined
+    const off = await call(FORECAST_CHANGE_PATH, { turns: agreed })
+    expect(off.status).toBe(503)
+    expect(await errorOf(off)).toBe(ReviewProblem.NOT_SET_UP)
+    fileIssue = async () => {
+      throw new Error('Bad credentials')
+    }
+    const failed = await call(FORECAST_CHANGE_PATH, { turns: agreed })
+    expect(failed.status).toBe(502)
+    expect(await errorOf(failed)).toBe(ReviewProblem.NOT_FILED)
+  })
+
+  it('only takes a change from the admin', async () => {
+    const response = await handle(
+      new Request(SITE + FORECAST_CHANGE_PATH, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: SITE },
+        body: JSON.stringify({ turns: agreed }),
+      }),
+      { DB: fakeD1() } as Env,
+      { now: () => NOW, fileIssue },
+    )
+    expect(response.status).toBe(403)
+    expect(issues).toEqual([])
   })
 })
