@@ -179,7 +179,7 @@ describe('a new version, without closing the app (user, 2026-12-14)', () => {
   })
 
   it('waits when the rider starts using the page while it looks (review, 2026-12-14)', async () => {
-    let answer = (_: Response) => {}
+    let answer: (page: Response) => void = () => {}
     vi.stubGlobal(
       'fetch',
       vi.fn(
