@@ -1,0 +1,124 @@
+/*
+ * Swiping between the bottom bar's tabs (user, 2026-12-14; SwipePages.tsx):
+ * the page slides with the finger and the page it goes to slides in beside
+ * it. Past the first or last tab it slides halfway, over the track's green,
+ * with Moto leaning out from behind it at 45 degrees, waving.
+ */
+
+/* The pages beside the one shown don't make the screen wider. */
+main {
+  overflow-x: clip;
+}
+
+.swipe {
+  position: relative;
+  /* Its layers stay inside it, under the admin's message bar. */
+  isolation: isolate;
+}
+
+.swipe__track {
+  position: relative;
+  z-index: 1;
+}
+
+.swipe__pane {
+  position: relative;
+  z-index: 1;
+}
+
+/* While sliding, each page covers what's behind it, in its own color. */
+.swipe__pane--before,
+.swipe__pane--after,
+.swipe--edge .swipe__pane--shown {
+  background: var(--swipe-paper, var(--paper));
+}
+
+.admin-app {
+  --swipe-paper: var(--mist);
+}
+
+/* A page's floating button stays with its own page, not over the next. */
+.swipe__pane--before .fab,
+.swipe__pane--after .fab {
+  display: none;
+}
+
+/* Beside the page shown, level with the top of the screen. */
+.swipe__pane--before,
+.swipe__pane--after {
+  position: absolute;
+  top: var(--swipe-top, 0);
+  width: 100%;
+}
+
+.swipe__pane--before {
+  right: 100%;
+}
+
+.swipe__pane--after {
+  left: 100%;
+}
+
+/* The green behind the page, past the first or last tab. */
+.swipe--edge::before {
+  content: '';
+  position: absolute;
+  inset: 0 -100vw;
+  background: var(--pine);
+}
+
+.swipe--edge .swipe__pane--shown {
+  box-shadow: 0 0 1.5rem rgb(11 36 28 / 0.45);
+}
+
+/* Moto, partly behind the page's edge, leaning out and waving. */
+.swipe__moto {
+  position: absolute;
+  z-index: 0;
+  /* A third of the way down the screen, but on the page, however short. */
+  top: max(0px, min(calc(var(--swipe-top, 0px) + 28vh), calc(100% - 7.5rem)));
+  width: 7.5rem;
+  height: 7.5rem;
+  pointer-events: none;
+  animation: swipe-peek 0.35s ease-out;
+}
+
+.swipe__moto--right {
+  left: 100%;
+  margin-left: -3rem;
+  rotate: 45deg;
+  --peek-from: -3rem;
+}
+
+.swipe__moto--left {
+  right: 100%;
+  margin-right: -3rem;
+  rotate: -45deg;
+  --peek-from: 3rem;
+}
+
+.swipe__moto--right .moto-bot__arm--right {
+  animation: moto-wave-right 1.8s ease-in-out infinite;
+}
+
+.swipe__moto--left .moto-bot__arm--left {
+  animation: moto-wave-left 1.8s ease-in-out infinite;
+}
+
+/* Out from behind the page. */
+@keyframes swipe-peek {
+  from {
+    translate: var(--peek-from) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe__track {
+    transition: none !important;
+  }
+
+  .swipe__moto,
+  .swipe__moto .moto-bot__arm {
+    animation: none;
+  }
+}

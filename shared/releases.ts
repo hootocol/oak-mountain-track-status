@@ -31,6 +31,20 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.34',
+    date: '2026-12-14',
+    title: 'Pages slide with your finger',
+    improved: [
+      {
+        what: "On your phone, the page now slides with your finger as you swipe, showing the page you're going to, and Moto peeks out to wave when there are no more pages that way.",
+        how: 'On your phone, swipe right on Track status to see Moto wave.',
+      },
+      {
+        what: 'For track staff: the admin pages slide the same way when you swipe between them.',
+      },
+    ],
+  },
+  {
     version: '1.9.33',
     date: '2026-12-14',
     title: 'Races to USA BMX in one tap',

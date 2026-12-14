@@ -186,11 +186,15 @@ describe('switching tabs', () => {
   it('moves to the next tab on a swipe left (user, 2026-12-14)', async () => {
     await open()
     const main = screen.getByRole('main')
-    fireEvent.touchStart(main, { touches: [{ clientX: 300, clientY: 300 }] })
-    fireEvent.touchEnd(main, {
+    const page = main.querySelector('.swipe')!
+    fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 300 }] })
+    fireEvent.touchMove(page, { touches: [{ clientX: 150, clientY: 310 }] })
+    fireEvent.touchEnd(page, {
       changedTouches: [{ clientX: 150, clientY: 310 }],
     })
-    expect(window.location.pathname).toBe(Path.ADMIN_RACES)
+    await vi.waitFor(() =>
+      expect(window.location.pathname).toBe(Path.ADMIN_RACES),
+    )
   })
 
   it("doesn't carry what was done on one tab to the next", async () => {

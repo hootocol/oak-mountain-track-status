@@ -1,77 +1,226 @@
 // @vitest-environment jsdom
-import { fireEvent, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { EDGE_PX, SWIPE_MIN_PX, swipedTo, useSwipeTabs } from './swipeTabs'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useEffect, type ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { navigate, usePath } from './navigation'
+import { SwipePages } from './SwipePages'
+import {
+  COMMIT_SHARE,
+  EDGE_PX,
+  SLIDE_MS,
+  SWIPE_MIN_PX,
+  landsOn,
+  swipeOffset,
+} from './swipeTabs'
 
 // Swiping left and right moves between the bottom bar's tabs, on the rider
-// pages and the admin pages (user, 2026-12-14).
+// pages and the admin pages (user, 2026-12-14): the page slides with the
+// finger, showing the page it goes to, and at the first or last tab it
+// slides halfway, showing Moto peeking out from behind it and waving.
 const TABS = ['/', '/schedule', '/find', '/closures']
+const WIDTH = 400
 
-describe('which tab a swipe goes to', () => {
-  it('goes to the next tab on a swipe left, the one before on a swipe right', () => {
-    expect(swipedTo(TABS, '/schedule', -80, 5)).toBe('/find')
-    expect(swipedTo(TABS, '/schedule', 80, 5)).toBe('/')
+describe('how far the page slides', () => {
+  it('follows the finger toward a page', () => {
+    expect(swipeOffset(-150, true, WIDTH)).toBe(-150)
+    expect(swipeOffset(90, true, WIDTH)).toBe(90)
   })
 
-  it("doesn't go past the first or last tab", () => {
-    expect(swipedTo(TABS, '/', 80, 0)).toBeNull()
-    expect(swipedTo(TABS, '/closures', -80, 0)).toBeNull()
-  })
-
-  it('needs a long enough swipe, mostly sideways', () => {
-    expect(swipedTo(TABS, '/', -(SWIPE_MIN_PX - 1), 0)).toBeNull()
-    expect(swipedTo(TABS, '/', -SWIPE_MIN_PX, 0)).toBe('/schedule')
-    // A scroll down the page that drifts sideways.
-    expect(swipedTo(TABS, '/', -80, 50)).toBeNull()
-    expect(swipedTo(TABS, '/', -80, 39)).toBe('/schedule')
-  })
-
-  it('does nothing on a page that isn’t one of the tabs', () => {
-    expect(swipedTo(TABS, '/nowhere', -80, 0)).toBeNull()
+  it('at the first or last tab, gives less than the finger, at most half way', () => {
+    expect(Math.abs(swipeOffset(-100, false, WIDTH))).toBeLessThan(100)
+    expect(swipeOffset(-100, false, WIDTH)).toBeLessThan(0)
+    expect(swipeOffset(100, false, WIDTH)).toBeGreaterThan(0)
+    expect(swipeOffset(-1000, false, WIDTH)).toBe(-WIDTH / 2)
+    expect(swipeOffset(1000, false, WIDTH)).toBe(WIDTH / 2)
   })
 })
 
-function Page({ children }: { children?: React.ReactNode }) {
-  useSwipeTabs(TABS, window.location.pathname)
-  return <div data-testid="page">{children}</div>
+describe('which tab a swipe lands on', () => {
+  const far = COMMIT_SHARE * WIDTH
+
+  it('the next on a swipe left, the one before on a swipe right', () => {
+    expect(landsOn(TABS, '/schedule', -far, 1000, WIDTH)).toBe('/find')
+    expect(landsOn(TABS, '/schedule', far, 1000, WIDTH)).toBe('/')
+  })
+
+  it('needs a slow drag to go far enough, or a quick flick', () => {
+    expect(landsOn(TABS, '/', -(far - 1), 1000, WIDTH)).toBeNull()
+    expect(landsOn(TABS, '/', -SWIPE_MIN_PX, 100, WIDTH)).toBe('/schedule')
+    expect(landsOn(TABS, '/', -(SWIPE_MIN_PX - 1), 100, WIDTH)).toBeNull()
+  })
+
+  it("doesn't go past the first or last tab, or from a page not among them", () => {
+    expect(landsOn(TABS, '/', 300, 100, WIDTH)).toBeNull()
+    expect(landsOn(TABS, '/closures', -300, 100, WIDTH)).toBeNull()
+    expect(landsOn(TABS, '/nowhere', -300, 100, WIDTH)).toBeNull()
+  })
+})
+
+/** How often each page was drawn anew. */
+let drawn: Map<string, number>
+
+function Probe({ path, children }: { path: string; children?: ReactNode }) {
+  useEffect(() => {
+    drawn.set(path, (drawn.get(path) ?? 0) + 1)
+  }, [path])
+  return (
+    <div data-testid={`page ${path}`}>
+      <p>Page {path}</p>
+      {children}
+    </div>
+  )
 }
 
-/** A swipe on `target`, from x to x + dx. */
-function swipe(target: Element, x: number, dx: number, dy = 0) {
-  fireEvent.touchStart(target, {
-    touches: [{ clientX: x, clientY: 300 }],
-  })
-  fireEvent.touchEnd(target, {
-    changedTouches: [{ clientX: x + dx, clientY: 300 + dy }],
-  })
+/** The tabs, with `children` on the page shown. */
+function Pages({ children }: { children?: ReactNode }) {
+  const current = usePath()
+  return (
+    <SwipePages
+      tabs={TABS}
+      current={current}
+      render={(path) => (
+        <Probe path={path}>{path === current ? children : null}</Probe>
+      )}
+    />
+  )
 }
+
+const deck = () => document.querySelector('.swipe') as HTMLElement
+const track = () => document.querySelector('.swipe__track') as HTMLElement
+const shown = (path: string) => screen.queryByText(`Page ${path}`) !== null
+
+const touch = (x: number, y: number) => [{ clientX: x, clientY: y }]
+const down = (x: number, target: Element = deck(), y = 300) =>
+  fireEvent.touchStart(target, { touches: touch(x, y) })
+/** A finger's move; false when it stopped the page scrolling. */
+const move = (x: number, target: Element = deck(), y = 300) =>
+  fireEvent.touchMove(target, { touches: touch(x, y), cancelable: true })
+const up = (x: number, target: Element = deck(), y = 300) =>
+  fireEvent.touchEnd(target, { changedTouches: touch(x, y) })
+/** A quick swipe on `target`, from x to x + dx. */
+function swipe(target: Element, x: number, dx: number) {
+  down(x, target)
+  move(x + dx / 2, target)
+  move(x + dx, target)
+  up(x + dx, target)
+}
+const settled = () => new Promise((done) => setTimeout(done, SLIDE_MS + 50))
 
 describe('swiping on the page', () => {
+  let now: number
   beforeEach(() => {
+    drawn = new Map()
+    now = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
     window.history.pushState(null, '', '/schedule')
     Object.defineProperty(window, 'innerWidth', {
-      value: 400,
+      value: WIDTH,
       configurable: true,
     })
   })
-  afterEach(() => window.history.pushState(null, '', '/'))
-
-  it('moves to the next tab', () => {
-    const { getByTestId } = render(<Page />)
-    swipe(getByTestId('page'), 300, -100)
-    expect(window.location.pathname).toBe('/find')
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    window.history.pushState(null, '', '/')
   })
 
-  it('leaves the screen edges to the phone’s own back and forward', () => {
-    const { getByTestId } = render(<Page />)
-    swipe(getByTestId('page'), EDGE_PX - 1, 100)
-    swipe(getByTestId('page'), 400 - EDGE_PX + 1, -100)
+  it('slides the page with the finger, the pages either side beside it', () => {
+    render(<Pages />)
+    expect(shown('/find')).toBe(false)
+    down(300)
+    move(250)
+    expect(track().style.transform).toBe('translateX(-50px)')
+    for (const path of ['/', '/find']) {
+      const pane = screen.getByTestId(`page ${path}`).parentElement!
+      expect(pane.hasAttribute('inert')).toBe(true)
+      expect(pane.getAttribute('aria-hidden')).toBe('true')
+    }
+    expect(
+      screen.getByTestId('page /schedule').parentElement!.hasAttribute('inert'),
+    ).toBe(false)
+  })
+
+  it('lands on the next page when let go far enough, keeping it as drawn', async () => {
+    render(<Pages />)
+    down(300)
+    now = 1000
+    move(200)
+    move(100)
+    up(100)
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/find'))
+    expect(shown('/schedule')).toBe(false)
+    expect(shown('/find')).toBe(true)
+    expect(drawn.get('/find')).toBe(1)
+    expect(track().style.transform).toBe('')
+  })
+
+  it('lands on the page before on a quick flick right', async () => {
+    render(<Pages />)
+    swipe(deck(), 100, 80)
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/'))
+  })
+
+  it('slides back when let go short and slow', async () => {
+    render(<Pages />)
+    down(300)
+    now = 1000
+    move(250)
+    up(250)
+    await settled()
+    expect(window.location.pathname).toBe('/schedule')
+    expect(shown('/find')).toBe(false)
+    expect(track().style.transform).toBe('')
+  })
+
+  it('at the last tab, slides halfway, showing Moto peeking out and waving', async () => {
+    window.history.pushState(null, '', '/closures')
+    render(<Pages />)
+    down(360)
+    move(10)
+    expect(track().style.transform).toBe(`translateX(-${WIDTH / 2}px)`)
+    expect(deck().classList).toContain('swipe--edge')
+    expect(document.querySelector('.swipe__moto--right svg')).not.toBeNull()
+    up(10)
+    await settled()
+    expect(window.location.pathname).toBe('/closures')
+    expect(document.querySelector('.swipe__moto')).toBeNull()
+    expect(deck().classList).not.toContain('swipe--edge')
+  })
+
+  it('at the first tab, Moto peeks out on the left', () => {
+    window.history.pushState(null, '', '/')
+    render(<Pages />)
+    down(40)
+    move(390)
+    expect(track().style.transform).toBe(`translateX(${WIDTH / 2}px)`)
+    expect(document.querySelector('.swipe__moto--left svg')).not.toBeNull()
+  })
+
+  it('stops the page scrolling while it slides, and leaves a scroll alone', () => {
+    render(<Pages />)
+    down(300, deck(), 300)
+    expect(move(290, deck(), 200)).toBe(true)
+    expect(move(200, deck(), 180)).toBe(true)
+    up(200, deck(), 180)
+    expect(shown('/find')).toBe(false)
+    down(300)
+    expect(move(250)).toBe(false)
+    expect(shown('/find')).toBe(true)
+  })
+
+  it('leaves the screen edges to the phone’s own back and forward', async () => {
+    render(<Pages />)
+    swipe(deck(), EDGE_PX - 1, 150)
+    swipe(deck(), WIDTH - EDGE_PX + 1, -150)
+    expect(shown('/find')).toBe(false)
+    expect(shown('/')).toBe(false)
+    await settled()
     expect(window.location.pathname).toBe('/schedule')
   })
 
-  it('leaves alone a swipe in a text box, or on anything that scrolls sideways', () => {
-    const { getByTestId, getByLabelText } = render(
-      <Page>
+  it('leaves alone a swipe in a text box, or on anything that scrolls sideways', async () => {
+    render(
+      <Pages>
         <input aria-label="Name" />
         <div data-testid="wide" style={{ overflowX: 'auto' }}>
           <p data-testid="inside">Slots</p>
@@ -79,99 +228,128 @@ describe('swiping on the page', () => {
         <div data-testid="narrow" style={{ overflowX: 'auto' }}>
           <p data-testid="fits">Fits</p>
         </div>
-      </Page>,
+      </Pages>,
     )
-    const wide = getByTestId('wide')
+    const wide = screen.getByTestId('wide')
     Object.defineProperty(wide, 'scrollWidth', { value: 900 })
     Object.defineProperty(wide, 'clientWidth', { value: 300 })
-    swipe(getByLabelText('Name'), 300, -100)
-    swipe(getByTestId('inside'), 300, -100)
-    expect(window.location.pathname).toBe('/schedule')
+    swipe(screen.getByLabelText('Name'), 300, -100)
+    swipe(screen.getByTestId('inside'), 300, -100)
+    expect(shown('/find')).toBe(false)
     // Something that could scroll but has nothing to: a swipe there counts.
-    swipe(getByTestId('fits'), 300, -100)
-    expect(window.location.pathname).toBe('/find')
+    swipe(screen.getByTestId('fits'), 300, -100)
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/find'))
   })
 
   it('leaves alone any swipe while a sheet is open, on its dimmed backdrop too', () => {
-    const { getByTestId, getByRole, rerender } = render(
-      <Page>
-        <div data-testid="scrim" />
+    render(
+      <>
+        <Pages />
         <div role="dialog" aria-modal="true">
           <p>Moto</p>
         </div>
-      </Page>,
+      </>,
     )
-    swipe(getByRole('dialog'), 300, -100)
-    swipe(getByTestId('scrim'), 300, -100)
-    expect(window.location.pathname).toBe('/schedule')
-    rerender(
-      <Page>
-        <div data-testid="scrim" />
-      </Page>,
-    )
-    swipe(getByTestId('scrim'), 300, -100)
-    expect(window.location.pathname).toBe('/find')
+    swipe(deck(), 300, -100)
+    expect(shown('/find')).toBe(false)
   })
 
   it('leaves alone a drag across a zoomed-in page', () => {
-    const { getByTestId } = render(<Page />)
     Object.defineProperty(window, 'visualViewport', {
       value: { scale: 2 },
       configurable: true,
     })
     try {
-      swipe(getByTestId('page'), 300, -100)
-      expect(window.location.pathname).toBe('/schedule')
+      render(<Pages />)
+      swipe(deck(), 300, -100)
+      expect(shown('/find')).toBe(false)
     } finally {
       Object.defineProperty(window, 'visualViewport', {
         value: undefined,
         configurable: true,
       })
     }
-    swipe(getByTestId('page'), 300, -100)
-    expect(window.location.pathname).toBe('/find')
   })
 
-  it('counts a swipe on something wider than the screen that doesn’t scroll', () => {
-    const { getByTestId } = render(
-      <Page>
-        <div data-testid="clipped" style={{ overflowX: 'hidden' }}>
-          <p data-testid="in">Photo</p>
-        </div>
-      </Page>,
-    )
-    const clipped = getByTestId('clipped')
-    Object.defineProperty(clipped, 'scrollWidth', { value: 900 })
-    Object.defineProperty(clipped, 'clientWidth', { value: 300 })
-    swipe(getByTestId('in'), 300, -100)
-    expect(window.location.pathname).toBe('/find')
-  })
-
-  it('leaves alone a swipe made while choosing text, or with two fingers', () => {
-    const { getByTestId } = render(<Page>words to choose</Page>)
-    const page = getByTestId('page')
-    window.getSelection()?.selectAllChildren(page)
-    swipe(page, 300, -100)
-    window.getSelection()?.removeAllRanges()
-    fireEvent.touchStart(page, {
-      touches: [
-        { clientX: 300, clientY: 300 },
-        { clientX: 200, clientY: 300 },
-      ],
+  it('leaves alone a drag made while choosing text, or with two fingers', () => {
+    render(<Pages />)
+    vi.spyOn(window, 'getSelection').mockReturnValue({
+      toString: () => 'Race',
+    } as Selection)
+    swipe(deck(), 300, -100)
+    expect(shown('/find')).toBe(false)
+    vi.mocked(window.getSelection).mockReturnValue(null)
+    fireEvent.touchStart(deck(), {
+      touches: [...touch(300, 300), ...touch(200, 300)],
     })
-    fireEvent.touchEnd(page, {
-      changedTouches: [{ clientX: 200, clientY: 300 }],
-    })
-    expect(window.location.pathname).toBe('/schedule')
+    move(150)
+    expect(shown('/find')).toBe(false)
   })
 
-  it('stops listening once the page is gone', () => {
-    const { getByTestId, unmount } = render(<Page />)
-    const page = getByTestId('page')
+  it("doesn't go anywhere once the page is gone", async () => {
+    const { unmount } = render(<Pages />)
+    swipe(deck(), 300, -100)
     unmount()
-    document.body.appendChild(page)
-    swipe(page, 300, -100)
+    await settled()
     expect(window.location.pathname).toBe('/schedule')
-    page.remove()
+  })
+
+  it("doesn't slide a page that isn't one of the tabs", () => {
+    window.history.pushState(null, '', '/nowhere')
+    render(<Pages />)
+    down(300)
+    move(100)
+    expect(track().style.transform).toBe('')
+    expect(document.querySelector('.swipe__moto')).toBeNull()
+  })
+
+  it('leaves alone a touch while the last slide is settling', async () => {
+    render(<Pages />)
+    down(300)
+    now = 1000
+    move(250)
+    up(250)
+    // Sliding back now: a new touch waits.
+    down(300)
+    move(100)
+    expect(track().style.transform).not.toBe('translateX(-200px)')
+    await settled()
+    expect(window.location.pathname).toBe('/schedule')
+  })
+
+  it('draws no pages beside it after landing, coming back included', async () => {
+    render(<Pages />)
+    swipe(deck(), 300, -100)
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/find'))
+    expect(shown('/closures')).toBe(false)
+    act(() => navigate('/schedule'))
+    expect(shown('/schedule')).toBe(true)
+    expect(shown('/find')).toBe(false)
+    expect(shown('/')).toBe(false)
+  })
+
+  it('slides back when a second finger comes down mid-slide', async () => {
+    render(<Pages />)
+    down(300)
+    move(200)
+    fireEvent.touchStart(deck(), {
+      touches: [...touch(200, 300), ...touch(100, 300)],
+    })
+    await settled()
+    expect(track().style.transform).toBe('')
+    expect(shown('/find')).toBe(false)
+    expect(window.location.pathname).toBe('/schedule')
+  })
+
+  it('slides back when the second finger shows in a move', async () => {
+    render(<Pages />)
+    down(300)
+    move(200)
+    fireEvent.touchMove(deck(), {
+      touches: [...touch(200, 300), ...touch(100, 300)],
+    })
+    await settled()
+    expect(track().style.transform).toBe('')
+    expect(shown('/find')).toBe(false)
   })
 })

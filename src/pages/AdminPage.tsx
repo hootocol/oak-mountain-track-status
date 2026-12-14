@@ -13,7 +13,7 @@ import {
 } from '../components/icons'
 import { Path, usePath } from '../navigation'
 import { Link } from '../router'
-import { useSwipeTabs } from '../swipeTabs'
+import { SwipePages } from '../SwipePages'
 import { useNow } from '../useNow'
 import { useTrack } from '../useTrack'
 import { FeedbackTab } from './admin/FeedbackTab'
@@ -65,7 +65,6 @@ function AdminHeader() {
 export function AdminPage() {
   useAdminApp()
   const path = usePath().replace(/\/+$/, '')
-  useSwipeTabs(TAB_PATHS, path)
   const [email, setEmail] = useState<string | null>(null)
   const [signIn, setSignIn] = useState<string | null>(null)
   const { reply, error, update } = useTrack()
@@ -152,6 +151,30 @@ export function AdminPage() {
     setSheet(null)
   }
 
+  /** One tab; the ones beside it are drawn too while a swipe slides. */
+  const tab = (tabPath: string) =>
+    tabPath === Path.ADMIN_RACES ? (
+      <RacesTab
+        tools={tools}
+        sheet={tabPath === path ? sheet : null}
+        openSheet={openSheet}
+        closeSheet={closeSheet}
+        problem={problem}
+      />
+    ) : tabPath === Path.ADMIN_POSTS ? (
+      <PostsTab tools={tools} />
+    ) : tabPath === Path.ADMIN_PHOTOS ? (
+      <PhotosTab />
+    ) : tabPath === Path.ADMIN_QUESTIONS ? (
+      <QuestionsTab today={tools.today} />
+    ) : tabPath === Path.ADMIN_FEEDBACK ? (
+      <FeedbackTab />
+    ) : tabPath === Path.ADMIN_FORECAST ? (
+      <ForecastTab tools={tools} />
+    ) : (
+      <TodayTab tools={tools} />
+    )
+
   return shell(
     <>
       <p className="muted admin__who">Signed in as {email}</p>
@@ -176,27 +199,7 @@ export function AdminPage() {
           )}
         </div>
       </div>
-      {path === Path.ADMIN_RACES ? (
-        <RacesTab
-          tools={tools}
-          sheet={sheet}
-          openSheet={openSheet}
-          closeSheet={closeSheet}
-          problem={problem}
-        />
-      ) : path === Path.ADMIN_POSTS ? (
-        <PostsTab tools={tools} />
-      ) : path === Path.ADMIN_PHOTOS ? (
-        <PhotosTab />
-      ) : path === Path.ADMIN_QUESTIONS ? (
-        <QuestionsTab today={tools.today} />
-      ) : path === Path.ADMIN_FEEDBACK ? (
-        <FeedbackTab />
-      ) : path === Path.ADMIN_FORECAST ? (
-        <ForecastTab tools={tools} />
-      ) : (
-        <TodayTab tools={tools} />
-      )}
+      <SwipePages tabs={TAB_PATHS} current={path} render={tab} />
     </>,
   )
 }

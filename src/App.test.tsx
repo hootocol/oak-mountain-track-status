@@ -46,11 +46,13 @@ describe('swiping between pages (user, 2026-12-14)', () => {
     history.pushState({}, '', Path.SCHEDULE)
     render(<App />)
     const main = screen.getByRole('main')
-    fireEvent.touchStart(main, { touches: [{ clientX: 100, clientY: 300 }] })
-    fireEvent.touchEnd(main, {
+    const page = main.querySelector('.swipe')!
+    fireEvent.touchStart(page, { touches: [{ clientX: 100, clientY: 300 }] })
+    fireEvent.touchMove(page, { touches: [{ clientX: 250, clientY: 290 }] })
+    fireEvent.touchEnd(page, {
       changedTouches: [{ clientX: 250, clientY: 290 }],
     })
-    expect(window.location.pathname).toBe(Path.HOME)
+    await vi.waitFor(() => expect(window.location.pathname).toBe(Path.HOME))
     expect(
       await screen.findByRole('region', { name: /track status/i }),
     ).toBeInTheDocument()

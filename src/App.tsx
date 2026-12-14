@@ -13,7 +13,7 @@ import { HomePage } from './pages/HomePage'
 import { SchedulePage } from './pages/SchedulePage'
 import { Path, isAdminPath, usePath } from './navigation'
 import { Link } from './router'
-import { useSwipeTabs } from './swipeTabs'
+import { SwipePages } from './SwipePages'
 
 function Page({ path }: { path: string }) {
   switch (path) {
@@ -55,7 +55,6 @@ export function App() {
 }
 
 function RiderSite({ path }: { path: string }) {
-  useSwipeTabs(PAGE_PATHS, path)
   return (
     <WhatsNew>
       {(whatsNew) => (
@@ -85,7 +84,11 @@ function RiderSite({ path }: { path: string }) {
           </header>
           <main>
             {whatsNew.notice}
-            <Page path={path} />
+            <SwipePages
+              tabs={PAGE_PATHS}
+              current={path}
+              render={(page) => <Page path={page} />}
+            />
           </main>
           <footer className="site-footer">
             <p>Oak Mountain BMX, Oak Mountain State Park, Pelham, Alabama</p>
