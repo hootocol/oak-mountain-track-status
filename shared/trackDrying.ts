@@ -41,11 +41,12 @@ const HEAVY_IN = 1
 /**
  * Rain overnight, or in a day from 7 PM the night before to 7 PM (the night
  * and the day together; user, 2026-12-13), that wets the track: less goes by.
+ * Raised from 0.2 / 0.15 / 0.1 by the operator (2026-12-14).
  */
 export const WETTING_IN: Record<Warmth, number> = {
-  hot: 0.2,
-  mild: 0.15,
-  cold: 0.1,
+  hot: 0.3,
+  mild: 0.25,
+  cold: 0.2,
 }
 /** Days of drying a rain needs, at each warmth. */
 const DRYING_DAYS: Record<Heaviness, Record<Warmth, number>> = {

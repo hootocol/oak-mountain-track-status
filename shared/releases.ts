@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.28',
+    date: '2026-12-14',
+    title: 'A truer track forecast after light rain',
+    improved: [
+      {
+        what: 'The track forecast no longer calls the track closed after a light shower it dries out from, so you can plan on riding more of the days you really can.',
+      },
+    ],
+  },
+  {
     version: '1.9.27',
     date: '2026-12-14',
     title: 'Your call on the forecast',
