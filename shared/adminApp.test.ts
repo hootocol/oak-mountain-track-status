@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import page from '../index.html?raw'
+import siteManifest from '../public/manifest.webmanifest?raw'
+import { AlertsWords } from '../src/components/alertsWords'
 import { ADMIN_APP, SITE_APP, asAdminApp, isAdminPage } from './adminApp'
 
 const count = (text: string, part: string) => text.split(part).length - 1
+
+describe("the riders' app on a phone", () => {
+  it('is named OMX Status on the Home Screen, everywhere (user, 2026-12-14)', () => {
+    expect(SITE_APP.title).toBe('OMX Status')
+    expect(JSON.parse(siteManifest).short_name).toBe(SITE_APP.title)
+    expect(page).toContain(
+      `<meta name="apple-mobile-web-app-title" content="${SITE_APP.title}" />`,
+    )
+    // The steps to turn on alerts name the app as the Home Screen shows it.
+    expect(AlertsWords.INSTALL_STEPS.join(' ')).toContain(
+      `Open ${SITE_APP.title} from your Home Screen`,
+    )
+  })
+})
 
 describe('the admin app’s page', () => {
   it('is the site’s page, named and pictured as the admin app from the start', () => {

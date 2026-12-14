@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.16',
+    date: '2026-12-14',
+    title: 'OMX Status',
+    improved: [
+      {
+        what: 'Adding the site to your Home Screen now names it OMX Status. Already added it? Your shortcut keeps its old name until you add it again or rename it.',
+        how: 'On your phone, open the site, tap Share, then Add to Home Screen.',
+      },
+    ],
+  },
+  {
     version: '1.9.15',
     date: '2026-12-13',
     title: 'Stop reading',

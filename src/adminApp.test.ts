@@ -46,7 +46,7 @@ describe('the admin app on a phone', () => {
     document.head.innerHTML = `
       <link rel="manifest" href="/manifest.webmanifest" />
       <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-      <meta name="apple-mobile-web-app-title" content="Oak Mtn BMX" />`
+      <meta name="apple-mobile-web-app-title" content="${SITE_APP.title}" />`
     const manifest = () =>
       document.querySelector('link[rel="manifest"]')!.getAttribute('href')
     const icon = () =>
@@ -63,13 +63,13 @@ describe('the admin app on a phone', () => {
     expect([manifest(), icon(), title()]).toEqual([
       '/manifest.webmanifest',
       '/apple-touch-icon.png',
-      'Oak Mtn BMX',
+      SITE_APP.title,
     ])
     unmount()
     expect([manifest(), icon(), title()]).toEqual([
       '/manifest.webmanifest',
       '/apple-touch-icon.png',
-      'Oak Mtn BMX',
+      SITE_APP.title,
     ])
   })
 

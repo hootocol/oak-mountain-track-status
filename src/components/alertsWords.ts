@@ -1,3 +1,4 @@
+import { SITE_APP } from '../../shared/adminApp'
 /** What the alerts bell and its pane say (D28). */
 export const AlertsWords = {
   BELL: 'Alerts',
@@ -15,7 +16,7 @@ export const AlertsWords = {
   INSTALL_STEPS: [
     "Tap the Share button, the square with an arrow pointing up. If you don't see it, tap ⋯ first.",
     "Tap Add to Home Screen (scroll down if it isn't there), then tap Add.",
-    'Open Oak Mtn BMX from your Home Screen and tap the bell to turn on alerts.',
+    `Open ${SITE_APP.title} from your Home Screen and tap the bell to turn on alerts.`,
   ],
   UNSUPPORTED: "This browser can't show alerts.",
   BLOCKED:

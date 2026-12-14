@@ -9,7 +9,7 @@ export const ADMIN_PATH = '/admin'
 export const SITE_APP = {
   manifest: '/manifest.webmanifest',
   icon: '/apple-touch-icon.png',
-  title: 'Oak Mtn BMX',
+  title: 'OMX Status',
 } as const
 
 export const ADMIN_APP = {

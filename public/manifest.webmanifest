@@ -1,6 +1,6 @@
 {
   "name": "Oak Mountain BMX Track Status",
-  "short_name": "Oak Mtn BMX",
+  "short_name": "OMX Status",
   "description": "Is the Oak Mountain BMX track open? Track status, races coming up and the weather at the track.",
   "start_url": "/",
   "scope": "/",
