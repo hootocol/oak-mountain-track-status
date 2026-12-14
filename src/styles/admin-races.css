@@ -1,0 +1,318 @@
+/* Races: the month in a card, race days as plates. */
+.admin-card .month {
+  margin: 0;
+}
+
+.admin-app .calendar__month {
+  font-size: 1.5rem;
+}
+
+.admin-app .month__day {
+  aspect-ratio: auto;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  font-size: 0.9rem;
+}
+
+.admin-app .month__day--past {
+  color: #b7c0bc;
+}
+
+.month__day--open {
+  background: var(--mist);
+  cursor: pointer;
+}
+
+.month__day--open:hover {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.month__day:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.admin-app .month__day--race {
+  font-weight: 800;
+}
+
+/* The race mark becomes a dot under the date: clay for a named race. */
+.admin-app .month__race {
+  position: static;
+  width: 6px;
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--ink);
+  font-size: 0;
+}
+
+.admin-app .month__day--named .month__race {
+  background: var(--clay);
+}
+
+.admin-app .month__day--clinic {
+  box-shadow: inset 0 0 0 2px var(--open);
+}
+
+.admin-app .month__day--clinic::after {
+  display: none;
+}
+
+.admin-app .month__key {
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  font-size: 0.8rem;
+}
+
+.admin-app .month__key-race::before,
+.month__key-named::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.month__key-named::before {
+  background: var(--clay);
+}
+
+.admin-app .month__key-clinic::before {
+  width: 14px;
+  height: 12px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--open);
+}
+
+.coming-up__races {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coming-up__race {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow:
+    0 1px 0 rgb(15 46 36 / 0.06),
+    0 4px 14px rgb(15 46 36 / 0.05);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.coming-up__race:disabled {
+  cursor: default;
+}
+
+.coming-up__open {
+  font-size: 1.5rem;
+  color: var(--muted);
+}
+
+/* Add a race, always in reach above the tab bar. */
+.fab {
+  position: fixed;
+  right: max(1rem, calc(50% - 16rem));
+  bottom: calc(var(--tabs) + 1rem);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 3.1rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--plate);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  box-shadow: 0 8px 22px rgb(15 46 36 / 0.28);
+  cursor: pointer;
+}
+
+.fab:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* One race, everything about it in one place (in a sheet, outside .admin-app). */
+.sheet__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.race-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.race-form__wide {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.race-form .times {
+  margin: 0;
+}
+
+.race-form__hint {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.fees {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.fees__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+}
+
+.fee-chip {
+  min-height: 2.75rem;
+  padding: 0 0.95rem;
+  border: 1.5px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fee-chip[aria-pressed='true'],
+.fee-chip[aria-checked='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.fees__amount {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 14rem;
+  margin-top: 0.6rem;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.75rem 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.switch-row__text {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.switch-row__title {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.switch-row__track {
+  position: relative;
+  flex: none;
+  width: 2.9rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: #7f8f88; /* 3:1 on white, so the off switch can be seen */
+  transition: background 0.15s;
+}
+
+.switch-row__track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 0.15s;
+}
+
+.switch-row[aria-checked='true'] .switch-row__track {
+  background: var(--open);
+}
+
+.switch-row[aria-checked='true'] .switch-row__track::after {
+  transform: translateX(1.15rem);
+}
+
+.race-form__actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.button--dark {
+  flex: 2;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.button--danger {
+  flex: 1;
+  border-color: var(--rule);
+  color: var(--problem);
+}
+
+.sheet .race-form__actions .button {
+  margin-top: 0;
+}
+
+/* Save stays in reach at the bottom of the sheet, however far it scrolls. */
+.sheet .race-form__actions {
+  position: sticky;
+  bottom: calc(-1.5rem - env(safe-area-inset-bottom));
+  margin-inline: -1.25rem;
+  margin-bottom: calc(-1.5rem - env(safe-area-inset-bottom));
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.sheet .message--problem {
+  margin-top: 0.5rem;
+}

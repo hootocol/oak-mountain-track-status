@@ -8,7 +8,7 @@ import {
   raceOff,
 } from './races'
 import { RaceState, type Race } from './track'
-import { TRACK_TIME_ZONE, shiftClock } from './trackTime'
+import { DATE, TRACK_TIME_ZONE, shiftClock } from './trackTime'
 
 /**
  * The races as a calendar riders can subscribe to, so their phones keep up
@@ -16,9 +16,21 @@ import { TRACK_TIME_ZONE, shiftClock } from './trackTime'
  */
 export const CALENDAR_PATH = '/calendar.ics'
 
+/** One race's calendar file is `/calendar/<date>.ics`. */
+const RACE_CALENDAR_DIR = '/calendar/'
+/** A calendar file's ending. */
+export const ICS = '.ics'
+
 /** One race, to add to a calendar once. */
 export function raceCalendarPath(date: string): string {
-  return `/calendar/${date}.ics`
+  return `${RACE_CALENDAR_DIR}${date}${ICS}`
+}
+
+/** The race date a calendar file's address is for, or null when it isn't one. */
+export function raceCalendarDate(path: string): string | null {
+  if (!path.startsWith(RACE_CALENDAR_DIR) || !path.endsWith(ICS)) return null
+  const date = path.slice(RACE_CALENDAR_DIR.length, -ICS.length)
+  return DATE.test(date) ? date : null
 }
 
 export const CALENDAR_NAME = 'Oak Mountain BMX races'

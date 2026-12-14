@@ -12,7 +12,7 @@ import { RELEASES, type Release } from '../shared/releases'
 import { TrackView, trackView } from '../shared/track'
 import { trackDate, trackTimeOfDay } from '../shared/trackTime'
 import type { Env } from './api'
-import { readTrack } from './api'
+import { readTrack } from './routes/status'
 import { pushRequest, vapid, type PushTarget } from './webPush'
 
 /**

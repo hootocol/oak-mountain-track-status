@@ -31,7 +31,8 @@ export function trackTimeOfDay(now: Date): string {
   return atTrack(now).time
 }
 
-const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
+/** A date's shape, `YYYY-MM-DD`, whether or not it's a real day. */
+export const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** A date as midnight UTC, for calendar arithmetic free of time zones. */

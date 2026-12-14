@@ -1,3 +1,4 @@
+import { ADMIN_API } from './adminApp'
 /**
  * The photo library (D39): the operator's photos and short clips of the track,
  * kept for the track's posts. Admin only: nothing in it is public until a post
@@ -5,10 +6,12 @@
  */
 
 /** Where the admin page lists, adds, describes and deletes them. */
-export const MEDIA_PATH = '/admin/api/media'
+export const MEDIA_PATH = `${ADMIN_API}/media`
 
+/** One item in the library, to describe or delete it. */
+export const mediaItemPath = (id: number) => `${MEDIA_PATH}/${id}`
 /** One file's own address, for showing it on the admin page. */
-export const mediaFilePath = (id: number) => `${MEDIA_PATH}/${id}/file`
+export const mediaFilePath = (id: number) => `${mediaItemPath(id)}/file`
 
 /** Sends a file's name along with its bytes, encoded. */
 export const FILE_NAME_HEADER = 'X-File-Name'

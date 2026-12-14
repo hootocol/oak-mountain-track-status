@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { RacePoints } from './races'
-import { raceCalendar, raceCalendarPath } from './calendarFeed'
+import {
+  raceCalendar,
+  raceCalendarDate,
+  raceCalendarPath,
+} from './calendarFeed'
 import { RaceState, type Race } from './track'
 
 const SITE = 'https://bmxtrackstatus.com'
@@ -171,5 +175,14 @@ describe('the race calendar riders subscribe to', () => {
 
   it('names a single race by its date', () => {
     expect(raceCalendarPath('2026-12-19')).toBe('/calendar/2026-12-19.ics')
+    // Read back by the Worker the same way it's written.
+    expect(raceCalendarDate(raceCalendarPath('2026-12-19'))).toBe('2026-12-19')
+    for (const path of [
+      '/calendar.ics',
+      '/calendar/next.ics',
+      '/calendar/2026-12-19.ics/x',
+      '/calendar/2026-12-19',
+    ])
+      expect(raceCalendarDate(path), path).toBeNull()
   })
 })

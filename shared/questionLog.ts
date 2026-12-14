@@ -1,3 +1,4 @@
+import { ADMIN_API } from './adminApp'
 import { CONTACT } from './contact'
 
 /**
@@ -7,7 +8,7 @@ import { CONTACT } from './contact'
 export const QUESTION_KEEP_DAYS = 30
 
 /** Where the admin page reads them. */
-export const QUESTIONS_PATH = '/admin/api/questions'
+export const QUESTIONS_PATH = `${ADMIN_API}/questions`
 
 const EMAIL = /[^\s@]+@[^\s@]+\.[A-Za-z]{2,}/g
 /** 10 digits (with a +1 or 1 or not), or 7, with or without the usual separators. */

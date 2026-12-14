@@ -1,0 +1,860 @@
+/* Moto (D31), floating in the bottom right corner of every rider page, above
+   the phone menu, alive (user, 2026-12-13): bobbing, arms moving, blinking,
+   turning now and then (--turn, from -1 to 1). Its bubbles float with it.
+   A phone that asks for less motion stills it all (the rule at the top). */
+.moto-spot {
+  --moto: 4.75rem;
+  position: fixed;
+  right: max(0.6rem, env(safe-area-inset-right));
+  bottom: calc(var(--tabs) + 0.6rem);
+  z-index: 6;
+}
+
+.moto-float {
+  position: relative;
+  animation: moto-float 3.4s ease-in-out infinite;
+}
+
+/* On the ground below, smaller and fainter as Moto rises. */
+.moto-shadow {
+  position: absolute;
+  bottom: -0.3rem;
+  left: 50%;
+  width: 2.8rem;
+  height: 0.6rem;
+  margin-left: -1.4rem;
+  border-radius: 50%;
+  background: rgb(11 36 28 / 0.3);
+  filter: blur(3px);
+  animation: moto-shadow 3.4s ease-in-out infinite;
+}
+
+@keyframes moto-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -7px;
+  }
+}
+
+@keyframes moto-shadow {
+  0%,
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+  50% {
+    scale: 0.75;
+    opacity: 0.55;
+  }
+}
+
+.moto {
+  display: block;
+  width: var(--moto);
+  height: var(--moto);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.moto:focus-visible {
+  outline: 3px solid var(--pine-deep);
+  outline-offset: 2px;
+}
+
+.moto-bot {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 5px 6px rgb(11 36 28 / 0.3));
+  transform: perspective(240px) rotateY(calc(var(--turn, 0) * 26deg));
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Turning, the face screen slides toward the way it faces, so the head
+   looks round. */
+.moto-bot__face {
+  transform: translateX(calc(var(--turn, 0) * 4px));
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.moto-bot__eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: moto-blink 5.3s infinite;
+}
+
+/* Each arm swings from its shoulder, out of step with the other; now and
+   then the right one waves. */
+.moto-bot__arm {
+  transform-box: view-box;
+  animation: moto-arm-left 3.1s ease-in-out infinite;
+}
+
+.moto-bot__arm--left {
+  transform-origin: 25px 50px;
+}
+
+.moto-bot__arm--right {
+  transform-origin: 55px 50px;
+  animation-name: moto-arm-right;
+  animation-duration: 7.3s;
+}
+
+@keyframes moto-arm-left {
+  0%,
+  100% {
+    rotate: -4deg;
+  }
+  50% {
+    rotate: 18deg;
+  }
+}
+
+@keyframes moto-arm-right {
+  0%,
+  100% {
+    rotate: 4deg;
+  }
+  25% {
+    rotate: -14deg;
+  }
+  50% {
+    rotate: 2deg;
+  }
+  62% {
+    rotate: -125deg;
+  }
+  67% {
+    rotate: -100deg;
+  }
+  72% {
+    rotate: -125deg;
+  }
+  77% {
+    rotate: -100deg;
+  }
+  88% {
+    rotate: 4deg;
+  }
+}
+
+@keyframes moto-blink {
+  0%,
+  94%,
+  100% {
+    scale: 1 1;
+  }
+  97% {
+    scale: 1 0.1;
+  }
+}
+
+/* Above Moto, its point down at Moto's middle. */
+.moto-hello {
+  --to-moto: calc(var(--moto) / 2);
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.6rem);
+  z-index: 20;
+  width: min(17rem, calc(100vw - 2.5rem));
+  padding: 0.85rem 2.6rem 0.95rem 1.05rem;
+  border-radius: 18px;
+  background: var(--plate);
+  color: var(--pine-deep);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.4);
+  transform-origin: calc(100% - var(--to-moto)) 100%;
+  animation: moto-hello-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.8s both;
+}
+
+.moto-hello::before {
+  content: '';
+  position: absolute;
+  bottom: -0.45rem;
+  right: calc(var(--to-moto) - 0.5rem);
+  width: 1rem;
+  height: 1rem;
+  border-radius: 3px;
+  background: var(--plate);
+  transform: rotate(45deg);
+}
+
+.moto-hello__open {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--display);
+  font-size: 1.45rem;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 0.95;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* The whole hello opens Moto, not just its words. */
+.moto-hello__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.moto-hello__more {
+  margin: 0.4rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.moto-hello__hide {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pine-deep);
+  cursor: pointer;
+}
+
+.moto-hello__hide:hover {
+  background: rgb(0 0 0 / 0.08);
+}
+
+.moto-hello__hide .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.moto-hello :focus-visible {
+  outline-color: var(--pine-deep);
+}
+
+.moto-hi {
+  position: absolute;
+  top: 45%;
+  right: calc(100% + 0.3rem);
+  z-index: 20;
+  margin: 0;
+  padding: 0.45rem 0.8rem;
+  border-radius: 14px;
+  background: var(--plate);
+  color: var(--pine-deep);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.35);
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-style: italic;
+  font-weight: 800;
+  /* Its longer lines wrap, beside Moto on any phone. */
+  width: max-content;
+  max-width: min(13rem, calc(100vw - var(--moto) - 2rem));
+  line-height: 1.15;
+  /* It sits over the page for a moment: taps go through to it. */
+  pointer-events: none;
+  translate: 0 -50%;
+  transform-origin: right center;
+  animation: moto-hi-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+/* The tail, pointing at Moto. */
+.moto-hi::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -0.35rem;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 2px;
+  background: var(--plate);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+/* The bell's invitation (D28): under it, pointing up at it, and white so it
+   isn't mistaken for Moto talking. */
+.alerts-hi {
+  position: absolute;
+  top: calc(100% + 0.75rem);
+  right: -0.35rem;
+  z-index: 20;
+  padding: 0.5rem 0.85rem;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--pine-deep);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.35);
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-style: italic;
+  font-weight: 800;
+  white-space: nowrap;
+  /* Part of the bell: a tap on it opens alerts. */
+  cursor: pointer;
+  transform-origin: calc(100% - 1.3rem) 0;
+  animation: alerts-hi-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+.alerts-hi::before {
+  content: '';
+  position: absolute;
+  top: -0.35rem;
+  right: 1.4rem;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 2px;
+  background: var(--paper);
+  transform: rotate(45deg);
+}
+
+@keyframes alerts-hi-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes moto-hi-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.5rem) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes moto-hello-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sheet__head .moto-badge {
+  flex: none;
+  align-self: center;
+  width: 3.75rem;
+  height: 3.75rem;
+}
+
+.bell--waiting {
+  visibility: hidden;
+}
+
+.bell:hover {
+  border-color: var(--plate);
+}
+
+.bell .icon {
+  transform-origin: 50% 12%;
+}
+
+.bell--on {
+  border-color: var(--plate);
+  background: var(--plate);
+  color: var(--pine-deep);
+}
+
+.bell--on .icon path:first-child {
+  fill: currentColor;
+}
+
+/* For a rider who could turn alerts on, the bell itself pulses, now that
+   Moto has left the header (user, 2026-12-13): it swells, turns yellow and
+   gives a little ring, then rests. Stilled by a phone asking for less motion. */
+.bell--calling:not([aria-expanded='true']) .icon {
+  animation: bell-call 2.8s ease-in-out infinite;
+}
+
+@keyframes bell-call {
+  0%,
+  45%,
+  100% {
+    transform: scale(1) rotate(0);
+    color: var(--paper);
+  }
+  12% {
+    transform: scale(1.22) rotate(-14deg);
+    color: var(--plate);
+  }
+  20% {
+    transform: scale(1.22) rotate(12deg);
+    color: var(--plate);
+  }
+  28% {
+    transform: scale(1.18) rotate(-8deg);
+    color: var(--plate);
+  }
+}
+
+.bell[aria-expanded='true'] .icon {
+  animation: bell-ring 0.7s ease-out;
+}
+
+@keyframes bell-ring {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  15% {
+    transform: rotate(18deg);
+  }
+  35% {
+    transform: rotate(-15deg);
+  }
+  55% {
+    transform: rotate(9deg);
+  }
+  75% {
+    transform: rotate(-5deg);
+  }
+}
+
+/* A pane that drops from the top, spreading out in a circle from the bell. */
+.sheet--reveal {
+  align-items: flex-start;
+  animation: sheet-reveal 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sheet--reveal .sheet__panel {
+  max-height: 85vh;
+  padding-top: calc(env(safe-area-inset-top) + 1.25rem);
+  padding-bottom: 1.5rem;
+  border-radius: 0 0 24px 24px;
+  border-bottom: 6px solid var(--plate);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+@keyframes sheet-reveal {
+  from {
+    clip-path: circle(0 at var(--reveal-x) var(--reveal-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--reveal-x) var(--reveal-y));
+  }
+}
+
+@media (min-width: 40.0625rem) {
+  /* The menu beside the bell, at the right. */
+  .site-nav {
+    margin-left: auto;
+  }
+
+  .sheet--reveal {
+    justify-content: flex-end;
+    /* Just below the bell, which stays in sight, and right under it. */
+    padding: calc(var(--reveal-y) + 2.25rem) 1.25rem 0;
+  }
+
+  .sheet--reveal .sheet__panel {
+    width: 26rem;
+    max-height: calc(100vh - var(--reveal-y) - 3.5rem);
+    padding-top: 1.25rem;
+    border-radius: 24px;
+  }
+}
+
+/* A bigger Moto on a wider screen, where there's room in the margin. */
+@media (min-width: 40.0625rem) {
+  .moto-spot {
+    --moto: 5.75rem;
+    right: 1.25rem;
+    bottom: 1.25rem;
+  }
+}
+
+/* From Moto in the corner, the pane rises from the bottom (user,
+   2026-12-13): a sheet on a phone, and just above Moto on a wider screen. */
+.sheet--reveal.sheet--rise {
+  align-items: flex-end;
+}
+
+.sheet--reveal.sheet--rise .sheet__panel {
+  padding: 1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  border-top: 6px solid var(--plate);
+  border-bottom: 0;
+}
+
+@media (min-width: 40.0625rem) {
+  .sheet--reveal.sheet--rise {
+    padding: 0 1.25rem calc(100vh - var(--reveal-y) + 3rem);
+  }
+
+  .sheet--reveal.sheet--rise .sheet__panel {
+    max-height: calc(var(--reveal-y) - 4.5rem);
+    border-radius: 24px;
+  }
+}
+
+/* Tablets: the menu without its icons, so Feedback and the bell still fit. */
+@media (min-width: 40.0625rem) and (max-width: 64rem) {
+  .site-header {
+    gap: 0.6rem;
+  }
+
+  .site-header__logo img {
+    width: 8.5rem;
+  }
+
+  .site-nav a {
+    padding: 0 0.55rem;
+  }
+
+  .site-nav a .icon,
+  .feedback-pill .icon {
+    display: none;
+  }
+}
+
+/* Narrow tablets: a tighter menu, one line beside Feedback and the bell
+   from a portrait iPad up; narrower than that it takes two. */
+@media (min-width: 40.0625rem) and (max-width: 54rem) {
+  .site-header:not(.admin-header) {
+    gap: 0.4rem;
+  }
+
+  .site-header:not(.admin-header) .site-nav {
+    gap: 0;
+  }
+
+  .site-header:not(.admin-header) .site-header__logo img {
+    width: 8rem;
+  }
+
+  .site-header:not(.admin-header) .site-nav a {
+    padding: 0 0.35rem;
+    font-size: 0.9rem;
+  }
+
+  .site-header:not(.admin-header) .feedback-pill {
+    padding: 0 0.6rem;
+  }
+}
+
+@media (min-width: 60rem) {
+  .sheet--reveal {
+    padding-right: 3rem;
+  }
+}
+
+/* A clinic day (D19), plain to see in the schedule: a green card with a band. */
+.race-schedule__race.race-card--clinic {
+  margin: 0.5rem 0;
+  padding: 0 1rem 1rem;
+  border: 2px solid var(--open);
+  border-radius: var(--radius);
+  background: #f2faf5;
+  overflow: hidden;
+}
+
+.race-card__clinic {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 -1rem 0.25rem;
+  padding: 0.6rem 1rem;
+  background: var(--open);
+  color: var(--paper);
+  font:
+    italic 900 1.35rem/1 var(--display),
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* The clinic's own time, picked out wherever race times are listed. */
+.slots__slot--clinic {
+  margin: 0.15rem -0.6rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  background: rgb(29 122 70 / 0.12);
+  box-shadow: inset 4px 0 0 var(--open);
+}
+
+.slots__slot--clinic .slots__what {
+  color: var(--open);
+}
+
+.slots--tiles .slots__slot--clinic {
+  margin: 0;
+  border-color: var(--open-bright);
+  background: rgb(61 220 132 / 0.14);
+  box-shadow: none;
+}
+
+.slots--tiles .slots__slot--clinic .slots__what {
+  color: var(--open-bright);
+}
+
+/* The mark on an entry fee, and what it means under the races. */
+.note-mark {
+  margin-left: 0.05em;
+  font-weight: 700;
+}
+
+.membership-note {
+  margin: 0.75rem 0 1rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* The weather check on the admin page (D32). */
+/* The admin's 7 days (user, 2026-12-13): each day and its forecast. */
+.forecast-days {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.forecast-days__title {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.forecast-days__lead {
+  margin: 0 0 0.75rem;
+}
+
+.forecast-days__not-read {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background: var(--work-tint);
+  color: var(--warn-ink);
+}
+
+.forecast-days__list {
+  display: grid;
+  gap: 0.85rem;
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+/* A day: its name, then one row of choices, the one picked lit in the
+   colour riders see it in (user, 2026-12-13). */
+.forecast-day {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.forecast-day__name {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.forecast-day__choices {
+  display: grid;
+  grid-template-columns: 1.55fr repeat(3, 1fr);
+  gap: 0.35rem;
+}
+
+.forecast-day__choice {
+  display: grid;
+  place-content: center;
+  min-height: 3rem;
+  padding: 0.3rem 0.25rem;
+  border: 1.5px solid var(--rule);
+  border-radius: 12px;
+  background: var(--paper);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+
+.forecast-day__says {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.forecast-day__choice:has(input:focus-visible) {
+  outline: 3px solid var(--pine);
+  outline-offset: 2px;
+}
+
+.forecast-day__choice:has(input:checked) {
+  border-width: 2px;
+}
+
+.forecast-day__choice:has(input:checked) .forecast-day__says {
+  color: inherit;
+}
+
+.forecast-day__choice--open:has(input:checked) {
+  border-color: var(--open);
+  background: var(--open-tint);
+  color: var(--open-ink);
+}
+
+.forecast-day__choice--wet:has(input:checked) {
+  border-color: var(--wet);
+  background: var(--wet-tint);
+  color: var(--wet);
+}
+
+.forecast-day__choice--work:has(input:checked) {
+  border-color: var(--work);
+  background: var(--work-tint);
+  color: var(--work-ink);
+}
+
+.forecast-day__choice--unsure:has(input:checked) {
+  border-color: var(--unsure-line);
+  background: #eef1f0;
+}
+
+.forecast-day__choice--unknown:has(input:checked) {
+  border-style: dashed;
+  border-color: var(--muted);
+  background: #f3f5f4;
+}
+
+.forecast-day:disabled .forecast-day__choice {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.weather-check__day + .weather-check__day {
+  margin-top: 0.5rem;
+}
+
+.weather-check__chance {
+  margin: 0;
+  font-weight: 800;
+}
+
+.weather-check__alerts {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid currentColor;
+  border-top-color: rgb(127 127 127 / 0.3);
+}
+
+/* Forecast accuracy, the admin's Forecast tab (user, 2026-12-13; D36). */
+.accuracy__table {
+  width: 100%;
+  margin-top: 1rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.accuracy__table caption {
+  margin-bottom: 0.4rem;
+  font-weight: 800;
+  text-align: left;
+}
+
+.accuracy__table th,
+.accuracy__table td {
+  padding: 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.accuracy__table thead th {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.accuracy__share {
+  display: block;
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.accuracy__count {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.accuracy__title {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.accuracy__misses {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.accuracy__days {
+  font-size: 0.85rem;
+}
+
+.accuracy__mark {
+  font-weight: 800;
+}
+
+.accuracy__mark--hit {
+  color: #1d6b43;
+}
+
+.accuracy__mark--miss {
+  color: #a5281b;
+}
+
+/* Moto's questions, on the admin page (user, 2026-12-13). */
+.questions__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+
+.questions__counts strong {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.questions__list {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.questions__when {
+  margin: 0 0 0.2rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.questions__asked h3 {
+  font-size: 1rem;
+}

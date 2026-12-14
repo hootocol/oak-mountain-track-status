@@ -1,3 +1,4 @@
+import { ADMIN_API } from './adminApp'
 import { OutlookKind } from './outlook'
 import { TrackStatus } from './track'
 import { addDays, trackDate } from './trackTime'
@@ -127,7 +128,7 @@ export const accuracy = (count: Tally): number | null =>
   count.hits + count.misses ? count.hits / (count.hits + count.misses) : null
 
 /** The admin's Forecast tab reads the past days here. */
-export const ACCURACY_PATH = '/admin/api/accuracy'
+export const ACCURACY_PATH = `${ADMIN_API}/accuracy`
 /** How far back the Forecast tab goes: a year. */
 export const ACCURACY_DAYS = 365
 

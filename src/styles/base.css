@@ -1,0 +1,150 @@
+:root {
+  --pine: #0f2e24;
+  --pine-deep: #0b241c;
+  --pine-2: #16402f;
+  --ink: #0f2e24;
+  --text: #1d2b26;
+  --paper: #ffffff;
+  --mist: #f3f6f4;
+  --rule: #e3e8e5;
+  --muted: #5d6b65;
+  --on-dark: #b9cfc6;
+  --open: #1d7a46;
+  --open-bright: #3ddc84;
+  --closed: #ff5a4e;
+  --wet: #2563a6;
+  --work: #f2a900;
+  --plate: #ffd23f;
+  --clay: #a84a2a;
+  /* Light text on the dark green, for what matters most there. */
+  --on-dark-strong: #cfe3da;
+  /* Near-white text on the dark track band. */
+  --on-dark-bright: #e8f1ed;
+  /* The footer's quiet text on the darkest green. */
+  --footer-text: #9fb8ad;
+  /* Wet, on the dark green: the blue lightened to read there. */
+  --wet-on-dark: #8fc1ff;
+  /* Behind an open day. */
+  --open-tint: #e8f5ee;
+  /* Open, as text on its tint. */
+  --open-ink: #1a5c3b;
+  /* Behind a small tag. */
+  --tag-tint: #e4f5ec;
+  /* Behind a wet day. */
+  --wet-tint: #e6eef8;
+  /* Behind track work, and warnings. */
+  --work-tint: #fff3d6;
+  /* Track work, as text on its tint. */
+  --work-ink: #7a5200;
+  /* A warning, as text on the work tint. */
+  --warn-ink: #5c3d00;
+  /* The line over a day that could go either way. */
+  --unsure-line: #9aa8a2;
+  /* The dark of the track band's sky. */
+  --asphalt: #1b1d22;
+  --problem: #b42318;
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body: 'Barlow', system-ui, sans-serif;
+  --drop: 0 2px 0 var(--ink);
+  --radius: 14px;
+  color: var(--text);
+  background: var(--paper);
+  font-family: var(--body);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  /* What the tab bar takes from the bottom of the screen; on desktop, just
+     the iPhone home bar's space. */
+  --tabs: env(safe-area-inset-bottom);
+  /* Scrolling to a focused field leaves it clear of the tab bar. */
+  scroll-padding-bottom: var(--tabs);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* No double-tap zoom: quick taps on the calendar or buttons stay taps. */
+html {
+  touch-action: manipulation;
+}
+
+/* viewport-fit=cover: the page reaches the screen edges, so it keeps clear of
+   the notch and the home bar itself. */
+body {
+  margin: 0;
+  padding: 0 env(safe-area-inset-right) var(--tabs) env(safe-area-inset-left);
+  background: var(--paper);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+}
+
+h1,
+h2 {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+
+h1 {
+  font-size: 3rem;
+}
+
+h2 {
+  font-size: 2rem;
+}
+
+h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin-top: 1.5rem;
+}
+
+p {
+  margin: 0 0 0.5rem;
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--wet);
+  outline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}

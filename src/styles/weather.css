@@ -1,0 +1,336 @@
+/* Weather */
+
+.weather__now {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.weather__now p {
+  margin: 0;
+}
+
+.weather__temp {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 3.5rem;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.weather__label {
+  font-weight: 600;
+}
+
+/* The 7-day track forecast (user, 2026-12-13): a tile a day, a colour
+   bar and a word for what's likely, the full words read out. It sits in the
+   dark band right under the status (user, 2026-12-13); tap a day for why. */
+.top .outlook {
+  position: relative;
+  z-index: 1;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.top .outlook > h2 {
+  margin-bottom: 0.6rem;
+  color: var(--paper);
+  font-size: 1.35rem;
+}
+
+.top .outlook__note {
+  margin: 0.6rem 0 0;
+  color: var(--on-dark);
+  font-size: 0.85rem;
+}
+
+.outlook__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* A row's tiles the same height, the closed ones with their reason too. */
+.outlook__days > li {
+  display: flex;
+}
+
+.outlook__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.1rem 0.55rem;
+  border: 0;
+  border-top: 4px solid var(--rule);
+  border-radius: 10px;
+  background: var(--mist);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* The day that's open. */
+.outlook__day[aria-expanded='true'] {
+  box-shadow:
+    0 0 0 2px var(--pine-deep),
+    0 0 0 4px var(--plate);
+}
+
+.outlook__why-pane {
+  margin-top: 0.6rem;
+  padding: 0.75rem 1rem 0.9rem;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--text);
+}
+
+.outlook__why-pane p {
+  margin: 0.4rem 0 0;
+}
+
+.outlook__why-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.outlook__why-top h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* Moto at the top of a day opened: the forecast is Moto's (user, 2026-12-13). */
+.outlook__by {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.outlook__by .moto-badge {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+}
+
+.outlook__by-words {
+  margin: 0 0 0.1rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #8a5a00;
+}
+
+.outlook__close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.25rem -0.5rem 0 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.outlook__close:hover {
+  background: var(--mist);
+}
+
+.outlook__close .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.outlook__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+
+.outlook__name {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.outlook__date {
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.outlook__word {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.outlook__why {
+  margin-top: -0.1rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.outlook__day--open {
+  border-top-color: var(--open);
+  background: var(--open-tint);
+}
+
+.outlook__day--open .outlook__word {
+  color: var(--open);
+}
+
+.outlook__day--unsure .outlook__word {
+  color: var(--muted);
+}
+
+.outlook__day--unsure {
+  border-top-color: var(--unsure-line);
+}
+
+.outlook__day--wet {
+  border-top-color: var(--wet);
+  background: var(--wet-tint);
+}
+
+.outlook__day--wet .outlook__word {
+  color: var(--wet);
+}
+
+.outlook__day--work {
+  border-top-color: var(--work);
+  background: var(--work-tint);
+}
+
+.outlook__day--work .outlook__word {
+  color: var(--work-ink);
+}
+
+.outlook__day--unknown {
+  border: 1px dashed rgb(255 255 255 / 0.35);
+  border-top-width: 4px;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.outlook__day--unknown .outlook__name,
+.outlook__day--unknown .outlook__date,
+.outlook__day--unknown .outlook__word {
+  color: var(--on-dark);
+}
+
+/* Small phones: tighter, so "Closed" and "Maybe" fit their tile. */
+@media (max-width: 24rem) {
+  .outlook__days {
+    gap: 0.2rem;
+  }
+
+  .outlook__word {
+    font-size: 0.62rem;
+  }
+
+  .outlook__why {
+    font-size: 0.6rem;
+  }
+}
+
+.outlook__note {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+}
+
+.forecast {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.forecast__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.6rem 0.25rem;
+  border-radius: var(--radius);
+  background: var(--mist);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.forecast__temps {
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+
+.forecast__name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.forecast__day .icon {
+  width: 2rem;
+  height: 2rem;
+  color: #8aa198;
+}
+
+.icon--sun,
+.icon__sun {
+  color: var(--work);
+}
+
+.forecast__day .icon--sun {
+  color: var(--work);
+}
+
+.icon--partly .icon__sun {
+  stroke: var(--work);
+}
+
+.icon--rain .icon__drops,
+.icon--rain .icon__bolt {
+  stroke: var(--wet);
+}
+
+.forecast__rain {
+  font-weight: 700;
+  color: var(--wet);
+  min-height: 1.3em;
+}
+
+/* The smallest phones (320px): five days still fit, the low under the high. */
+@media (max-width: 22.5rem) {
+  .forecast {
+    gap: 0.3rem;
+  }
+
+  .forecast__day {
+    padding: 0.5rem 0.1rem;
+  }
+
+  .forecast__temps .muted {
+    display: block;
+  }
+}
+
+.credit {
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}

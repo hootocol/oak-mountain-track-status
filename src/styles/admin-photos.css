@@ -1,0 +1,136 @@
+/* The photo library (D39). */
+.library__add {
+  margin-top: 1rem;
+}
+
+.library__add label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+/* The file picker is hidden but takes the keyboard: its button shows it. */
+.library__add input:focus-visible + label {
+  outline: 3px solid var(--wet);
+  outline-offset: 2px;
+}
+
+.library__add input:disabled + label {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.library__said {
+  margin: 0.5rem 0 0;
+  font-weight: 700;
+}
+
+.library > .library__said {
+  min-height: 1.4em;
+}
+
+.library__refused {
+  margin: 0.25rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.library__problem {
+  margin: 0.25rem 0 0;
+  color: var(--problem);
+  font-weight: 700;
+}
+
+.library__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.library__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  background: var(--paper);
+  border: 2px solid var(--rule);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.library__media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--pine-deep);
+  border-radius: 8px;
+}
+
+.library__meta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.library__label {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.library__item textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--paper);
+  padding: 0.45rem 0.7rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  resize: vertical;
+}
+
+.library__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.library__actions .button {
+  flex: 1 1 6rem;
+  width: auto;
+  padding: 0.5rem 0.9rem;
+}
+
+.library__delete {
+  background: var(--problem);
+  border-color: var(--problem);
+  color: var(--paper);
+}
+
+.admin-card .times {
+  margin: 0.5rem 0 0;
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.text-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

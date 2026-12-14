@@ -1,0 +1,107 @@
+import { AlertTag, AlertTopic, trackAlert } from '../../shared/alerts'
+import { AdminPath, ApiPath, adminRoute } from '../../shared/apiPaths'
+import { closureLog } from '../../shared/closures'
+import { Method } from '../../shared/http'
+import {
+  isTrackStatus,
+  type StatusChange,
+  type TrackStatus,
+} from '../../shared/track'
+import { addDays, trackDate } from '../../shared/trackTime'
+import { alertStatements } from '../alerts'
+import type { Env } from '../api'
+import { readPlanned } from '../outlook'
+import { ApiProblem, Problem, allow, body, reply } from './http'
+import { practiceOn, races } from './schedule'
+
+const STATUS_ROUTE = adminRoute(AdminPath.STATUS)
+
+/** The status as each change was saved. */
+interface StatusRow {
+  status: TrackStatus
+  changed_at: string
+}
+
+const toStatusChange = (row: StatusRow): StatusChange => ({
+  status: row.status,
+  changedAt: row.changed_at,
+})
+
+/** The latest status change, or null before the first. */
+const latestStatus = (env: Env) =>
+  env.DB.prepare(
+    'SELECT status, changed_at FROM status_change ORDER BY id DESC LIMIT 1',
+  ).first<StatusRow>()
+
+/** Every status change, oldest first. */
+export async function changes(env: Env): Promise<StatusChange[]> {
+  // All of them: a few hundred a year at most.
+  const { results } = await env.DB.prepare(
+    'SELECT status, changed_at FROM status_change ORDER BY id',
+  ).all<StatusRow>()
+  return results.map(toStatusChange)
+}
+
+/**
+ * The status, races from `today` on, today's practice, and the days of the
+ * 7-day track forecast the operator set (D35), so they refresh with it.
+ */
+export async function readTrack(env: Env, today: string) {
+  const [latest, practice, planned] = await Promise.all([
+    latestStatus(env),
+    practiceOn(env, today),
+    readPlanned(env, addDays(today, 1)),
+  ])
+  return {
+    status: latest ? toStatusChange(latest) : null,
+    races: await races(env, today),
+    practice,
+    planned,
+  }
+}
+
+/** The track's status and the closure log, for riders; null for other paths. */
+export async function statusRoute(
+  request: Request,
+  env: Env,
+  path: string,
+  now: Date,
+): Promise<Response | null> {
+  if (path !== ApiPath.TRACK && path !== ApiPath.CLOSURES) return null
+  allow(request, Method.GET)
+  if (path === ApiPath.TRACK) return reply(await readTrack(env, trackDate(now)))
+  return reply({ closures: closureLog(await changes(env)) })
+}
+
+/** The operator sets the status, or null for any other admin route. */
+export async function statusAdmin(
+  request: Request,
+  env: Env,
+  email: string,
+  now: Date,
+  route: string,
+): Promise<Response | null> {
+  if (route !== STATUS_ROUTE) return null
+  allow(request, Method.POST)
+  const { status } = await body(request)
+  if (!isTrackStatus(status)) throw new Problem(400, ApiProblem.STATUS)
+  const changedAt = now.toISOString()
+  const was = await latestStatus(env)
+  await env.DB.batch([
+    env.DB.prepare(
+      'INSERT INTO status_change (status, changed_at, changed_by) VALUES (?, ?, ?)',
+    ).bind(status, changedAt, email),
+    ...(await alertStatements(
+      env,
+      {
+        topic: AlertTopic.TRACK,
+        tag: AlertTag.track(),
+        was: was?.status ?? '',
+        is: status,
+        alert: trackAlert(status),
+      },
+      now,
+    )),
+  ])
+  return reply({ status, changedAt })
+}

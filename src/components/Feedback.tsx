@@ -135,7 +135,9 @@ export function FeedbackButton({ page }: { page: string }) {
         <FeedbackIcon />
         {/* A phone has room for the short word; it's in the name. */}
         <span className="feedback-pill__long">{FeedbackWords.BUTTON}</span>
-        <span className="feedback-pill__short">{FeedbackWords.BUTTON_SHORT}</span>
+        <span className="feedback-pill__short">
+          {FeedbackWords.BUTTON_SHORT}
+        </span>
       </button>
       {open && <FeedbackSheet page={page} onClose={() => setOpen(false)} />}
     </>

@@ -1,3 +1,4 @@
+import { ADMIN_API } from './adminApp'
 import { addDays } from './trackTime'
 import { OpenChance, type DayChance } from './trackDrying'
 
@@ -12,7 +13,7 @@ export const OUTLOOK_DAYS = 7
 /** Riders get the days the operator set with the track status (`/api/track`). */
 export const OutlookPath = {
   /** Sets a day: `{ date, forecast }`, a null forecast for the weather's. */
-  ADMIN: '/admin/api/forecast',
+  ADMIN: `${ADMIN_API}/forecast`,
 } as const
 
 export const OutlookProblem = {

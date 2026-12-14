@@ -1,0 +1,357 @@
+/* Rider questions (D31): typed or said in Moto's pane, answered under the box. */
+.ask {
+  margin-top: 0.75rem;
+}
+
+.ask__form {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.ask__field {
+  position: relative;
+}
+
+.ask__field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 3.25rem;
+  font: inherit;
+  font-size: 1.1rem;
+  color: var(--text);
+  background: var(--paper);
+  padding: 0.6rem 3.75rem 0.6rem 0.9rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+}
+
+/* A field without the mic needs no room for it. */
+.ask__field input:only-child {
+  padding-right: 0.9rem;
+}
+
+.ask__mic {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pine);
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.ask__mic:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Listening: red, breathing, so it's plain the phone is taking it down. */
+.ask__mic--on {
+  background: var(--closed);
+  animation: ask-listen 1.2s ease-in-out infinite;
+}
+
+@keyframes ask-listen {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(255 90 78 / 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 0.5rem rgb(255 90 78 / 0);
+  }
+}
+
+.ask__send {
+  width: 100%;
+  font-size: 1.1rem;
+}
+
+.ask__problem {
+  margin: 0.9rem 0 0;
+  color: var(--problem);
+  font-weight: 700;
+}
+
+.ask__answer {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border-left: 5px solid var(--plate);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.ask__asked {
+  margin: 0 0 0.4rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.ask__text {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.ask__list {
+  margin: 0.4rem 0 0.4rem 1.25rem;
+  padding: 0;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.ask__list li + li {
+  margin-top: 0.2rem;
+}
+
+.ask__text + .ask__text {
+  margin-top: 0.4rem;
+}
+
+/* Drive times and distances are rough: said so plainly (user, 2026-12-13). */
+.ask__rough {
+  margin: 0.6rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border-left: 5px solid #b45309;
+  border-radius: 6px;
+  background: #fff4d6;
+  color: #3d2a00;
+  font-weight: 700;
+}
+
+.ask__read {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.8rem;
+  padding: 0.5rem 0.9rem;
+}
+
+.ask__read .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Questions to try (D31), as a rider might say them. */
+.ask__try {
+  margin-top: 1rem;
+}
+
+.ask__try-label {
+  margin: 0 0 0.45rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.ask__examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What Moto knows, scrolling by slowly (user, 2026-12-13). */
+.ask__topics {
+  margin-top: 1rem;
+}
+
+/* The strip's window: it fades at the edges, the label above it doesn't. */
+.ask__topics-window {
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 8%,
+    #000 92%,
+    transparent
+  );
+}
+
+.ask__topics-strip {
+  display: flex;
+  width: max-content;
+  animation: ask-topics 70s linear infinite;
+}
+
+.ask__topics:hover .ask__topics-strip {
+  animation-play-state: paused;
+}
+
+.ask__topics-list {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 0.5rem 0 0;
+  list-style: none;
+}
+
+.ask__topics-list li {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--plate);
+  color: #1d1d1d;
+  font-weight: 700;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+@keyframes ask-topics {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Without motion, the topics simply wrap, all in view. */
+@media (prefers-reduced-motion: reduce) {
+  .ask__topics-window {
+    mask-image: none;
+  }
+
+  .ask__topics-strip {
+    width: auto;
+    animation: none;
+  }
+
+  .ask__topics-list {
+    flex-wrap: wrap;
+  }
+
+  .ask__topics-list[aria-hidden='true'] {
+    display: none;
+  }
+}
+
+.ask__example {
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask__example:hover:not(:disabled) {
+  border-color: var(--plate);
+  box-shadow: inset 0 0 0 1px var(--plate);
+}
+
+.ask__example:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Talk to Moto (D31): a conversation out loud. */
+.ask__talk {
+  margin-top: 0.9rem;
+}
+
+.ask__talk-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+}
+
+.ask__talk-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.ask__talking {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.ask__talk-status {
+  flex: 1;
+  margin: 0;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ask__talk-end {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* Earlier in the conversation: there, but quieter than the latest answer. */
+.ask__answer--earlier {
+  border-left-color: var(--muted);
+  opacity: 0.8;
+}
+
+.ask__answer--earlier .ask__text,
+.ask__answer--earlier .ask__list {
+  font-size: 1rem;
+}
+
+.ask__note {
+  margin: 1rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.new-riders {
+  align-self: start;
+  padding: 1.5rem 1.25rem;
+  border-radius: 22px;
+  background: var(--pine);
+  color: var(--on-dark-strong);
+}
+
+.new-riders h2 {
+  color: var(--plate);
+}
+
+.perks {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 1rem 0 1.25rem;
+  padding: 0;
+}
+
+.perks li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.perks .icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.5rem;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--plate);
+}
+
+.new-riders .button {
+  display: block;
+}

@@ -1,0 +1,393 @@
+/* Today: what the front page says, and three big buttons to change it. */
+.now {
+  margin-bottom: 0.9rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: linear-gradient(160deg, var(--pine), var(--pine-2));
+  color: var(--paper);
+}
+
+.now :focus-visible {
+  outline-color: var(--plate);
+}
+
+.now__since {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #bcd3c9;
+}
+
+.now__word {
+  margin: 0.15rem 0 0;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 3rem;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--open-bright);
+}
+
+.now--closed_wet .now__word {
+  color: var(--wet-on-dark);
+}
+
+.now--closed_track_work .now__word {
+  color: var(--work);
+}
+
+.now--unset .now__word {
+  color: var(--on-dark-strong);
+}
+
+.now__detail {
+  margin: 0.15rem 0 0;
+  font-weight: 700;
+}
+
+.now__choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.now__choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 4.5rem;
+  padding: 0.6rem 0.3rem;
+  border: 1.5px solid rgb(255 255 255 / 0.18);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--paper);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.now__choice .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.now__choice[aria-pressed='true'] {
+  background: var(--open-bright);
+  border-color: var(--open-bright);
+  color: var(--pine-deep);
+}
+
+.now__choice--closed_wet[aria-pressed='true'] {
+  background: var(--wet-on-dark);
+  border-color: var(--wet-on-dark);
+}
+
+.now__choice--closed_track_work[aria-pressed='true'] {
+  background: var(--work);
+  border-color: var(--work);
+}
+
+.now__choice:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Today's weather under the status buttons (user, 2026-12-13): a quiet
+   line, or, when it disagrees with the status, a note pointing above. */
+.now__weather {
+  margin-top: 0.9rem;
+  font-size: 0.9rem;
+  color: var(--on-dark);
+}
+
+.now__weather p {
+  margin: 0;
+}
+
+.now__weather p + p {
+  margin-top: 0.35rem;
+}
+
+.now__weather--ask {
+  padding: 0.75rem;
+  border: 2px solid var(--plate);
+  border-radius: 12px;
+  color: var(--paper);
+}
+
+.now__weather-ask {
+  font-weight: 700;
+}
+
+.now__weather-leave {
+  min-height: 2.75rem;
+  margin-top: 0.6rem;
+  padding: 0 1rem;
+  border: 1.5px solid rgb(255 255 255 / 0.4);
+  border-radius: 999px;
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.now__weather-leave:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Practice: on, off, or say nothing. */
+.pills {
+  display: grid;
+  /* Say nothing is the longest; it gets the room to stay on one line. */
+  grid-template-columns: 1fr 1fr 1.35fr;
+  gap: 0.5rem;
+}
+
+.pill {
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  white-space: nowrap;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pill[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.pill--quiet {
+  border-color: var(--rule);
+  color: var(--muted);
+}
+
+.pill--quiet[aria-pressed='true'] {
+  background: var(--mist);
+  border-color: var(--muted);
+  color: var(--text);
+}
+
+.pill:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* After a change riders should hear about. */
+.nudge {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+  padding: 0.9rem 1rem;
+  border: 1.5px solid #f3dc7a;
+  border-radius: 14px;
+  background: #fff7d6;
+}
+
+.nudge > .icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--clay);
+}
+
+.nudge__title {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.nudge__text {
+  margin: 0.1rem 0 0.6rem;
+  color: var(--muted);
+}
+
+.admin-app .nudge .button {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.95rem;
+}
+
+/* A race at a glance: its plate, what it is, when practice is, the fee. */
+.admin-app .plate,
+.sheet__head .plate {
+  align-self: center;
+  width: 3.4rem;
+  padding: 0.3rem 0.2rem;
+  border-radius: 10px;
+}
+
+.admin-app .plate__day,
+.sheet__head .plate__day {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.admin-app .plate__weekday,
+.admin-app .plate__month,
+.sheet__head .plate__weekday,
+.sheet__head .plate__month {
+  font-size: 0.62rem;
+}
+
+.next-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.next-card__what,
+.coming-up__what {
+  flex: 1;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.next-card__when,
+.coming-up__title {
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.next-card__name {
+  font-weight: 600;
+}
+
+.next-card__line,
+.coming-up__line {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+/* A race that's off (D27): said in place of its times, struck on the month. */
+.race-off {
+  margin: 0;
+  font-weight: 700;
+  color: var(--problem);
+}
+
+.month__day--off {
+  text-decoration: line-through;
+}
+
+.month__day--off .month__race {
+  background: var(--muted);
+}
+
+/* Postpone or cancel, in the race sheet. */
+.race-state {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.race-state__heading {
+  margin: 0 0 0.6rem;
+  font-family: var(--body);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 1rem;
+  text-transform: none;
+  color: var(--ink);
+}
+
+.race-state .race-off {
+  margin-bottom: 0.6rem;
+}
+
+.race-state__postpone {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.race-state__postpone label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.race-state__postpone .button {
+  margin-top: 0;
+}
+
+.race-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.race-state__actions .pill {
+  padding: 0 1.1rem;
+}
+
+/* Visitors: three rows of counts. */
+.visitors__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.visitors__table th,
+.visitors__table td {
+  padding: 0.4rem 0;
+  text-align: right;
+}
+
+.visitors__table thead th {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.visitors__table tbody th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.visitors__table tbody td {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  color: var(--ink);
+}
+
+/* Phones getting alerts (D28), under the visit counts. */
+.visitors__alerts {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0.25rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+  font-weight: 600;
+}
+
+.visitors__alerts strong {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.visitors__table tbody tr + tr {
+  border-top: 1px solid var(--rule);
+}

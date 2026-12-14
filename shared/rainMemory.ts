@@ -1,3 +1,4 @@
+import { API } from './adminApp'
 import { addDays } from './trackTime'
 
 /**
@@ -7,7 +8,7 @@ import { addDays } from './trackTime'
  * ahead, and for each hour uses the most any run in the last
  * `REMEMBER_HOURS` gave it.
  */
-export const RAIN_MEMORY_PATH = '/api/rain-memory'
+export const RAIN_MEMORY_PATH = `${API}/rain-memory`
 /** Runs this recent are remembered. */
 export const REMEMBER_HOURS = 12
 /** A run is kept this often: the weather models' newest runs come out hourly. */

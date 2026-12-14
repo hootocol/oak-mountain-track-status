@@ -1,3 +1,4 @@
+import { ContentType, Header, Method } from '../shared/http'
 import { SignJWT, importJWK } from 'jose'
 import { fromBase64Url, toBase64Url } from '../shared/base64url'
 
@@ -191,10 +192,10 @@ export async function pushRequest(
   authorization: string,
 ): Promise<Request> {
   return new Request(target.endpoint, {
-    method: 'POST',
+    method: Method.POST,
     headers: {
       'Content-Encoding': 'aes128gcm',
-      'Content-Type': 'application/octet-stream',
+      [Header.CONTENT_TYPE]: ContentType.BYTES,
       TTL: String(TIME_TO_LIVE),
       Urgency: 'high',
       Authorization: authorization,

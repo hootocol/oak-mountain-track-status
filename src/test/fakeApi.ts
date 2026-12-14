@@ -1,3 +1,5 @@
+import { AdminPath, ApiPath } from '../../shared/apiPaths'
+import { Method } from '../../shared/http'
 import {
   ACCURACY_PATH,
   type AccuracyReply,
@@ -113,7 +115,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       if (url.pathname === RAIN_MEMORY_PATH) {
         return reply({ memory: site.rainMemory })
       }
-      const method = init.method ?? 'GET'
+      const method = init.method ?? Method.GET
       const body = init.body ? JSON.parse(String(init.body)) : undefined
       site.calls.push({ method, path: url.pathname, body })
       const failure = site.failNext.get(url.pathname)
@@ -124,11 +126,11 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       const byDate = () =>
         [...site.races].sort((a, b) => a.date.localeCompare(b.date))
       switch (`${method} ${url.pathname}`) {
-        case `GET ${PushPath.KEY}`:
+        case `${Method.GET} ${PushPath.KEY}`:
           return site.pushKey === null
             ? reply({ error: PushProblem.NOT_SET_UP }, 503)
             : reply({ key: site.pushKey })
-        case `POST ${PushPath.SUBSCRIPTION}`: {
+        case `${Method.POST} ${PushPath.SUBSCRIPTION}`: {
           const { endpoint, topics } = body as {
             endpoint: string
             topics: string[]
@@ -138,11 +140,11 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           else site.alerts.set(endpoint, topics)
           return reply({ topics })
         }
-        case `POST ${PushPath.TOPICS}`: {
+        case `${Method.POST} ${PushPath.TOPICS}`: {
           const { endpoint } = body as { endpoint: string }
           return reply({ topics: site.alerts.get(endpoint) ?? [] })
         }
-        case 'GET /api/track': {
+        case `${Method.GET} ${ApiPath.TRACK}`: {
           // Like the API: races from today on.
           const today = trackDate(new Date())
           const body = {
@@ -154,18 +156,18 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           if (site.holdTrack) await site.holdTrack
           return reply(body)
         }
-        case `GET ${WEATHER_CHECK_PATH}`:
+        case `${Method.GET} ${WEATHER_CHECK_PATH}`:
           return site.failWeatherCheck
             ? reply({ error: 'Nothing here.' }, 500)
             : reply(site.weatherCheck)
-        case `POST ${WEATHER_CHECK_PATH}`:
+        case `${Method.POST} ${WEATHER_CHECK_PATH}`:
           site.weatherCheck = {
             ...site.weatherCheck,
             question: null,
             answer: body.answer,
           }
           return reply({ answer: body.answer })
-        case `POST ${OutlookPath.ADMIN}`:
+        case `${Method.POST} ${OutlookPath.ADMIN}`:
           site.planned = site.planned.filter((p) => p.date !== body.date)
           if (body.forecast !== null)
             site.planned = [
@@ -173,22 +175,22 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
               { date: body.date, forecast: body.forecast },
             ].sort((a, b) => a.date.localeCompare(b.date))
           return reply({ planned: site.planned })
-        case `GET ${QUESTIONS_PATH}`:
+        case `${Method.GET} ${QUESTIONS_PATH}`:
           return reply(site.questionLog)
-        case `GET ${ACCURACY_PATH}`:
+        case `${Method.GET} ${ACCURACY_PATH}`:
           if (site.failAccuracy) return reply({ error: 'Nothing here.' }, 500)
           return reply(site.accuracy)
-        case `POST ${ADMIN_ALERTS_PATH}`:
+        case `${Method.POST} ${ADMIN_ALERTS_PATH}`:
           if (body.on === true) site.adminAlerts.add(body.endpoint)
           if (body.on === false) site.adminAlerts.delete(body.endpoint)
           return reply({ on: site.adminAlerts.has(body.endpoint) })
-        case 'GET /api/closures':
+        case `${Method.GET} ${ApiPath.CLOSURES}`:
           return reply({ closures: site.closures })
-        case 'GET /admin/api/visits':
+        case `${Method.GET} ${AdminPath.VISITS}`:
           return reply(site.visits)
-        case 'GET /admin/api/me':
+        case `${Method.GET} ${AdminPath.ME}`:
           return reply({ email: 'operator@example.com' })
-        case 'POST /admin/api/status':
+        case `${Method.POST} ${AdminPath.STATUS}`:
           site.status = {
             status: body.status,
             changedAt: new Date().toISOString(),
@@ -202,10 +204,10 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           )
             site.weatherCheck = { ...site.weatherCheck, question: null }
           return reply(site.status)
-        case 'DELETE /admin/api/practice':
+        case `${Method.DELETE} ${AdminPath.PRACTICE}`:
           site.practice = null
           return reply({ practice: null })
-        case 'POST /admin/api/practice':
+        case `${Method.POST} ${AdminPath.PRACTICE}`:
           site.practice = {
             date: trackDate(new Date()),
             start: body.start,
@@ -213,7 +215,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             isOn: body.isOn,
           }
           return reply({ practice: site.practice })
-        case 'POST /admin/api/races':
+        case `${Method.POST} ${AdminPath.RACES}`:
           for (const date of body.dates) {
             // Like the API: saving a race's details keeps whether it's on.
             const was = site.races.find((r) => r.date === date)
@@ -232,10 +234,10 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           }
           return reply({ races: byDate() })
       }
-      const stateChange = /^\/admin\/api\/races\/(.+)\/state$/.exec(
+      const stateChange = new RegExp(`^${AdminPath.RACES}/(.+)/state$`).exec(
         url.pathname,
       )
-      if (method === 'POST' && stateChange) {
+      if (method === Method.POST && stateChange) {
         // Like the API, without moving a postponed race to its new date.
         site.races = site.races.map((r) =>
           r.date === stateChange[1]
@@ -251,8 +253,8 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         )
         return reply({ races: byDate() })
       }
-      const removal = /^\/admin\/api\/races\/(.+)$/.exec(url.pathname)
-      if (method === 'DELETE' && removal) {
+      const removal = new RegExp(`^${AdminPath.RACES}/(.+)$`).exec(url.pathname)
+      if (method === Method.DELETE && removal) {
         site.races = site.races.filter((r) => r.date !== removal[1])
         return reply({ races: byDate() })
       }

@@ -1,0 +1,463 @@
+/* The top of the front page: the status, the drawing and the next race */
+
+.top {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 1.25rem 0;
+  background: linear-gradient(
+    180deg,
+    var(--pine-deep) 0%,
+    var(--pine) 55%,
+    var(--pine-2) 100%
+  );
+  color: var(--paper);
+  position: relative;
+  overflow: hidden;
+}
+
+.top--closed_wet,
+.top--closed_track_work {
+  background: linear-gradient(
+    180deg,
+    var(--asphalt) 0%,
+    #23262d 60%,
+    #2a2e36 100%
+  );
+}
+
+/* Rain streaks over a wet track. */
+.top--closed_wet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    105deg,
+    transparent 0 14px,
+    rgb(190 210 255 / 0.08) 14px 15px
+  );
+  pointer-events: none;
+}
+
+/* Caution tape along the top for track work. */
+.top--closed_track_work::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--work) 0 14px,
+    var(--asphalt) 14px 28px
+  );
+}
+
+.top--closed_wet .scene__land,
+.top--closed_track_work .scene__land {
+  filter: saturate(0.45) brightness(0.8);
+}
+
+.hero {
+  position: relative;
+  z-index: 1;
+  padding-top: 1rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.3rem 0.8rem 0.3rem 0.65rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--on-dark-bright);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.chip__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--open-bright);
+  box-shadow: 0 0 0 4px rgb(61 220 132 / 0.22);
+}
+
+.top--closed_wet .chip__dot,
+.top--closed_track_work .chip__dot {
+  background: var(--closed);
+  box-shadow: 0 0 0 4px rgb(255 90 78 / 0.22);
+}
+
+.top--race .chip__dot {
+  background: var(--plate);
+  box-shadow: 0 0 0 4px rgb(255 210 63 / 0.25);
+}
+
+/* When a phone can't reach the site (user, 2026-12-13): what's wrong, how
+   old the status shown is, and what to do: try again, or call. */
+.cant-reach {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.85rem;
+  border-left: 4px solid var(--plate);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--paper);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.cant-reach p {
+  margin: 0;
+}
+
+.cant-reach__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.cant-reach__again,
+.cant-reach__call {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cant-reach__again {
+  border: 0;
+  background: var(--plate);
+  color: var(--pine-deep);
+}
+
+.cant-reach__again:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.cant-reach__call {
+  border: 1.5px solid currentColor;
+  color: inherit;
+}
+
+.page .cant-reach {
+  background: var(--work-tint);
+  color: var(--warn-ink);
+}
+
+.hero__word {
+  margin: 0.75rem 0 0.35rem;
+  font-size: clamp(5rem, 27vw, 7rem);
+  font-weight: 900;
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+  color: var(--open-bright);
+}
+
+.top--closed_wet .hero__word,
+.top--closed_track_work .hero__word {
+  color: var(--paper);
+}
+
+.top--race .hero__word {
+  font-size: clamp(4rem, 20vw, 6rem);
+  color: var(--plate);
+}
+
+.hero__word--small,
+.top--waiting .hero__word {
+  font-size: 2.5rem;
+  line-height: 1;
+  color: var(--paper);
+}
+
+.hero__why {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.hero__sub {
+  margin: 0;
+  color: var(--on-dark);
+}
+
+.top--closed_wet .hero__sub,
+.top--closed_track_work .hero__sub {
+  color: #c4c8d0;
+}
+
+/* Times: down a list, or as tiles on race day */
+
+.slots {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+}
+
+.slots__slot {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+}
+
+.slots__clock {
+  flex: none;
+  width: 4.6rem;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.slots__clock small {
+  font-size: 0.8em;
+}
+
+.slots__text {
+  display: flex;
+  flex-direction: column;
+}
+
+.slots__what {
+  font-weight: 600;
+}
+
+.slots__note {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.slots--tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.slots--tiles .slots__slot {
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.08);
+}
+
+.slots--tiles .slots__clock {
+  width: auto;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--paper);
+}
+
+.slots--tiles .slots__what {
+  font-size: 0.95rem;
+  line-height: 1.25;
+  color: var(--on-dark-bright);
+}
+
+.slots--tiles .slots__note {
+  color: var(--on-dark);
+}
+
+/* The drawing: full width, phones get the short track, wide screens the long. */
+
+.scene {
+  margin: 0.5rem -1.25rem 0;
+}
+
+.scene svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scene__wide {
+  display: none !important;
+}
+
+/* The next race: on white under the drawing on a phone. */
+
+.next-race {
+  margin: 0 -1.25rem;
+  padding: 1.75rem 1.25rem 0.5rem;
+  background: var(--paper);
+  color: var(--text);
+}
+
+.next-race__list {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+
+/* A race: its plate beside the date, then the times across the full width. */
+.race-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.race-card h3 {
+  margin: 0;
+}
+
+/* The race's name and what entry costs, under its date. */
+.race-card__about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.6rem;
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+}
+
+.race-card__about strong {
+  color: var(--ink);
+}
+
+.race-card__terms > span {
+  white-space: nowrap;
+}
+
+.next-race__name {
+  display: block;
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--plate);
+}
+
+.sheet__entry {
+  margin: 0.25rem 0 0;
+  font-weight: 700;
+}
+
+.race-card .slots {
+  grid-column: 1 / -1;
+}
+
+.next-race__first {
+  padding-bottom: 1rem;
+}
+
+.next-race__first h3 {
+  font-size: 1.35rem;
+}
+
+.next-race__later {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.next-race__later:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.next-race__date {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.next-race__times {
+  color: var(--muted);
+}
+
+.next-race__times .tag {
+  margin: 0 0.5rem 0 0;
+}
+
+.next-race > .button {
+  display: block;
+}
+
+/* A race date as a BMX number plate. */
+.plate {
+  flex: none;
+  align-self: flex-start;
+  width: 4.25rem;
+  margin: 0;
+  padding: 0.35rem 0.25rem 0.45rem;
+  border: 3px solid var(--ink);
+  border-radius: 12px 12px 18px 18px;
+  background: var(--plate);
+  color: var(--ink);
+  text-align: center;
+  line-height: 1;
+}
+
+.plate span {
+  display: block;
+}
+
+.plate__weekday,
+.plate__month {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.plate__day {
+  margin: 0.15rem 0;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 2.3rem;
+}
+
+.plate--big {
+  position: relative;
+  width: 6rem;
+  padding: 0.6rem 0.25rem 0.7rem;
+  border-radius: 16px 16px 22px 22px;
+}
+
+.plate--big .plate__day {
+  font-size: 3.4rem;
+}
+
+/* The bolts that hold a plate on. */
+.plate--big::before,
+.plate--big::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.plate--big::before {
+  left: 9px;
+}
+
+.plate--big::after {
+  right: 9px;
+}
+
+/* The rest of the front page */
+
+.home {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.home > * {
+  margin-top: 2.5rem;
+}

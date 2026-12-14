@@ -1,0 +1,398 @@
+/* Header and footer */
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: calc(env(safe-area-inset-top) + 1rem) 1.25rem 0.5rem;
+  background: var(--pine-deep);
+}
+
+.site-header__logo {
+  display: block;
+  border-radius: 8px;
+}
+
+.site-header__logo img {
+  display: block;
+  width: 9.5rem;
+  height: auto;
+}
+
+.site-header :focus-visible,
+.whats-new :focus-visible,
+.top :focus-visible,
+.page-top :focus-visible,
+.new-riders :focus-visible,
+.subscribe :focus-visible {
+  outline-color: var(--plate);
+}
+
+.site-nav {
+  display: flex;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.site-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  color: var(--on-dark-strong);
+  text-decoration: none;
+}
+
+.site-nav a .icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.site-nav a:hover {
+  color: var(--paper);
+}
+
+.site-nav a[aria-current='page'] {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--paper);
+}
+
+.site-footer {
+  margin-top: 3rem;
+  /* Room at the end for Moto, floating in the corner. */
+  padding: 1.5rem 1.25rem 7rem;
+  background: var(--pine-deep);
+  color: var(--footer-text);
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+/* The version, a small number plate at the very bottom (user, 2026-12-14). */
+.site-footer .version-plate {
+  margin-top: 1.5rem;
+}
+
+.version-plate__plate {
+  display: inline-block;
+  padding: 0.2rem 0.7rem 0.15rem;
+  border-radius: 6px;
+  background: var(--plate);
+  box-shadow:
+    inset 0 0 0 1.5px var(--pine-deep),
+    0 0 0 1.5px var(--plate);
+  color: var(--pine-deep);
+  font-family: var(--display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+}
+
+/* What's new (user, 2026-12-13): a quiet line once per release, not a banner. */
+/* A quiet rounded strip on the dark green, like the "Updated" chip below
+   it, so header, notice and status read as one (user, 2026-12-13). */
+.whats-new-spot {
+  background: var(--pine-deep);
+}
+
+.whats-new-spot:has(.whats-new) {
+  padding: 0.15rem 0.75rem 0.5rem;
+}
+
+.whats-new {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0.4rem 0.35rem 0.4rem 0.55rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  /* Round at one or two lines, still tidy when a narrow phone wraps it. */
+  border-radius: 1.75rem;
+  background: rgb(255 255 255 / 0.05);
+  color: var(--paper);
+}
+
+.whats-new__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.whats-new__words {
+  display: grid;
+  gap: 0.05rem;
+  line-height: 1.2;
+}
+
+.whats-new__notice {
+  font-weight: 600;
+}
+
+.whats-new__see {
+  color: var(--plate);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A small yellow sparkle that pulses, like Moto's ring, to draw the eye. */
+.whats-new__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--plate);
+  color: var(--pine-deep);
+  animation: whats-new-pulse 2s ease-out infinite;
+}
+
+.whats-new__icon .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+@keyframes whats-new-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 210 63 / 0.75);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 0.6rem rgb(255 210 63 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whats-new__icon {
+    animation: none;
+  }
+}
+
+.site-footer__whats-new {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.whats-new-spot:focus {
+  outline: none;
+}
+
+.whats-new__dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--on-dark);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.whats-new__dismiss:hover {
+  background: var(--mist);
+}
+
+.site-footer__whats-new {
+  margin-top: 0.6rem;
+  min-height: 2.75rem;
+  color: var(--footer-text);
+}
+
+/* Feedback about the site (user, 2026-12-13). */
+/* Send feedback, a pill beside the bell at the top of every page
+   (user, 2026-12-13). */
+.site-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.feedback-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
+  /* Outlined like the bell beside it, so it belongs to the header rather
+     than shouting over it (user, 2026-12-13). */
+  border: 2px solid rgb(255 255 255 / 0.22);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--paper);
+  font: 700 0.95rem/1 var(--body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.feedback-pill:hover {
+  border-color: var(--plate);
+}
+
+.feedback-pill .icon {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.feedback-pill__short {
+  display: none;
+}
+
+/* Phones and tablets: the short word, so the menu and bell fit. */
+@media (max-width: 64rem) {
+  .feedback-pill {
+    padding: 0 0.8rem;
+  }
+
+  .feedback-pill__long {
+    display: none;
+  }
+
+  .feedback-pill__short {
+    display: inline;
+  }
+}
+
+.feedback {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.feedback p {
+  margin: 0;
+}
+
+.feedback__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.feedback__kind {
+  padding: 0 0.9rem;
+}
+
+.feedback label {
+  font-weight: 700;
+}
+
+.feedback textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 1.05rem;
+  color: var(--text);
+  background: var(--paper);
+  padding: 0.6rem 0.9rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  resize: vertical;
+}
+
+.feedback__private {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.feedback__error {
+  color: var(--problem);
+  font-weight: 700;
+}
+
+.feedback-spot:focus {
+  outline: none;
+}
+
+.feedback-ask p {
+  margin: 0 0 0.75rem;
+}
+
+.feedback-ask__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.feedback-note {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+}
+
+.releases {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.release + .release {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.release__version {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.release__how {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.release__date {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.release__title {
+  margin: 0.15rem 0 0.2rem;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.release__kind h4 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.release__kind ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.release__kind li + li {
+  margin-top: 0.3rem;
+}

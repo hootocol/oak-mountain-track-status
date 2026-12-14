@@ -1,3 +1,4 @@
+import { API } from './adminApp'
 import { fromBase64Url } from './base64url'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import { raceDayPhrases } from './races'
@@ -33,13 +34,16 @@ export const ALERT_TOPICS: readonly { topic: AlertTopic; label: string }[] = [
 
 const TOPICS = new Set<string>(Object.values(AlertTopic))
 
+/** Alerts' addresses (D28). */
+const PUSH = `${API}/push`
+
 export const PushPath = {
   /** The site's public key, for the browser to subscribe with. */
-  KEY: '/api/push/key',
+  KEY: `${PUSH}/key`,
   /** Subscribe, change topics, or (no topics) stop. */
-  SUBSCRIPTION: '/api/push/subscription',
+  SUBSCRIPTION: `${PUSH}/subscription`,
   /** A subscription's topics, for the browser holding it. */
-  TOPICS: '/api/push/topics',
+  TOPICS: `${PUSH}/topics`,
 } as const
 
 export type PushPath = (typeof PushPath)[keyof typeof PushPath]

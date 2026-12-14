@@ -1,3 +1,4 @@
+import { Method } from '../shared/http'
 import { VISIT_PATH } from '../shared/visits'
 import { cameFromUpdate } from './appUpdate'
 import { isAdminPath } from './navigation'
@@ -23,5 +24,5 @@ export function countVisit(path: string) {
 
 function report() {
   if (navigator.sendBeacon?.(VISIT_PATH)) return
-  fetch(VISIT_PATH, { method: 'POST', keepalive: true }).catch(() => {})
+  fetch(VISIT_PATH, { method: Method.POST, keepalive: true }).catch(() => {})
 }

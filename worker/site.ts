@@ -1,3 +1,4 @@
+import { ContentType, Header } from '../shared/http'
 import { asAdminApp, isAdminPage } from '../shared/adminApp'
 import { handle, type Env } from './api'
 
@@ -15,12 +16,15 @@ export async function serve(request: Request, env: SiteEnv): Promise<Response> {
   if (!isAdminPage(pathname)) return handle(request, env)
   // The admin's pages: the site's page, as the admin app's (D30).
   const page = await env.ASSETS.fetch(request)
-  if (!page.ok || !page.headers.get('Content-Type')?.startsWith('text/html')) {
+  if (
+    !page.ok ||
+    !page.headers.get(Header.CONTENT_TYPE)?.startsWith(ContentType.HTML)
+  ) {
     return page
   }
   const headers = new Headers(page.headers)
   // Both were the riders' page's.
-  headers.delete('Content-Length')
+  headers.delete(Header.CONTENT_LENGTH)
   headers.delete('ETag')
   return new Response(asAdminApp(await page.text()), {
     status: page.status,

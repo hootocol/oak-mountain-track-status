@@ -1,0 +1,270 @@
+/* The race schedule */
+
+.toggle {
+  display: flex;
+  gap: 4px;
+  margin-top: 1.1rem;
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.toggle button {
+  flex: 1;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--on-dark-strong);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toggle button[aria-pressed='true'] {
+  background: var(--plate);
+  color: var(--ink);
+}
+
+.race-schedule__month {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 1.7rem;
+}
+
+.race-schedule__races {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+}
+
+.race-schedule__race {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.race-schedule__race:last-child {
+  border-bottom: 0;
+}
+
+.month__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.month__weekday {
+  padding: 0.25rem 0;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.month__day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  aspect-ratio: 1 / 1.1;
+  padding: 0.3rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--mist);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.month__day--past {
+  background: none;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.month__day--today {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* The today mark above shouldn't hide the focus ring. */
+.month__day--today:focus-visible {
+  outline: 3px solid var(--wet);
+  outline-offset: 3px;
+}
+
+.month__day--race {
+  background: var(--plate);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.month__race {
+  position: absolute;
+  inset: auto 0 0.3rem;
+  text-align: center;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.month__day--clinic::after,
+.month__key-clinic::before {
+  content: '';
+  display: block;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: #1a8f55;
+}
+
+.month__day--clinic::after {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+}
+
+.month__key {
+  display: flex;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.month__key span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.month__key-race::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: var(--plate);
+}
+
+/* A race day's details: a sheet from the bottom on a phone. */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(10 30 24 / 0.5);
+}
+
+.sheet__panel {
+  position: relative;
+  width: 100%;
+  max-width: 32rem;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -10px 30px rgb(0 0 0 / 0.2);
+}
+
+.sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.sheet__head h2 {
+  margin: 0;
+  font-size: 2.2rem;
+  font-weight: 900;
+}
+
+.sheet__date {
+  margin: 0.2rem 0 0;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sheet__close {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 2px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.sheet__invite {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--tag-tint);
+  color: var(--open-ink);
+  font-size: 0.95rem;
+}
+
+.sheet .button {
+  display: block;
+  margin-top: 0.75rem;
+}
+
+.subscribe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-top: 2rem;
+  padding: 1.25rem;
+  border-radius: 22px;
+  background: var(--pine);
+  color: var(--on-dark);
+}
+
+.subscribe > .icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--plate);
+}
+
+.subscribe h2 {
+  font-family: var(--body);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  text-transform: none;
+  color: var(--paper);
+  margin-bottom: 0.25rem;
+}
+
+.subscribe__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.subscribe > div {
+  flex: 1 1 16rem;
+}
+
+.subscribe__links .button {
+  padding: 0.55rem 1rem;
+  white-space: nowrap;
+}

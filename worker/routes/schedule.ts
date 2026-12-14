@@ -1,0 +1,425 @@
+import {
+  AlertTag,
+  AlertTopic,
+  practiceAlert,
+  practiceTakenBackAlert,
+  raceChangeAlert,
+} from '../../shared/alerts'
+import { AdminPath, adminRoute } from '../../shared/apiPaths'
+import { ICS, raceCalendar } from '../../shared/calendarFeed'
+import { ContentType, Header, Method } from '../../shared/http'
+import { practiceTimesProblem } from '../../shared/practice'
+import {
+  RacePoints,
+  isRacePoints,
+  postponedToProblem,
+  raceDetailsProblem,
+  raceTimesProblem,
+} from '../../shared/races'
+import {
+  RaceState,
+  isRaceState,
+  type Clinic,
+  type Practice,
+  type Race,
+} from '../../shared/track'
+import { addDays, isTrackDate, trackDate } from '../../shared/trackTime'
+import { alertStatements } from '../alerts'
+import type { Env } from '../api'
+import { ApiProblem, Problem, allow, body, reply } from './http'
+
+/** Past races stay on subscribers' calendars for this long. */
+const CALENDAR_DAYS_BACK = 365
+
+/** Calendars may be kept a few minutes: races don't change by the second. */
+const CALENDAR_CACHE = 'public, max-age=300'
+
+/** At most this many races in one go: a year of Saturdays, with room over. */
+const MAX_DATES = 60
+
+const PRACTICE_ROUTE = adminRoute(AdminPath.PRACTICE)
+const RACES_ROUTE = adminRoute(AdminPath.RACES)
+/** One race, and one race's state. */
+const RACE_ROUTE = new RegExp(`^${RACES_ROUTE}/([^/]+)$`)
+const RACE_STATE_ROUTE = new RegExp(`^${RACES_ROUTE}/([^/]+)/state$`)
+
+const RACE_COLUMNS =
+  'race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points, state, postponed_to'
+
+interface RaceRow {
+  race_date: string
+  practice_start: string
+  practice_end: string
+  clinic_start: string | null
+  clinic_end: string | null
+  name: string | null
+  fee: number | null
+  points: RacePoints
+  state: RaceState
+  postponed_to: string | null
+}
+
+function toRace(r: RaceRow): Race {
+  return {
+    date: r.race_date,
+    practiceStart: r.practice_start,
+    practiceEnd: r.practice_end,
+    clinic:
+      r.clinic_start !== null && r.clinic_end !== null
+        ? { start: r.clinic_start, end: r.clinic_end }
+        : null,
+    name: r.name,
+    fee: r.fee,
+    points: r.points,
+    state: r.state,
+    postponedTo: r.postponed_to,
+  }
+}
+
+export async function raceOn(env: Env, date: string): Promise<Race | null> {
+  const row = await env.DB.prepare(
+    `SELECT ${RACE_COLUMNS} FROM race WHERE race_date = ?`,
+  )
+    .bind(date)
+    .first<RaceRow>()
+  return row && toRace(row)
+}
+
+/** Every race from `from` on, soonest first. */
+export async function races(env: Env, from: string): Promise<Race[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ${RACE_COLUMNS} FROM race WHERE race_date >= ? ORDER BY race_date`,
+  )
+    .bind(from)
+    .all<RaceRow>()
+  return results.map(toRace)
+}
+
+/** A day's practice announcement, or null when nothing was said. */
+export async function practiceOn(
+  env: Env,
+  date: string,
+): Promise<Practice | null> {
+  const row = await env.DB.prepare(
+    `SELECT practice_date, practice_start, practice_end, is_on FROM practice
+     WHERE practice_date = ?`,
+  )
+    .bind(date)
+    .first<{
+      practice_date: string
+      practice_start: string
+      practice_end: string
+      is_on: number
+    }>()
+  return row
+    ? {
+        date: row.practice_date,
+        start: row.practice_start,
+        end: row.practice_end,
+        isOn: row.is_on === 1,
+      }
+    : null
+}
+
+/** Every race from a year back, or one race (D21). */
+export async function calendar(
+  request: Request,
+  env: Env,
+  now: Date,
+  date: string | null,
+): Promise<Response> {
+  allow(request, Method.GET, Method.HEAD)
+  const site = new URL(request.url).origin
+  const headers: Record<string, string> = {
+    [Header.CONTENT_TYPE]: ContentType.CALENDAR,
+    [Header.CACHE_CONTROL]: CALENDAR_CACHE,
+  }
+  if (date === null) {
+    const from = addDays(trackDate(now), -CALENDAR_DAYS_BACK)
+    return new Response(raceCalendar(await races(env, from), site, now), {
+      headers,
+    })
+  }
+  const race = await raceOn(env, date)
+  if (!race) throw new Problem(404, ApiProblem.NO_RACE)
+  headers[Header.CONTENT_DISPOSITION] =
+    `attachment; filename="oak-mountain-bmx-race-${date}${ICS}"`
+  return new Response(raceCalendar([race], site, now), { headers })
+}
+
+/** The admin's practice and races, or null for any other route. */
+export async function scheduleAdmin(
+  request: Request,
+  env: Env,
+  email: string,
+  now: Date,
+  route: string,
+): Promise<Response | null> {
+  if (route === PRACTICE_ROUTE) {
+    if (request.method === Method.DELETE)
+      return await takeBackPractice(env, now)
+    allow(request, Method.POST)
+    return await announcePractice(request, env, email, now)
+  }
+  if (route === RACES_ROUTE) {
+    allow(request, Method.POST)
+    return await saveRaces(request, env, now)
+  }
+  const stateRoute = RACE_STATE_ROUTE.exec(route)
+  if (stateRoute) {
+    allow(request, Method.POST)
+    const { state, postponedTo } = await body(request)
+    if (!isRaceState(state)) throw new Problem(400, ApiProblem.RACE_STATE)
+    const race = await raceOn(env, stateRoute[1])
+    if (!race) throw new Problem(404, ApiProblem.NO_RACE)
+    await setRaceState(env, race, state, postponedTo ?? null, now)
+    return reply({ races: await races(env, trackDate(now)) })
+  }
+  const raceRoute = RACE_ROUTE.exec(route)
+  if (raceRoute) {
+    allow(request, Method.DELETE)
+    const result = await env.DB.prepare('DELETE FROM race WHERE race_date = ?')
+      .bind(raceRoute[1])
+      .run()
+    if (result.meta.changes === 0) throw new Problem(404, ApiProblem.NO_RACE)
+    return reply({ races: await races(env, trackDate(now)) })
+  }
+  return null
+}
+
+/** Takes back today's announcement, as if nothing was said. */
+async function takeBackPractice(env: Env, now: Date): Promise<Response> {
+  const today = trackDate(now)
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM practice WHERE practice_date = ?').bind(today),
+    ...(await alertStatements(
+      env,
+      {
+        topic: AlertTopic.PRACTICE,
+        tag: AlertTag.practice(today),
+        // One still waiting is dropped; one that went is taken back.
+        was: (await alertWent(env, AlertTag.practice(today)))
+          ? await practiceSaid(env, today)
+          : '',
+        is: '',
+        alert: practiceTakenBackAlert(today),
+      },
+      now,
+    )),
+  ])
+  return reply({ practice: null })
+}
+
+/** Today's practice, on or off, and its times. */
+async function announcePractice(
+  request: Request,
+  env: Env,
+  email: string,
+  now: Date,
+): Promise<Response> {
+  const { isOn, start, end } = await body(request)
+  if (typeof isOn !== 'boolean') throw new Problem(400, ApiProblem.PRACTICE)
+  const problem = practiceTimesProblem(start, end)
+  if (problem) throw new Problem(400, problem)
+  const practice: Practice = {
+    date: trackDate(now),
+    start: start as string,
+    end: end as string,
+    isOn,
+  }
+  const said = await practiceSaid(env, practice.date)
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO practice VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (practice_date) DO UPDATE SET
+         practice_start = excluded.practice_start,
+         practice_end = excluded.practice_end,
+         is_on = excluded.is_on,
+         announced_at = excluded.announced_at,
+         announced_by = excluded.announced_by`,
+    ).bind(
+      practice.date,
+      practice.start,
+      practice.end,
+      isOn ? 1 : 0,
+      now.toISOString(),
+      email,
+    ),
+    ...(await alertStatements(
+      env,
+      {
+        topic: AlertTopic.PRACTICE,
+        tag: AlertTag.practice(practice.date),
+        was: said,
+        is: practiceState(practice),
+        alert: practiceAlert(practice),
+      },
+      now,
+    )),
+  ])
+  return reply({ practice })
+}
+
+/** Puts races on dates, each with all of its details. */
+async function saveRaces(
+  request: Request,
+  env: Env,
+  now: Date,
+): Promise<Response> {
+  const { dates, practiceStart, practiceEnd, clinic, name, fee, points } =
+    await body(request)
+  if (
+    !Array.isArray(dates) ||
+    dates.length === 0 ||
+    dates.length > MAX_DATES ||
+    !dates.every(isTrackDate)
+  ) {
+    throw new Problem(400, ApiProblem.DATES)
+  }
+  const today = trackDate(now)
+  if (dates.some((date) => date < today))
+    throw new Problem(400, ApiProblem.PAST)
+  const problem =
+    raceTimesProblem(practiceStart, practiceEnd, clinic) ??
+    raceDetailsProblem(name, fee, points)
+  if (problem) throw new Problem(400, problem)
+  // Missing means none: saving a race sets all of it.
+  const raceName = typeof name === 'string' ? name.trim() : null
+  const raceFee = typeof fee === 'number' ? fee : null
+  // Missing (a page from before points) keeps what's set; a new race
+  // is single, like a local race.
+  const racePoints = isRacePoints(points) ? points : null
+  const { start = null, end = null } = (clinic ?? {}) as Partial<Clinic>
+  const upsert = env.DB.prepare(
+    `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, COALESCE(?8, ${RacePoints.SINGLE}))
+     ON CONFLICT (race_date) DO UPDATE SET
+       practice_start = excluded.practice_start,
+       practice_end = excluded.practice_end,
+       clinic_start = excluded.clinic_start,
+       clinic_end = excluded.clinic_end,
+       name = excluded.name,
+       fee = excluded.fee,
+       points = COALESCE(?8, race.points)`,
+  )
+  await env.DB.batch(
+    dates.map((date) =>
+      upsert.bind(
+        date,
+        practiceStart,
+        practiceEnd,
+        start,
+        end,
+        raceName,
+        raceFee,
+        racePoints,
+      ),
+    ),
+  )
+  return reply({ races: await races(env, today) })
+}
+
+/**
+ * Puts a race on, postponed or cancelled (D27). Postponing it to a date moves
+ * it there: a make-up race with the same details goes on the new date, linked
+ * back by `makeup_for`. The make-up, and any make-up of it, goes away when the
+ * race moves elsewhere or isn't postponed any more; a race that only happens
+ * to be on that date never does.
+ */
+async function setRaceState(
+  env: Env,
+  race: Race,
+  state: RaceState,
+  postponedTo: unknown,
+  at: Date,
+) {
+  const today = trackDate(at)
+  const moveTo = state === RaceState.POSTPONED ? postponedTo : null
+  if (moveTo !== null) {
+    const problem = postponedToProblem(race.date, moveTo, today)
+    if (problem) throw new Problem(400, problem)
+  }
+  const makeup = await env.DB.prepare(
+    'SELECT race_date FROM race WHERE makeup_for = ?',
+  )
+    .bind(race.date)
+    .first<{ race_date: string }>()
+  const keepMakeup = makeup !== null && makeup.race_date === moveTo
+  const addMakeup = typeof moveTo === 'string' && !keepMakeup
+  if (addMakeup && (await raceOn(env, moveTo))) {
+    throw new Problem(409, ApiProblem.TAKEN)
+  }
+  const statements = []
+  if (makeup && !keepMakeup) {
+    statements.push(
+      env.DB.prepare(
+        `DELETE FROM race WHERE race_date IN (
+           WITH RECURSIVE chain (day) AS (
+             SELECT ? UNION SELECT race_date FROM race JOIN chain ON makeup_for = day
+           )
+           SELECT day FROM chain
+         )`,
+      ).bind(makeup.race_date),
+    )
+  }
+  statements.push(
+    env.DB.prepare(
+      'UPDATE race SET state = ?, postponed_to = ? WHERE race_date = ?',
+    ).bind(state, moveTo, race.date),
+  )
+  const now = { ...race, state, postponedTo: moveTo as string | null }
+  statements.push(
+    ...(await alertStatements(
+      env,
+      {
+        topic: AlertTopic.RACES,
+        tag: AlertTag.race(race.date),
+        was: raceSaid(race),
+        is: raceSaid(now),
+        alert: raceChangeAlert(now),
+      },
+      at,
+    )),
+  )
+  if (addMakeup) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points, makeup_for)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        moveTo,
+        race.practiceStart,
+        race.practiceEnd,
+        race.clinic?.start ?? null,
+        race.clinic?.end ?? null,
+        race.name,
+        race.fee,
+        race.points,
+        race.date,
+      ),
+    )
+  }
+  await env.DB.batch(statements)
+}
+
+/** Whether a race is on, postponed (and to when) or cancelled, as text. */
+const raceSaid = (race: Race) => `${race.state} ${race.postponedTo ?? ''}`
+
+/** What practice announcement a day has, as text: empty when there's none. */
+const practiceState = (practice: Practice) =>
+  practice.isOn ? `on ${practice.start}-${practice.end}` : 'off'
+
+/** Whether an alert about `tag` has gone to anyone. */
+async function alertWent(env: Env, tag: string): Promise<boolean> {
+  const went = await env.DB.prepare(
+    'SELECT 1 AS went FROM push_alert WHERE tag = ? AND sent_to IS NOT NULL LIMIT 1',
+  )
+    .bind(tag)
+    .first()
+  return went !== null
+}
+
+async function practiceSaid(env: Env, date: string): Promise<string> {
+  const practice = await practiceOn(env, date)
+  return practice ? practiceState(practice) : ''
+}

@@ -5,6 +5,10 @@
  */
 export const ADMIN_PATH = '/admin'
 
+/** The site's API, and the admin's, behind the admin's sign-in. */
+export const API = '/api'
+export const ADMIN_API = `${ADMIN_PATH}${API}`
+
 /** The riders' app, as the page (index.html) names and pictures it. */
 export const SITE_APP = {
   manifest: '/manifest.webmanifest',
@@ -25,7 +29,7 @@ export function isAdminPath(path: string): boolean {
 
 /** Whether a path is one of the admin's pages, not its API. */
 export function isAdminPage(path: string): boolean {
-  return isAdminPath(path) && !path.startsWith(`${ADMIN_PATH}/api/`)
+  return isAdminPath(path) && !path.startsWith(`${ADMIN_API}/`)
 }
 
 /**

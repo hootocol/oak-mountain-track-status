@@ -1,0 +1,328 @@
+/* Phone, desktop and short-screen rules come last, so they win over the rules above. */
+
+/*
+ * Phones: the pages move to a tab bar along the bottom, where a thumb
+ * reaches, and buttons run the full width.
+ */
+@media (max-width: 40rem) {
+  :root {
+    --tabs: calc(4rem + env(safe-area-inset-bottom));
+  }
+
+  .site-header {
+    gap: 0.5rem;
+    padding-bottom: 0;
+  }
+
+  /* Shrinks on the narrowest phones, to keep Feedback and the bell in. */
+  .site-header:not(.admin-header) .site-header__logo {
+    flex: 0 1 8.5rem;
+    min-width: 0;
+  }
+
+  .site-header:not(.admin-header) .site-header__logo img {
+    width: 100%;
+    max-width: 8.5rem;
+  }
+
+  .site-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    /* Dark pine with a number-plate edge, so the bar reads as the menu
+       against the white page, not as part of it. */
+    background: var(--pine-deep);
+    border-top: 3px solid var(--plate);
+    box-shadow: 0 -6px 18px rgb(0 0 0 / 0.18);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+
+  .site-nav a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 4rem;
+    padding: 0.35rem 0.2rem;
+    border-radius: 0;
+    color: rgb(255 255 255 / 0.8);
+    text-align: center;
+  }
+
+  .site-nav a .icon {
+    box-sizing: content-box;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0.15rem 0.85rem;
+    border-radius: 999px;
+  }
+
+  .site-nav a:hover {
+    color: var(--paper);
+  }
+
+  /* Inside the edge so it isn't cut off. */
+  .site-nav a:focus-visible {
+    outline-color: var(--plate);
+    outline-offset: -4px;
+  }
+
+  /* The page you're on: its icon in a number-plate pill. */
+  .site-nav a[aria-current='page'] {
+    background: none;
+    color: var(--plate);
+  }
+
+  .site-nav a[aria-current='page'] .icon {
+    background: var(--plate);
+    color: var(--pine-deep);
+  }
+
+  .page {
+    padding-inline: 1.25rem;
+  }
+
+  .button {
+    display: block;
+    width: 100%;
+  }
+
+  .admin__messages .button {
+    display: inline-block;
+    width: auto;
+  }
+
+  .contact__actions,
+  .post__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .subscribe__links .button {
+    width: auto;
+    flex: 1;
+  }
+
+  .map {
+    aspect-ratio: 1;
+  }
+
+  /* The admin's tabs share the bar in one row, however many there are:
+     each narrows to its share, its pill and padding with it. */
+  .admin-nav {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    font-size: 0.68rem;
+  }
+
+  .admin-nav a {
+    padding-inline: 0;
+  }
+
+  .admin-nav a .icon {
+    padding-inline: min(0.85rem, 2.2vw);
+  }
+
+  /* Narrow phones, up to an iPhone mini: small enough that every name
+     still fits. */
+  @media (max-width: 24rem) {
+    .admin-nav {
+      font-size: 0.6rem;
+    }
+  }
+
+  .admin-header .site-nav {
+    margin: 0;
+  }
+
+  .race-form__actions .button {
+    width: auto;
+  }
+
+  /* Out of the way of the keyboard while typing. */
+  body:has(input:focus, textarea:not([readonly]):focus) .site-nav {
+    display: none;
+  }
+}
+
+/*
+ * Wide screens: the status and the next race side by side over a longer
+ * track, and the rest of the front page in three columns.
+ */
+@media (min-width: 60rem) {
+  .site-header {
+    padding: 1.25rem 3rem 0.75rem;
+  }
+
+  .site-header__logo img {
+    width: 10.5rem;
+  }
+
+  .top {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    grid-template-areas:
+      'hero next'
+      'outlook next'
+      'scene scene';
+    column-gap: 3.5rem;
+    align-items: center;
+    padding: 1.5rem 3rem 0;
+  }
+
+  .hero {
+    grid-area: hero;
+  }
+
+  .top .outlook {
+    grid-area: outlook;
+    align-self: start;
+  }
+
+  .hero__word {
+    font-size: 12rem;
+  }
+
+  .top--race .hero__word {
+    font-size: 8rem;
+  }
+
+  .hero__why {
+    font-size: 1.6rem;
+  }
+
+  .hero__sub {
+    font-size: 1.15rem;
+  }
+
+  .scene {
+    grid-area: scene;
+    margin: 0 -3rem;
+  }
+
+  .scene__narrow {
+    display: none !important;
+  }
+
+  .scene__wide {
+    display: block !important;
+  }
+
+  /* The next race on glass over the dark, beside the status. */
+  .next-race {
+    grid-area: next;
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    padding: 1.5rem;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 24px;
+    background: rgb(255 255 255 / 0.07);
+    color: var(--on-dark-bright);
+  }
+
+  .next-race h2,
+  /* On the dark card beside the status. */
+  .next-race .race-card__about {
+    color: rgb(255 255 255 / 0.72);
+  }
+
+  .next-race .race-card__about strong {
+    color: var(--plate);
+  }
+
+  .next-race .slots__slot--clinic {
+    background: rgb(61 220 132 / 0.14);
+    box-shadow: inset 4px 0 0 var(--open-bright);
+  }
+
+  .next-race .slots__slot--clinic .slots__what {
+    color: var(--open-bright);
+  }
+
+  .next-race h3,
+  .next-race .next-race__date,
+  .next-race .slots__clock {
+    color: var(--paper);
+  }
+
+  .next-race .slots__note,
+  .next-race .next-race__times,
+  .next-race .membership-note,
+  .next-race .muted {
+    color: var(--on-dark);
+  }
+
+  .next-race__later,
+  .next-race__later:last-child {
+    border-color: rgb(255 255 255 / 0.14);
+  }
+
+  .next-race > .button {
+    background: transparent;
+    border-color: rgb(255 255 255 / 0.35);
+    color: var(--paper);
+  }
+
+  .home {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2.5rem;
+    max-width: 80rem;
+    padding: 0 3rem;
+  }
+
+  .home > * {
+    margin-top: 3rem;
+  }
+
+  .home > div > .panel:first-child {
+    margin-top: 0;
+  }
+
+  .page-top {
+    padding: 1.5rem 3rem 2rem;
+  }
+
+  .page-top h1 {
+    font-size: 4.5rem;
+  }
+
+  .page-top .toggle {
+    max-width: 20rem;
+    margin-left: max(0px, (100% - 44rem) / 2);
+  }
+
+  /* A race day's details: a dialog in the middle of a big screen. */
+  .sheet {
+    align-items: center;
+  }
+
+  .sheet__panel {
+    border-radius: 24px;
+  }
+}
+
+/* A phone turned sideways: a short screen, so a small logo and a tight top. */
+@media (max-height: 30rem) {
+  .site-header__logo img {
+    max-width: 7rem;
+  }
+
+  .hero__word {
+    font-size: 4.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

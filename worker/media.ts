@@ -1,3 +1,4 @@
+import { Header } from '../shared/http'
 import {
   MAX_FILE_NAME,
   MAX_LIBRARY_BYTES,
@@ -140,17 +141,17 @@ export async function mediaFile(
   const object = await bucket.get(row.key, { range: request.headers })
   if (object === null) return null
   const headers = new Headers({
-    'Content-Type': row.type,
+    [Header.CONTENT_TYPE]: row.type,
     // Only ever shown as what it is: never read as a page.
     'X-Content-Type-Options': 'nosniff',
     'Accept-Ranges': 'bytes',
     // A file never changes under its address (ids aren't reused); only this
     // browser keeps it.
-    'Cache-Control': 'private, max-age=86400',
+    [Header.CACHE_CONTROL]: 'private, max-age=86400',
   })
   const range = request.headers.has('Range') ? object.range : undefined
   if (range === undefined) {
-    headers.set('Content-Length', String(object.size))
+    headers.set(Header.CONTENT_LENGTH, String(object.size))
     return new Response(object.body, { headers })
   }
   const start =
@@ -162,6 +163,6 @@ export async function mediaFile(
       ? object.size - 1
       : Math.min(object.size - 1, start + range.length - 1)
   headers.set('Content-Range', `bytes ${start}-${end}/${object.size}`)
-  headers.set('Content-Length', String(end - start + 1))
+  headers.set(Header.CONTENT_LENGTH, String(end - start + 1))
   return new Response(object.body, { status: 206, headers })
 }

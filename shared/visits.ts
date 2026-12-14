@@ -1,3 +1,4 @@
+import { API } from './adminApp'
 /** Visits and visitors over a stretch of days (D26). */
 export interface VisitCount {
   /** Page loads. */
@@ -17,7 +18,7 @@ export interface VisitCounts {
 }
 
 /** Where the site reports a page load. */
-export const VISIT_PATH = '/api/visit'
+export const VISIT_PATH = `${API}/visit`
 
 const BOT =
   /bot|crawl|spider|slurp|facebookexternalhit|headless|preview|lighthouse/i

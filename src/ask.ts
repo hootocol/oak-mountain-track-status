@@ -1,3 +1,4 @@
+import { ContentType, Header, Method } from '../shared/http'
 import {
   ASK_PATH,
   AskProblem,
@@ -39,8 +40,8 @@ export const SPEAK_TIMEOUT_MS = 15_000
 export async function speakAnswer(text: string): Promise<Blob | null> {
   try {
     const response = await fetch(SPEAK_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: Method.POST,
+      headers: { [Header.CONTENT_TYPE]: ContentType.JSON },
       body: JSON.stringify({ text }),
       signal: AbortSignal.timeout(SPEAK_TIMEOUT_MS),
     })
@@ -100,8 +101,8 @@ async function post(
 ): Promise<{ value: string } | { error: string | null }> {
   try {
     const response = await fetch(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: Method.POST,
+      headers: { [Header.CONTENT_TYPE]: ContentType.JSON },
       body: JSON.stringify(sent),
     })
     const reply: unknown = await response.json()

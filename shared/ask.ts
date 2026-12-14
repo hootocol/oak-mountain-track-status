@@ -1,3 +1,4 @@
+import { API } from './adminApp'
 import { OUTLOOK_WORDS, type PlannedDay, type PlannedForecast } from './outlook'
 import type { Closure } from './closures'
 import { CONTACT } from './contact'
@@ -43,7 +44,7 @@ import {
 import type { Weather } from './weather'
 
 /** Riders' questions, answered by Claude (D31). */
-export const ASK_PATH = '/api/ask'
+export const ASK_PATH = `${API}/ask`
 
 /** One question and Moto's answer to it, earlier in a conversation (D31). */
 export interface Turn {
@@ -55,7 +56,7 @@ export interface Turn {
 export const MAX_HISTORY = 4
 
 /** What a rider says to Moto, turned into text (D31). */
-export const HEAR_PATH = '/api/hear'
+export const HEAR_PATH = `${API}/hear`
 /** Recordings are 16 kHz, 16-bit mono WAV, which any transcriber takes. */
 export const HEAR_RATE = 16_000
 /** The longest a rider talks in one go, in seconds: about a 300-character question. */
@@ -74,7 +75,7 @@ export const HearProblem = {
 } as const
 
 /** Whether asking out loud and talking to Moto can work right now (D31). */
-export const VOICE_PATH = '/api/voice'
+export const VOICE_PATH = `${API}/voice`
 export interface VoiceStatus {
   /** What's said can be turned into text and asked. */
   hear: boolean
@@ -83,7 +84,7 @@ export interface VoiceStatus {
 }
 
 /** Moto's answers read aloud in Moto's own voice (D31). */
-export const SPEAK_PATH = '/api/speak'
+export const SPEAK_PATH = `${API}/speak`
 /** Longer than any answer, so only answers are read. */
 export const MAX_SPEAK = 1200
 

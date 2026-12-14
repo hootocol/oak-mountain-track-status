@@ -1,5 +1,5 @@
 import { runAlerts } from './alerts'
-import { forecast, weatherReply } from './api'
+import { forecast, weatherReply } from './routes/forecast'
 import { rememberForecast } from './rainMemory'
 import { forgetOldQuestions } from './questions'
 import { forgetOldFeedback } from './feedback'

@@ -1,4 +1,6 @@
 import { ACCURACY_PATH, type AccuracyReply } from '../shared/forecastAccuracy'
+import { AdminPath, ApiPath, racePath, raceStatePath } from '../shared/apiPaths'
+import { ContentType, Header, Method } from '../shared/http'
 import {
   OutlookPath,
   type PlannedDay,
@@ -32,6 +34,7 @@ import {
 import {
   FILE_NAME_HEADER,
   MEDIA_PATH,
+  mediaItemPath,
   type MediaItem,
   type MediaLibrary,
 } from '../shared/media'
@@ -65,22 +68,22 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T
 }
 
-const send = (method: string, body?: unknown): RequestInit =>
+const send = (method: Method, body?: unknown): RequestInit =>
   body === undefined
     ? { method }
     : {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { [Header.CONTENT_TYPE]: ContentType.JSON },
         body: JSON.stringify(body),
       }
 
 export const api = {
-  track: () => call<TrackReply>('/api/track'),
+  track: () => call<TrackReply>(ApiPath.TRACK),
   /** Sets one of the next 7 days, or (null) puts it back to the weather's. */
   setPlanned: (date: string, forecast: PlannedForecast | null) =>
     call<{ planned: PlannedDay[] }>(
       OutlookPath.ADMIN,
-      send('POST', { date, forecast }),
+      send(Method.POST, { date, forecast }),
     ),
   /** The site's public key for alerts (D28); fails when they aren't set up. */
   pushKey: () => call<{ key: string }>(PushPath.KEY),
@@ -88,65 +91,71 @@ export const api = {
   saveAlerts: (subscription: PushSubscriptionJSON, topics: AlertTopic[]) =>
     call<{ topics: AlertTopic[] }>(
       PushPath.SUBSCRIPTION,
-      send('POST', {
+      send(Method.POST, {
         endpoint: subscription.endpoint,
         keys: subscription.keys,
         topics,
       }),
     ),
   alertTopics: (endpoint: string) =>
-    call<{ topics: AlertTopic[] }>(PushPath.TOPICS, send('POST', { endpoint })),
-  closures: () => call<{ closures: Closure[] }>('/api/closures'),
-  me: () => call<{ email: string }>('/admin/api/me'),
+    call<{ topics: AlertTopic[] }>(
+      PushPath.TOPICS,
+      send(Method.POST, { endpoint }),
+    ),
+  closures: () => call<{ closures: Closure[] }>(ApiPath.CLOSURES),
+  me: () => call<{ email: string }>(AdminPath.ME),
   /** The weather check (D32): today's and the coming days' chances. */
   weatherCheck: () => call<WeatherCard>(WEATHER_CHECK_PATH),
   answerWeather: (answer: WeatherAnswer) =>
     call<{ answer: WeatherAnswer }>(
       WEATHER_CHECK_PATH,
-      send('POST', { answer }),
+      send(Method.POST, { answer }),
     ),
   /** Admin alerts for this browser: on, off, or (left out) just say. */
   adminAlerts: (subscription: PushSubscriptionJSON, on?: boolean) =>
     call<{ on: boolean }>(
       ADMIN_ALERTS_PATH,
-      send('POST', {
+      send(Method.POST, {
         endpoint: subscription.endpoint,
         keys: subscription.keys,
         on,
       }),
     ),
-  visits: () => call<VisitCounts>('/admin/api/visits'),
+  visits: () => call<VisitCounts>(AdminPath.VISITS),
   /** Moto's questions, the last 30 days (user, 2026-12-13). */
   questions: () => call<QuestionLog>(QUESTIONS_PATH),
   /** Feedback about the site, from a rider (user, 2026-12-13). */
   sendFeedback: (message: string, kind: FeedbackKind | null, page: string) =>
-    call<{ sent: true }>(FEEDBACK_PATH, send('POST', { message, kind, page })),
+    call<{ sent: true }>(
+      FEEDBACK_PATH,
+      send(Method.POST, { message, kind, page }),
+    ),
   /** The feedback kept, for the admin page. */
   feedback: () => call<FeedbackLog>(FEEDBACK_ADMIN_PATH),
   /** How the track forecast did, a year back (D36). */
   accuracy: () => call<AccuracyReply>(ACCURACY_PATH),
   setStatus: (status: TrackStatus) =>
-    call<StatusChange>('/admin/api/status', send('POST', { status })),
+    call<StatusChange>(AdminPath.STATUS, send(Method.POST, { status })),
   /** Puts races on the dates, or replaces what's set for them. */
   scheduleRaces: (dates: string[], setup: RaceSetup) =>
     call<{ races: Race[] }>(
-      '/admin/api/races',
-      send('POST', { dates, ...setup }),
+      AdminPath.RACES,
+      send(Method.POST, { dates, ...setup }),
     ),
   /** Takes back today's practice announcement. */
   clearPractice: () =>
-    call<{ practice: null }>('/admin/api/practice', send('DELETE')),
+    call<{ practice: null }>(AdminPath.PRACTICE, send(Method.DELETE)),
   announcePractice: (isOn: boolean, start: string, end: string) =>
     call<{ practice: Practice }>(
-      '/admin/api/practice',
-      send('POST', { isOn, start, end }),
+      AdminPath.PRACTICE,
+      send(Method.POST, { isOn, start, end }),
     ),
   /** Puts a race on, postponed (to a date, once known) or cancelled. */
   setRaceState: (date: string, state: RaceState, postponedTo?: string | null) =>
     call<{ races: Race[] }>(
-      `/admin/api/races/${date}/state`,
+      raceStatePath(date),
       send(
-        'POST',
+        Method.POST,
         state === RaceState.POSTPONED ? { state, postponedTo } : { state },
       ),
     ),
@@ -155,22 +164,22 @@ export const api = {
   /** Adds a photo or video: the file itself, with its name. */
   addMedia: (file: File) =>
     call<{ item: MediaItem }>(MEDIA_PATH, {
-      method: 'POST',
+      method: Method.POST,
       headers: {
-        'Content-Type': file.type,
+        [Header.CONTENT_TYPE]: file.type,
         [FILE_NAME_HEADER]: encodeURIComponent(file.name),
       },
       body: file,
     }),
   describeMedia: (id: number, description: string) =>
     call<{ item: MediaItem }>(
-      `${MEDIA_PATH}/${id}`,
-      send('POST', { description }),
+      mediaItemPath(id),
+      send(Method.POST, { description }),
     ),
   removeMedia: (id: number) =>
-    call<{ removed: number }>(`${MEDIA_PATH}/${id}`, send('DELETE')),
+    call<{ removed: number }>(mediaItemPath(id), send(Method.DELETE)),
   removeRace: (date: string) =>
-    call<{ races: Race[] }>(`/admin/api/races/${date}`, send('DELETE')),
+    call<{ races: Race[] }>(racePath(date), send(Method.DELETE)),
 }
 
 export function messageOf(error: unknown): string {

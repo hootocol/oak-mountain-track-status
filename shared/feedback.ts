@@ -1,4 +1,4 @@
-import { ADMIN_PATH } from './adminApp'
+import { ADMIN_API, ADMIN_PATH, API } from './adminApp'
 
 /**
  * Feedback about the site from riders and families (user, 2026-12-13): what
@@ -7,9 +7,9 @@ import { ADMIN_PATH } from './adminApp'
  */
 
 /** Where riders send it. */
-export const FEEDBACK_PATH = '/api/feedback'
+export const FEEDBACK_PATH = `${API}/feedback`
 /** Where the admin page reads it. */
-export const FEEDBACK_ADMIN_PATH = '/admin/api/feedback'
+export const FEEDBACK_ADMIN_PATH = `${ADMIN_API}/feedback`
 /** The admin center's Feedback page, which an alert opens. */
 export const FEEDBACK_PAGE = `${ADMIN_PATH}/feedback`
 

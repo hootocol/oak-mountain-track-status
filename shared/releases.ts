@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.19',
+    date: '2026-12-14',
+    title: 'Tune-up',
+    improved: [
+      {
+        what: 'A behind-the-scenes tune-up so new features and fixes can come faster. Everything looks and works the same.',
+        how: 'Nothing to do: use the site as always.',
+      },
+    ],
+  },
+  {
     version: '1.9.18',
     date: '2026-12-14',
     title: 'Always up to date',

@@ -1,0 +1,39 @@
+/* Contact */
+
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.contact p {
+  margin: 0;
+}
+
+/* A name never breaks; with no room beside the badge, it goes below it. */
+.contact strong {
+  white-space: nowrap;
+}
+
+.contact__badge {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--plate);
+  color: var(--ink);
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 1.4rem;
+}
+
+.contact__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
