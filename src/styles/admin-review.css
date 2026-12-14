@@ -109,7 +109,14 @@
   gap: 0.9rem;
 }
 
+/* What the change does, then when it was sent on its own line (user,
+   2026-12-14). */
+.change__name {
+  font-weight: 600;
+}
+
 .change__when {
+  margin: 0.15rem 0 0;
   font-size: 0.85rem;
   color: var(--muted);
 }

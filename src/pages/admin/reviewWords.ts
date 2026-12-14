@@ -56,6 +56,10 @@ export const ChangeWords = {
     'Approving puts it on the site in a few minutes. Abandoning it leaves the site as it is.',
   STOPPED: 'Stopped: see why on GitHub',
   ASKED: 'You asked for:',
+  /** A change sent before it had a list, by its number. */
+  NUMBERED: (number: number) => `Forecast change #${number}`,
+  MORE: (more: number) => ` (+${more} more)`,
+  SENT_AT: 'Sent',
   DONE: 'Live on the site.',
   /** Said after a stage done, to screen readers: the bar shows it. */
   STAGE_DONE: ', done',

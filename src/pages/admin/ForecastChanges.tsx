@@ -107,17 +107,22 @@ export function ForecastChanges({
       <ol className="changes__list">
         {changes.map((change) => (
           <li key={change.number} className="change">
-            <a href={change.url} target="_blank" rel="noreferrer">
-              {change.title}
-            </a>{' '}
-            <span className="change__when">
-              {formatInstant(change.openedAt)}
-            </span>
-            {change.instruction && (
+            <a
+              className="change__name"
+              href={change.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {nameOf(change)}
+            </a>
+            <p className="change__when">
+              {ChangeWords.SENT_AT} {formatInstant(change.openedAt)}
+            </p>
+            {asked(change).length > 1 && (
               <div className="change__asked">
                 <p className="change__note">{ChangeWords.ASKED}</p>
                 <ul className="change__summary">
-                  {changeItems(change.instruction).map((item, index) => (
+                  {asked(change).map((item, index) => (
                     <li key={index}>{item}</li>
                   ))}
                 </ul>
@@ -132,6 +137,21 @@ export function ForecastChanges({
       </p>
     </section>
   )
+}
+
+/** The changes a change was asked for, a line each; none in older ones. */
+const asked = ({ instruction }: ForecastChange) =>
+  instruction ? changeItems(instruction) : []
+
+/**
+ * A change by what it changes (user, 2026-12-14: "make the link text more
+ * valuable"): its first change, and how many more; by its number when it
+ * was sent before changes were listed.
+ */
+function nameOf(change: ForecastChange) {
+  const [first, ...more] = asked(change)
+  if (first === undefined) return ChangeWords.NUMBERED(change.number)
+  return more.length > 0 ? `${first}${ChangeWords.MORE(more.length)}` : first
 }
 
 /** A change's stages in order: those done, the one it's at, those ahead. */

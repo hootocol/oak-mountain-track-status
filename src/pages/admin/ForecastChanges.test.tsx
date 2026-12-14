@@ -83,7 +83,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
   it('shows each change at its stage: those before done, those after ahead', async () => {
     replies = [[change(ChangeStage.TESTING)]]
     render(<ForecastChanges sent={null} lookEvery={10} />)
-    expect(await screen.findByText('Forecast change 7')).toBeTruthy()
+    expect(await screen.findByText('Forecast change #7')).toBeTruthy()
     expect(stageNow()?.textContent).toBe(STAGE_WORDS[ChangeStage.TESTING])
     const developed = screen.getByText(STAGE_WORDS[ChangeStage.DEVELOPING])
     expect(developed.className).toContain('stage--done')
@@ -153,7 +153,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
     const stuck = new Date(Date.now() - CHANGE_STALL_MS - 1000).toISOString()
     replies = [[{ ...change(ChangeStage.DEPLOYING), updatedAt: stuck }]]
     render(<ForecastChanges sent={null} lookEvery={10} />)
-    await screen.findByText('Forecast change 7')
+    await screen.findByText('Forecast change #7')
     await pause(60)
     expect(looks).toBe(1)
   })
@@ -161,7 +161,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
   it('stops looking while the page is hidden, and looks at once when shown', async () => {
     replies = [[change(ChangeStage.DEVELOPING)]]
     render(<ForecastChanges sent={null} lookEvery={10} />)
-    await screen.findByText('Forecast change 7')
+    await screen.findByText('Forecast change #7')
     hide(true)
     await pause(40)
     const hidden = looks
@@ -219,6 +219,38 @@ describe('changes, followed live (user, 2026-12-14)', () => {
     expect(screen.getAllByText(ChangeWords.ASKED)).toHaveLength(1)
   })
 
+  // The link says what the change does, and when it was sent sits on its own
+  // line (user, 2026-12-14).
+  it('names each change by what it changes, with when it was sent below', async () => {
+    replies = [
+      [
+        {
+          ...change(ChangeStage.TESTING, 9),
+          instruction: '- Close at 0.25 in on sunny days.\n- And windy days.',
+        },
+        { ...change(ChangeStage.TESTING, 8), instruction: '- Count wind.' },
+        change(ChangeStage.DONE, 6),
+      ],
+    ]
+    render(<ForecastChanges sent={null} lookEvery={10} />)
+    const nine = await screen.findByRole('link', {
+      name: 'Close at 0.25 in on sunny days. (+1 more)',
+    })
+    expect(nine.getAttribute('href')).toBe(
+      'https://github.com/example/issues/9',
+    )
+    expect(screen.getByRole('link', { name: 'Count wind.' })).toBeTruthy()
+    // An older change, without the list, goes by its number.
+    expect(
+      screen.getByRole('link', { name: 'Forecast change #6' }),
+    ).toBeTruthy()
+    // One change says it all; only a longer list is listed out.
+    expect(screen.getAllByText(ChangeWords.ASKED)).toHaveLength(1)
+    const when = nine.closest('li')!.querySelector('.change__when')!
+    expect(when.tagName).toBe('P')
+    expect(when.textContent).toMatch(/^Sent Mon, Dec 14, 2026, \d/)
+  })
+
   it("keeps trying when GitHub can't be read, and says so", async () => {
     replies = [ReviewProblem.NOT_FOLLOWED, [change(ChangeStage.DONE)]]
     render(<ForecastChanges sent={null} lookEvery={10} />)
@@ -249,7 +281,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
     replies = [[], [change(ChangeStage.PLANNING, 8)]]
     looks = 0
     rerender(<ForecastChanges sent={SENT} lookEvery={10} />)
-    const item = await screen.findByText('Forecast change 8')
+    const item = await screen.findByText('Forecast change #8')
     expect(within(item.closest('li')!).getByText('Planning')).toBeTruthy()
   })
 

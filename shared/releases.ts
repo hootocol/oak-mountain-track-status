@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.29',
+    date: '2026-12-14',
+    title: 'Forecast changes at a glance',
+    improved: [
+      {
+        what: 'For track staff: each forecast change in the list is named by what it changes, with when you sent it underneath, so you can tell them apart at a glance.',
+        how: 'On the admin page, open Forecast and look under Changes.',
+      },
+    ],
+  },
+  {
     version: '1.9.28',
     date: '2026-12-14',
     title: 'A truer track forecast after light rain',

@@ -276,4 +276,5 @@ site can't make them on the operator's behalf.
 - [x] Forecast changes: the operator decides, and sees a running list of what will change, updated by each reply, with Deploy these changes when it looks right; Claude and Claude Code never refuse what's asked; stopped changes say why (user, 2026-12-14; D40)
 - [x] Visitors on the Today tab: how many people are on the site, and on the admin pages, right now (user, 2026-12-14; D26)
 - [x] The track forecast lets more rain go by before calling the track closed: 0.3 in on a hot day (was 0.2), 0.25 in mild (was 0.15), 0.2 in cold (was 0.1), the operator's change (user, 2026-12-14; D32)
+- [x] Forecast Changes list: each change named by its first change (and how many more), sent date and time on its own line (user, 2026-12-14; D40)
 - [ ] Refresh Moto's guide to other tracks (`shared/bmxTracks.ts`, `shared/usTracks.ts`) when 2027 state series and track schedules are posted, and the 2028 nationals when USA BMX announces them
