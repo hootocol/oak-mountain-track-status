@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.8',
+    date: '2026-12-13',
+    title: 'Surer about dates',
+    fixed: [
+      {
+        what: 'Moto now gives the day of the week for that 2023 honor straight away, without second-guessing itself.',
+      },
+    ],
+  },
+  {
     version: '1.9.7',
     date: '2026-12-13',
     title: 'A one-day honor',

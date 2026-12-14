@@ -169,7 +169,7 @@ describe("Moto's instructions", () => {
       'NINEFIVE Ride Co.',
       // Confirmed by the operator (user, 2026-12-13).
       'his parents ended up running the Oak Mountain track, with his mom as the track operator',
-      'Westover proclaimed September 9, 2023, Barry Nobles World Champion Day',
+      'Westover proclaimed Saturday, September 9, 2023, Barry Nobles World Champion Day',
       // One day, not a yearly one (user, 2026-12-13).
       "an honor for that one day, not a yearly holiday, so don't suggest another one is coming",
     ])
