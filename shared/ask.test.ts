@@ -198,6 +198,15 @@ describe("Moto's instructions", () => {
     )
   })
 
+  it('knows a rider can always choose to move up a class (user, 2026-12-13)', () => {
+    expect(TRACK_GUIDE).toContain(
+      'Moving up a class: a rider can always choose to move up to a higher skill class (Novice to Intermediate, Intermediate to Expert) at any time.',
+    )
+    expect(TRACK_GUIDE).toContain(
+      "The wins the rulebook counts only say when a rider has to move up. Never say a rider can't choose to move up, or moves up only by winning.",
+    )
+  })
+
   it("knows each kind of race's points (user, 2026-12-13)", () => {
     expect(TRACK_GUIDE).toContain(RACE_POINTS)
     expect(RACE_POINTS).toContain(

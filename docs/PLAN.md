@@ -196,6 +196,7 @@ site can't make them on the operator's behalf.
 - [x] The front page's 5-day weather fits on the smallest phones (320px): it ran about 40px off the edge (user, 2026-12-13)
 - [x] The track forecast adds the night's rain and the day's together, 7 PM the night before to 7 PM, for a day's total (user, 2026-12-13)
 - [x] The track forecast doesn't forget rain an earlier forecast run saw: each hour uses the most rain and chance any run in the last 12 hours gave it (user, 2026-12-13)
+- [x] Moto knows a rider can always choose to move up a class; the wins only say when a rider has to (user, 2026-12-13: Moto said riders move up "by winning races, not by choosing to")
 - [x] Each Oak Mountain race's points (single, double or triple) on the schedule, the front page, the race's calendar event and Moto's answers, set with one tap in the admin race form (user, 2026-12-13; D38)
 - [x] The Gold Cup Finals: a double point pre-race on Friday, then two days of racing, quadruple points each day (user, 2026-12-13), in Moto's guide and on the Finals line from USA BMX's list
 - [ ] Post Oak Mountain's local races on USA BMX (the track's Find Events listing): the user signs in to the track login and shows Claude the workflow, then Claude goes through it for each local race; multi-point races later (user, 2026-12-13)

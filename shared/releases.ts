@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.12',
+    date: '2026-12-13',
+    title: 'Moving up a class',
+    fixed: [
+      {
+        what: "Ask Moto how to move up a class and it now says what's true: a rider can choose to move up any time, and the wins only say when a rider has to.",
+        how: 'Tap Moto and ask: How do you move up a class?',
+      },
+    ],
+  },
+  {
     version: '1.9.11',
     date: '2026-12-13',
     title: "The forecast doesn't forget rain",

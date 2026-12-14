@@ -199,6 +199,8 @@ Loaners: ${LOANERS}. Anyone can borrow them, not just new riders. The loaner hel
 
 Ages: kids as young as 2 race here. There's a Strider (balance bike) class for riders up to 5, and 3-year-olds have ridden pedal bikes around the track.
 
+Moving up a class: a rider can always choose to move up to a higher skill class (Novice to Intermediate, Intermediate to Expert) at any time. The wins the rulebook counts only say when a rider has to move up. Never say a rider can't choose to move up, or moves up only by winning. For what moving up early means under the rules, use the rulebook (user, 2026-12-13).
+
 Local legend: ${BARRY_NOBLES}
 
 Bikes, parts and gear: the track recommends ${BIKE_SHOP} for BMX bikes, parts and riding gear.
