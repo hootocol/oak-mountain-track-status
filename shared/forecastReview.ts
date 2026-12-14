@@ -1,0 +1,159 @@
+import { ADMIN_API } from './adminApp'
+import type { Happened } from './forecastAccuracy'
+import { OUTLOOK_WORDS, type OutlookKind } from './outlook'
+import { CHANCE_WORDS, inches, type OpenChance } from './trackDrying'
+import { formatShortDate } from './trackTime'
+
+/**
+ * Improving the Track forecast (user, 2026-12-14): the operator leaves a
+ * note on a day ("rain enough to close, but the sun's out and it's fine"),
+ * and Claude reads the days, the notes and the rules and suggests changes.
+ * Nothing changes on its own: the operator approves a change and it's made
+ * in `trackDrying.ts`, the rules' one home.
+ */
+
+/** Today's note, or (POST) a day's. */
+export const DAY_NOTE_PATH = `${ADMIN_API}/day-note`
+/** A turn of the conversation about changing the rules. */
+export const FORECAST_REVIEW_PATH = `${ADMIN_API}/forecast-review`
+
+/** The longest note, and the longest reply to Claude. */
+export const NOTE_MAX = 1000
+export const REPLY_MAX = NOTE_MAX
+/** The longest of Claude's turns kept in the conversation; longer is cut. */
+export const REVIEWER_MAX = 4000
+/** Days back the review reads, today included. */
+export const REVIEW_DAYS = 90
+/** The longest conversation, in turns. */
+export const REVIEW_TURNS = 20
+/**
+ * The most a conversation can be sent as: half its turns Claude's and half
+ * replies, each at its longest and each character written out as JSON at
+ * most twice (an escaped quote), with room for the rest of the JSON.
+ */
+export const REVIEW_BODY_MAX =
+  REVIEW_TURNS * (REVIEWER_MAX + REPLY_MAX) + 4096
+
+export const ReviewRole = {
+  /** Claude, suggesting changes. */
+  REVIEWER: 'reviewer',
+  OPERATOR: 'operator',
+} as const
+export type ReviewRole = (typeof ReviewRole)[keyof typeof ReviewRole]
+
+export interface ReviewTurn {
+  role: ReviewRole
+  text: string
+}
+
+export interface DayNote {
+  date: string
+  note: string | null
+}
+
+export const ReviewProblem = {
+  NOT_A_NOTE: "That note couldn't be read.",
+  NOTE_TOO_LONG: `Keep a note under ${NOTE_MAX} characters.`,
+  BAD_DATE: `Only a day in the last ${REVIEW_DAYS} can have a note.`,
+  BAD_TURNS: "That conversation couldn't be read. Start it again.",
+  TOO_LONG: 'That conversation is long. Start a new one.',
+  NOT_SET_UP: "Suggestions aren't set up.",
+  FAILED: "Couldn't get suggestions. Try again.",
+} as const
+
+/** Why a note can't be kept, or null; an empty note takes it away. */
+export function noteProblem(note: unknown): string | null {
+  if (typeof note !== 'string') return ReviewProblem.NOT_A_NOTE
+  return note.trim().length > NOTE_MAX ? ReviewProblem.NOTE_TOO_LONG : null
+}
+
+const TURN_LIMIT: Record<ReviewRole, number> = {
+  [ReviewRole.REVIEWER]: REVIEWER_MAX,
+  [ReviewRole.OPERATOR]: REPLY_MAX,
+}
+
+const PARAGRAPH = '\n\n'
+const CUT = `${PARAGRAPH}(Cut short: ask for the rest.)`
+
+/**
+ * Claude's turn, kept to REVIEWER_MAX so the conversation can go on: cut at
+ * the last paragraph that fits, and said so.
+ */
+export function reviewerText(text: string): string {
+  if (text.length <= REVIEWER_MAX) return text
+  const room = text.slice(0, REVIEWER_MAX - CUT.length)
+  const end = room.lastIndexOf(PARAGRAPH)
+  return `${end > 0 ? room.slice(0, end) : room}${CUT}`
+}
+
+/** The role each turn has: the reviewer opens, then they take turns. */
+const roleAt = (index: number): ReviewRole =>
+  index % 2 === 0 ? ReviewRole.REVIEWER : ReviewRole.OPERATOR
+
+/**
+ * Why a conversation can't go on, or null: empty to start it, else turns
+ * taken in order, ending on the operator.
+ */
+export function turnsProblem(turns: unknown): string | null {
+  if (!Array.isArray(turns) || turns.length % 2 !== 0)
+    return ReviewProblem.BAD_TURNS
+  if (turns.length > REVIEW_TURNS) return ReviewProblem.TOO_LONG
+  const fine = turns.every(
+    (turn: unknown, index) =>
+      typeof turn === 'object' &&
+      turn !== null &&
+      'role' in turn &&
+      'text' in turn &&
+      turn.role === roleAt(index) &&
+      typeof turn.text === 'string' &&
+      turn.text.trim() !== '' &&
+      turn.text.length <= TURN_LIMIT[roleAt(index)],
+  )
+  return fine ? null : ReviewProblem.BAD_TURNS
+}
+
+/** One day the review reads: its weather, its forecasts and what happened. */
+export interface ReviewDay {
+  date: string
+  rainIn: number | null
+  nightRainIn: number | null
+  highF: number | null
+  /** The 6 AM estimate from the weather, and why. */
+  morning: OpenChance | null
+  why: string | null
+  /** What riders saw the day before. */
+  dayBefore: OutlookKind | null
+  happened: Happened | null
+  note: string | null
+}
+
+const NOT_KNOWN = 'not known'
+const NONE = 'none'
+
+function dayLine(day: ReviewDay, today: string): string {
+  const rain =
+    day.rainIn === null
+      ? `rain ${NOT_KNOWN}`
+      : `rain ${inches(day.rainIn)}${day.nightRainIn === null ? '' : ` (${inches(day.nightRainIn)} overnight)`}`
+  const high =
+    day.highF === null ? `high ${NOT_KNOWN}` : `high ${Math.round(day.highF)}°F`
+  const morning = day.morning
+    ? `${CHANCE_WORDS[day.morning]}${day.why ? ` (${day.why})` : ''}`
+    : NONE
+  const parts = [
+    `${formatShortDate(day.date)}${day.date === today ? ' (today, so far)' : ''}: ${rain}, ${high}`,
+    `6 AM estimate: ${morning}`,
+    `the day before: ${day.dayBefore ? OUTLOOK_WORDS[day.dayBefore].toLowerCase() : NONE}`,
+    `what happened: ${day.happened ?? NOT_KNOWN}`,
+  ]
+  if (day.note) parts.push(`operator's note: "${day.note}"`)
+  return parts.join('; ')
+}
+
+/** The days, oldest first, a line each, as the review reads them. */
+export function reviewDaysText(
+  days: readonly ReviewDay[],
+  today: string,
+): string {
+  return days.map((day) => dayLine(day, today)).join('\n')
+}

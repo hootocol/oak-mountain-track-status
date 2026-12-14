@@ -80,18 +80,6 @@
   font-size: 0.95rem;
 }
 
-.library__item textarea {
-  width: 100%;
-  min-width: 0;
-  font: inherit;
-  color: var(--text);
-  background: var(--paper);
-  padding: 0.45rem 0.7rem;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  resize: vertical;
-}
-
 .library__actions {
   display: flex;
   flex-wrap: wrap;

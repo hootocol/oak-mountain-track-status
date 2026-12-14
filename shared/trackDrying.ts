@@ -1,4 +1,4 @@
-import { addDays } from './trackTime'
+import { addDays, formatShortDate } from './trackTime'
 import type { RainDay } from './weather'
 
 /**
@@ -61,6 +61,31 @@ const NEARLY_DRY = 0.6
 /** The most drying any rain needs: rain not known from longer ago can't matter. */
 const LONGEST_DRYING = 4
 
+const HEAVINESS_WORDS: Record<Heaviness, string> = {
+  [Heaviness.LIGHT]: 'light rain',
+  [Heaviness.MODERATE]: 'moderate rain',
+  [Heaviness.HEAVY]: 'heavy rain',
+}
+const HEAVINESSES = Object.values(Heaviness)
+const WARMTHS = Object.values(Warmth)
+
+/**
+ * The rules above in plain words, for the forecast review (user,
+ * 2026-12-14): built from the same numbers, so what the AI is told can't
+ * drift from what the site does.
+ */
+export const RULES_IN_WORDS = [
+  `A day is hot at ${HOT_F}°F or more, cold under ${COLD_F}°F, and mild between, by its high.`,
+  `Rain is light under ${MODERATE_IN} in, moderate from ${MODERATE_IN} in to ${HEAVY_IN} in, and heavy over ${HEAVY_IN} in.`,
+  `A day's rain counts from 7 PM the night before to 7 PM. It closes the track at ${WARMTHS.map((w) => `${WETTING_IN[w]} in on a ${w} day`).join(', ')}.`,
+  `After rain the track needs dry days (${HEAVINESSES.map((h) => `${HEAVINESS_WORDS[h]}: ${WARMTHS.map((w) => `${DRYING_DAYS[h][w]} ${w}`).join(', ')}`).join('; ')}). Each dry day does its share at its own warmth, the day of the rain included, and more rain before it's dry starts the drying over at the total since.`,
+  `A day at least ${NEARLY_DRY * 100}% of the way dry could go either way.`,
+  `Forecast rain counts as rain at a ${LIKELY_RAIN_PERCENT}% chance or more, and makes a day could go either way from ${FAIR_RAIN_PERCENT}% when enough is forecast to wet the track.`,
+  `When the rain for any of the last ${LONGEST_DRYING} days isn't known, a day that would be likely open could go either way instead.`,
+  'The rain is from weather models for the park (the most any recent run had), not a gauge at the track.',
+  "The rules use only the rain, its chance and each day's high: not sunshine, wind, humidity, the ground or the time of day.",
+].join('\n')
+
 const warmthOf = (high: number | null): Warmth =>
   high === null
     ? Warmth.MILD
@@ -81,14 +106,8 @@ const WARMTH_WORDS: Record<Warmth, string> = {
   cold: `cold (under ${COLD_F}°F)`,
 }
 
-const DAY = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-})
-const dayName = (date: string) => DAY.format(new Date(`${date}T12:00:00Z`))
-const inches = (n: number) => `${Math.round(n * 100) / 100} in`
+/** Inches as said: `0.42 in`. */
+export const inches = (n: number) => `${Math.round(n * 100) / 100} in`
 
 /** Whether a day's rain wets the track: forecast rain only when likely. */
 function wets(day: RainDay, today: string): boolean {
@@ -178,7 +197,7 @@ function chanceOn(
       : ''
     return said(
       wet.dried >= NEARLY_DRY ? OpenChance.UNSURE : OpenChance.LIKELY_CLOSED,
-      `${inches(wet.total)} of rain by ${dayName(wet.last)}${since}: ${
+      `${inches(wet.total)} of rain by ${formatShortDate(wet.last)}${since}: ${
         wet.dried >= NEARLY_DRY
           ? 'it may have dried out enough by then'
           : 'the track likely needs more drying time'
@@ -197,7 +216,7 @@ function chanceOn(
   if (unknown !== null && unknown >= addDays(date, -LONGEST_DRYING))
     return said(
       OpenChance.UNSURE,
-      `The rain for ${dayName(unknown)} isn't known, so it may still be wet.`,
+      `The rain for ${formatShortDate(unknown)} isn't known, so it may still be wet.`,
     )
   return said(
     OpenChance.LIKELY_OPEN,

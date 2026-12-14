@@ -92,6 +92,7 @@ function MediaCard({
       </label>
       <textarea
         id={fieldId}
+        className="admin-textarea"
         rows={2}
         maxLength={MAX_DESCRIPTION}
         placeholder={PhotosTabWords.WHATS_IN_IT_HINT}

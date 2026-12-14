@@ -2,9 +2,10 @@ import { ADMIN_API } from '../shared/adminApp'
 import { adminRoute } from '../shared/apiPaths'
 import { CALENDAR_PATH, raceCalendarDate } from '../shared/calendarFeed'
 import type { Weather } from '../shared/weather'
-import type { Asker } from './ask'
+import { claudeClient, type Asker } from './ask'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import type { Hearer } from './hear'
+import { REVIEW_TIMEOUT_MS, claudeReviewer, type Reviewer } from './review'
 import type { AiRunner, Speaker } from './speak'
 import { admin } from './routes/admin'
 import { feedbackRoute } from './routes/feedback'
@@ -49,6 +50,8 @@ export interface Deps {
   speak?: Speaker
   /** Turns what a rider said into text; Whisper on Workers AI, when it's bound. */
   hear?: Hearer
+  /** Suggests changes to the forecast's rules; Claude, when the key is set. */
+  review?: Reviewer
 }
 
 export async function handle(
@@ -61,6 +64,7 @@ export async function handle(
     weather = () => forecast(env, now()),
     speak,
     hear,
+    review,
   }: Deps = {},
 ): Promise<Response> {
   try {
@@ -75,6 +79,12 @@ export async function handle(
         now(),
         adminRoute(pathname),
         weather,
+        review ??
+          (env.ANTHROPIC_API_KEY
+            ? claudeReviewer(
+                claudeClient(env.ANTHROPIC_API_KEY, REVIEW_TIMEOUT_MS),
+              )
+            : null),
       )
     }
     const at = now()

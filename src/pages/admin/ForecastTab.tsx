@@ -11,6 +11,7 @@ import {
 import { OutlookKind } from '../../../shared/outlook'
 import { addDays, formatShortDate } from '../../../shared/trackTime'
 import { api } from '../../api'
+import { ForecastReview } from './ForecastReview'
 
 const ForecastWords = {
   HEADING: 'Forecast accuracy',
@@ -108,111 +109,116 @@ export function ForecastTab({ today }: { today: string }) {
   const year = addDays(today, -365)
 
   return (
-    <section className="panel accuracy" aria-labelledby={headingId}>
-      <h2 id={headingId}>{ForecastWords.HEADING}</h2>
-      <p className="admin-card__note">{ForecastWords.INTRO}</p>
-      {failed ? (
-        <p className="admin-card__note">{ForecastWords.FAILED}</p>
-      ) : days === null ? (
-        <p className="admin-card__note">{ForecastWords.LOADING}</p>
-      ) : days.length === 0 ? (
-        <p className="admin-card__note">{ForecastWords.NONE}</p>
-      ) : (
-        <>
-          <table className="accuracy__table">
-            <caption>{ForecastWords.RIGHT_HEADING}</caption>
-            <thead>
-              <tr>
-                <td />
-                {FORECASTS.map((f) => (
-                  <th key={f.key} scope="col">
-                    {f.name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {PERIODS.map((period) => (
-                <tr key={period.name}>
-                  <th scope="row">{period.name}</th>
-                  {FORECASTS.map((f) => {
-                    const count = tally(
-                      days,
-                      addDays(today, -period.days),
-                      f.key,
-                    )
-                    const share = accuracy(count)
-                    return (
-                      <td key={f.key}>
-                        {share === null ? (
-                          ForecastWords.NO_DAYS
-                        ) : (
-                          <>
-                            <strong className="accuracy__share">
-                              {percent.format(share)}
-                            </strong>
-                            <span className="accuracy__count">
-                              {ForecastWords.RIGHT(
-                                count.hits,
-                                count.hits + count.misses,
-                              )}
-                            </span>
-                          </>
-                        )}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <h3 className="accuracy__title">{ForecastWords.MISSES_HEADING}</h3>
-          <ul className="accuracy__misses">
-            {FORECASTS.map((f) => {
-              const count = tally(days, year, f.key)
-              return (
-                <li key={f.key}>
-                  {ForecastWords.MISSES(
-                    f.name,
-                    count.saidOpenWasWet,
-                    count.saidWetWasOpen,
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-          {recent.length > 0 && (
-            <table className="accuracy__table accuracy__days">
-              <caption>{ForecastWords.DAYS_HEADING}</caption>
+    <>
+      <section className="panel accuracy" aria-labelledby={headingId}>
+        <h2 id={headingId}>{ForecastWords.HEADING}</h2>
+        <p className="admin-card__note">{ForecastWords.INTRO}</p>
+        {failed ? (
+          <p className="admin-card__note">{ForecastWords.FAILED}</p>
+        ) : days === null ? (
+          <p className="admin-card__note">{ForecastWords.LOADING}</p>
+        ) : days.length === 0 ? (
+          <p className="admin-card__note">{ForecastWords.NONE}</p>
+        ) : (
+          <>
+            <table className="accuracy__table">
+              <caption>{ForecastWords.RIGHT_HEADING}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{ForecastWords.DAY}</th>
+                  <td />
                   {FORECASTS.map((f) => (
                     <th key={f.key} scope="col">
                       {f.name}
                     </th>
                   ))}
-                  <th scope="col">{ForecastWords.HAPPENED}</th>
                 </tr>
               </thead>
               <tbody>
-                {recent.map((day) => (
-                  <tr key={day.date}>
-                    <th scope="row">{formatShortDate(day.date)}</th>
-                    {FORECASTS.map((f) => (
-                      <td key={f.key}>
-                        <Said day={day} forecast={f.key} />
-                      </td>
-                    ))}
-                    <td>{day.happened ? HAPPENED[day.happened] : NOT_KNOWN}</td>
+                {PERIODS.map((period) => (
+                  <tr key={period.name}>
+                    <th scope="row">{period.name}</th>
+                    {FORECASTS.map((f) => {
+                      const count = tally(
+                        days,
+                        addDays(today, -period.days),
+                        f.key,
+                      )
+                      const share = accuracy(count)
+                      return (
+                        <td key={f.key}>
+                          {share === null ? (
+                            ForecastWords.NO_DAYS
+                          ) : (
+                            <>
+                              <strong className="accuracy__share">
+                                {percent.format(share)}
+                              </strong>
+                              <span className="accuracy__count">
+                                {ForecastWords.RIGHT(
+                                  count.hits,
+                                  count.hits + count.misses,
+                                )}
+                              </span>
+                            </>
+                          )}
+                        </td>
+                      )
+                    })}
                   </tr>
                 ))}
               </tbody>
             </table>
-          )}
-          <p className="admin-card__note">{ForecastWords.NOTE}</p>
-        </>
-      )}
-    </section>
+            <h3 className="accuracy__title">{ForecastWords.MISSES_HEADING}</h3>
+            <ul className="accuracy__misses">
+              {FORECASTS.map((f) => {
+                const count = tally(days, year, f.key)
+                return (
+                  <li key={f.key}>
+                    {ForecastWords.MISSES(
+                      f.name,
+                      count.saidOpenWasWet,
+                      count.saidWetWasOpen,
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            {recent.length > 0 && (
+              <table className="accuracy__table accuracy__days">
+                <caption>{ForecastWords.DAYS_HEADING}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{ForecastWords.DAY}</th>
+                    {FORECASTS.map((f) => (
+                      <th key={f.key} scope="col">
+                        {f.name}
+                      </th>
+                    ))}
+                    <th scope="col">{ForecastWords.HAPPENED}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recent.map((day) => (
+                    <tr key={day.date}>
+                      <th scope="row">{formatShortDate(day.date)}</th>
+                      {FORECASTS.map((f) => (
+                        <td key={f.key}>
+                          <Said day={day} forecast={f.key} />
+                        </td>
+                      ))}
+                      <td>
+                        {day.happened ? HAPPENED[day.happened] : NOT_KNOWN}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <p className="admin-card__note">{ForecastWords.NOTE}</p>
+          </>
+        )}
+      </section>
+      <ForecastReview />
+    </>
   )
 }

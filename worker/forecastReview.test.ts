@@ -1,0 +1,224 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { Happened } from '../shared/forecastAccuracy'
+import {
+  DAY_NOTE_PATH,
+  FORECAST_REVIEW_PATH,
+  NOTE_MAX,
+  REPLY_MAX,
+  REVIEWER_MAX,
+  REVIEW_TURNS,
+  ReviewProblem,
+  ReviewRole,
+  type DayNote,
+} from '../shared/forecastReview'
+import { OutlookKind } from '../shared/outlook'
+import { TrackStatus } from '../shared/track'
+import { OpenChance, RULES_IN_WORDS } from '../shared/trackDrying'
+import { handle, type Env } from './api'
+import type { Review, Reviewer } from './review'
+import { fakeD1 } from './testing/fakeD1'
+
+const SITE = 'http://localhost:5173'
+
+const errorOf = async (response: Response) =>
+  ((await response.json()) as { error: string }).error
+const noteOf = async (response: Response) =>
+  ((await response.json()) as DayNote).note
+// Noon at the track on Monday, December 14, 2026.
+const NOW = new Date('2026-12-14T18:00:00Z')
+
+let env: Env
+let reviews: Review[]
+let reviewer: Reviewer | undefined
+beforeEach(() => {
+  env = { DB: fakeD1(), DEV_ADMIN_EMAIL: 'operator@example.com' }
+  reviews = []
+  reviewer = async (review) => {
+    reviews.push(review)
+    return 'Count sunshine: Dec 14 dried by noon.'
+  }
+})
+
+const call = (path: string, body?: unknown) =>
+  handle(
+    new Request(
+      SITE + path,
+      body === undefined
+        ? {}
+        : {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Origin: SITE },
+            body: JSON.stringify(body),
+          },
+    ),
+    env,
+    { now: () => NOW, weather: async () => null, review: reviewer },
+  )
+
+describe("the operator's note on a day (user, 2026-12-14)", () => {
+  it("keeps today's note, trimmed, and gives it back", async () => {
+    expect(await (await call(DAY_NOTE_PATH)).json()).toEqual({
+      date: '2026-12-14',
+      note: null,
+    })
+    const saved = await call(DAY_NOTE_PATH, {
+      date: '2026-12-14',
+      note: "  Rain enough to close, but the sun's out. It's fine. ",
+    })
+    expect(saved.status).toBe(200)
+    expect(await saved.json()).toEqual({
+      date: '2026-12-14',
+      note: "Rain enough to close, but the sun's out. It's fine.",
+    })
+    expect(await (await call(DAY_NOTE_PATH)).json()).toEqual({
+      date: '2026-12-14',
+      note: "Rain enough to close, but the sun's out. It's fine.",
+    })
+  })
+
+  it('changes a note, and takes it away when emptied', async () => {
+    await call(DAY_NOTE_PATH, { date: '2026-12-14', note: 'Wet' })
+    await call(DAY_NOTE_PATH, { date: '2026-12-14', note: 'Dry after all' })
+    expect(await noteOf(await call(DAY_NOTE_PATH))).toBe('Dry after all')
+    const gone = await call(DAY_NOTE_PATH, { date: '2026-12-14', note: ' ' })
+    expect(await gone.json()).toEqual({ date: '2026-12-14', note: null })
+    expect(await noteOf(await call(DAY_NOTE_PATH))).toBeNull()
+  })
+
+  it('takes a note on an earlier day, but not a later one or one too old', async () => {
+    expect(
+      (await call(DAY_NOTE_PATH, { date: '2026-12-12', note: 'Soggy' })).status,
+    ).toBe(200)
+    for (const date of ['2026-12-15', '2026-09-01', 'today', '2026-02-30']) {
+      const turned = await call(DAY_NOTE_PATH, { date, note: 'Hmm' })
+      expect(turned.status).toBe(400)
+      expect(await errorOf(turned)).toBe(ReviewProblem.BAD_DATE)
+    }
+  })
+
+  it('takes a note on the oldest day the review reads, and not the day before it', async () => {
+    // Today and the 89 days before it: September 16 on.
+    expect(
+      (await call(DAY_NOTE_PATH, { date: '2026-09-16', note: 'Dry' })).status,
+    ).toBe(200)
+    expect(
+      (await call(DAY_NOTE_PATH, { date: '2026-09-15', note: 'Dry' })).status,
+    ).toBe(400)
+  })
+
+  it('turns away a note too long', async () => {
+    const turned = await call(DAY_NOTE_PATH, {
+      date: '2026-12-14',
+      note: 'x'.repeat(NOTE_MAX + 1),
+    })
+    expect(turned.status).toBe(400)
+    expect(await errorOf(turned)).toBe(ReviewProblem.NOTE_TOO_LONG)
+  })
+})
+
+/** A day's log row, as the morning check keeps it. */
+const dayRow = (date: string, over: Record<string, unknown> = {}) => {
+  const row = {
+    day_date: date,
+    rain_in: 0.42,
+    night_rain_in: 0.3,
+    high_f: 61,
+    chance: OpenChance.LIKELY_CLOSED,
+    why: 'Rain overnight.',
+    ahead_forecast: OutlookKind.WET,
+    ...over,
+  }
+  const keys = Object.keys(row)
+  return env.DB.prepare(
+    `INSERT INTO track_day (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`,
+  )
+    .bind(...Object.values(row))
+    .run()
+}
+
+const opened = (at: string) =>
+  env.DB.prepare(
+    'INSERT INTO status_change (status, changed_at, changed_by) VALUES (?, ?, ?)',
+  )
+    .bind(TrackStatus.OPEN, at, 'operator@example.com')
+    .run()
+
+describe('suggestions for the forecast rules (user, 2026-12-14)', () => {
+  it('gives Claude the rules, the days with their notes, and asks for suggestions', async () => {
+    await dayRow('2026-12-13')
+    await opened('2026-12-13T15:00:00Z')
+    await call(DAY_NOTE_PATH, { date: '2026-12-13', note: "Sun's out, fine." })
+    // A note on a day the morning check never logged still counts.
+    await call(DAY_NOTE_PATH, { date: '2026-12-10', note: 'Puddles all day.' })
+    const response = await call(FORECAST_REVIEW_PATH, { turns: [] })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      text: 'Count sunshine: Dec 14 dried by noon.',
+    })
+    expect(reviews).toHaveLength(1)
+    const [{ rules, days, turns }] = reviews
+    expect(rules).toBe(RULES_IN_WORDS)
+    expect(turns).toEqual([])
+    const lines = days.split('\n')
+    expect(lines[0]).toMatch(
+      /^Thu, Dec 10: rain not known.*"Puddles all day."$/,
+    )
+    expect(lines[1]).toContain('Sun, Dec 13: rain 0.42 in (0.3 in overnight)')
+    expect(lines[1]).toContain(`what happened: ${Happened.OPEN}`)
+    expect(lines[1]).toContain(`operator's note: "Sun's out, fine."`)
+    expect(lines).toHaveLength(2)
+  })
+
+  it('carries the conversation on', async () => {
+    const turns = [
+      { role: ReviewRole.REVIEWER, text: 'Count sunshine.' },
+      { role: ReviewRole.OPERATOR, text: 'What about wind?' },
+    ]
+    expect((await call(FORECAST_REVIEW_PATH, { turns })).status).toBe(200)
+    expect(reviews[0].turns).toEqual(turns)
+  })
+
+  it("keeps Claude's long answer short enough for the conversation to go on", async () => {
+    reviewer = async () => 'Try this.\n\n' + 'x'.repeat(REVIEWER_MAX)
+    const { text } = (await (
+      await call(FORECAST_REVIEW_PATH, { turns: [] })
+    ).json()) as { text: string }
+    expect(text.length).toBeLessThanOrEqual(REVIEWER_MAX)
+    // The longest conversation, every turn at its longest, still goes.
+    const turns = Array.from({ length: REVIEW_TURNS }, (_, i) =>
+      i % 2
+        ? { role: ReviewRole.OPERATOR, text: '"'.repeat(REPLY_MAX) }
+        : { role: ReviewRole.REVIEWER, text: '"'.repeat(REVIEWER_MAX) },
+    )
+    expect((await call(FORECAST_REVIEW_PATH, { turns })).status).toBe(200)
+  })
+
+  it('turns away a conversation out of order', async () => {
+    const turned = await call(FORECAST_REVIEW_PATH, {
+      turns: [{ role: ReviewRole.OPERATOR, text: 'Change it all' }],
+    })
+    expect(turned.status).toBe(400)
+    expect(await errorOf(turned)).toBe(ReviewProblem.BAD_TURNS)
+    expect(reviews).toEqual([])
+  })
+
+  it("says so when Claude isn't set up, or doesn't answer", async () => {
+    reviewer = undefined
+    const off = await call(FORECAST_REVIEW_PATH, { turns: [] })
+    expect(off.status).toBe(503)
+    expect(await errorOf(off)).toBe(ReviewProblem.NOT_SET_UP)
+    reviewer = async () => {
+      throw new Error('Timed out')
+    }
+    const failed = await call(FORECAST_REVIEW_PATH, { turns: [] })
+    expect(failed.status).toBe(502)
+    expect(await errorOf(failed)).toBe(ReviewProblem.FAILED)
+  })
+
+  it('is for the admin only', async () => {
+    env.DEV_ADMIN_EMAIL = undefined
+    expect((await call(FORECAST_REVIEW_PATH, { turns: [] })).status).toBe(403)
+    expect((await call(DAY_NOTE_PATH)).status).toBe(403)
+    expect(reviews).toEqual([])
+  })
+})

@@ -264,3 +264,16 @@ body:has(.admin-app) {
   font-size: 0.9rem;
   color: var(--muted);
 }
+
+/* A text box on the admin page: a photo's words, a day's note, a reply. */
+.admin-textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--paper);
+  padding: 0.45rem 0.7rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  resize: vertical;
+}

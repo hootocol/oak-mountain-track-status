@@ -1,4 +1,10 @@
 import { ACCURACY_PATH, type AccuracyReply } from '../shared/forecastAccuracy'
+import {
+  DAY_NOTE_PATH,
+  FORECAST_REVIEW_PATH,
+  type DayNote,
+  type ReviewTurn,
+} from '../shared/forecastReview'
 import { AdminPath, ApiPath, racePath, raceStatePath } from '../shared/apiPaths'
 import { ContentType, Header, Method } from '../shared/http'
 import {
@@ -132,6 +138,14 @@ export const api = {
     ),
   /** The feedback kept, for the admin page. */
   feedback: () => call<FeedbackLog>(FEEDBACK_ADMIN_PATH),
+  /** The operator's note on today, for the forecast (user, 2026-12-14). */
+  dayNote: () => call<DayNote>(DAY_NOTE_PATH),
+  /** Keeps a day's note, or (empty) takes it away. */
+  saveDayNote: (date: string, note: string) =>
+    call<DayNote>(DAY_NOTE_PATH, send(Method.POST, { date, note })),
+  /** Claude's next turn suggesting changes to the forecast's rules. */
+  reviewForecast: (turns: ReviewTurn[]) =>
+    call<{ text: string }>(FORECAST_REVIEW_PATH, send(Method.POST, { turns })),
   /** How the track forecast did, a year back (D36). */
   accuracy: () => call<AccuracyReply>(ACCURACY_PATH),
   setStatus: (status: TrackStatus) =>

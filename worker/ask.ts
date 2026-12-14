@@ -28,11 +28,11 @@ export interface Question {
 export type Asker = (question: Question) => Promise<string>
 
 /** Just the part of the client the asker uses, so tests can stand in for it. */
-type Claude = Pick<Anthropic, 'messages'>
+export type Claude = Pick<Anthropic, 'messages'>
 
-export function claudeClient(apiKey: string): Claude {
+export function claudeClient(apiKey: string, timeout = ASK_TIMEOUT_MS): Claude {
   // No retry: a second wait would leave the rider looking at Thinking… too long.
-  return new Anthropic({ apiKey, maxRetries: 0, timeout: ASK_TIMEOUT_MS })
+  return new Anthropic({ apiKey, maxRetries: 0, timeout })
 }
 
 export function claudeAsker(claude: Claude): Asker {

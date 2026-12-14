@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { OpenChance, openChances, type DayChance } from './trackDrying'
+import {
+  COLD_F,
+  FAIR_RAIN_PERCENT,
+  HOT_F,
+  LIKELY_RAIN_PERCENT,
+  OpenChance,
+  RULES_IN_WORDS,
+  WETTING_IN,
+  openChances,
+  type DayChance,
+} from './trackDrying'
 import type { RainDay } from './weather'
 
 const TODAY = '2026-12-16'
@@ -163,5 +173,25 @@ describe('the chances the track is open (D32)', () => {
     expect(on(openChances(unlikely, TODAY), 1).chance).toBe(
       OpenChance.LIKELY_OPEN,
     )
+  })
+})
+
+describe('the rules in plain words, for the forecast review (user, 2026-12-14)', () => {
+  it('says every number from the rules themselves, so it never drifts', () => {
+    expect(RULES_IN_WORDS).toContain(`${HOT_F}°F`)
+    expect(RULES_IN_WORDS).toContain(`${COLD_F}°F`)
+    expect(RULES_IN_WORDS).toContain(
+      `${WETTING_IN.hot} in on a hot day, ${WETTING_IN.mild} in on a mild day, ${WETTING_IN.cold} in on a cold day`,
+    )
+    expect(RULES_IN_WORDS).toContain(`${LIKELY_RAIN_PERCENT}%`)
+    expect(RULES_IN_WORDS).toContain(`${FAIR_RAIN_PERCENT}%`)
+    expect(RULES_IN_WORDS).toContain(
+      'light rain: 1 hot, 1 mild, 2 cold; moderate rain: 1 hot, 2 mild, 3 cold; heavy rain: 2 hot, 3 mild, 4 cold',
+    )
+    expect(RULES_IN_WORDS).toContain('60% of the way dry')
+  })
+
+  it('says what the rules leave out, so a suggestion can add it', () => {
+    expect(RULES_IN_WORDS).toMatch(/not sunshine, wind/)
   })
 })

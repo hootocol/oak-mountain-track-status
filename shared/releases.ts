@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.21',
+    date: '2026-12-14',
+    title: 'A forecast that learns',
+    improved: [
+      {
+        what: 'For track staff: tell the Track forecast what the track was really like, and get suggestions to make it more accurate, so riders get a better forecast over time.',
+        how: 'On the admin page, use Tell the forecast about today on the Today tab, and Suggest changes under Improve the forecast on the Forecast tab.',
+      },
+    ],
+  },
+  {
     version: '1.9.20',
     date: '2026-12-14',
     title: 'Clearer alerts',

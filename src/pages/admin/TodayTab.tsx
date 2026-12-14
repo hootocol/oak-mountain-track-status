@@ -24,6 +24,7 @@ import { Link } from '../../router'
 import { nextRaceWhen, raceLine } from './raceLine'
 import type { AdminTools } from './tools'
 import { VisitorsCard } from './VisitorsCard'
+import { DayNote } from './DayNote'
 import { TodayWeather } from './TodayWeather'
 import { useWeatherCheck } from './useWeatherCheck'
 import { WeatherCheck } from './WeatherCheck'
@@ -181,6 +182,8 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
       </section>
 
       <WeatherCheck tools={tools} weather={weather} />
+
+      <DayNote tools={tools} />
 
       <section className="admin-card" aria-labelledby="practice">
         <h2 id="practice" className="admin-card__title">

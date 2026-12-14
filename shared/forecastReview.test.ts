@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest'
+import {
+  NOTE_MAX,
+  REPLY_MAX,
+  REVIEWER_MAX,
+  REVIEW_TURNS,
+  ReviewProblem,
+  ReviewRole,
+  noteProblem,
+  reviewDaysText,
+  reviewerText,
+  turnsProblem,
+  type ReviewDay,
+  type ReviewTurn,
+} from './forecastReview'
+import { Happened } from './forecastAccuracy'
+import { OutlookKind } from './outlook'
+import { OpenChance } from './trackDrying'
+
+const reviewer = (text: string): ReviewTurn => ({
+  role: ReviewRole.REVIEWER,
+  text,
+})
+const operator = (text: string): ReviewTurn => ({
+  role: ReviewRole.OPERATOR,
+  text,
+})
+
+describe("the operator's note on a day (user, 2026-12-14)", () => {
+  it('takes text up to the limit', () => {
+    expect(noteProblem('Sun is out, the track is fine.')).toBeNull()
+    expect(noteProblem('x'.repeat(NOTE_MAX))).toBeNull()
+    expect(noteProblem('')).toBeNull()
+  })
+
+  it('turns away a note too long, or not text', () => {
+    expect(noteProblem('x'.repeat(NOTE_MAX + 1))).toBe(
+      ReviewProblem.NOTE_TOO_LONG,
+    )
+    expect(noteProblem(42)).toBe(ReviewProblem.NOT_A_NOTE)
+    expect(noteProblem(undefined)).toBe(ReviewProblem.NOT_A_NOTE)
+  })
+})
+
+describe('a review conversation', () => {
+  it('starts empty, with the reviewer speaking first', () => {
+    expect(turnsProblem([])).toBeNull()
+    expect(
+      turnsProblem([reviewer('Try 0.25 in.'), operator('Why?')]),
+    ).toBeNull()
+  })
+
+  it('takes turns, and ends on the operator', () => {
+    expect(turnsProblem([operator('Hi')])).toBe(ReviewProblem.BAD_TURNS)
+    expect(turnsProblem([reviewer('Try 0.25 in.')])).toBe(
+      ReviewProblem.BAD_TURNS,
+    )
+    expect(turnsProblem([reviewer('A'), reviewer('B')])).toBe(
+      ReviewProblem.BAD_TURNS,
+    )
+  })
+
+  it('turns away what is not a conversation', () => {
+    expect(turnsProblem(undefined)).toBe(ReviewProblem.BAD_TURNS)
+    expect(turnsProblem([reviewer('A'), { role: 'operator' }])).toBe(
+      ReviewProblem.BAD_TURNS,
+    )
+    expect(turnsProblem([reviewer('A'), operator('  ')])).toBe(
+      ReviewProblem.BAD_TURNS,
+    )
+    expect(turnsProblem([reviewer('A'), { role: 'admin', text: 'B' }])).toBe(
+      ReviewProblem.BAD_TURNS,
+    )
+  })
+
+  it('is kept to a length', () => {
+    const turns = Array.from({ length: REVIEW_TURNS + 2 }, (_, i) =>
+      i % 2 ? operator('More?') : reviewer('Yes.'),
+    )
+    expect(turnsProblem(turns.slice(0, REVIEW_TURNS))).toBeNull()
+    expect(turnsProblem(turns)).toBe(ReviewProblem.TOO_LONG)
+  })
+})
+
+describe('the days the review reads', () => {
+  const day = (over: Partial<ReviewDay>): ReviewDay => ({
+    date: '2026-12-13',
+    rainIn: null,
+    nightRainIn: null,
+    highF: null,
+    morning: null,
+    why: null,
+    dayBefore: null,
+    happened: null,
+    note: null,
+    ...over,
+  })
+
+  it("puts a day's weather, forecasts, what happened and the note on one line", () => {
+    const text = reviewDaysText(
+      [
+        day({
+          rainIn: 0.42,
+          nightRainIn: 0.3,
+          highF: 61.4,
+          morning: OpenChance.LIKELY_CLOSED,
+          why: 'Rain overnight.',
+          dayBefore: OutlookKind.WET,
+          happened: Happened.OPEN,
+          note: 'Sun is out, it dried fast.',
+        }),
+      ],
+      '2026-12-20',
+    )
+    expect(text).toBe(
+      'Sun, Dec 13: rain 0.42 in (0.3 in overnight), high 61°F; 6 AM estimate: likely closed (Rain overnight.); the day before: likely closed: wet track; what happened: open; operator\'s note: "Sun is out, it dried fast."',
+    )
+  })
+
+  it("says what isn't known, and that today isn't over", () => {
+    expect(reviewDaysText([day({ date: '2026-12-14' })], '2026-12-14')).toBe(
+      'Mon, Dec 14 (today, so far): rain not known, high not known; 6 AM estimate: none; the day before: none; what happened: not known',
+    )
+  })
+
+  it('lists days oldest first, a line each', () => {
+    const text = reviewDaysText(
+      [day({ date: '2026-12-12' }), day({ date: '2026-12-13' })],
+      '2026-12-20',
+    )
+    expect(text.split('\n').map((l) => l.slice(0, 11))).toEqual([
+      'Sat, Dec 12',
+      'Sun, Dec 13',
+    ])
+  })
+})
+
+describe("Claude's turns, kept to a length (user, 2026-12-14)", () => {
+  it('keeps a turn that fits as it is', () => {
+    expect(reviewerText('Count sunshine.')).toBe('Count sunshine.')
+    expect(reviewerText('x'.repeat(REVIEWER_MAX))).toHaveLength(REVIEWER_MAX)
+  })
+
+  it('cuts a long one at its last paragraph that fits, and says so', () => {
+    const first = 'a'.repeat(REVIEWER_MAX / 2)
+    const text = `${first}\n\n${'b'.repeat(REVIEWER_MAX)}`
+    const kept = reviewerText(text)
+    expect(kept.startsWith(`${first}\n\n(Cut short`)).toBe(true)
+    expect(kept.length).toBeLessThanOrEqual(REVIEWER_MAX)
+    expect(turnsProblem([reviewer(kept), operator('Go on')])).toBeNull()
+  })
+
+  it('cuts one with no paragraphs to the limit', () => {
+    const kept = reviewerText('c'.repeat(REVIEWER_MAX + 50))
+    expect(kept).toHaveLength(REVIEWER_MAX)
+  })
+
+  it("takes Claude's turns longer than a reply, but not past their limits", () => {
+    expect(
+      turnsProblem([reviewer('x'.repeat(REVIEWER_MAX)), operator('Go on')]),
+    ).toBeNull()
+    expect(
+      turnsProblem([reviewer('x'.repeat(REVIEWER_MAX + 1)), operator('Go')]),
+    ).toBe(ReviewProblem.BAD_TURNS)
+    expect(
+      turnsProblem([reviewer('Yes'), operator('x'.repeat(REPLY_MAX + 1))]),
+    ).toBe(ReviewProblem.BAD_TURNS)
+  })
+})
