@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.31',
+    date: '2026-12-14',
+    title: 'Sunny, windy days count in the track forecast',
+    improved: [
+      {
+        what: 'The track forecast now knows sun and wind dry the track faster, so after a little rain on a sunny or windy day it is less likely to call the track closed when you can still ride.',
+      },
+    ],
+  },
+  {
     version: '1.9.30',
     date: '2026-12-14',
     title: 'The forecast now sees sun and wind',
