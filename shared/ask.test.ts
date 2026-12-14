@@ -167,6 +167,9 @@ describe("Moto's instructions", () => {
       'the first Harley-Davidson rider to finish',
       '"Alabama Slamma: The Barry Nobles Story"',
       'NINEFIVE Ride Co.',
+      // Confirmed by the operator (user, 2026-12-13).
+      'his parents ended up running the Oak Mountain track, with his mom as the track operator',
+      'Westover proclaimed September 9, 2023, Barry Nobles World Champion Day',
     ])
       expect(BARRY_NOBLES).toContain(fact)
     // Wikipedia's, wrong by the race results (user, 2026-12-13).

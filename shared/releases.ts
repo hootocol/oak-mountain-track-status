@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.6',
+    date: '2026-12-13',
+    title: "More of our local legend's story",
+    improved: [
+      {
+        what: "Moto now knows that the family of the track's most famous rider once ran Oak Mountain, and the day his hometown named for him.",
+      },
+    ],
+  },
+  {
     version: '1.9.5',
     date: '2026-12-13',
     title: 'Moto knows our local legend',

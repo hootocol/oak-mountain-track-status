@@ -16,7 +16,8 @@ Barry Nobles got his first bike at 3, a little 12-inch bike from his dad in
 Wetumpka. He tried a couple of races as a little kid at a track in Montgomery,
 but it closed, and for years he rode in the backyard, digging jumps on the
 family's land. At about 10 or 11 he started racing for real, an hour from home,
-at the BMX track in Oak Mountain State Park.
+at the BMX track in Oak Mountain State Park. A couple of years later his
+parents were running the track, with his mom as the track operator.
 
 At 16 he went to Perth, Australia, and came home an amateur world champion. As a
 pro he won national titles, raced World Cups around the world, and raced the
@@ -36,7 +37,8 @@ _Alabama Slamma: The Barry Nobles Story_, free on YouTube.
 
 He still calls Oak Mountain home. In 2022 the track handed him the tractor keys
 and he rebuilt it; it's his local training spot, and he lives in Westover, just
-down the road. Every kid who lines up at the gate at Oak Mountain is starting
+down the road, and after his 2023 world title Westover's mayor proclaimed
+September 9, 2023, Barry Nobles World Champion Day. Every kid who lines up at the gate at Oak Mountain is starting
 where Barry did.
 
 ## Short version (for a caption)
@@ -54,6 +56,9 @@ Mountain.
   (1, 2).
 - Racing for real from about 10 or 11, at the track an hour from home in Pelham,
   in Oak Mountain State Park (1, 3, 15).
+- About two years into his racing, his parents ended up running the Oak
+  Mountain track, his mom as the track operator (1, 3; confirmed by the
+  operator, 2026-12-13).
 - Not "racing at Oak Mountain at 3": he rode at 3, and he raced here from about
   10 (user, 2026-12-13).
 
@@ -138,20 +143,16 @@ through his own brand (12, 17, 18).
   clothes, BMX clinics and coaching. A track operator who wants him to run a
   clinic can write to management@barrynobles.com (18).
 
-## Check before posting
+## Confirmed by the operator
 
-These are likely true but rest on one source or on search snippets:
+His parents running the track (1, 3) and Westover's Barry Nobles World Champion
+Day, September 9, 2023 (15), each rested on one source or on search snippets
+until the operator confirmed them (2026-12-13).
 
-- **His parents running the track.** Barry says "about two years into racing my
-  parents ended up taking over the local track" (1), and a sponsor bio says his
-  mother was "the track operator at Pelham BMX" (3). It's almost certainly this
-  track: worth confirming with the family or the track's old-timers, then it's a
-  great line.
-- **Westover's "Barry Nobles World Champion Day"**, September 9, 2023, by the
-  mayor's proclamation (15). Seen only in search snippets of the Shelby County
-  Reporter, which blocks automated reading: open it in a browser first.
-- A 2013 Sea Otter Speed and Style win, a 2010 4X national 3rd and magazine
-  covers: not confirmed, left out.
+## Not confirmed, left out
+
+A 2013 Sea Otter Speed and Style win, a 2010 4X national 3rd and magazine
+covers.
 
 ## Wrong elsewhere, left out
 
