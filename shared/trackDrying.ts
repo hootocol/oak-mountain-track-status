@@ -38,7 +38,10 @@ export const COLD_F = 50
 /** Inches: moderate from half an inch, heavy over an inch. */
 const MODERATE_IN = 0.5
 const HEAVY_IN = 1
-/** Rain overnight, or in a day, that wets the track: less goes by. */
+/**
+ * Rain overnight, or in a day from 7 PM the night before to 7 PM (the night
+ * and the day together; user, 2026-12-13), that wets the track: less goes by.
+ */
 export const WETTING_IN: Record<Warmth, number> = {
   hot: 0.2,
   mild: 0.15,
@@ -167,7 +170,7 @@ function chanceOn(
   if (wet && wet.last === date)
     return said(
       OpenChance.LIKELY_CLOSED,
-      `Rain is ${ahead} that day (${day.chance ?? '?'}% chance, about ${inches(day.rain ?? 0)}).`,
+      `Rain is ${ahead} (${day.chance ?? '?'}% chance, about ${inches(day.rain ?? 0)} from 7 PM the night before to 7 PM).`,
     )
   if (wet && wet.dried < 1) {
     const since = warmths.length

@@ -552,6 +552,10 @@ describe('why the forecast says what it does (user, 2026-12-13)', () => {
     const i = weather.daily.time.indexOf('2026-12-21')
     weather.daily.precipitation_probability_max[i] = 80
     weather.daily.precipitation_sum[i] = 0.6
+    // The hours agree, as Open-Meteo's do: a day's rain is read from them.
+    weather.hourly.precipitation[
+      weather.hourly.time.indexOf('2026-12-21T12:00')
+    ] = 0.6
     weather.daily.temperature_2m_max[i] = 57.6
     return weather
   }
@@ -585,9 +589,14 @@ describe('why the forecast says what it does (user, 2026-12-13)', () => {
       within(pane)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['Chance of rain: 80%', 'Rain: about 0.6 in', 'High: 58°F'])
+    ).toEqual([
+      'Chance of rain: 80%',
+      // The night and the day together (user, 2026-12-13).
+      'Rain, 7 PM the night before to 7 PM: about 0.6 in',
+      'High: 58°F',
+    ])
     expect(pane).toHaveTextContent(
-      'Why: Rain is forecast that day (80% chance, about 0.6 in).',
+      'Why: Rain is forecast (80% chance, about 0.6 in from 7 PM the night before to 7 PM).',
     )
     await user.click(monday)
     expect(monday).toHaveAttribute('aria-expanded', 'false')

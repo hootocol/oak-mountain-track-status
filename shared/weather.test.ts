@@ -69,6 +69,10 @@ describe('the weather at the track', () => {
     expect(url.searchParams.get('daily')).toContain('precipitation_sum')
     // Three models, so one running dry doesn't hide rain (user, 2026-12-13).
     expect(url.searchParams.get('models')).toBe(WEATHER_MODELS.join(','))
+    // Each hour's chance, for a day's chance from 7 PM to 7 PM (user, 2026-12-13).
+    expect(url.searchParams.get('hourly')).toBe(
+      'precipitation,precipitation_probability',
+    )
   })
 
   it('reads the conditions now, rounded', () => {
@@ -193,6 +197,68 @@ describe('the weather at the track', () => {
     expect(days.find((d: any) => d.date === '2026-12-19')?.nightRain).toBeNull()
   })
 
+  // The night and the day added together (user, 2026-12-13): each hour counts
+  // once, toward the day it can close.
+  it("counts a day's rain from 7 PM the night before to 7 PM", () => {
+    const both = {
+      ...reply(),
+      daily: { ...reply().daily, precipitation_sum: [1.2, 9, 0, 0, 0, 0, 0] },
+    }
+    both.hourly.precipitation = both.hourly.time.map((h) =>
+      h === '2026-12-18T19:00' // 6 to 7 PM on the 18th: the 18th's
+        ? 5
+        : h === '2026-12-18T20:00' // 7 to 8 PM: the 19th's night
+          ? 0.08
+          : h === '2026-12-19T03:00'
+            ? 0.02
+            : h === '2026-12-19T13:00' // the day
+              ? 0.03
+              : h === '2026-12-19T19:00' // 6 to 7 PM: its last hour
+                ? 0.01
+                : h === '2026-12-19T20:00' // 7 to 8 PM: the 20th's
+                  ? 5
+                  : 0,
+    )
+    const days = readWeather(both)!.rainDays
+    const day = days.find((d) => d.date === '2026-12-19')!
+    // Under 0.15 in by night (0.1) or by day (0.04), but 0.14 in together.
+    expect(day.rain).toBe(0.14)
+    expect(day.nightRain).toBe(0.1)
+  })
+
+  it("falls back to the calendar day's rain when an hour of the 7 PM to 7 PM isn't known", () => {
+    const gappy = {
+      ...reply(),
+      daily: { ...reply().daily, precipitation_sum: [1.2, 9, 0, 0, 0, 0, 0] },
+    } as any
+    gappy.hourly.precipitation[24 + 10] = null // 10 AM on the 19th
+    const days = readWeather(gappy)!.rainDays
+    expect(days[1].rain).toBe(9)
+    // The 18th's began on the 17th, before the readings start.
+    expect(days[0].rain).toBe(1.2)
+  })
+
+  it("takes a day's chance of rain over the same hours, 7 PM to 7 PM", () => {
+    const chances = reply() as any
+    chances.hourly.precipitation_probability = chances.hourly.time.map(
+      (h: string) =>
+        h === '2026-12-18T19:00' // the 18th's
+          ? 99
+          : h === '2026-12-18T22:00' // 9 to 10 PM: the 19th's night
+            ? 65
+            : h === '2026-12-19T12:00'
+              ? 30
+              : h === '2026-12-19T20:00' // the 20th's
+                ? 99
+                : 0,
+    )
+    const days = readWeather(chances)!.rainDays
+    // Not the calendar day's 70%.
+    expect(days[1].chance).toBe(65)
+    // The 18th's began on the 17th: the calendar day's.
+    expect(days[0].chance).toBe(90)
+  })
+
   describe('with several models, as the site asks for (user, 2026-12-13)', () => {
     /** The reply as Open-Meteo sends it for three models: each reading named for its model. */
     function models() {
@@ -258,6 +324,27 @@ describe('the weather at the track', () => {
         high: 60,
         label: 'Cloudy',
       })
+    })
+
+    it("averages each model's highest hourly chance from 7 PM to 7 PM", () => {
+      const asked = models() as any
+      const peak = (hour: string, percent: number) =>
+        asked.hourly.time.map((h: string) => (h === hour ? percent : 10))
+      asked.hourly.precipitation_probability_best_match = peak(
+        '2026-12-18T21:00',
+        70,
+      )
+      asked.hourly.precipitation_probability_ecmwf_ifs025 = peak(
+        '2026-12-19T06:00',
+        40,
+      )
+      // Nothing known after noon on the 19th: left out of that day.
+      asked.hourly.precipitation_probability_icon_seamless = peak(
+        '2026-12-19T05:00',
+        100,
+      ).map((p: number, i: number) => (i < 36 ? p : null))
+      const days = readWeather(asked)!.rainDays
+      expect(days[1].chance).toBe(55)
     })
 
     it('averages the rain each hour, for the last 24 hours and each night', () => {

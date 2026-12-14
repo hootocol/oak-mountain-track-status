@@ -10,9 +10,10 @@ export const OutlookWords = {
   WEATHER_SAYS: (words: string) =>
     `The weather alone says: ${words.toLowerCase()}.`,
   CHANCE: (percent: number) => `Chance of rain: ${percent}%`,
+  /** The night and the day together (user, 2026-12-13). */
   RAIN: (inches: number) =>
-    inches > 0 ? `Rain: about ${inches} in` : 'Rain: none forecast',
-  NIGHT: (inches: number) => `Rain the night before: about ${inches} in`,
+    `Rain, 7 PM the night before to 7 PM: ${inches > 0 ? `about ${inches} in` : 'none forecast'}`,
+  NIGHT: (inches: number) => `Of that, overnight: about ${inches} in`,
   HIGH: (degrees: number) => `High: ${degrees}°F`,
   /** Above a day opened: the forecast is Moto's (user, 2026-12-13). */
   BY: 'Moto predicts',

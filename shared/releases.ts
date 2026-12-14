@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.10',
+    date: '2026-12-13',
+    title: 'Overnight rain counts in full',
+    improved: [
+      {
+        what: 'The track forecast now adds the rain overnight to the rain the next day, so a wet night followed by a showery day counts as one rain, as it does on the track.',
+        how: 'On the front page, tap a day under Track forecast to see its rain from 7 PM the night before to 7 PM.',
+      },
+    ],
+  },
+  {
     version: '1.9.9',
     date: '2026-12-13',
     title: 'Weather fits small phones',

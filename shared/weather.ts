@@ -29,7 +29,7 @@ export function weatherUrl(): string {
     latitude: String(TRACK_LOCATION.latitude),
     longitude: String(TRACK_LOCATION.longitude),
     current: 'temperature_2m,weather_code,wind_speed_10m',
-    hourly: 'precipitation',
+    hourly: 'precipitation,precipitation_probability',
     daily:
       'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum',
     temperature_unit: 'fahrenheit',
@@ -74,11 +74,16 @@ export interface WeatherDay {
 /** A day's rain and warmth, past or forecast, for how wet the track is (D32). */
 export interface RainDay {
   date: string
-  /** Inches that day (forecast, for a day ahead); null when not given. */
+  /**
+   * Inches from 7 PM the day before to 7 PM: the night and the day together
+   * (user, 2026-12-13), so each hour counts once, toward the day it can
+   * close. The calendar day's when an hour of it isn't known; null when
+   * neither is.
+   */
   rain: number | null
   /** °F, not rounded; null when not given. */
   high: number | null
-  /** Percent chance of rain; null when not given. */
+  /** Percent chance of rain over the same hours as `rain`; null when not given. */
   chance: number | null
   /** Inches from 7 PM the day before to 8 AM; null unless every hour is known. */
   nightRain: number | null
@@ -116,6 +121,30 @@ function firstOf(
 }
 
 /**
+ * A reading's list from each model that has it (as named when there's only
+ * the one); null if one can't be read.
+ */
+function eachModel(
+  block: Record<string, unknown> | undefined,
+  name: string,
+): (number | null)[][] | null {
+  const lists = [
+    block?.[name],
+    ...WEATHER_MODELS.map((model) => block?.[`${name}_${model}`]),
+  ]
+    .filter((list) => list !== undefined)
+    .map((list) => listOf(list, isReading))
+  return lists.some((list) => list === null)
+    ? null
+    : (lists as (number | null)[][])
+}
+
+const mean = (numbers: number[]) =>
+  numbers.reduce((sum, n) => sum + n, 0) / numbers.length
+const rounded = (n: number, places: number) =>
+  Math.round(n * 10 ** places) / 10 ** places
+
+/**
  * A reading averaged over the models that have it, at each point; null where
  * none does. As named when there's only the one.
  */
@@ -124,19 +153,11 @@ function averaged(
   name: string,
   places: number,
 ): (number | null)[] | null {
-  const lists = [
-    block?.[name],
-    ...WEATHER_MODELS.map((model) => block?.[`${name}_${model}`]),
-  ]
-    .filter((list) => list !== undefined)
-    .map((list) => listOf(list, isReading))
-  if (lists.length === 0 || lists.some((list) => list === null)) return null
-  const scale = 10 ** places
-  return (lists as (number | null)[][])[0].map((_, i) => {
-    const known = lists.map((list) => list![i]).filter(isNumber)
-    if (known.length === 0) return null
-    const mean = known.reduce((sum, n) => sum + n, 0) / known.length
-    return Math.round(mean * scale) / scale
+  const lists = eachModel(block, name)
+  if (!lists?.length) return null
+  return lists[0].map((_, i) => {
+    const known = lists.map((list) => list[i]).filter(isNumber)
+    return known.length === 0 ? null : rounded(mean(known), places)
   })
 }
 
@@ -165,6 +186,7 @@ export function readWeather(reply: unknown): Weather | null {
   const sums = averaged(daily, 'precipitation_sum', 3) ?? []
   const hourlyRain = averaged(hourly, 'precipitation', 4)
   const nights = nightRain(hourly, hourlyRain)
+  const trackDay = trackDayRain(hourly, hourlyRain)
 
   const today = current.time.slice(0, 10)
   const days: WeatherDay[] = []
@@ -191,9 +213,9 @@ export function readWeather(reply: unknown): Weather | null {
     days: days.slice(0, FORECAST_DAYS),
     rainDays: dayDates.map((date, i) => ({
       date,
-      rain: sums[i] ?? null,
+      rain: trackDay.rain(date) ?? sums[i] ?? null,
       high: highs[i],
-      chance: chances[i],
+      chance: trackDay.chance(date) ?? chances[i],
       nightRain: nights(date),
     })),
   }
@@ -226,6 +248,61 @@ function nightRain(
     if (!readings.every(isNumber)) return null
     const total = readings.reduce((sum, inches) => sum + inches, 0)
     return Math.round(total * 100) / 100
+  }
+}
+
+/** A track day's hours: stamped 8 PM the day before through 7 PM. */
+const TRACK_DAY_HOURS_BEFORE = NIGHT_HOURS_BEFORE
+const TRACK_DAY_HOURS_OF = Array.from({ length: 20 }, (_, h) => h)
+
+/**
+ * A track day's rain and chance of rain, 7 PM the day before to 7 PM (user,
+ * 2026-12-13): the night and the day added together. The rain is the models'
+ * average each hour, added up, null unless every hour is known; the chance is
+ * each model's highest hourly chance, averaged over the models that know
+ * every hour, null when none does.
+ */
+function trackDayRain(
+  hourly: Record<string, unknown> | undefined,
+  rain: (number | null)[] | null,
+): {
+  rain: (date: string) => number | null
+  chance: (date: string) => number | null
+} {
+  const hours = listOf(hourly?.time, isText)
+  if (!hours) return { rain: () => null, chance: () => null }
+  const index = new Map(hours.map((hour, i) => [hour, i]))
+  const hoursOf = (date: string) => {
+    const before = dayBefore(date)
+    return [
+      ...TRACK_DAY_HOURS_BEFORE.map((h) => index.get(hourOn(before, h))),
+      ...TRACK_DAY_HOURS_OF.map((h) => index.get(hourOn(date, h))),
+    ]
+  }
+  const readingsOf = (list: (number | null)[], date: string) => {
+    const readings = hoursOf(date).map((i) =>
+      i === undefined ? undefined : list[i],
+    )
+    return readings.every(isNumber) ? readings : null
+  }
+  const chances = eachModel(hourly, 'precipitation_probability') ?? []
+  return {
+    rain: (date) => {
+      const readings = rain && readingsOf(rain, date)
+      return readings
+        ? rounded(
+            readings.reduce((sum, inches) => sum + inches, 0),
+            3,
+          )
+        : null
+    },
+    chance: (date) => {
+      const peaks = chances
+        .map((list) => readingsOf(list, date))
+        .filter((readings) => readings !== null)
+        .map((readings) => Math.max(...readings))
+      return peaks.length ? rounded(mean(peaks), 0) : null
+    },
   }
 }
 
