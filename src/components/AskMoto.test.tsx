@@ -129,6 +129,10 @@ describe('saying hi now and then', () => {
     )
   })
 
+  it("invites riders to ask about another track's schedule (user, 2026-12-13)", () => {
+    expect(MOTO_LINES).toContain("Ask me about another track's schedule!")
+  })
+
   it('has plenty of different lines, so repeats are rare (user, 2026-12-13)', () => {
     expect(MOTO_LINES.length).toBeGreaterThanOrEqual(15)
     expect(new Set(MOTO_LINES).size).toBe(MOTO_LINES.length)

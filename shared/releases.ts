@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.13',
+    date: '2026-12-13',
+    title: "Other tracks' schedules",
+    improved: [
+      {
+        what: "Moto's bubble now reminds you it can tell you another track's schedule: practice days, race days and times.",
+        how: 'Tap Moto and ask: When does Fountain City BMX race?',
+      },
+    ],
+  },
+  {
     version: '1.9.12',
     date: '2026-12-13',
     title: 'Moving up a class',
