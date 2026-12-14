@@ -77,15 +77,50 @@ describe("USA BMX's track-operator admin (user, 2026-12-14)", () => {
   })
 
   it('checks the key is set to Oak Mountain, where the form puts its races', async () => {
-    const at = (track: unknown) =>
+    // As USA BMX has the operator's account (2026-12-14): no current track
+    // picked, and linked to Oak Mountain alone as its contact.
+    const at = (current: unknown, linked: unknown[]) =>
       usaBmx({
         'GET /users/me': () =>
-          Response.json({ data: { current_track: track } }),
+          Response.json({
+            data: {
+              current_track: current,
+              bmx_tracks_contacts: linked.map((track) => ({
+                bmx_tracks_id: track,
+              })),
+            },
+          }),
       }).client.checkTrack()
-    await expect(at(OAK_MOUNTAIN_TRACK)).resolves.toBeUndefined()
-    await expect(at(String(OAK_MOUNTAIN_TRACK))).resolves.toBeUndefined()
-    await expect(at(12)).rejects.toBeInstanceOf(WrongTrack)
-    await expect(at(null)).rejects.toBeInstanceOf(WrongTrack)
+    await expect(at(null, [OAK_MOUNTAIN_TRACK])).resolves.toBeUndefined()
+    await expect(at(OAK_MOUNTAIN_TRACK, [12, 551])).resolves.toBeUndefined()
+    await expect(
+      at(String(OAK_MOUNTAIN_TRACK), [OAK_MOUNTAIN_TRACK]),
+    ).resolves.toBeUndefined()
+    // Another track picked, or more than one and none picked, or none.
+    await expect(at(12, [OAK_MOUNTAIN_TRACK])).rejects.toBeInstanceOf(
+      WrongTrack,
+    )
+    await expect(at(null, [OAK_MOUNTAIN_TRACK, 12])).rejects.toBeInstanceOf(
+      WrongTrack,
+    )
+    await expect(at(null, [12])).rejects.toBeInstanceOf(WrongTrack)
+    await expect(at(null, [])).rejects.toBeInstanceOf(WrongTrack)
+  })
+
+  it('asks for the account’s track and its linked tracks', async () => {
+    const { sent, client } = usaBmx({
+      'GET /users/me': () =>
+        Response.json({
+          data: {
+            current_track: null,
+            bmx_tracks_contacts: [{ bmx_tracks_id: OAK_MOUNTAIN_TRACK }],
+          },
+        }),
+    })
+    await client.checkTrack()
+    expect(sent[0].url.searchParams.get('fields')).toBe(
+      'current_track,bmx_tracks_contacts.bmx_tracks_id',
+    )
   })
 
   it('fails loudly when USA BMX says no', async () => {

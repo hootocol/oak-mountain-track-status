@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.35',
+    date: '2026-12-14',
+    title: 'Sending races to USA BMX fixed',
+    fixed: [
+      {
+        what: "For track staff: Send races to USA BMX now recognizes your USA BMX account as Oak Mountain's, so the races go through once its key is set.",
+      },
+    ],
+  },
+  {
     version: '1.9.34',
     date: '2026-12-14',
     title: 'Pages slide with your finger',

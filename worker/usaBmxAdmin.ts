@@ -16,6 +16,8 @@ export const ADD_SINGLE_EVENT_FLOW = 'b3f91b1a-3708-40b7-9eeb-5a672bc8a912'
 /** That form's event type for a Local Race. */
 export const LOCAL_RACE_EVENT = '6'
 const RACES = 'bmx_races'
+/** The account's picked track, and the tracks it's a contact for. */
+const ACCOUNT_TRACKS = 'current_track,bmx_tracks_contacts.bmx_tracks_id'
 /** More of Oak Mountain's races than a few seasons hold. */
 const MOST_READ = 500
 const USA_BMX_TIMEOUT_MS = 10_000
@@ -62,10 +64,24 @@ export function usaBmxAdmin(
     (await ask(path)).json<{ data?: unknown }>()
   return {
     async checkTrack() {
-      const { data } = await read('/users/me?fields=current_track')
-      const track = (data as { current_track?: unknown } | undefined)
-        ?.current_track
-      if (Number(track) !== OAK_MOUNTAIN_TRACK) throw new WrongTrack()
+      const query = new URLSearchParams({ fields: ACCOUNT_TRACKS })
+      const { data } = await read(`/users/me?${query}`)
+      const account = data as
+        { current_track?: unknown; bmx_tracks_contacts?: unknown } | undefined
+      const linked = Array.isArray(account?.bmx_tracks_contacts)
+        ? account.bmx_tracks_contacts.map((link: { bmx_tracks_id?: unknown }) =>
+            Number(link?.bmx_tracks_id),
+          )
+        : []
+      // The track picked at the top of USA BMX's admin, or, with none
+      // picked, the one track the account is a contact for.
+      const track =
+        account?.current_track != null
+          ? Number(account.current_track)
+          : linked.length === 1
+            ? linked[0]
+            : null
+      if (track !== OAK_MOUNTAIN_TRACK) throw new WrongTrack()
     },
     async datesFrom(from) {
       const query = new URLSearchParams({
