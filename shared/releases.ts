@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.17',
+    date: '2026-12-14',
+    title: 'Version plate',
+    improved: [
+      {
+        what: "The site's version now sits at the very bottom of every page on its own little number plate.",
+        how: 'Scroll to the bottom of any page.',
+      },
+    ],
+  },
+  {
     version: '1.9.16',
     date: '2026-12-14',
     title: 'OMX Status',

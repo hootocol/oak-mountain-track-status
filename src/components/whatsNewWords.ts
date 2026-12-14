@@ -7,7 +7,7 @@ export const WhatsNewWords = {
   NOTICE: "Something's new on the site",
   SEE: "See what's new",
   DISMISS: "Dismiss what's new",
-  FOOTER: (version: string) => `What's new, version ${version}`,
+  FOOTER: "What's new",
   VERSION: (version: string) => `Version ${version}`,
   RELEASED: (day: string) => `Released ${day}`,
   /** Before how to use or try something new. */

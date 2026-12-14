@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { VersionPlate } from './components/VersionPlate'
 import { AlertsBell } from './components/AlertsBell'
 import { FeedbackButton } from './components/Feedback'
 import { AskMoto } from './components/AskMoto'
@@ -83,6 +84,7 @@ function RiderSite({ path }: { path: string }) {
           <footer className="site-footer">
             <p>Oak Mountain BMX, Oak Mountain State Park, Pelham, Alabama</p>
             <p>{whatsNew.link}</p>
+            <VersionPlate />
           </footer>
           <AskMoto />
           {whatsNew.sheet}

@@ -144,7 +144,7 @@ export function WhatsNew({
     ),
     link: (
       <button type="button" className="site-footer__whats-new" onClick={open}>
-        {WhatsNewWords.FOOTER(NEWEST.version)}
+        {WhatsNewWords.FOOTER}
       </button>
     ),
     sheet: isOpen && (

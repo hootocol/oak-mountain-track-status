@@ -204,6 +204,28 @@ a {
   margin: 0;
 }
 
+/* The version, a small number plate at the very bottom (user, 2026-12-14). */
+.site-footer .version-plate {
+  margin-top: 1.5rem;
+}
+
+.version-plate__plate {
+  display: inline-block;
+  padding: 0.2rem 0.7rem 0.15rem;
+  border-radius: 6px;
+  background: var(--plate);
+  box-shadow:
+    inset 0 0 0 1.5px var(--pine-deep),
+    0 0 0 1.5px var(--plate);
+  color: var(--pine-deep);
+  font-family: var(--display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+}
+
 /* What's new (user, 2026-12-13): a quiet line once per release, not a banner. */
 /* A quiet rounded strip on the dark green, like the "Updated" chip below
    it, so header, notice and status read as one (user, 2026-12-13). */

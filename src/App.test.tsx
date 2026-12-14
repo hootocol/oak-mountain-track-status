@@ -182,18 +182,29 @@ describe("what's new (user, 2026-12-13)", () => {
     expect(notice()).toBeNull()
   })
 
-  it('can always be opened from the footer, with the version', async () => {
+  it('can always be opened from the footer', async () => {
     localStorage.setItem(RELEASE_SEEN_KEY, newest.version)
     start()
     const footer = screen.getByRole('contentinfo')
     await userEvent.click(
-      within(footer).getByRole('button', {
-        name: `What's new, version ${newest.version}`,
-      }),
+      within(footer).getByRole('button', { name: WhatsNewWords.FOOTER }),
     )
     expect(
       screen.getByRole('dialog', { name: WhatsNewWords.HEADING }),
     ).toBeVisible()
+  })
+
+  it('shows the version at the very bottom of the footer, on its own (user, 2026-12-14)', () => {
+    localStorage.setItem(RELEASE_SEEN_KEY, newest.version)
+    start()
+    const footer = screen.getByRole('contentinfo')
+    const plate = within(footer).getByText(`v${newest.version}`)
+    expect(plate).toHaveAccessibleName(`Version ${newest.version}`)
+    expect(footer.lastElementChild).toContainElement(plate)
+    // Not tucked into another line of the footer.
+    expect(footer.lastElementChild).toHaveTextContent(
+      new RegExp(`^v${newest.version.replaceAll('.', '\.')}$`),
+    )
   })
 
   it('says how to try each new thing (user, 2026-12-13)', async () => {

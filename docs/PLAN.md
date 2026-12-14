@@ -247,4 +247,5 @@ site can't make them on the operator's behalf.
 - [x] The reminder that drive times are rough shows once, only in its highlighted box under the answer: Moto no longer writes it into the answer too, and the page takes it out if Moto does; read aloud, it's said once at the end (user, 2026-12-13)
 - [x] While Moto reads an answer aloud, Read it to me becomes Stop reading, which stops it; it goes back to Read it to me when the reading ends (user, 2026-12-13)
 - [x] The site's Home Screen shortcut is named "OMX Status" (was "Oak Mtn BMX"); the admin's stays "Oak Mtn Admin" (user, 2026-12-14)
+- [x] The site's version sits at the very bottom of the footer, centered, as a small yellow number plate; the footer's What's new link no longer repeats it (user, 2026-12-14)
 - [ ] Refresh Moto's guide to other tracks (`shared/bmxTracks.ts`, `shared/usTracks.ts`) when 2027 state series and track schedules are posted, and the 2028 nationals when USA BMX announces them
