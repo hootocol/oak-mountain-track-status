@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.26',
+    date: '2026-12-14',
+    title: 'Clinic days easier to spot',
+    improved: [
+      {
+        what: 'For track staff: race days with a free clinic now have a thicker green ring on the admin calendar, so they stand out at a glance.',
+        how: 'On the admin page, open Races and look for the green ring.',
+      },
+    ],
+  },
+  {
     version: '1.9.25',
     date: '2026-12-14',
     title: 'Forecast notes in one place',

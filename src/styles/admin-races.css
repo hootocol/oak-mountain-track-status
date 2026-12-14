@@ -55,8 +55,14 @@
   background: var(--clay);
 }
 
+/* The clinic's green ring, thick enough to see at a glance (user,
+   2026-12-14: "it is currently hard to see"), and the key's to match. */
+.admin-app {
+  --clinic-ring: inset 0 0 0 4px var(--open);
+}
+
 .admin-app .month__day--clinic {
-  box-shadow: inset 0 0 0 2px var(--open);
+  box-shadow: var(--clinic-ring);
 }
 
 .admin-app .month__day--clinic::after {
@@ -84,12 +90,12 @@
 }
 
 .admin-app .month__key-clinic::before {
-  width: 14px;
-  height: 12px;
+  width: 18px;
+  height: 15px;
   border: 0;
   border-radius: 4px;
   background: none;
-  box-shadow: inset 0 0 0 2px var(--open);
+  box-shadow: var(--clinic-ring);
 }
 
 .coming-up__races {
