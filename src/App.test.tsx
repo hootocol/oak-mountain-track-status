@@ -202,9 +202,7 @@ describe("what's new (user, 2026-12-13)", () => {
     expect(plate).toHaveAccessibleName(`Version ${newest.version}`)
     expect(footer.lastElementChild).toContainElement(plate)
     // Not tucked into another line of the footer.
-    expect(footer.lastElementChild).toHaveTextContent(
-      new RegExp(`^v${newest.version.replaceAll('.', '\.')}$`),
-    )
+    expect(footer.lastElementChild?.textContent).toBe(`v${newest.version}`)
   })
 
   it('says how to try each new thing (user, 2026-12-13)', async () => {
