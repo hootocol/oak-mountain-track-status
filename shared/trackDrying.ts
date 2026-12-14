@@ -48,6 +48,28 @@ export const WETTING_IN: Record<Warmth, number> = {
   mild: 0.25,
   cold: 0.2,
 }
+/**
+ * On a day the forecast shows sunny or windy, more rain goes by: the
+ * operator's change (2026-12-14), each 0.05 in over the usual. Sunny is
+ * this many hours of sunshine or more, windy a top wind of this many mph or
+ * more, from the forecast's own day (not the operator's notes); not known
+ * counts as neither.
+ */
+export const WETTING_IN_SUNNY_OR_WINDY: Record<Warmth, number> = {
+  hot: 0.35,
+  mild: 0.3,
+  cold: 0.25,
+}
+export const SUNNY_HOURS = 6
+export const WINDY_MPH = 15
+const sunnyOrWindy = (day: RainDay) =>
+  (day.sunHours !== null && day.sunHours >= SUNNY_HOURS) ||
+  (day.windMph !== null && day.windMph >= WINDY_MPH)
+/** The rain that wets the track on `day`. */
+const wettingIn = (day: RainDay) =>
+  (sunnyOrWindy(day) ? WETTING_IN_SUNNY_OR_WINDY : WETTING_IN)[
+    warmthOf(day.high)
+  ]
 /** Days of drying a rain needs, at each warmth. */
 const DRYING_DAYS: Record<Heaviness, Record<Warmth, number>> = {
   [Heaviness.LIGHT]: { hot: 1, mild: 1, cold: 2 },
@@ -79,12 +101,12 @@ export const RULES_IN_WORDS = [
   `A day is hot at ${HOT_F}°F or more, cold under ${COLD_F}°F, and mild between, by its high.`,
   `Rain is light under ${MODERATE_IN} in, moderate from ${MODERATE_IN} in to ${HEAVY_IN} in, and heavy over ${HEAVY_IN} in.`,
   `A day's rain counts from 7 PM the night before to 7 PM. It closes the track at ${WARMTHS.map((w) => `${WETTING_IN[w]} in on a ${w} day`).join(', ')}.`,
+  `On a day the forecast shows sunny (${SUNNY_HOURS} hours of sunshine or more) or windy (a top wind of ${WINDY_MPH} mph or more), it closes the track at ${WARMTHS.map((w) => `${WETTING_IN_SUNNY_OR_WINDY[w]} in on a ${w} day`).join(', ')}.`,
   `After rain the track needs dry days (${HEAVINESSES.map((h) => `${HEAVINESS_WORDS[h]}: ${WARMTHS.map((w) => `${DRYING_DAYS[h][w]} ${w}`).join(', ')}`).join('; ')}). Each dry day does its share at its own warmth, the day of the rain included, and more rain before it's dry starts the drying over at the total since.`,
   `A day at least ${NEARLY_DRY * 100}% of the way dry could go either way.`,
   `Forecast rain counts as rain at a ${LIKELY_RAIN_PERCENT}% chance or more, and makes a day could go either way from ${FAIR_RAIN_PERCENT}% when enough is forecast to wet the track.`,
   `When the rain for any of the last ${LONGEST_DRYING} days isn't known, a day that would be likely open could go either way instead.`,
   'The rain is from weather models for the park (the most any recent run had), not a gauge at the track.',
-  "The rules use only the rain, its chance and each day's high: not sunshine, wind, humidity, the ground or the time of day.",
 ].join('\n')
 
 const warmthOf = (high: number | null): Warmth =>
@@ -112,8 +134,7 @@ export const inches = (n: number) => `${Math.round(n * 100) / 100} in`
 
 /** Whether a day's rain wets the track: forecast rain only when likely. */
 function wets(day: RainDay, today: string): boolean {
-  if (day.rain === null || day.rain < WETTING_IN[warmthOf(day.high)])
-    return false
+  if (day.rain === null || day.rain < wettingIn(day)) return false
   return (
     day.date < today || day.chance === null || day.chance >= LIKELY_RAIN_PERCENT
   )
@@ -172,7 +193,7 @@ function chanceOn(
   const said = (chance: OpenChance, why: string) => ({ date, chance, why })
   const ahead = date > today ? 'forecast' : 'expected'
 
-  if (day.nightRain !== null && day.nightRain >= WETTING_IN[warmth]) {
+  if (day.nightRain !== null && day.nightRain >= wettingIn(day)) {
     const overnight = `${inches(day.nightRain)} of rain overnight, on a ${warmth} day`
     // Last night's has fallen; a night ahead's is only as likely as forecast.
     const likely = Math.max(before?.chance ?? 0, day.chance ?? 0)
@@ -208,7 +229,7 @@ function chanceOn(
   if (
     day.chance !== null &&
     day.chance >= FAIR_RAIN_PERCENT &&
-    (day.rain === null || day.rain >= WETTING_IN[warmth])
+    (day.rain === null || day.rain >= wettingIn(day))
   )
     return said(
       OpenChance.UNSURE,

@@ -6,7 +6,10 @@ import {
   LIKELY_RAIN_PERCENT,
   OpenChance,
   RULES_IN_WORDS,
+  SUNNY_HOURS,
   WETTING_IN,
+  WETTING_IN_SUNNY_OR_WINDY,
+  WINDY_MPH,
   openChances,
   type DayChance,
 } from './trackDrying'
@@ -124,6 +127,83 @@ describe('the chances the track is open (D32)', () => {
     expect(today.chance).toBe(OpenChance.LIKELY_OPEN)
   })
 
+  describe('lets more rain go by on a day the forecast shows sunny or windy: 0.35 in hot, 0.3 mild, 0.25 cold (operator, 2026-12-14)', () => {
+    const SUNNY = { sunHours: SUNNY_HOURS }
+    const WINDY = { windMph: WINDY_MPH }
+
+    it('reads sunny from the hours of sunshine and windy from the top wind', () => {
+      expect(SUNNY_HOURS).toBe(6)
+      expect(WINDY_MPH).toBe(15)
+      expect(WETTING_IN_SUNNY_OR_WINDY).toEqual({
+        hot: 0.35,
+        mild: 0.3,
+        cold: 0.25,
+      })
+    })
+
+    it('raises the closure for rain the night before', () => {
+      const night = (nightRain: number, high: number, sky: Partial<RainDay>) =>
+        on(openChances(week({ 0: { nightRain, high, ...sky } }), TODAY), 0)
+          .chance
+      for (const sky of [SUNNY, WINDY, { ...SUNNY, ...WINDY }]) {
+        expect(night(0.35, 85, sky)).toBe(OpenChance.LIKELY_CLOSED)
+        expect(night(0.34, 85, sky)).toBe(OpenChance.LIKELY_OPEN)
+        expect(night(0.3, 65, sky)).toBe(OpenChance.LIKELY_CLOSED)
+        expect(night(0.29, 65, sky)).toBe(OpenChance.LIKELY_OPEN)
+        expect(night(0.25, 45, sky)).toBe(OpenChance.LIKELY_CLOSED)
+        expect(night(0.24, 45, sky)).toBe(OpenChance.LIKELY_OPEN)
+      }
+    })
+
+    it("raises it for a day's rain", () => {
+      const ahead = (rain: number, sky: Partial<RainDay>) =>
+        on(openChances(week({ 1: { rain, chance: 70, ...sky } }), TODAY), 1)
+          .chance
+      expect(ahead(0.27, {})).toBe(OpenChance.LIKELY_CLOSED)
+      expect(ahead(0.27, SUNNY)).toBe(OpenChance.LIKELY_OPEN)
+      expect(ahead(0.27, WINDY)).toBe(OpenChance.LIKELY_OPEN)
+      expect(ahead(0.3, SUNNY)).toBe(OpenChance.LIKELY_CLOSED)
+      // A fair chance of it, too.
+      const fair = (rain: number, sky: Partial<RainDay>) =>
+        on(openChances(week({ 1: { rain, chance: 40, ...sky } }), TODAY), 1)
+          .chance
+      expect(fair(0.27, {})).toBe(OpenChance.UNSURE)
+      expect(fair(0.27, SUNNY)).toBe(OpenChance.LIKELY_OPEN)
+    })
+
+    it('keeps the usual closure when it is neither, or not known', () => {
+      const night = (sky: Partial<RainDay>) =>
+        on(
+          openChances(
+            week({ 0: { nightRain: 0.27, high: 65, ...sky } }),
+            TODAY,
+          ),
+          0,
+        ).chance
+      expect(night({})).toBe(OpenChance.LIKELY_CLOSED)
+      expect(night({ sunHours: 5.9, windMph: 14.9 })).toBe(
+        OpenChance.LIKELY_CLOSED,
+      )
+      expect(night({ sunHours: null, windMph: null })).toBe(
+        OpenChance.LIKELY_CLOSED,
+      )
+      expect(night({ sunHours: 6, windMph: null })).toBe(OpenChance.LIKELY_OPEN)
+      expect(night({ sunHours: null, windMph: 15 })).toBe(
+        OpenChance.LIKELY_OPEN,
+      )
+    })
+
+    it("uses the day's own sun and wind, not the day before's", () => {
+      const days = week({
+        [-1]: { sunHours: 9, windMph: 20 },
+        0: { nightRain: 0.27 },
+      })
+      expect(on(openChances(days, TODAY), 0).chance).toBe(
+        OpenChance.LIKELY_CLOSED,
+      )
+    })
+  })
+
   it('reads the forecast: likely rain closes it, a fair chance makes it uncertain', () => {
     const likely = week({ 1: { rain: 0.4, chance: 70 } })
     expect(on(openChances(likely, TODAY), 1)).toMatchObject({
@@ -201,7 +281,10 @@ describe('the rules in plain words, for the forecast review (user, 2026-12-14)',
     expect(RULES_IN_WORDS).toContain('60% of the way dry')
   })
 
-  it('says what the rules leave out, so a suggestion can add it', () => {
-    expect(RULES_IN_WORDS).toMatch(/not sunshine, wind/)
+  it('says the closure on sunny or windy days, and no longer that sun and wind are left out', () => {
+    expect(RULES_IN_WORDS).toContain(
+      `On a day the forecast shows sunny (${SUNNY_HOURS} hours of sunshine or more) or windy (a top wind of ${WINDY_MPH} mph or more), it closes the track at ${WETTING_IN_SUNNY_OR_WINDY.hot} in on a hot day, ${WETTING_IN_SUNNY_OR_WINDY.mild} in on a mild day, ${WETTING_IN_SUNNY_OR_WINDY.cold} in on a cold day.`,
+    )
+    expect(RULES_IN_WORDS).not.toMatch(/not sunshine, wind/)
   })
 })
