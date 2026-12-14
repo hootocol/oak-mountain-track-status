@@ -43,6 +43,11 @@ import {
 } from '../shared/weatherCheck'
 
 import {
+  USA_BMX_RACES_PATH,
+  type UsaBmxRaces,
+  type UsaBmxSent,
+} from '../shared/usaBmxRequests'
+import {
   FILE_NAME_HEADER,
   MEDIA_PATH,
   mediaItemPath,
@@ -115,6 +120,11 @@ export const api = {
     ),
   closures: () => call<{ closures: Closure[] }>(ApiPath.CLOSURES),
   me: () => call<{ email: string }>(AdminPath.ME),
+  /** The local races USA BMX doesn't have yet (D41). */
+  usaBmxRaces: () => call<UsaBmxRaces>(USA_BMX_RACES_PATH),
+  /** Sends the races picked to USA BMX, saying which went (D41). */
+  sendUsaBmxRaces: (dates: string[]) =>
+    call<UsaBmxSent>(USA_BMX_RACES_PATH, send(Method.POST, { dates })),
   /** The weather check (D32): today's and the coming days' chances. */
   weatherCheck: () => call<WeatherCard>(WEATHER_CHECK_PATH),
   answerWeather: (answer: WeatherAnswer) =>

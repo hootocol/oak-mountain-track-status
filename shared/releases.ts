@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.33',
+    date: '2026-12-14',
+    title: 'Races to USA BMX in one tap',
+    improved: [
+      {
+        what: "For track staff: send the track's local races to USA BMX with one tap, so families find every Oak Mountain race on USA BMX's event list.",
+        how: 'On the admin page, open Races and tap Send races to USA BMX.',
+      },
+    ],
+  },
+  {
     version: '1.9.32',
     date: '2026-12-14',
     title: 'Swipe between pages',

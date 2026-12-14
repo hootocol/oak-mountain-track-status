@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest'
+import {
+  ADD_SINGLE_EVENT_FLOW,
+  LOCAL_RACE_EVENT,
+  OAK_MOUNTAIN_TRACK,
+  KeyRefused,
+  USA_BMX_ADMIN,
+  WrongTrack,
+  usaBmxAdmin,
+} from './usaBmxAdmin'
+
+interface Sent {
+  method: string
+  url: URL
+  auth: string | null
+  body: unknown
+}
+
+/** USA BMX's admin, answering each `METHOD /path` as given. */
+function usaBmx(replies: Record<string, () => Response>) {
+  const sent: Sent[] = []
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const url = new URL(String(input))
+    const method = init.method ?? 'GET'
+    sent.push({
+      method,
+      url,
+      auth: new Headers(init.headers).get('Authorization'),
+      body: init.body === undefined ? undefined : JSON.parse(String(init.body)),
+    })
+    const answer = replies[`${method} ${url.pathname}`]
+    return answer ? answer() : new Response('no', { status: 404 })
+  }
+  return { sent, client: usaBmxAdmin('the-key', fetcher as typeof fetch) }
+}
+
+describe("USA BMX's track-operator admin (user, 2026-12-14)", () => {
+  it('reads the dates Oak Mountain already has, from a day on, with the key', async () => {
+    const { sent, client } = usaBmx({
+      'GET /items/bmx_races': () =>
+        Response.json({
+          data: [{ begins_on: '2027-03-06' }, { begins_on: '2027-03-13' }],
+        }),
+    })
+    expect(await client.datesFrom('2026-12-15')).toEqual(
+      new Set(['2027-03-06', '2027-03-13']),
+    )
+    const [{ url, auth }] = sent
+    expect(url.origin).toBe(USA_BMX_ADMIN)
+    expect(auth).toBe('Bearer the-key')
+    expect(url.searchParams.get('filter[bmx_track_id][_eq]')).toBe(
+      String(OAK_MOUNTAIN_TRACK),
+    )
+    expect(url.searchParams.get('filter[begins_on][_gte]')).toBe('2026-12-15')
+    expect(url.searchParams.get('fields')).toBe('begins_on')
+  })
+
+  it('adds a local race as the Add Single Event form does, with no fees', async () => {
+    const { sent, client } = usaBmx({
+      // A flow with nothing to say back answers with no body.
+      [`POST /flows/trigger/${ADD_SINGLE_EVENT_FLOW}`]: () =>
+        new Response(null, { status: 204 }),
+    })
+    await client.addLocalRace({
+      date: '2027-03-20',
+      registrationStart: '12:00 PM',
+      registrationEnd: '1:30 PM',
+    })
+    expect(sent[0].auth).toBe('Bearer the-key')
+    expect(sent[0].body).toEqual({
+      event_type: LOCAL_RACE_EVENT,
+      begins_on: '2027-03-20',
+      registration_start_time: '12:00 PM',
+      registration_end_time: '1:30 PM',
+      collection: 'bmx_races',
+    })
+  })
+
+  it('checks the key is set to Oak Mountain, where the form puts its races', async () => {
+    const at = (track: unknown) =>
+      usaBmx({
+        'GET /users/me': () =>
+          Response.json({ data: { current_track: track } }),
+      }).client.checkTrack()
+    await expect(at(OAK_MOUNTAIN_TRACK)).resolves.toBeUndefined()
+    await expect(at(String(OAK_MOUNTAIN_TRACK))).resolves.toBeUndefined()
+    await expect(at(12)).rejects.toBeInstanceOf(WrongTrack)
+    await expect(at(null)).rejects.toBeInstanceOf(WrongTrack)
+  })
+
+  it('fails loudly when USA BMX says no', async () => {
+    const { client } = usaBmx({})
+    await expect(client.datesFrom('2026-12-15')).rejects.toThrow('404')
+    await expect(
+      client.addLocalRace({
+        date: '2027-03-20',
+        registrationStart: '12:00 PM',
+        registrationEnd: '1:30 PM',
+      }),
+    ).rejects.toThrow('404')
+    await expect(client.checkTrack()).rejects.toThrow('404')
+  })
+
+  it('reads a date given with a time as that day', async () => {
+    const { client } = usaBmx({
+      'GET /items/bmx_races': () =>
+        Response.json({
+          data: [
+            { begins_on: '2027-03-06T00:00:00' },
+            { begins_on: '2027-03-13' },
+            { begins_on: null },
+          ],
+        }),
+    })
+    expect(await client.datesFrom('2026-12-15')).toEqual(
+      new Set(['2027-03-06', '2027-03-13']),
+    )
+  })
+
+  it("says when USA BMX doesn't take the key", async () => {
+    for (const status of [401, 403]) {
+      const { client } = usaBmx({
+        'GET /users/me': () => Response.json({ errors: [] }, { status }),
+      })
+      await expect(client.checkTrack()).rejects.toBeInstanceOf(KeyRefused)
+    }
+  })
+
+  it("doesn't take an answer without its dates as none", async () => {
+    const { client } = usaBmx({
+      'GET /items/bmx_races': () => Response.json({ errors: [] }),
+    })
+    await expect(client.datesFrom('2026-12-15')).rejects.toThrow()
+  })
+})

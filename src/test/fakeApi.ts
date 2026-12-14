@@ -21,6 +21,11 @@ import { trackDate } from '../../shared/trackTime'
 import type { VisitCounts } from '../../shared/visits'
 import { QUESTIONS_PATH, type QuestionLog } from '../../shared/questionLog'
 import {
+  USA_BMX_RACES_PATH,
+  UsaBmxProblem,
+  toSend,
+} from '../../shared/usaBmxRequests'
+import {
   ADMIN_ALERTS_PATH,
   WEATHER_CHECK_PATH,
   WeatherQuestion,
@@ -67,6 +72,8 @@ export interface FakeSite {
   /** How the forecast did, for the admin's Forecast tab. */
   accuracy: AccuracyReply
   failAccuracy: boolean
+  /** The dates Oak Mountain has on USA BMX; null when sending isn't set up. */
+  usaBmx: Set<string> | null
 }
 
 /** A made-up public key for alerts, as the site would give it. */
@@ -104,6 +111,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     accuracy: { days: [] },
     failAccuracy: false,
     planned: [],
+    usaBmx: null,
     ...start,
   }
   const reply = (body: unknown, status = 200) =>
@@ -129,6 +137,15 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         return reply({ memory: site.rainMemory, measured: site.measuredRain })
       }
       const method = init.method ?? Method.GET
+      // Like the API: single-point races still on, after today.
+      const usaBmxMissing = (onUsaBmx: Set<string>) =>
+        toSend(site.races, onUsaBmx, trackDate(new Date()))
+      // Looked at again whenever the races change, so not among the calls.
+      if (method === Method.GET && url.pathname === USA_BMX_RACES_PATH) {
+        return site.usaBmx === null
+          ? reply({ error: UsaBmxProblem.NOT_SET_UP }, 503)
+          : reply({ missing: usaBmxMissing(site.usaBmx) })
+      }
       const body = init.body ? JSON.parse(String(init.body)) : undefined
       site.calls.push({ method, path: url.pathname, body })
       const failure = site.failNext.get(url.pathname)
@@ -188,6 +205,17 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
               { date: body.date, forecast: body.forecast },
             ].sort((a, b) => a.date.localeCompare(b.date))
           return reply({ planned: site.planned })
+        case `${Method.POST} ${USA_BMX_RACES_PATH}`: {
+          const onUsaBmx = site.usaBmx
+          if (onUsaBmx === null)
+            return reply({ error: UsaBmxProblem.NOT_SET_UP }, 503)
+          const picked = new Set<string>(body.dates)
+          const sent = usaBmxMissing(onUsaBmx)
+            .map((race) => race.date)
+            .filter((date) => picked.has(date))
+          for (const date of sent) onUsaBmx.add(date)
+          return reply({ sent, failed: null })
+        }
         case `${Method.GET} ${QUESTIONS_PATH}`:
           return reply(site.questionLog)
         case `${Method.GET} ${ACCURACY_PATH}`:

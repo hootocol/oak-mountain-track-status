@@ -26,6 +26,7 @@ import { ClinicTag, DatePlate } from '../../components/UpcomingRaces'
 import { useMonth } from '../../useMonth'
 import { raceLine } from './raceLine'
 import { Trouble } from './Trouble'
+import { UsaBmxRaces } from './UsaBmxRaces'
 import { plural, type AdminTools, type Problem } from './tools'
 
 /** How many races "Coming up" lists; the calendar has the rest. */
@@ -265,6 +266,8 @@ export function RacesTab({
           </ul>
         )}
       </section>
+
+      <UsaBmxRaces races={races} tools={tools} />
 
       <button
         ref={addButton}

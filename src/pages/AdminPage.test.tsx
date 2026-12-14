@@ -583,6 +583,28 @@ describe('races: the calendar and what is coming up', () => {
   })
 })
 
+describe('races: sending them to USA BMX (user, 2026-12-14; D41)', () => {
+  it("sends the local races USA BMX doesn't have, from the Races tab", async () => {
+    const user = await openRaces({
+      races: [
+        { date: '2026-12-19', ...RACE },
+        { date: '2026-12-26', ...RACE },
+        { date: '2027-01-09', ...RACE, points: RacePoints.TRIPLE },
+      ],
+      usaBmx: new Set(['2026-12-19']),
+    })
+    const card = within(screen.getByRole('region', { name: 'USA BMX' }))
+    await user.click(
+      await card.findByRole('button', { name: 'Send 1 race to USA BMX' }),
+    )
+    expect(await screen.findByText('Sent 1 race to USA BMX.')).toBeTruthy()
+    expect(site.usaBmx).toEqual(new Set(['2026-12-19', '2026-12-26']))
+    expect(
+      await card.findByText('Every local race coming up is on USA BMX.'),
+    ).toBeTruthy()
+  })
+})
+
 describe('races: adding', () => {
   it('adds a race on a tapped date, with the times of the next race', async () => {
     const user = await openRaces({

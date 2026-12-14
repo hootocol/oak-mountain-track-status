@@ -6,6 +6,7 @@ import { claudeClient, type Asker } from './ask'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import type { Hearer } from './hear'
 import { githubIssues, type GitHub } from './github'
+import { usaBmxAdmin, type UsaBmxAdmin } from './usaBmxAdmin'
 import { REVIEW_TIMEOUT_MS, claudeReviewer, type Reviewer } from './review'
 import type { AiRunner, Speaker } from './speak'
 import { admin } from './routes/admin'
@@ -43,6 +44,11 @@ export interface Env extends AuthEnv {
   GITHUB_TOKEN?: string
   /** The photo library's files (D39), in R2; it's off until R2 is. */
   MEDIA?: R2Bucket
+  /**
+   * The operator's own key for USA BMX's track-operator admin, set as a
+   * secret, for sending local races to USA BMX; off without it (D41).
+   */
+  USABMX_TOKEN?: string
 }
 
 export interface Deps {
@@ -60,6 +66,8 @@ export interface Deps {
   review?: Reviewer
   /** Files and follows agreed forecast changes; GitHub's, when the token is set. */
   github?: GitHub
+  /** USA BMX's track-operator admin; the operator's, when the key is set. */
+  usaBmx?: UsaBmxAdmin
 }
 
 export async function handle(
@@ -74,6 +82,7 @@ export async function handle(
     hear,
     review,
     github,
+    usaBmx,
   }: Deps = {},
 ): Promise<Response> {
   try {
@@ -99,6 +108,8 @@ export async function handle(
           github:
             github ??
             (env.GITHUB_TOKEN ? githubIssues(env.GITHUB_TOKEN) : null),
+          usaBmx:
+            usaBmx ?? (env.USABMX_TOKEN ? usaBmxAdmin(env.USABMX_TOKEN) : null),
         },
       )
     }

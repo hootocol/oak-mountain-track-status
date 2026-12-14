@@ -17,14 +17,22 @@ import {
 import { isLibraryRoute, isUpload, libraryAdmin } from './library'
 import { pushAdmin } from './push'
 import { reviewAdmin, type ReviewHelpers } from './review'
+import type { UsaBmxAdmin } from '../usaBmxAdmin'
 import { scheduleAdmin } from './schedule'
 import { statusAdmin } from './status'
+import { usaBmxAdmin } from './usaBmx'
 import { adminHere, visitCounts } from './visits'
 
 const ME_ROUTE = adminRoute(AdminPath.ME)
 const VISITS_ROUTE = adminRoute(AdminPath.VISITS)
 const HERE_ROUTE = adminRoute(AdminPath.HERE)
 const QUESTIONS_ROUTE = adminRoute(QUESTIONS_PATH)
+
+/** The admin's outside helpers, each null when its key isn't set. */
+export interface AdminHelpers extends ReviewHelpers {
+  /** USA BMX's track-operator admin, with the operator's key (D41). */
+  usaBmx: UsaBmxAdmin | null
+}
 
 /**
  * The admin's API, once its sign-in is checked: `route` is the address under
@@ -37,7 +45,7 @@ export async function admin(
   now: Date,
   route: string,
   weather: () => Promise<Weather | null>,
-  helpers: ReviewHelpers,
+  helpers: AdminHelpers,
 ): Promise<Response> {
   if (request.method !== Method.GET) {
     if (isUpload(request, route)) guardOrigin(request)
@@ -69,6 +77,7 @@ export async function admin(
     (await feedbackAdmin(request, env, now, route)) ??
     (await reviewAdmin(request, env, now, route, helpers)) ??
     (await statusAdmin(request, env, email, now, route)) ??
+    (await usaBmxAdmin(request, env, now, route, helpers.usaBmx)) ??
     (await scheduleAdmin(request, env, email, now, route))
   if (answered) return answered
   throw new Problem(404, ApiProblem.NOT_FOUND)
