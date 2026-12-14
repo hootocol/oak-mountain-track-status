@@ -13,11 +13,24 @@ import { AskWords } from './components/askWords'
 import { FeedbackWords } from './components/feedbackWords'
 import { fakeSite } from './test/fakeApi'
 import { fakePush } from './test/fakePush'
+import { useAppUpdate } from './appUpdate'
+
+// Its own tests cover how; here, only that every page does it.
+vi.mock('./appUpdate', () => ({ useAppUpdate: vi.fn() }))
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   history.pushState({}, '', Path.HOME)
+})
+
+describe('a new version (user, 2026-12-14)', () => {
+  it('comes in on every page without closing the app', () => {
+    fakeSite()
+    fakePush()
+    render(<App />)
+    expect(useAppUpdate).toHaveBeenCalled()
+  })
 })
 
 describe('the site header', () => {

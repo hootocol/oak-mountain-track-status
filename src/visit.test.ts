@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { VISIT_PATH } from '../shared/visits'
 import { Path } from './navigation'
 import { countVisit } from './visit'
+import { cameFromUpdate } from './appUpdate'
+
+vi.mock('./appUpdate', () => ({ cameFromUpdate: vi.fn(() => false) }))
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -30,6 +33,14 @@ describe('reporting a visit', () => {
     vi.stubGlobal('fetch', send)
     countVisit(Path.HOME)
     expect(send).toHaveBeenCalledOnce()
+  })
+
+  it("doesn't count a page reloading itself into a new version (review, 2026-12-14)", () => {
+    const beacon = vi.fn(() => true)
+    vi.stubGlobal('navigator', { sendBeacon: beacon })
+    vi.mocked(cameFromUpdate).mockReturnValueOnce(true)
+    countVisit(Path.HOME)
+    expect(beacon).not.toHaveBeenCalled()
   })
 
   it("doesn't count a browser run by a script", () => {

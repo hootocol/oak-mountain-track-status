@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.18',
+    date: '2026-12-14',
+    title: 'Always up to date',
+    improved: [
+      {
+        what: "The app now brings itself up to date when you're not using it, staying on the page you were on, so you no longer have to close and reopen it to get the latest.",
+        how: 'Nothing to do: leave the app open, and it updates the next time you come back to it.',
+      },
+    ],
+  },
+  {
     version: '1.9.17',
     date: '2026-12-14',
     title: 'Version plate',

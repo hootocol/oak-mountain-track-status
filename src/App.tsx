@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { VersionPlate } from './components/VersionPlate'
+import { useAppUpdate } from './appUpdate'
 import { AlertsBell } from './components/AlertsBell'
 import { FeedbackButton } from './components/Feedback'
 import { AskMoto } from './components/AskMoto'
@@ -44,6 +45,8 @@ const PAGES: { path: string; name: string; icon: ReactNode }[] = [
 
 export function App() {
   const path = usePath().replace(/\/+$/, '') || Path.HOME
+  // On every page, the admin's too.
+  useAppUpdate()
   // The admin has its own header and menu.
   if (isAdminPath(path)) return <AdminPage />
   return <RiderSite path={path} />

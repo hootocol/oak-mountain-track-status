@@ -1,4 +1,5 @@
 import { VISIT_PATH } from '../shared/visits'
+import { cameFromUpdate } from './appUpdate'
 import { isAdminPath } from './navigation'
 
 /**
@@ -7,8 +8,9 @@ import { isAdminPath } from './navigation'
  * waits on it, and a failure is nobody's problem.
  */
 export function countVisit(path: string) {
-  // Admin pages, and browsers run by a script.
-  if (isAdminPath(path) || navigator.webdriver) return
+  // Admin pages, browsers run by a script, and a page reloading itself into a
+  // new version.
+  if (isAdminPath(path) || navigator.webdriver || cameFromUpdate()) return
   // A page the browser loaded ahead of time counts only once it's shown.
   if ((document as { prerendering?: boolean }).prerendering) {
     document.addEventListener('prerenderingchange', () => report(), {
