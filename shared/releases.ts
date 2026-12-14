@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.7',
+    date: '2026-12-13',
+    title: 'A one-day honor',
+    fixed: [
+      {
+        what: "Moto no longer suggests a rider's day from 2023 comes around every year: it was an honor for that one day.",
+      },
+    ],
+  },
+  {
     version: '1.9.6',
     date: '2026-12-13',
     title: "More of our local legend's story",

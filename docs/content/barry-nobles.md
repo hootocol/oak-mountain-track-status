@@ -38,7 +38,7 @@ _Alabama Slamma: The Barry Nobles Story_, free on YouTube.
 He still calls Oak Mountain home. In 2022 the track handed him the tractor keys
 and he rebuilt it; it's his local training spot, and he lives in Westover, just
 down the road, and after his 2023 world title Westover's mayor proclaimed
-September 9, 2023, Barry Nobles World Champion Day. Every kid who lines up at the gate at Oak Mountain is starting
+September 9, 2023, Barry Nobles World Champion Day, for that one day. Every kid who lines up at the gate at Oak Mountain is starting
 where Barry did.
 
 ## Short version (for a caption)
@@ -146,7 +146,7 @@ through his own brand (12, 17, 18).
 ## Confirmed by the operator
 
 His parents running the track (1, 3) and Westover's Barry Nobles World Champion
-Day, September 9, 2023 (15), each rested on one source or on search snippets
+Day, September 9, 2023 (15; that one day only, not every year), each rested on one source or on search snippets
 until the operator confirmed them (2026-12-13).
 
 ## Not confirmed, left out
