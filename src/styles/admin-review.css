@@ -67,3 +67,113 @@
   width: auto;
   margin-top: 0.5rem;
 }
+
+/* The changes sent, each at its stage (user, 2026-12-14). */
+.changes {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 0.75rem;
+}
+
+.changes h3 {
+  margin: 0 0 0.5rem;
+}
+
+.changes__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.change__when {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.stages {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+}
+
+/* A tracker, like a pizza's: one bar in six parts, filling as it goes. */
+.stage {
+  position: relative;
+  padding-top: 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--muted);
+}
+
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.5rem;
+  background: var(--rule);
+}
+
+.stage:first-child::before {
+  border-radius: 999px 0 0 999px;
+}
+
+.stage:last-child::before {
+  border-radius: 0 999px 999px 0;
+}
+
+.stage--done {
+  color: var(--open-ink);
+}
+
+.stage--done::before {
+  background: var(--open);
+}
+
+.stage--now {
+  color: var(--pine);
+  font-weight: 700;
+}
+
+.stage--now::before {
+  background: var(--plate);
+  animation: stage-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes stage-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage--now::before {
+    animation: none;
+  }
+}
+
+.change__note {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.change__note .button {
+  display: inline-block;
+  width: auto;
+  text-decoration: none;
+}
+
+.change__note--stopped a {
+  color: var(--clay);
+}
+
+.changes__said:empty {
+  display: none;
+}

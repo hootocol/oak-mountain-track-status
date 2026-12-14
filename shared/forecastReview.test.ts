@@ -13,6 +13,12 @@ import {
   changeIssue,
   changeProblem,
   CHANGE_LABEL,
+  ChangeStage,
+  STAGE_LABEL,
+  STAGES_IN_ORDER,
+  isFinished,
+  isMoving,
+  stageOf,
   type ReviewDay,
   type ReviewTurn,
 } from './forecastReview'
@@ -215,5 +221,43 @@ describe('a change agreed in the conversation', () => {
     )
     expect(said.every((at, i) => at > (said[i - 1] ?? 0))).toBe(true)
     expect(issue.body).toContain('### Operator')
+  })
+})
+
+// Each change's progress, shown as it goes (user, 2026-12-14).
+describe("a change's stage", () => {
+  it('is read from its stage label', () => {
+    expect(stageOf([CHANGE_LABEL, `${STAGE_LABEL}testing`])).toBe(
+      ChangeStage.TESTING,
+    )
+    expect(stageOf([`${STAGE_LABEL}done`, CHANGE_LABEL])).toBe(ChangeStage.DONE)
+  })
+
+  it('is planning before the workflow sets one, and ignores stages it knows nothing of', () => {
+    expect(stageOf([CHANGE_LABEL])).toBe(ChangeStage.PLANNING)
+    expect(stageOf([`${STAGE_LABEL}dancing`])).toBe(ChangeStage.PLANNING)
+  })
+
+  it('goes in order to done, and is finished when done or stopped', () => {
+    expect(STAGES_IN_ORDER).toEqual([
+      ChangeStage.PLANNING,
+      ChangeStage.DEVELOPING,
+      ChangeStage.TESTING,
+      ChangeStage.APPROVING,
+      ChangeStage.DEPLOYING,
+      ChangeStage.DONE,
+    ])
+    expect(isFinished(ChangeStage.DONE)).toBe(true)
+    expect(isFinished(ChangeStage.STOPPED)).toBe(true)
+    expect(isFinished(ChangeStage.DEPLOYING)).toBe(false)
+  })
+
+  it('is moving only while GitHub is at work, not while it waits on the operator', () => {
+    expect(isMoving(ChangeStage.PLANNING)).toBe(true)
+    expect(isMoving(ChangeStage.TESTING)).toBe(true)
+    expect(isMoving(ChangeStage.DEPLOYING)).toBe(true)
+    expect(isMoving(ChangeStage.APPROVING)).toBe(false)
+    expect(isMoving(ChangeStage.DONE)).toBe(false)
+    expect(isMoving(ChangeStage.STOPPED)).toBe(false)
   })
 })

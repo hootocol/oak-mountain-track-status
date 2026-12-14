@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.23',
+    date: '2026-12-14',
+    title: 'Follow a change live',
+    improved: [
+      {
+        what: 'For track staff: watch a track forecast change you sent go from planning to live, step by step as it happens, so you know when it needs your approval and the moment it reaches riders.',
+        how: 'On the admin page, open Forecast and look under Changes.',
+      },
+    ],
+  },
+  {
     version: '1.9.22',
     date: '2026-12-14',
     title: 'Rain that really fell',

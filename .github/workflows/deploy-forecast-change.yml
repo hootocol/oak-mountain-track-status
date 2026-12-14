@@ -1,6 +1,9 @@
 # Deploys a forecast change when its pull request is merged (PLAN D40), the
 # way a release is deployed by hand: `npm run deploy` checks the release,
-# tags and pushes it, builds, applies migrations and deploys.
+# tags and pushes it, builds, applies migrations and deploys. A change's
+# pull request closed without merging stops it. Each sets the change's stage
+# on its issue, as forecast-change.yml does, for the admin page to follow; a
+# label that fails to set never stops a deploy.
 name: Deploy a forecast change
 
 on:
@@ -12,16 +15,28 @@ permissions: {}
 
 concurrency: deploy
 
+env:
+  # The change's issue, from its branch: forecast-change/issue-N.
+  BRANCH: ${{ github.event.pull_request.head.ref }}
+
 jobs:
   deploy:
     if: >-
       github.event.pull_request.merged &&
-      startsWith(github.event.pull_request.head.ref, 'forecast-change/')
+      startsWith(github.event.pull_request.head.ref, 'forecast-change/issue-')
     runs-on: ubuntu-latest
     permissions:
       # The release tag is pushed before it's deployed.
       contents: write
+      issues: write
     steps:
+      - name: 'Stage: deploying'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/${BRANCH#forecast-change/issue-}/labels"
+          -f "labels[]=forecast-change" -f "labels[]=stage:deploying" --silent
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
@@ -40,3 +55,28 @@ jobs:
           CI: 1
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: 'Stage: done, or stopped'
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ job.status == 'success' && 'done' || 'stopped' }}
+        run: >-
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/${BRANCH#forecast-change/issue-}/labels"
+          -f "labels[]=forecast-change" -f "labels[]=stage:$STAGE" --silent
+
+  turned-down:
+    if: >-
+      !github.event.pull_request.merged &&
+      startsWith(github.event.pull_request.head.ref, 'forecast-change/issue-')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: 'Stage: stopped'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/${BRANCH#forecast-change/issue-}/labels"
+          -f "labels[]=forecast-change" -f "labels[]=stage:stopped" --silent

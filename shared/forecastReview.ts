@@ -25,6 +25,70 @@ export const FORECAST_CHANGE_PATH = `${ADMIN_API}/forecast-change`
  */
 export const CHANGE_LABEL = 'forecast-change'
 
+/**
+ * Where a change is (user, 2026-12-14), set by the workflows as a `stage:`
+ * label on its issue (`.github/workflows/*forecast-change.yml` name them
+ * too): planning, developing, testing, the operator's approval of the pull
+ * request, deploying and done, or stopped (not made, failed or turned down).
+ */
+export const ChangeStage = {
+  PLANNING: 'planning',
+  DEVELOPING: 'developing',
+  TESTING: 'testing',
+  APPROVING: 'approving',
+  DEPLOYING: 'deploying',
+  DONE: 'done',
+  STOPPED: 'stopped',
+} as const
+export type ChangeStage = (typeof ChangeStage)[keyof typeof ChangeStage]
+export const STAGE_LABEL = 'stage:'
+/** The stages in order, as the page shows them; a change can stop at any. */
+export const STAGES_IN_ORDER: readonly ChangeStage[] = [
+  ChangeStage.PLANNING,
+  ChangeStage.DEVELOPING,
+  ChangeStage.TESTING,
+  ChangeStage.APPROVING,
+  ChangeStage.DEPLOYING,
+  ChangeStage.DONE,
+]
+const STAGES = new Set<string>(Object.values(ChangeStage))
+
+/** A change's stage from its issue's labels: planning until one is set. */
+export function stageOf(labels: readonly string[]): ChangeStage {
+  for (const label of labels) {
+    const stage = label.startsWith(STAGE_LABEL)
+      ? label.slice(STAGE_LABEL.length)
+      : null
+    if (stage !== null && STAGES.has(stage)) return stage as ChangeStage
+  }
+  return ChangeStage.PLANNING
+}
+
+/** Whether a change has gone as far as it will. */
+export const isFinished = (stage: ChangeStage) =>
+  stage === ChangeStage.DONE || stage === ChangeStage.STOPPED
+
+/** Whether GitHub is at work on a change, not waiting on the operator. */
+export const isMoving = (stage: ChangeStage) =>
+  !isFinished(stage) && stage !== ChangeStage.APPROVING
+
+/** A change sent to GitHub, as the page follows it. */
+export interface ForecastChange {
+  number: number
+  title: string
+  /** Its issue: the conversation, and why it stopped if it did. */
+  url: string
+  /** Its pull request, to approve. */
+  pullUrl: string
+  stage: ChangeStage
+  openedAt: string
+}
+
+/** The changes the page shows: the newest. */
+export const CHANGES_SHOWN = 5
+/** How often the page looks again while a change is going. */
+export const CHANGE_LOOK_MS = 5000
+
 /** The longest note, and the longest reply to Claude. */
 export const NOTE_MAX = 1000
 export const REPLY_MAX = NOTE_MAX
@@ -69,6 +133,7 @@ export const ReviewProblem = {
   NOT_SET_UP: "Suggestions aren't set up.",
   FAILED: "Couldn't get suggestions. Try again.",
   NOT_FILED: "Couldn't send the change to GitHub. Try again.",
+  NOT_FOLLOWED: "Couldn't check the changes on GitHub. Trying again shortly.",
 } as const
 
 /** Why a note can't be kept, or null; an empty note takes it away. */

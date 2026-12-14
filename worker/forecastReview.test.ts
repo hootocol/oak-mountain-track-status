@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Happened } from '../shared/forecastAccuracy'
 import {
   DAY_NOTE_PATH,
@@ -12,16 +12,23 @@ import {
   ReviewProblem,
   ReviewRole,
   type DayNote,
+  ChangeStage,
+  type ForecastChange,
 } from '../shared/forecastReview'
 import { OutlookKind } from '../shared/outlook'
 import { TrackStatus } from '../shared/track'
 import { OpenChance, RULES_IN_WORDS } from '../shared/trackDrying'
 import { handle, type Env } from './api'
-import type { FileIssue, Issue } from './github'
+import type { GitHub, Issue } from './github'
 import type { Review, Reviewer } from './review'
 import { fakeD1 } from './testing/fakeD1'
 
 const SITE = 'http://localhost:5173'
+/** GitHub as the tests start it. */
+const CHANGE_GITHUB = (): GitHub => ({
+  file: async () => ({ url: 'https://github.com/example/issues/7' }),
+  changes: async () => [CHANGE],
+})
 
 const errorOf = async (response: Response) =>
   ((await response.json()) as { error: string }).error
@@ -34,12 +41,23 @@ let env: Env
 let reviews: Review[]
 let reviewer: Reviewer | undefined
 let issues: Issue[]
-let fileIssue: FileIssue | undefined
+let github: GitHub | undefined
+const CHANGE: ForecastChange = {
+  number: 7,
+  title: 'Forecast change agreed Mon, Dec 14',
+  url: 'https://github.com/example/issues/7',
+  pullUrl: 'https://github.com/example/pulls?q=7',
+  stage: ChangeStage.TESTING,
+  openedAt: '2026-12-14T17:12:41Z',
+}
 beforeEach(() => {
   issues = []
-  fileIssue = async (issue) => {
-    issues.push(issue)
-    return { url: 'https://github.com/example/issues/7' }
+  github = {
+    file: async (issue) => {
+      issues.push(issue)
+      return { url: 'https://github.com/example/issues/7' }
+    },
+    changes: async () => [CHANGE],
   }
   env = { DB: fakeD1(), DEV_ADMIN_EMAIL: 'operator@example.com' }
   reviews = []
@@ -66,7 +84,7 @@ const call = (path: string, body?: unknown) =>
       now: () => NOW,
       weather: async () => null,
       review: reviewer,
-      fileIssue,
+      github,
     },
   )
 
@@ -275,12 +293,15 @@ describe('a change agreed, sent to GitHub to be made (user, 2026-12-14)', () => 
   })
 
   it("says so when GitHub isn't set up, or doesn't take it", async () => {
-    fileIssue = undefined
+    github = undefined
     const off = await call(FORECAST_CHANGE_PATH, { turns: agreed })
     expect(off.status).toBe(503)
     expect(await errorOf(off)).toBe(ReviewProblem.NOT_SET_UP)
-    fileIssue = async () => {
-      throw new Error('Bad credentials')
+    github = {
+      ...CHANGE_GITHUB(),
+      file: async () => {
+        throw new Error('Bad credentials')
+      },
     }
     const failed = await call(FORECAST_CHANGE_PATH, { turns: agreed })
     expect(failed.status).toBe(502)
@@ -295,9 +316,43 @@ describe('a change agreed, sent to GitHub to be made (user, 2026-12-14)', () => 
         body: JSON.stringify({ turns: agreed }),
       }),
       { DB: fakeD1() } as Env,
-      { now: () => NOW, fileIssue },
+      { now: () => NOW, github },
     )
     expect(response.status).toBe(403)
     expect(issues).toEqual([])
+  })
+})
+
+describe('following the changes sent (user, 2026-12-14)', () => {
+  it('gives the newest changes, each at its stage', async () => {
+    const response = await call(FORECAST_CHANGE_PATH)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ changes: [CHANGE] })
+  })
+
+  it("says so when GitHub isn't set up, or can't be read", async () => {
+    github = undefined
+    const off = await call(FORECAST_CHANGE_PATH)
+    expect(off.status).toBe(503)
+    expect(await errorOf(off)).toBe(ReviewProblem.NOT_SET_UP)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    github = {
+      ...CHANGE_GITHUB(),
+      changes: async () => {
+        throw new Error('Down')
+      },
+    }
+    const failed = await call(FORECAST_CHANGE_PATH)
+    expect(failed.status).toBe(502)
+    expect(await errorOf(failed)).toBe(ReviewProblem.NOT_FOLLOWED)
+  })
+
+  it('only shows them to the admin', async () => {
+    const response = await handle(
+      new Request(SITE + FORECAST_CHANGE_PATH),
+      { DB: fakeD1() } as Env,
+      { now: () => NOW, github },
+    )
+    expect(response.status).toBe(403)
   })
 })

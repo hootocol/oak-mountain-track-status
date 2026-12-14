@@ -2,6 +2,13 @@
 # the site files an issue labelled forecast-change, Claude Code makes the
 # change, and a pull request asks the operator to approve it. Merging it
 # deploys (deploy-forecast-change.yml).
+#
+# Each stage is set as a `stage:` label on the change's issue, which the admin
+# page follows live (`ChangeStage` in shared/forecastReview.ts): planning until
+# the first is set. The full list is set, so the issue has only its newest.
+# Only small jobs that run no code from the change hold the token that sets
+# them: a job's token can be read by any step in it, and `make` and `check`
+# run code Claude Code wrote. A label that fails to set never stops a change.
 name: Forecast change
 
 on:
@@ -11,6 +18,23 @@ on:
 permissions: {}
 
 jobs:
+  developing:
+    if: >-
+      github.event.issue.user.login == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'forecast-change')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: 'Stage: developing'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: >-
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels"
+          -f "labels[]=forecast-change" -f "labels[]=stage:developing" --silent
+
   make:
     # Only the owner's issues: the site files them with the owner's token.
     if: >-
@@ -46,11 +70,6 @@ jobs:
             --permission-mode acceptEdits \
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npx vitest:*),Bash(npx prettier:*),Bash(npx tsc:*),Bash(npm run lint),Bash(npm run build)" \
             > "$RUNNER_TEMP/said.txt"
-      - name: Check it
-        run: |
-          npx vitest run
-          npm run lint
-          npm run build
       - name: Keep it
         if: always()
         run: |
@@ -65,8 +84,50 @@ jobs:
             ${{ runner.temp }}/change.patch
             ${{ runner.temp }}/said.txt
 
-  propose:
+  testing:
     needs: make
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: 'Stage: testing'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: >-
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels"
+          -f "labels[]=forecast-change" -f "labels[]=stage:testing" --silent
+
+  # The checks, on a fresh copy with the change applied.
+  check:
+    needs: make
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: change
+          path: ${{ runner.temp }}/change
+      - run: git apply --index "$RUNNER_TEMP/change/change.patch"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Check it
+        run: |
+          npx vitest run
+          npm run lint
+          npm run build
+
+  propose:
+    # After the label jobs too, so their stage can't land after this one's.
+    needs: [developing, make, testing, check]
     if: >-
       always() &&
       github.event.issue.user.login == github.repository_owner &&
@@ -91,15 +152,22 @@ jobs:
       - name: Open a pull request, or say why not
         env:
           MADE: ${{ needs.make.result }}
+          CHECKED: ${{ needs.check.result }}
         run: |
           dir="$RUNNER_TEMP/change"
           said="$(cat "$dir/said.txt" 2>/dev/null || true)"
-          # Says why on the issue, once.
+          # A label that fails to set never stops the change.
+          stage() {
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" \
+              -f "labels[]=forecast-change" -f "labels[]=stage:$1" --silent || true
+          }
+          # Says why on the issue, once, and that the change stopped.
           say() {
             gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/comment.md"
+            stage stopped
             touch "$RUNNER_TEMP/said-so"
           }
-          if [ "$MADE" != success ] || [ ! -s "$dir/change.patch" ]; then
+          if [ "$MADE" != success ] || [ "$CHECKED" != success ] || [ ! -s "$dir/change.patch" ]; then
             printf '%s\n\n%s\n\nThe run: %s\n' \
               "Claude Code didn't make this change, or its checks failed. What it said:" \
               "${said:-(nothing)}" "$RUN_URL" > "$RUNNER_TEMP/comment.md"
@@ -141,8 +209,11 @@ jobs:
           gh pr create --base main --head "$branch" --title "$TITLE" \
             --body-file "$RUNNER_TEMP/body.md"
           touch "$RUNNER_TEMP/said-so"
+          stage approving
       - name: Say so if no pull request opened
         if: failure()
         run: |
           [ -e "$RUNNER_TEMP/said-so" ] || gh issue comment "$ISSUE" \
             --body "The change couldn't be turned into a pull request. The run: $RUN_URL"
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" \
+            -f "labels[]=forecast-change" -f "labels[]=stage:stopped" --silent || true

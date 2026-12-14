@@ -6,6 +6,7 @@ import {
   type ReviewTurn,
 } from '../../../shared/forecastReview'
 import { api, messageOf } from '../../api'
+import { ForecastChanges } from './ForecastChanges'
 import { ReviewWords } from './reviewWords'
 
 const WHO: Record<ReviewRole, string> = {
@@ -155,6 +156,7 @@ export function ForecastReview() {
       <p role="status" className="review__said">
         {busy ?? problem}
       </p>
+      <ForecastChanges sent={sentTo} />
     </section>
   )
 }

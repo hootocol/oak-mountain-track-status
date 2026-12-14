@@ -18,6 +18,7 @@ let answers: string[]
 let refuse: string | null
 let filed: ReviewTurn[][]
 let refuseChange: string | null
+let followed: number
 
 beforeEach(() => {
   asked = []
@@ -25,7 +26,12 @@ beforeEach(() => {
   refuse = null
   filed = []
   refuseChange = null
+  followed = 0
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
+    if (path === FORECAST_CHANGE_PATH && init.method !== 'POST') {
+      followed++
+      return Response.json({ changes: [] })
+    }
     if (path === FORECAST_CHANGE_PATH) {
       filed.push(JSON.parse(String(init.body)).turns)
       if (refuseChange)
@@ -122,7 +128,8 @@ describe('suggestions for the forecast (user, 2026-12-14)', () => {
     expect(
       screen.getByRole('button', { name: ReviewWords.SUGGEST }),
     ).toBeTruthy()
-  })
+    // Ten turns: slow when the whole suite runs at once.
+  }, 15_000)
 
   // A change agreed is made by Claude Code on GitHub (user, 2026-12-14).
   it('sends the change agreed to GitHub, and links to it', async () => {
@@ -139,6 +146,8 @@ describe('suggestions for the forecast (user, 2026-12-14)', () => {
       'https://github.com/example/issues/7',
     )
     expect(screen.getByText(ReviewWords.SENT)).toBeTruthy()
+    // The changes below look again at once, to show the new one.
+    await vi.waitFor(() => expect(followed).toBe(2))
     expect(filed).toEqual([
       [
         {

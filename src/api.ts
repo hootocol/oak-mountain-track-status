@@ -5,6 +5,7 @@ import {
   FORECAST_REVIEW_PATH,
   type DayNote,
   type ReviewTurn,
+  type ForecastChange,
 } from '../shared/forecastReview'
 import { AdminPath, ApiPath, racePath, raceStatePath } from '../shared/apiPaths'
 import { ContentType, Header, Method } from '../shared/http'
@@ -147,6 +148,9 @@ export const api = {
   /** Claude's next turn suggesting changes to the forecast's rules. */
   reviewForecast: (turns: ReviewTurn[]) =>
     call<{ text: string }>(FORECAST_REVIEW_PATH, send(Method.POST, { turns })),
+  /** The newest changes sent, each at its stage. */
+  forecastChanges: () =>
+    call<{ changes: ForecastChange[] }>(FORECAST_CHANGE_PATH),
   /** Sends a change agreed to GitHub for Claude Code to make. */
   requestForecastChange: (turns: ReviewTurn[]) =>
     call<{ url: string }>(FORECAST_CHANGE_PATH, send(Method.POST, { turns })),

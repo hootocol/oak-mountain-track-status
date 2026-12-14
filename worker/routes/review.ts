@@ -22,7 +22,7 @@ import { RULES_IN_WORDS, type OpenChance } from '../../shared/trackDrying'
 import { addDays, isTrackDate, trackDate } from '../../shared/trackTime'
 import { statusHappenings } from '../accuracy'
 import type { Env } from '../api'
-import type { FileIssue } from '../github'
+import type { GitHub } from '../github'
 import type { Reviewer } from '../review'
 import { Problem, allow, body, reason, reply } from './http'
 
@@ -30,10 +30,10 @@ const NOTE_ROUTE = adminRoute(DAY_NOTE_PATH)
 const REVIEW_ROUTE = adminRoute(FORECAST_REVIEW_PATH)
 const CHANGE_ROUTE = adminRoute(FORECAST_CHANGE_PATH)
 
-/** Claude's suggestions, and GitHub for the changes agreed; null when not set up. */
+/** Claude's suggestions, and GitHub for the changes agreed and how they're going; null when not set up. */
 export interface ReviewHelpers {
   review: Reviewer | null
-  fileIssue: FileIssue | null
+  github: GitHub | null
 }
 
 /**
@@ -46,7 +46,7 @@ export async function reviewAdmin(
   env: Env,
   now: Date,
   route: string,
-  { review, fileIssue }: ReviewHelpers,
+  { review, github }: ReviewHelpers,
 ): Promise<Response | null> {
   const today = trackDate(now)
   if (route === NOTE_ROUTE) {
@@ -79,13 +79,22 @@ export async function reviewAdmin(
     }
   }
   if (route === CHANGE_ROUTE) {
-    allow(request, Method.POST)
+    allow(request, Method.GET, Method.POST)
+    if (request.method === Method.GET) {
+      if (!github) throw new Problem(503, ReviewProblem.NOT_SET_UP)
+      try {
+        return reply({ changes: await github.changes() })
+      } catch (error) {
+        console.error("The changes weren't read:", reason(error))
+        throw new Problem(502, ReviewProblem.NOT_FOLLOWED)
+      }
+    }
     const { turns } = await body(request, REVIEW_BODY_MAX)
     const problem = changeProblem(turns)
     if (problem) throw new Problem(400, problem)
-    if (!fileIssue) throw new Problem(503, ReviewProblem.NOT_SET_UP)
+    if (!github) throw new Problem(503, ReviewProblem.NOT_SET_UP)
     try {
-      return reply(await fileIssue(changeIssue(turns as ReviewTurn[], today)))
+      return reply(await github.file(changeIssue(turns as ReviewTurn[], today)))
     } catch (error) {
       console.error('The change went nowhere:', reason(error))
       throw new Problem(502, ReviewProblem.NOT_FILED)

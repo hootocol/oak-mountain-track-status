@@ -5,7 +5,7 @@ import type { Weather } from '../shared/weather'
 import { claudeClient, type Asker } from './ask'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import type { Hearer } from './hear'
-import { githubIssues, type FileIssue } from './github'
+import { githubIssues, type GitHub } from './github'
 import { REVIEW_TIMEOUT_MS, claudeReviewer, type Reviewer } from './review'
 import type { AiRunner, Speaker } from './speak'
 import { admin } from './routes/admin'
@@ -58,8 +58,8 @@ export interface Deps {
   hear?: Hearer
   /** Suggests changes to the forecast's rules; Claude, when the key is set. */
   review?: Reviewer
-  /** Files an agreed forecast change; GitHub's issues, when the token is set. */
-  fileIssue?: FileIssue
+  /** Files and follows agreed forecast changes; GitHub's, when the token is set. */
+  github?: GitHub
 }
 
 export async function handle(
@@ -73,7 +73,7 @@ export async function handle(
     speak,
     hear,
     review,
-    fileIssue,
+    github,
   }: Deps = {},
 ): Promise<Response> {
   try {
@@ -96,8 +96,8 @@ export async function handle(
                   claudeClient(env.ANTHROPIC_API_KEY, REVIEW_TIMEOUT_MS),
                 )
               : null),
-          fileIssue:
-            fileIssue ??
+          github:
+            github ??
             (env.GITHUB_TOKEN ? githubIssues(env.GITHUB_TOKEN) : null),
         },
       )

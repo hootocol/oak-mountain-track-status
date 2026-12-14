@@ -1,4 +1,4 @@
-import { REVIEW_DAYS } from '../../../shared/forecastReview'
+import { ChangeStage, REVIEW_DAYS } from '../../../shared/forecastReview'
 
 /** The note on today, and the suggestions for the forecast (user, 2026-12-14). */
 export const ReviewWords = {
@@ -16,7 +16,7 @@ export const ReviewWords = {
     "Agree with Claude's last answer? Claude Code makes the change, then GitHub asks you to approve it before it goes live. This conversation goes on GitHub, where anyone can read it.",
   MAKE: 'Make this change',
   SENDING: 'Sending the change to GitHub…',
-  SENT: 'Sent. Claude Code is making the change: GitHub will ask you to approve it.',
+  SENT: 'Sent. Follow it under Changes below.',
   SEE: 'See it on GitHub',
   SUGGEST: 'Suggest changes',
   THINKING: 'Thinking… this can take a minute.',
@@ -26,4 +26,25 @@ export const ReviewWords = {
   SEND: 'Send',
   START_AGAIN: 'Start again',
   TOO_LONG: "That's as long as a conversation goes. Start again to keep going.",
+} as const
+
+/** Each stage of a change, as the page shows it (user, 2026-12-14). */
+export const STAGE_WORDS: Record<ChangeStage, string> = {
+  [ChangeStage.PLANNING]: 'Planning',
+  [ChangeStage.DEVELOPING]: 'Developing',
+  [ChangeStage.TESTING]: 'Testing',
+  [ChangeStage.APPROVING]: 'Your approval',
+  [ChangeStage.DEPLOYING]: 'Deploying',
+  [ChangeStage.DONE]: 'Done',
+  [ChangeStage.STOPPED]: 'Stopped',
+}
+
+/** The changes sent, followed as they go. */
+export const ChangeWords = {
+  TITLE: 'Changes',
+  APPROVE: 'Ready for you: approve it on GitHub',
+  STOPPED: 'Stopped: see why on GitHub',
+  DONE: 'Live on the site.',
+  /** Said after a stage done, to screen readers: the bar shows it. */
+  STAGE_DONE: ', done',
 } as const
