@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.20',
+    date: '2026-12-14',
+    title: 'Clearer alerts',
+    improved: [
+      {
+        what: 'When something new comes to the site, the alert on your phone now says what it is, so you know without opening the site.',
+      },
+    ],
+  },
+  {
     version: '1.9.19',
     date: '2026-12-14',
     title: 'Tune-up',

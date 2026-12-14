@@ -390,9 +390,26 @@ describe('sending alerts', () => {
     vi.restoreAllMocks()
   })
 
-  it('ends its sentence once, whatever the title ends with', () => {
-    const alert = releaseAlert({ ...NEWER, title: 'Hello, riders!' })
-    expect(alert.body).toMatch(/^Hello, riders! [A-Z]/)
+  it('says what the new thing is, not just the title (user, 2026-12-14)', () => {
+    const alert = releaseAlert({
+      ...NEWER,
+      title: 'Points on the schedule',
+      newThings: [{ what: 'See what every race is worth.', how: 'Open it' }],
+    })
+    expect(alert.body).toBe('See what every race is worth.')
+  })
+
+  it('says there is more when a release brings several new things', () => {
+    const alert = releaseAlert({
+      ...NEWER,
+      newThings: [
+        { what: 'See what every race is worth', how: 'Open it' },
+        { what: 'Another', how: 'Tap it' },
+      ],
+    })
+    expect(alert.body).toBe(
+      'See what every race is worth. Open the site to see what else is new.',
+    )
   })
 
   it('ticks "Something new" for phones that had alerts on before it (user, 2026-12-13)', async () => {
@@ -411,10 +428,8 @@ describe('sending alerts', () => {
     ])
   })
 
-  it('names the release in its alert, and opens the site', () => {
-    const alert = releaseAlert(NEWER)
-    expect(alert.body).toContain(NEWER.title)
-    expect(alert.url).toBe('/')
+  it('opens the site', () => {
+    expect(releaseAlert(NEWER).url).toBe('/')
   })
 
   it('reminds riders on race day at 7:30 am for a 9 am practice, once', async () => {

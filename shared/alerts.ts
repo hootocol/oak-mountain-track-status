@@ -79,10 +79,19 @@ export interface Alert {
 }
 
 /** A release has gone live (D34): what it's called, and the site to see it. */
+/** Text as a sentence: its own stop if it has one, else a full stop. */
+const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
+
+/**
+ * The first new thing, said in full, so the alert explains itself; a title
+ * alone ("Points on the schedule") left riders guessing (user, 2026-12-14).
+ */
 export function releaseAlert(release: Release): Alert {
+  const [first, ...more] = release.newThings ?? []
+  const said = sentence(first?.what ?? release.title)
   return {
     title: "Something's new on the site",
-    body: `${release.title}${/[.!?]$/.test(release.title) ? '' : '.'} Open the site to see what's new.`,
+    body: more.length ? `${said} Open the site to see what else is new.` : said,
     url: '/',
     tag: AlertTag.release(),
   }
