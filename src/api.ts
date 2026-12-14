@@ -29,6 +29,13 @@ import {
   type WeatherCard,
 } from '../shared/weatherCheck'
 
+import {
+  FILE_NAME_HEADER,
+  MEDIA_PATH,
+  type MediaItem,
+  type MediaLibrary,
+} from '../shared/media'
+
 export interface TrackReply {
   status: StatusChange | null
   races: Race[]
@@ -143,6 +150,25 @@ export const api = {
         state === RaceState.POSTPONED ? { state, postponedTo } : { state },
       ),
     ),
+  /** The photo library (D39), newest first. */
+  media: () => call<MediaLibrary>(MEDIA_PATH),
+  /** Adds a photo or video: the file itself, with its name. */
+  addMedia: (file: File) =>
+    call<{ item: MediaItem }>(MEDIA_PATH, {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type,
+        [FILE_NAME_HEADER]: encodeURIComponent(file.name),
+      },
+      body: file,
+    }),
+  describeMedia: (id: number, description: string) =>
+    call<{ item: MediaItem }>(
+      `${MEDIA_PATH}/${id}`,
+      send('POST', { description }),
+    ),
+  removeMedia: (id: number) =>
+    call<{ removed: number }>(`${MEDIA_PATH}/${id}`, send('DELETE')),
   removeRace: (date: string) =>
     call<{ races: Race[] }>(`/admin/api/races/${date}`, send('DELETE')),
 }

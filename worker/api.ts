@@ -1,4 +1,19 @@
 import { RAIN_MEMORY_PATH } from '../shared/rainMemory'
+import {
+  FILE_NAME_HEADER,
+  MEDIA_PATH,
+  MediaProblem,
+  descriptionProblem,
+  uploadProblem,
+} from '../shared/media'
+import {
+  addMedia,
+  describeMedia,
+  fileNameOf,
+  mediaFile,
+  mediaLibrary,
+  removeMedia,
+} from './media'
 import { readMemory } from './rainMemory'
 import { OUTLOOK_DAYS, OutlookPath } from '../shared/outlook'
 import {
@@ -97,6 +112,8 @@ export interface Env extends AuthEnv {
   ANTHROPIC_API_KEY?: string
   /** Cloudflare's Workers AI, for Moto's voice (D31). */
   AI?: AiRunner
+  /** The photo library's files (D39), in R2; it's off until R2 is. */
+  MEDIA?: R2Bucket
 }
 
 export interface Deps {
@@ -339,6 +356,11 @@ const FEEDBACK_ROUTE = FEEDBACK_ADMIN_PATH.slice('/admin/api'.length)
 const ACCURACY_ROUTE = ACCURACY_PATH.slice('/admin/api'.length)
 /** The 7-day forecast's admin route, under /admin/api. */
 const OUTLOOK_ROUTE = OutlookPath.ADMIN.slice('/admin/api'.length)
+/** The photo library's admin route, under /admin/api (D39). */
+const MEDIA_ROUTE = MEDIA_PATH.slice('/admin/api'.length)
+/** One file in the library, and the file itself. */
+const MEDIA_ITEM_ROUTE = new RegExp(`^${MEDIA_ROUTE}/([0-9]+)$`)
+const MEDIA_FILE_ROUTE = new RegExp(`^${MEDIA_ROUTE}/([0-9]+)/file$`)
 
 async function admin(
   request: Request,
@@ -348,7 +370,15 @@ async function admin(
   route: string,
   weather: () => Promise<Weather | null>,
 ): Promise<Response> {
-  if (request.method !== 'GET') guardChange(request)
+  // A file added to the library comes as itself, not as JSON.
+  const isUpload = route === MEDIA_ROUTE && request.method === 'POST'
+  if (request.method !== 'GET') {
+    if (isUpload) guardOrigin(request)
+    else guardChange(request)
+  }
+  if (route === MEDIA_ROUTE || route.startsWith(`${MEDIA_ROUTE}/`)) {
+    return await mediaRoute(request, env, email, now, route)
+  }
   if (route === '/weather') {
     if (request.method === 'GET')
       return reply(await weatherCard(env, now, weather))
@@ -754,6 +784,63 @@ async function topicsOf(env: Env, endpoint: string): Promise<AlertTopic[]> {
     .all<{ topic: AlertTopic }>()
   const chosen = new Set(results.map((r) => r.topic))
   return ALERT_TOPICS.map((t) => t.topic).filter((t) => chosen.has(t))
+}
+
+/** The photo library (D39): list, add, describe, show and delete. */
+async function mediaRoute(
+  request: Request,
+  env: Env,
+  email: string,
+  now: Date,
+  route: string,
+): Promise<Response> {
+  const bucket = env.MEDIA
+  if (!bucket) throw new Problem(503, MediaProblem.OFF)
+  if (route === MEDIA_ROUTE) {
+    if (request.method === 'GET') return reply(await mediaLibrary(env))
+    if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+    const contentType = request.headers.get('Content-Type') ?? ''
+    const bytes = Number(request.headers.get('Content-Length') ?? 0)
+    const problem = uploadProblem(contentType, bytes)
+    if (problem === MediaProblem.TYPE) throw new Problem(415, problem)
+    if (problem === MediaProblem.EMPTY || !request.body) {
+      throw new Problem(400, MediaProblem.EMPTY)
+    }
+    if (problem) throw new Problem(413, problem)
+    const item = await addMedia(env, bucket, {
+      now,
+      email,
+      contentType,
+      bytes,
+      body: request.body,
+      fileName: fileNameOf(request.headers.get(FILE_NAME_HEADER)),
+    })
+    if (item === MediaProblem.FULL) throw new Problem(413, item)
+    return reply({ item })
+  }
+  const file = MEDIA_FILE_ROUTE.exec(route)
+  if (file) {
+    if (request.method !== 'GET') throw new Problem(405, ApiProblem.METHOD)
+    const response = await mediaFile(env, bucket, Number(file[1]), request)
+    if (response === null) throw new Problem(404, MediaProblem.NOT_FOUND)
+    return response
+  }
+  const one = MEDIA_ITEM_ROUTE.exec(route)
+  if (!one) throw new Problem(404, ApiProblem.NOT_FOUND)
+  const id = Number(one[1])
+  if (request.method === 'DELETE') {
+    if (!(await removeMedia(env, bucket, id))) {
+      throw new Problem(404, MediaProblem.NOT_FOUND)
+    }
+    return reply({ removed: id })
+  }
+  if (request.method !== 'POST') throw new Problem(405, ApiProblem.METHOD)
+  const { description } = await body(request)
+  const problem = descriptionProblem(description)
+  if (problem) throw new Problem(400, problem)
+  const item = await describeMedia(env, id, String(description))
+  if (item === null) throw new Problem(404, MediaProblem.NOT_FOUND)
+  return reply({ item })
 }
 
 /**

@@ -8,6 +8,7 @@ export const Path = {
   ADMIN: ADMIN_PATH,
   ADMIN_RACES: `${ADMIN_PATH}/races`,
   ADMIN_POSTS: `${ADMIN_PATH}/posts`,
+  ADMIN_PHOTOS: `${ADMIN_PATH}/photos`,
   ADMIN_QUESTIONS: `${ADMIN_PATH}/questions`,
   ADMIN_FORECAST: `${ADMIN_PATH}/forecast`,
   ADMIN_FEEDBACK: FEEDBACK_PAGE,

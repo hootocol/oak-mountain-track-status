@@ -112,6 +112,7 @@ describe('the admin section', () => {
       ['Today', Path.ADMIN],
       ['Races', Path.ADMIN_RACES],
       ['Posts', Path.ADMIN_POSTS],
+      ['Photos', Path.ADMIN_PHOTOS],
       ['Questions', Path.ADMIN_QUESTIONS],
       ['Forecast', Path.ADMIN_FORECAST],
       ['Feedback', Path.ADMIN_FEEDBACK],
@@ -1708,6 +1709,15 @@ describe("Moto's questions (user, 2026-12-13)", () => {
     render(<AdminPage />)
     expect(
       await screen.findByText("Couldn't load Moto's questions."),
+    ).toBeVisible()
+  })
+})
+
+describe('the photo library (D39)', () => {
+  it('opens from the Photos tab', async () => {
+    await open({}, Path.ADMIN_PHOTOS)
+    expect(
+      await screen.findByRole('region', { name: 'Photos and videos' }),
     ).toBeVisible()
   })
 })

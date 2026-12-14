@@ -187,6 +187,17 @@ export function PostIcon() {
   )
 }
 
+/** A picture: a frame with a hill and the sun. */
+export function PhotoIcon() {
+  return (
+    <Icon>
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <path d="M3.5 16l5-5 4 4 2.5-2.5 5.5 5.5" />
+      <circle cx="15.5" cy="9.5" r="1.5" />
+    </Icon>
+  )
+}
+
 const CLOUD = 'M7 18h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-.8A4.3 4.3 0 0 0 7 18z'
 const RAIN_CLOUD =
   'M7 14h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-.8A4.3 4.3 0 0 0 7 14z'

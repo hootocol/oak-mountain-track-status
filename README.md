@@ -63,6 +63,15 @@ Until step 5 is done, the admin page refuses everyone on the live site.
    For local questions, put `ANTHROPIC_API_KEY=...` in `.dev.vars` and load the
    rulebook with `--local`.
 
+7. **The photo library (PLAN D39):** turn on R2 in the Cloudflare dashboard (R2
+   Object Storage). Its first 10 GB are free, and the library stops at 9 GB. Then:
+   - Run `npx wrangler r2 bucket create oak-mountain-track-media`.
+   - Bind it in `wrangler.jsonc` as `MEDIA`
+     (`"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "oak-mountain-track-media" }]`)
+     and deploy.
+
+   Until it's bound, the admin page's Photos tab says the library isn't turned on yet.
+
 ## Checks
 
 ```bash

@@ -6,6 +6,7 @@ import {
   FlagIcon,
   FeedbackIcon,
   ForecastIcon,
+  PhotoIcon,
   PostIcon,
   QuestionIcon,
   TodayIcon,
@@ -16,6 +17,7 @@ import { useNow } from '../useNow'
 import { useTrack } from '../useTrack'
 import { FeedbackTab } from './admin/FeedbackTab'
 import { ForecastTab } from './admin/ForecastTab'
+import { PhotosTab } from './admin/PhotosTab'
 import { PostsTab } from './admin/PostsTab'
 import { QuestionsTab } from './admin/QuestionsTab'
 import { RacesTab, type RaceSheetState } from './admin/RacesTab'
@@ -28,6 +30,7 @@ const TABS: { path: string; name: string; icon: ReactNode }[] = [
   { path: Path.ADMIN, name: 'Today', icon: <TodayIcon /> },
   { path: Path.ADMIN_RACES, name: 'Races', icon: <FlagIcon /> },
   { path: Path.ADMIN_POSTS, name: 'Posts', icon: <PostIcon /> },
+  { path: Path.ADMIN_PHOTOS, name: 'Photos', icon: <PhotoIcon /> },
   { path: Path.ADMIN_QUESTIONS, name: 'Questions', icon: <QuestionIcon /> },
   { path: Path.ADMIN_FORECAST, name: 'Forecast', icon: <ForecastIcon /> },
   { path: Path.ADMIN_FEEDBACK, name: 'Feedback', icon: <FeedbackIcon /> },
@@ -171,6 +174,8 @@ export function AdminPage() {
         />
       ) : path === Path.ADMIN_POSTS ? (
         <PostsTab tools={tools} />
+      ) : path === Path.ADMIN_PHOTOS ? (
+        <PhotosTab />
       ) : path === Path.ADMIN_QUESTIONS ? (
         <QuestionsTab today={tools.today} />
       ) : path === Path.ADMIN_FEEDBACK ? (
