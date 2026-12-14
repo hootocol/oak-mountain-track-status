@@ -10,6 +10,7 @@ export const Method = {
 export type Method = (typeof Method)[keyof typeof Method]
 
 export const Header = {
+  AUTHORIZATION: 'Authorization',
   CACHE_CONTROL: 'Cache-Control',
   CONNECTING_IP: 'CF-Connecting-IP',
   CONTENT_DISPOSITION: 'Content-Disposition',
@@ -26,6 +27,9 @@ export const ContentType = {
   CALENDAR: 'text/calendar; charset=utf-8',
   BYTES: 'application/octet-stream',
 } as const
+
+/** A key sent as its bearer's: `Bearer <key>`. */
+export const bearer = (key: string) => `Bearer ${key}`
 
 /** Kept by no browser or cache: for answers that must be the latest. */
 export const NO_STORE = 'no-store'

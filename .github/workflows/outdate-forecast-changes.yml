@@ -54,6 +54,10 @@ jobs:
               gh pr close "$pr" -R "$GITHUB_REPOSITORY" --comment "$why" || continue
               gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$issue/labels" \
                 -f "labels[]=forecast-change" -f "labels[]=stage:stopped" --silent || true
-              gh issue comment "$issue" -R "$GITHUB_REPOSITORY" --body "$why" || true
+              # Marked (SUMMARY_MARK in shared/forecastReview.ts) for the
+              # admin page to show why.
+              gh issue comment "$issue" -R "$GITHUB_REPOSITORY" \
+                --body "<!-- forecast-change-summary -->
+          $why" || true
               gh issue close "$issue" -R "$GITHUB_REPOSITORY" --reason "not planned" || true
             done

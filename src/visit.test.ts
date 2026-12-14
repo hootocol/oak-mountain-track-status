@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { VISIT_PATH } from '../shared/visits'
+import { HERE_EVERY_MS, STILL_HERE_PATH, VISIT_PATH } from '../shared/visits'
 import { Path } from './navigation'
-import { countVisit } from './visit'
+import { countVisit, whileShown } from './visit'
 import { cameFromUpdate } from './appUpdate'
 
 vi.mock('./appUpdate', () => ({ cameFromUpdate: vi.fn(() => false) }))
@@ -40,7 +40,9 @@ describe('reporting a visit', () => {
     vi.stubGlobal('navigator', { sendBeacon: beacon })
     vi.mocked(cameFromUpdate).mockReturnValueOnce(true)
     countVisit(Path.HOME)
-    expect(beacon).not.toHaveBeenCalled()
+    // Not a visit, but still someone on the site right now (review,
+    // 2026-12-14: every deploy reloads the open pages).
+    expect(beacon.mock.calls).toEqual([[STILL_HERE_PATH]])
   })
 
   it("doesn't count a browser run by a script", () => {
@@ -77,5 +79,50 @@ describe('reporting a visit', () => {
       method: 'POST',
       keepalive: true,
     })
+  })
+})
+
+// Who's on the site right now (user, 2026-12-14).
+describe('saying the page is still open', () => {
+  const hidden = (value: boolean) => {
+    Object.defineProperty(document, 'hidden', { value, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+
+  it('says so every minute while showing, at once when shown again, and never while hidden', () => {
+    vi.useFakeTimers()
+    const say = vi.fn()
+    const stop = whileShown(say)
+    try {
+      vi.advanceTimersByTime(HERE_EVERY_MS)
+      expect(say).toHaveBeenCalledTimes(1)
+      hidden(true)
+      vi.advanceTimersByTime(HERE_EVERY_MS * 3)
+      expect(say).toHaveBeenCalledTimes(1)
+      hidden(false)
+      expect(say).toHaveBeenCalledTimes(2)
+      stop()
+      vi.advanceTimersByTime(HERE_EVERY_MS * 3)
+      hidden(false)
+      expect(say).toHaveBeenCalledTimes(2)
+    } finally {
+      stop()
+      hidden(false)
+      vi.useRealTimers()
+    }
+  })
+
+  it('starts with a visit, to the address that counts it only as here', () => {
+    vi.useFakeTimers()
+    try {
+      const beacon = vi.fn(() => true)
+      vi.stubGlobal('navigator', { sendBeacon: beacon })
+      countVisit(Path.HOME)
+      vi.advanceTimersByTime(HERE_EVERY_MS)
+      expect(beacon.mock.calls).toEqual([[VISIT_PATH], [STILL_HERE_PATH]])
+    } finally {
+      vi.clearAllTimers()
+      vi.useRealTimers()
+    }
   })
 })

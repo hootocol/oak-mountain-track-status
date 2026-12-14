@@ -44,9 +44,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Says why on the issue, and that the change stopped.
+          # Says why on the issue, marked (SUMMARY_MARK in
+          # shared/forecastReview.ts) for the admin page
+          # to show, and that the change stopped.
           stop() {
-            gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "$1" || true
+            gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" \
+              --body "<!-- forecast-change-summary -->
+          $1" || true
             gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" \
               -f "labels[]=forecast-change" -f "labels[]=stage:stopped" --silent || true
             exit 1
@@ -108,4 +112,9 @@ jobs:
           if [ -n "$pr" ]; then
             gh pr close "$pr" -R "$GITHUB_REPOSITORY" --comment "Abandoned on the admin page."
           fi
+          # Why it stopped, marked (SUMMARY_MARK in shared/forecastReview.ts)
+          # for the admin page, in place of the summary of what it changed.
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" \
+            --body "<!-- forecast-change-summary -->
+          You abandoned it on the admin page." || true
           gh issue close "$ISSUE" -R "$GITHUB_REPOSITORY" --reason "not planned"

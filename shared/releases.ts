@@ -31,6 +31,21 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.27',
+    date: '2026-12-14',
+    title: 'Your call on the forecast',
+    improved: [
+      {
+        what: 'For track staff: improving the track forecast now shows a running list of exactly what will change, updated as you talk it through, and your call always goes through.',
+        how: 'On the admin page, open Forecast, tap Suggest changes, then Deploy these changes when the list looks right.',
+      },
+      {
+        what: 'For track staff: see how many people are on the site, and on the admin pages, right now.',
+        how: 'On the admin page, open Today and look at Visitors.',
+      },
+    ],
+  },
+  {
     version: '1.9.26',
     date: '2026-12-14',
     title: 'Clinic days easier to spot',

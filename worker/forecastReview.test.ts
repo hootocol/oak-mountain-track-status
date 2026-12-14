@@ -3,6 +3,8 @@ import { Happened } from '../shared/forecastAccuracy'
 import {
   DAY_NOTE_PATH,
   FORECAST_CHANGE_PATH,
+  CHANGES_HEADING,
+  instructionIn,
   FORECAST_DECISION_PATH,
   FORECAST_REVIEW_PATH,
   ChangeDecision,
@@ -53,6 +55,7 @@ const CHANGE: ForecastChange = {
   stage: ChangeStage.TESTING,
   openedAt: '2026-12-14T17:12:41Z',
   updatedAt: '2026-12-14T17:40:00Z',
+  instruction: null,
   summary: null,
 }
 /** The decisions sent to GitHub. */
@@ -223,6 +226,14 @@ describe('suggestions for the forecast rules (user, 2026-12-14)', () => {
     expect(reviews[0].turns).toEqual(turns)
   })
 
+  it('says so when Claude lists more changes than fit, rather than cut the list', async () => {
+    reviewer = async () =>
+      `Here.\n\n${CHANGES_HEADING}\n\n- ${'y'.repeat(REVIEWER_MAX)}`
+    const turned = await call(FORECAST_REVIEW_PATH, { turns: [] })
+    expect(turned.status).toBe(502)
+    expect(await errorOf(turned)).toBe(ReviewProblem.LIST_TOO_LONG)
+  })
+
   it("keeps Claude's long answer short enough for the conversation to go on", async () => {
     reviewer = async () => 'Try this.\n\n' + 'x'.repeat(REVIEWER_MAX)
     const { text } = (await (
@@ -269,13 +280,16 @@ describe('suggestions for the forecast rules (user, 2026-12-14)', () => {
 })
 
 describe('a change agreed, sent to GitHub to be made (user, 2026-12-14)', () => {
+  const CHANGES = '- Close the track at 0.25 in on sunny days.'
+  /** What comes before a list of changes in Claude's answer. */
+  const LIST = `\n\n${CHANGES_HEADING}\n\n`
   const agreed = [
     { role: ReviewRole.REVIEWER, text: 'Count sunshine.' },
     { role: ReviewRole.OPERATOR, text: 'Yes, make it.' },
-    { role: ReviewRole.REVIEWER, text: 'Done: sunshine counts.' },
+    { role: ReviewRole.REVIEWER, text: `Done.${LIST}${CHANGES}` },
   ]
 
-  it('files the conversation as an issue, and says where', async () => {
+  it('files the changes listed and the conversation as an issue, and says where', async () => {
     const filed = await call(FORECAST_CHANGE_PATH, { turns: agreed })
     expect(filed.status).toBe(200)
     expect(await filed.json()).toEqual({
@@ -283,15 +297,29 @@ describe('a change agreed, sent to GitHub to be made (user, 2026-12-14)', () => 
     })
     expect(issues).toHaveLength(1)
     expect(issues[0].labels).toEqual([CHANGE_LABEL])
-    expect(issues[0].body).toContain('Done: sunshine counts.')
+    expect(issues[0].body).toContain('Yes, make it.')
+    expect(instructionIn(issues[0].body)).toBe(CHANGES)
+  })
+
+  it('turns away a conversation with no changes listed', async () => {
+    const turned = await call(FORECAST_CHANGE_PATH, {
+      turns: [{ role: ReviewRole.REVIEWER, text: 'Count sunshine?' }],
+    })
+    expect(turned.status).toBe(400)
+    expect(await errorOf(turned)).toBe(ReviewProblem.NO_CHANGES)
+    expect(issues).toEqual([])
   })
 
   it('files the longest conversation, every turn at its longest', async () => {
     const turns = Array.from({ length: REVIEW_TURNS + 1 }, (_, i) =>
       i % 2
         ? { role: ReviewRole.OPERATOR, text: '"'.repeat(REPLY_MAX) }
-        : { role: ReviewRole.REVIEWER, text: '"'.repeat(REVIEWER_MAX) },
+        : {
+            role: ReviewRole.REVIEWER,
+            text: `${LIST.trimStart()}- ${'"'.repeat(REVIEWER_MAX - LIST.trimStart().length - 2)}`,
+          },
     )
+    expect(turns[0].text).toHaveLength(REVIEWER_MAX)
     expect((await call(FORECAST_CHANGE_PATH, { turns })).status).toBe(200)
   })
 

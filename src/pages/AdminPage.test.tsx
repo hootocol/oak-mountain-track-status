@@ -15,6 +15,8 @@ import { ADMIN_APP } from '../adminApp'
 import { RaceProblem, USUAL_RACE, RacePoints } from '../../shared/races'
 import type { Race } from '../../shared/track'
 import { RaceState, TrackStatus } from '../../shared/track'
+import { AdminPath } from '../../shared/apiPaths'
+import { HERE_EVERY_MS } from '../../shared/visits'
 import { Path } from '../navigation'
 import { OpenChance } from '../../shared/trackDrying'
 import { addDays, trackDate } from '../../shared/trackTime'
@@ -263,6 +265,7 @@ describe('today: visitors', () => {
         week: { visits: 140, visitors: 96 },
         month: { visits: 610, visitors: 402 },
         alerts: 37,
+        now: { site: 4, admin: 1 },
       },
     })
     expect(
@@ -282,11 +285,50 @@ describe('today: visitors', () => {
     await waitFor(() => expect(row('Today')).toHaveTextContent('Today129'))
     expect(row('Last 7 days')).toHaveTextContent('Last 7 days14096')
     expect(row('Last 30 days')).toHaveTextContent('Last 30 days610402')
+    // Who's on the site and the admin pages right now (user, 2026-12-14).
+    expect(row('On the site now')).toHaveTextContent('On the site now4')
+    expect(row('On the admin pages now')).toHaveTextContent(
+      'On the admin pages now1',
+    )
     expect(
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
     ).toEqual(['Visits', 'Visitors'])
+  })
+
+  it('keeps the counts right now up to date, and says the admin page is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      await open()
+      await screen.findByRole('heading', { name: 'Visitors' })
+      const looks = () =>
+        site.calls.filter(({ path }) => path === AdminPath.VISITS).length
+      await waitFor(() => expect(looks()).toBe(1))
+      expect(site.stillHere).toBe(1)
+      site.visits = { ...site.visits, now: { site: 7, admin: 2 } }
+      await vi.advanceTimersByTimeAsync(HERE_EVERY_MS)
+      expect(looks()).toBe(2)
+      expect(site.stillHere).toBe(2)
+      const table = screen.getByRole('table', { name: 'Visitors' })
+      await waitFor(() =>
+        expect(
+          within(table)
+            .getByRole('rowheader', { name: 'On the site now' })
+            .closest('tr'),
+        ).toHaveTextContent('On the site now7'),
+      )
+      // A look that fails keeps the counts already shown (review, 2026-12-14).
+      site.failNext.set(AdminPath.VISITS, 'Offline.')
+      await vi.advanceTimersByTimeAsync(HERE_EVERY_MS)
+      expect(looks()).toBe(3)
+      expect(screen.queryByText("Couldn't load the visitor counts.")).toBeNull()
+      expect(screen.getByRole('table', { name: 'Visitors' })).toHaveTextContent(
+        'On the site now7',
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("says so when the counts can't load", async () => {

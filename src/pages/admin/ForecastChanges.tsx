@@ -6,6 +6,7 @@ import {
   ChangeStage,
   ReviewProblem,
   STAGES_IN_ORDER,
+  changeItems,
   isFinished,
   isMoving,
   type ForecastChange,
@@ -112,6 +113,16 @@ export function ForecastChanges({
             <span className="change__when">
               {formatInstant(change.openedAt)}
             </span>
+            {change.instruction && (
+              <div className="change__asked">
+                <p className="change__note">{ChangeWords.ASKED}</p>
+                <ul className="change__summary">
+                  {changeItems(change.instruction).map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <Stages change={change} decide={decide} />
           </li>
         ))}
@@ -134,11 +145,14 @@ function Stages({
   const { stage } = change
   if (stage === ChangeStage.STOPPED)
     return (
-      <p className="change__note change__note--stopped">
-        <a href={change.url} target="_blank" rel="noreferrer">
-          {ChangeWords.STOPPED}
-        </a>
-      </p>
+      <>
+        {change.summary && <Summary text={change.summary} />}
+        <p className="change__note change__note--stopped">
+          <a href={change.url} target="_blank" rel="noreferrer">
+            {ChangeWords.STOPPED}
+          </a>
+        </p>
+      </>
     )
   const at = STAGES_IN_ORDER.indexOf(stage)
   return (

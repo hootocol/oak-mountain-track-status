@@ -53,13 +53,35 @@
   font-size: 0.85rem;
 }
 
+/* The running list of changes, deployed when it looks right (user,
+   2026-12-14): set apart from the conversation, the list itself plain ink. */
 .review__approve {
+  margin-top: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  padding: 0.75rem;
   font-size: 0.9rem;
   color: var(--muted);
 }
 
+.review__approve h3 {
+  margin: 0 0 0.5rem;
+}
+
 .review__approve p {
   margin: 0 0 0.5rem;
+}
+
+.review__changes {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.review__changes li + li {
+  margin-top: 0.35rem;
 }
 
 .review > .button,

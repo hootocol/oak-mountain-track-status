@@ -1,7 +1,6 @@
 import { AdminPath, adminRoute } from '../../shared/apiPaths'
 import { Method } from '../../shared/http'
 import { QUESTIONS_PATH } from '../../shared/questionLog'
-import { trackDate } from '../../shared/trackTime'
 import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import { questionLog } from '../questions'
@@ -20,10 +19,11 @@ import { pushAdmin } from './push'
 import { reviewAdmin, type ReviewHelpers } from './review'
 import { scheduleAdmin } from './schedule'
 import { statusAdmin } from './status'
-import { visitCounts } from './visits'
+import { adminHere, visitCounts } from './visits'
 
 const ME_ROUTE = adminRoute(AdminPath.ME)
 const VISITS_ROUTE = adminRoute(AdminPath.VISITS)
+const HERE_ROUTE = adminRoute(AdminPath.HERE)
 const QUESTIONS_ROUTE = adminRoute(QUESTIONS_PATH)
 
 /**
@@ -52,7 +52,12 @@ export async function admin(
   }
   if (route === VISITS_ROUTE) {
     allow(request, Method.GET)
-    return reply(await visitCounts(env, trackDate(now)))
+    return reply(await visitCounts(env, now))
+  }
+  if (route === HERE_ROUTE) {
+    allow(request, Method.POST)
+    await adminHere(request, env, now)
+    return new Response(null, { status: 204 })
   }
   if (route === QUESTIONS_ROUTE) {
     allow(request, Method.GET)

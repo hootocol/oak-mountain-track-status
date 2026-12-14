@@ -369,6 +369,12 @@
   color: var(--ink);
 }
 
+/* Who's here right now, set off from the days (user, 2026-12-14). */
+.visitors__table tr:not(.visitors__now) + .visitors__now th,
+.visitors__table tr:not(.visitors__now) + .visitors__now td {
+  border-top: 1px solid var(--rule);
+}
+
 /* Phones getting alerts (D28), under the visit counts. */
 .visitors__alerts {
   display: flex;

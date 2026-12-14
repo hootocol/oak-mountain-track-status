@@ -3,7 +3,10 @@ import {
   CHANGE_LABEL,
   ChangeDecision,
   ChangeStage,
+  CHANGES_HEADING,
+  ReviewRole,
   SUMMARY_MARK,
+  changeIssue,
 } from '../shared/forecastReview'
 import { GITHUB_REPO, NotWaiting, changeBranch, githubIssues } from './github'
 
@@ -163,9 +166,45 @@ describe('what a change waiting on the operator does (user, 2026-12-14)', () => 
     })
     const [nine, eight] = await githubIssues('tok').changes()
     expect(nine.summary).toBe('**What changed:** 0.2 in.')
-    // Only a change waiting on the operator is asked about.
+    // Only a change waiting on the operator, or stopped, is asked about.
     expect(eight.summary).toBeNull()
     expect(sent.filter(({ url }) => url.includes('/comments'))).toHaveLength(1)
+  })
+
+  // Stopped says why, not just "Stopped" (user, 2026-12-14).
+  it('gives the reason a stopped change stopped', async () => {
+    gitHubRoutes({
+      'GET /issues': [
+        { ...waiting, labels: labelled(CHANGE_LABEL, 'stage:stopped') },
+      ],
+      'GET /issues/9/comments': [
+        { user: { login: BOT }, body: `${SUMMARY_MARK}\nIts checks failed.` },
+      ],
+    })
+    expect((await githubIssues('tok').changes())[0].summary).toBe(
+      'Its checks failed.',
+    )
+  })
+
+  it("gives the operator's change as their issue says it, and null for older issues", async () => {
+    const { body } = changeIssue(
+      [
+        {
+          role: ReviewRole.REVIEWER,
+          text: `Done.\n\n${CHANGES_HEADING}\n\n- Close at 0.25 in.`,
+        },
+      ],
+      '2026-12-14',
+    )
+    gitHubRoutes({
+      'GET /issues': [
+        { ...waiting, labels: labelled(CHANGE_LABEL, 'stage:testing'), body },
+        { ...waiting, number: 8, labels: labelled(CHANGE_LABEL) },
+      ],
+    })
+    const [nine, eight] = await githubIssues('tok').changes()
+    expect(nine.instruction).toBe('- Close at 0.25 in.')
+    expect(eight.instruction).toBeNull()
   })
 
   it("has no summary when there isn't one, or the comments can't be read", async () => {

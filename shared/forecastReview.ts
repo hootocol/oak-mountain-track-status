@@ -86,9 +86,12 @@ export interface ForecastChange {
   openedAt: string
   /** When its issue last changed: a stage set, a comment left. */
   updatedAt: string
+  /** The change the operator asked for, in their words; null in older ones. */
+  instruction: string | null
   /**
-   * What Claude Code said it changed, left on the issue by the workflow;
-   * read only while the change waits on the operator, else null.
+   * What Claude Code said it changed, or why the change stopped, left on the
+   * issue by the workflow; read only while the change waits on the operator
+   * or once it's stopped, else null.
    */
   summary: string | null
 }
@@ -155,6 +158,15 @@ export const REVIEW_TURNS = 20
 export const REVIEW_BODY_MAX =
   (REVIEW_TURNS + 1) * (REVIEWER_MAX + REPLY_MAX) + 4096
 
+/**
+ * Where each of Claude's answers puts the running list of changes to make,
+ * written out whole each time, one per line (user, 2026-12-14: "a running
+ * view of the changes that would be made"), and the line it gives when
+ * there are none.
+ */
+export const CHANGES_HEADING = '## Changes to make'
+export const NO_CHANGES = 'None yet.'
+
 export const ReviewRole = {
   /** Claude, suggesting changes. */
   REVIEWER: 'reviewer',
@@ -185,6 +197,10 @@ export const ReviewProblem = {
   BAD_DECISION: 'Approve or turn down one change.',
   NOT_WAITING: "That change isn't waiting for you any more.",
   NOT_DECIDED: "Couldn't tell GitHub. Try again.",
+  NO_CHANGES:
+    'There are no changes to deploy yet. Tell Claude what you want changed.',
+  LIST_TOO_LONG:
+    'Claude listed more changes than fit. Ask it to shorten the list, or deploy some and start again.',
 } as const
 
 /** Why a note can't be kept, or null; an empty note takes it away. */
@@ -201,15 +217,101 @@ const TURN_LIMIT: Record<ReviewRole, number> = {
 const PARAGRAPH = '\n\n'
 const CUT = `${PARAGRAPH}(Cut short: ask for the rest.)`
 
-/**
- * Claude's turn, kept to REVIEWER_MAX so the conversation can go on: cut at
- * the last paragraph that fits, and said so.
- */
-export function reviewerText(text: string): string {
-  if (text.length <= REVIEWER_MAX) return text
-  const room = text.slice(0, REVIEWER_MAX - CUT.length)
+/** `text` cut to `most` at its last paragraph that fits, and said so. */
+function cut(text: string, most: number): string {
+  if (text.length <= most) return text
+  const room = text.slice(0, most - CUT.length)
   const end = room.lastIndexOf(PARAGRAPH)
   return `${end > 0 ? room.slice(0, end) : room}${CUT}`
+}
+
+/** The list of changes as it ends an answer, empty said as empty. */
+const changesPart = (changes: string | null) =>
+  `${PARAGRAPH}${CHANGES_HEADING}${PARAGRAPH}${changes ?? `- ${NO_CHANGES}`}`
+
+/** The heading line, however Claude writes it: `#`s, its case, a colon. */
+const HEADING_LINE = new RegExp(
+  `^\\s*#{1,6}\\s*${CHANGES_HEADING.replace(/^#+\s*/, '')}\\s*:?\\s*$`,
+  'i',
+)
+/** A list item: after a dash, star, bullet or number. */
+const ITEM_LINE = /^\s*(?:[-*•]|\d+[.)])\s+(.*\S)\s*$/
+/** Ways of saying the list is empty, once its marks are taken away. */
+const EMPTY_SAID = new Set(
+  [NO_CHANGES, 'Nothing yet.', 'None.', 'No changes yet.', 'No changes.'].map(
+    (said) => said.toLowerCase().replace(/\.$/, ''),
+  ),
+)
+const isEmptySaid = (item: string) =>
+  EMPTY_SAID.has(
+    item.replace(/[*_]/g, '').trim().toLowerCase().replace(/\.$/, ''),
+  )
+
+/**
+ * Claude's answer, apart from its running list of changes (the items under
+ * the last heading line; other lines after it stay in the answer), as a
+ * line each starting "- ". `listed` says whether there was a list at all;
+ * `changes` is null when there wasn't, or it was empty.
+ */
+export function splitAnswer(text: string): {
+  answer: string
+  changes: string | null
+  listed: boolean
+} {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  const at = lines.findLastIndex((line) => HEADING_LINE.test(line))
+  if (at < 0) return { answer: text.trim(), changes: null, listed: false }
+  const items: string[] = []
+  const rest: string[] = []
+  for (const line of lines.slice(at + 1)) {
+    const item = ITEM_LINE.exec(line)?.[1]
+    if (item !== undefined) items.push(item)
+    else if (line.trim() !== '') rest.push(line)
+  }
+  const changes = items.filter((item) => !isEmptySaid(item))
+  return {
+    answer: [lines.slice(0, at).join('\n').trim(), rest.join('\n')]
+      .filter((part) => part !== '')
+      .join(PARAGRAPH),
+    changes:
+      changes.length > 0 ? changes.map((item) => `- ${item}`).join('\n') : null,
+    listed: true,
+  }
+}
+
+/** The changes, one item each, as `splitAnswer` gives them. */
+export const changeItems = (changes: string): string[] =>
+  changes
+    .split('\n')
+    .map((line) => ITEM_LINE.exec(line)?.[1] ?? line.trim())
+    .filter((item) => item !== '')
+
+/**
+ * The changes to make, as Claude's latest list gives them: an answer without
+ * a list leaves the last one standing. Null when there are none.
+ */
+export function changesIn(turns: readonly ReviewTurn[]): string | null {
+  for (const turn of [...turns].reverse()) {
+    if (turn.role !== ReviewRole.REVIEWER) continue
+    const { listed, changes } = splitAnswer(turn.text)
+    if (listed) return changes
+  }
+  return null
+}
+
+/**
+ * Claude's turn, kept to REVIEWER_MAX so the conversation can go on: the
+ * answer cut at its last paragraph that fits, and said so, its list of
+ * changes kept whole, as `splitAnswer` reads it. Null when the list alone
+ * doesn't fit: a list cut short would deploy less than it says.
+ */
+export function reviewerText(text: string): string | null {
+  if (text.length <= REVIEWER_MAX) return text
+  const { answer, changes, listed } = splitAnswer(text)
+  if (!listed) return cut(text, REVIEWER_MAX)
+  const tail = changesPart(changes)
+  if (tail.length + CUT.length > REVIEWER_MAX) return null
+  return `${cut(answer, REVIEWER_MAX - tail.length)}${tail}`
 }
 
 /** The role each turn has: the reviewer opens, then they take turns. */
@@ -225,11 +327,16 @@ export function turnsProblem(turns: unknown): string | null {
 }
 
 /**
- * Why a conversation can't be sent as a change agreed, or null: turns taken
- * in order, ending on Claude's answer.
+ * Why a change can't be sent, or null: turns taken in order, ending on
+ * Claude's answer, with a list of changes to make.
  */
 export function changeProblem(turns: unknown): string | null {
-  return conversationProblem(turns, false)
+  return (
+    conversationProblem(turns, false) ??
+    (changesIn(turns as ReviewTurn[]) === null
+      ? ReviewProblem.NO_CHANGES
+      : null)
+  )
 }
 
 /** Turns taken in order, ending on the operator or on Claude, not too many. */
@@ -261,15 +368,21 @@ const ISSUE_WHO: Record<ReviewRole, string> = {
   [ReviewRole.OPERATOR]: 'Operator',
 }
 
+const INSTRUCTION_HEADING = "## The operator's changes"
+const BACKGROUND_HEADING = '## The conversation, for background'
+
 /**
- * A change agreed, written up as a GitHub issue for Claude Code: the
- * conversation, who said what, and that the change to make is the one it
- * ends on. Anyone can read it: the repo is public.
+ * Changes decided, written up as a GitHub issue for Claude Code: the list of
+ * changes the operator deployed, as they saw it, which decides what's made,
+ * even against Claude's advice (user, 2026-12-14: "The AI should not be able
+ * to override my decision"), then the conversation behind it. Anyone can
+ * read it: the repo is public. Call it only once changeProblem passes.
  */
 export function changeIssue(
   turns: ReviewTurn[],
   today: string,
 ): { title: string; body: string; labels: string[] } {
+  const instruction = changesIn(turns) ?? NO_CHANGES
   const said = turns.map(
     (turn) => `### ${ISSUE_WHO[turn.role]}${PARAGRAPH}${turn.text}`,
   )
@@ -277,10 +390,24 @@ export function changeIssue(
     title: `Forecast change agreed ${formatShortDate(today)}`,
     labels: [CHANGE_LABEL],
     body: [
-      "The track's operator agreed a change to the Track forecast's rules with Claude on the admin page (Improve the forecast). Make the change the last of Claude's answers describes, as the operator agreed it.",
+      "The track's operator decided changes to the Track forecast's rules on the admin page (Improve the forecast). Make the operator's changes, as listed: they decide, even where Claude advised against them. The conversation is only background.",
+      INSTRUCTION_HEADING,
+      instruction,
+      BACKGROUND_HEADING,
       ...said,
     ].join(PARAGRAPH),
   }
+}
+
+/** The operator's changes, as listed in their issue; null in older ones. */
+export function instructionIn(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const body = raw.replace(/\r\n?/g, '\n')
+  const start = body.indexOf(`${INSTRUCTION_HEADING}${PARAGRAPH}`)
+  if (start < 0) return null
+  const from = start + INSTRUCTION_HEADING.length + PARAGRAPH.length
+  const end = body.indexOf(`${PARAGRAPH}${BACKGROUND_HEADING}`, from)
+  return body.slice(from, end < 0 ? undefined : end).trim() || null
 }
 
 /** One day the review reads: its weather, its forecasts and what happened. */

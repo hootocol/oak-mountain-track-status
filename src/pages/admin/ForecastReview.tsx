@@ -4,6 +4,9 @@ import {
   REVIEW_TURNS,
   ReviewRole,
   type ReviewTurn,
+  changeItems,
+  changesIn,
+  splitAnswer,
 } from '../../../shared/forecastReview'
 import { api, messageOf } from '../../api'
 import { ForecastChanges } from './ForecastChanges'
@@ -14,21 +17,31 @@ const WHO: Record<ReviewRole, string> = {
   [ReviewRole.OPERATOR]: ReviewWords.YOU,
 }
 
+/** What a turn shows: Claude's answer without its list, which shows below. */
+const shown = (turn: ReviewTurn) =>
+  turn.role === ReviewRole.REVIEWER ? splitAnswer(turn.text).answer : turn.text
+
 /**
  * Claude's suggestions for the forecast's rules, and a conversation about
- * them (user, 2026-12-14). Nothing changes from here: a change agreed goes
- * to GitHub, where Claude Code makes it and the operator approves it.
+ * them (user, 2026-12-14), with the running list of changes it would make,
+ * which each answer updates and the operator deploys when it looks right to
+ * them. Nothing changes from here: deployed, the list goes to GitHub, where
+ * Claude Code makes it and the operator approves it.
  */
 export function ForecastReview() {
   const headingId = useId()
   const replyId = useId()
+  const changesId = useId()
   const [turns, setTurns] = useState<ReviewTurn[]>([])
   const [reply, setReply] = useState('')
   /** What's being waited on, said in the status line; null when nothing. */
   const [busy, setBusy] = useState<string | null>(null)
   const [problem, setProblem] = useState('')
-  /** The change sent to GitHub, for the conversation as it ends now. */
-  const [sentTo, setSentTo] = useState<string | null>(null)
+  /** The changes last sent to GitHub, and where: shown as sent while the
+   * list is still the same, so the same list can't be sent twice. */
+  const [sent, setSent] = useState<{ url: string; changes: string } | null>(
+    null,
+  )
 
   /** Waits on `work`, saying `waiting`, and says why if it fails. */
   const run = async (waiting: string, work: () => Promise<void>) => {
@@ -49,17 +62,18 @@ export function ForecastReview() {
       const { text } = await api.reviewForecast(asked)
       setTurns([...asked, { role: ReviewRole.REVIEWER, text }])
       setReply('')
-      setSentTo(null)
-    })
-
-  /** Sends the change agreed, the one Claude's last answer describes. */
-  const makeChange = () =>
-    run(ReviewWords.SENDING, async () => {
-      const { url } = await api.requestForecastChange(turns)
-      setSentTo(url)
     })
 
   const canReply = turns.length > 0 && turns.length < REVIEW_TURNS
+  const changes = changesIn(turns)
+  const sentTo = sent !== null && sent.changes === changes ? sent.url : null
+
+  /** Sends the changes listed, as the operator sees them. */
+  const deploy = (listed: string) =>
+    run(ReviewWords.SENDING, async () => {
+      const { url } = await api.requestForecastChange(turns)
+      setSent({ url, changes: listed })
+    })
   return (
     <section className="panel review" aria-labelledby={headingId}>
       <h2 id={headingId}>{ReviewWords.REVIEW_TITLE}</h2>
@@ -82,30 +96,44 @@ export function ForecastReview() {
                 className={`review__turn review__turn--${turn.role}`}
               >
                 <span className="review__who">{WHO[turn.role]}</span>
-                <p>{turn.text}</p>
+                <p>{shown(turn)}</p>
               </li>
             ))}
           </ol>
-          {sentTo ? (
-            <p className="review__approve">
-              {ReviewWords.SENT}{' '}
-              <a href={sentTo} target="_blank" rel="noreferrer">
-                {ReviewWords.SEE}
-              </a>
-            </p>
-          ) : (
-            <div className="review__approve">
-              <p>{ReviewWords.APPROVE}</p>
-              <button
-                type="button"
-                className="button button--dark"
-                disabled={busy !== null}
-                onClick={() => void makeChange()}
-              >
-                {ReviewWords.MAKE}
-              </button>
-            </div>
-          )}
+          <div className="review__approve">
+            <h3 id={changesId}>{ReviewWords.CHANGES_TITLE}</h3>
+            {changes === null ? (
+              <p>{ReviewWords.NO_CHANGES_YET}</p>
+            ) : (
+              <>
+                <ul className="review__changes" aria-labelledby={changesId}>
+                  {changeItems(changes).map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+                {sentTo ? (
+                  <p>
+                    {ReviewWords.SENT}{' '}
+                    <a href={sentTo} target="_blank" rel="noreferrer">
+                      {ReviewWords.SEE}
+                    </a>
+                  </p>
+                ) : (
+                  <>
+                    <p>{ReviewWords.DEPLOY_HINT}</p>
+                    <button
+                      type="button"
+                      className="button button--dark"
+                      disabled={busy !== null}
+                      onClick={() => void deploy(changes)}
+                    >
+                      {ReviewWords.DEPLOY}
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </div>
           {canReply ? (
             <form
               className="review__reply"
@@ -156,7 +184,7 @@ export function ForecastReview() {
       <p role="status" className="review__said">
         {busy ?? problem}
       </p>
-      <ForecastChanges sent={sentTo} />
+      <ForecastChanges sent={sent?.url ?? null} />
     </section>
   )
 }

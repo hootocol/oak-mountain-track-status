@@ -11,6 +11,11 @@ import {
   reviewerText,
   turnsProblem,
   changeIssue,
+  instructionIn,
+  CHANGES_HEADING,
+  NO_CHANGES,
+  changesIn,
+  splitAnswer,
   changeProblem,
   CHANGE_LABEL,
   ChangeStage,
@@ -153,7 +158,7 @@ describe("Claude's turns, kept to a length (user, 2026-12-14)", () => {
   it('cuts a long one at its last paragraph that fits, and says so', () => {
     const first = 'a'.repeat(REVIEWER_MAX / 2)
     const text = `${first}\n\n${'b'.repeat(REVIEWER_MAX)}`
-    const kept = reviewerText(text)
+    const kept = reviewerText(text) ?? ''
     expect(kept.startsWith(`${first}\n\n(Cut short`)).toBe(true)
     expect(kept.length).toBeLessThanOrEqual(REVIEWER_MAX)
     expect(turnsProblem([reviewer(kept), operator('Go on')])).toBeNull()
@@ -177,13 +182,153 @@ describe("Claude's turns, kept to a length (user, 2026-12-14)", () => {
   })
 })
 
-// A change agreed is made by Claude Code on GitHub (user, 2026-12-14).
-describe('a change agreed in the conversation', () => {
-  it('takes a conversation that ends on Claude', () => {
-    expect(changeProblem([reviewer('Count sunshine.')])).toBeNull()
+// A change is made by Claude Code on GitHub (user, 2026-12-14): the running
+// list of changes under the conversation, which each answer updates, and the
+// operator deploys when it looks right to them.
+describe('the changes to make', () => {
+  const answer = (text: string, changes: string) =>
+    `${text}\n\n${CHANGES_HEADING}\n\n${changes}`
+  const sunny = '- Close the track at 0.25 in on sunny days (was 0.15 in).'
+  const none = `- ${NO_CHANGES}`
+
+  it("splits Claude's answer from its running list of changes", () => {
+    expect(splitAnswer(answer('Sun dries it.', sunny))).toEqual({
+      answer: 'Sun dries it.',
+      changes: sunny,
+      listed: true,
+    })
+    expect(splitAnswer('Just talk.')).toEqual({
+      answer: 'Just talk.',
+      changes: null,
+      listed: false,
+    })
+    expect(splitAnswer(answer('Nothing yet.', none))).toEqual({
+      answer: 'Nothing yet.',
+      changes: null,
+      listed: true,
+    })
+  })
+
+  it('is the latest list Claude gave: a later one replaces it, an answer without one keeps it', () => {
+    const windy = `${sunny}\n- Close at 0.25 in on windy days too.`
     expect(
-      changeProblem([reviewer('A'), operator('Yes, but less'), reviewer('B')]),
+      changesIn([
+        reviewer(answer('A', sunny)),
+        operator('And wind'),
+        reviewer(answer('B', windy)),
+      ]),
+    ).toBe(windy)
+    expect(
+      changesIn([
+        reviewer(answer('A', sunny)),
+        operator('Why?'),
+        reviewer('Because.'),
+      ]),
+    ).toBe(sunny)
+    expect(
+      changesIn([
+        reviewer(answer('A', sunny)),
+        operator('Drop it'),
+        reviewer(answer('OK', none)),
+      ]),
     ).toBeNull()
+    expect(changesIn([reviewer('Hello')])).toBeNull()
+  })
+
+  it('keeps the list whole when a long answer is cut', () => {
+    const kept = reviewerText(answer('a'.repeat(REVIEWER_MAX), sunny))
+    expect(kept?.length).toBeLessThanOrEqual(REVIEWER_MAX)
+    expect(splitAnswer(kept ?? '').changes).toBe(sunny)
+    expect(splitAnswer(kept ?? '').answer).toContain('(Cut short')
+  })
+
+  // Review, 2026-12-14: a cut must never make up a change or bring back one
+  // the operator dropped.
+  it('keeps a long list whole too, and an emptied list empty', () => {
+    const long = Array.from(
+      { length: 45 },
+      (_, i) => `- Change ${i}: close at 0.${i} in.`,
+    ).join('\n')
+    const kept = reviewerText(answer('b'.repeat(1800), long))
+    expect(splitAnswer(kept ?? '').changes).toBe(long)
+    const emptied = reviewerText(answer('c'.repeat(REVIEWER_MAX), none))
+    expect(
+      changesIn([
+        reviewer(answer('A', sunny)),
+        operator('Drop it all'),
+        reviewer(emptied ?? ''),
+      ]),
+    ).toBeNull()
+  })
+
+  it("won't keep a list too long to fit, rather than cut it", () => {
+    const huge = `- ${'d'.repeat(REVIEWER_MAX)}`
+    expect(reviewerText(answer('Here.', huge))).toBeNull()
+  })
+
+  it('reads only the list, whatever its bullets, and leaves what follows it in the answer', () => {
+    expect(
+      splitAnswer(
+        `Sun.\n\n## Changes to make:\n\n* One.\n1. Two.\n\nWant me to look at wind next?`,
+      ),
+    ).toEqual({
+      answer: 'Sun.\n\nWant me to look at wind next?',
+      changes: '- One.\n- Two.',
+      listed: true,
+    })
+  })
+
+  it('takes any way of saying the list is empty as empty', () => {
+    for (const empty of [
+      '- None yet',
+      '* None yet.',
+      '- *None yet.*',
+      '- Nothing yet.',
+      '- none',
+      '',
+    ])
+      expect(splitAnswer(answer('A', empty)).changes).toBeNull()
+  })
+
+  it('reads the last list, and not the heading mentioned in a sentence', () => {
+    const quoted = `I'll keep the ${CHANGES_HEADING} list as it is.`
+    expect(
+      changesIn([
+        reviewer(answer('A', sunny)),
+        operator('Ok'),
+        reviewer(quoted),
+      ]),
+    ).toBe(sunny)
+    expect(
+      splitAnswer(
+        `${CHANGES_HEADING}\n\n- Old.\n\n${CHANGES_HEADING}\n\n${sunny}`,
+      ).changes,
+    ).toBe(sunny)
+  })
+
+  it('reads the changes back from an issue edited on GitHub, with Windows line ends', () => {
+    const { body } = changeIssue([reviewer(answer('A', sunny))], '2026-12-14')
+    expect(instructionIn(body.replace(/\n/g, '\r\n'))).toBe(sunny)
+  })
+
+  it('can be sent once the conversation ends on Claude, with a list', () => {
+    expect(changeProblem([reviewer(answer('A', sunny))])).toBeNull()
+    expect(
+      changeProblem([
+        reviewer('A'),
+        operator('Yes, but less'),
+        reviewer(answer('B', sunny)),
+      ]),
+    ).toBeNull()
+  })
+
+  it('needs a list of changes to send', () => {
+    expect(changeProblem([reviewer('Count sunshine?')])).toBe(
+      ReviewProblem.NO_CHANGES,
+    )
+    expect(changeProblem([reviewer(answer('Not yet.', none))])).toBe(
+      ReviewProblem.NO_CHANGES,
+    )
   })
 
   it("turns away one that doesn't end on Claude, is out of order, or too long", () => {
@@ -196,18 +341,18 @@ describe('a change agreed in the conversation', () => {
     )
     expect(changeProblem('turns')).toBe(ReviewProblem.BAD_TURNS)
     const longest = Array.from({ length: REVIEW_TURNS + 1 }, (_, i) =>
-      i % 2 ? operator('More') : reviewer('Try this'),
+      i % 2 ? operator('More') : reviewer(answer('Try this', sunny)),
     )
     expect(changeProblem(longest)).toBeNull()
-    expect(changeProblem([...longest, operator('A'), reviewer('B')])).toBe(
-      ReviewProblem.TOO_LONG,
-    )
+    expect(
+      changeProblem([...longest, operator('A'), reviewer(answer('B', sunny))]),
+    ).toBe(ReviewProblem.TOO_LONG)
   })
 
-  it('writes it up for GitHub: who said what, in order, and what to do', () => {
+  it("writes it up for GitHub: the changes first, as the operator's, then the conversation in order", () => {
     const issue = changeIssue(
       [
-        reviewer('Count sunshine.'),
+        reviewer(answer('Count sunshine.', sunny)),
         operator('Only in summer?'),
         reviewer('Yes.'),
       ],
@@ -215,12 +360,21 @@ describe('a change agreed in the conversation', () => {
     )
     expect(issue.title).toBe('Forecast change agreed Mon, Dec 14')
     expect(issue.labels).toEqual([CHANGE_LABEL])
-    expect(issue.body).toContain('the last of Claude')
+    expect(issue.body.indexOf(sunny)).toBeLessThan(
+      issue.body.indexOf('Count sunshine.'),
+    )
     const said = ['Count sunshine.', 'Only in summer?', 'Yes.'].map((text) =>
       issue.body.indexOf(text),
     )
     expect(said.every((at, i) => at > (said[i - 1] ?? 0))).toBe(true)
     expect(issue.body).toContain('### Operator')
+    // Read back as written, for the page to show what was asked.
+    expect(instructionIn(issue.body)).toBe(sunny)
+  })
+
+  it('reads no changes from an issue written before there was a list', () => {
+    expect(instructionIn('The conversation\n\n### Claude\n\nYes.')).toBeNull()
+    expect(instructionIn(null)).toBeNull()
   })
 })
 

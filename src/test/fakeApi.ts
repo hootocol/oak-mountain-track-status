@@ -43,6 +43,8 @@ export interface FakeSite {
   measuredRain: unknown
   /** Every call the page made to the site's API, in order. */
   calls: { method: string; path: string; body: unknown }[]
+  /** How often an admin page said it's still open (not among `calls`). */
+  stillHere: number
   /** Make the next call to this path fail with this message. */
   failNext: Map<string, string>
   /** While set, track status replies wait for it, answering as of when asked. */
@@ -83,12 +85,14 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       week: { visits: 0, visitors: 0 },
       month: { visits: 0, visitors: 0 },
       alerts: 0,
+      now: { site: 0, admin: 0 },
     },
     weather: null,
     rainMemory: null,
     measuredRain: null,
     calls: [],
     failNext: new Map(),
+    stillHere: 0,
     holdTrack: null,
     holdSubscription: null,
     pushKey: PUSH_KEY,
@@ -113,6 +117,12 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         return site.weather === null
           ? reply({ error: true }, 500)
           : reply(site.weather)
+      }
+      // Said in the background while the page is open, so not among the
+      // site's calls either.
+      if (url.pathname === AdminPath.HERE) {
+        site.stillHere++
+        return new Response(null, { status: 204 })
       }
       // Read with the weather, so not among the site's calls.
       if (url.pathname === RAIN_MEMORY_PATH) {

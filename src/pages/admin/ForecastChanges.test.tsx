@@ -25,6 +25,7 @@ const change = (stage: ChangeStage, number = 7): ForecastChange => ({
   openedAt: '2026-12-14T17:12:41Z',
   // Just now: moving along.
   updatedAt: new Date().toISOString(),
+  instruction: null,
   summary: null,
 })
 
@@ -181,6 +182,41 @@ describe('changes, followed live (user, 2026-12-14)', () => {
     const why = await screen.findByRole('link', { name: ChangeWords.STOPPED })
     expect(why.getAttribute('href')).toBe('https://github.com/example/issues/7')
     expect(screen.queryByText(STAGE_WORDS[ChangeStage.PLANNING])).toBeNull()
+  })
+
+  // Clear what's going to be deployed, and why one stopped (user, 2026-12-14).
+  it('says why a change stopped, when the workflow said', async () => {
+    replies = [
+      [
+        {
+          ...change(ChangeStage.STOPPED),
+          summary: 'A newer release (v1.9.27) was made first.',
+        },
+      ],
+    ]
+    render(<ForecastChanges sent={null} lookEvery={10} />)
+    expect(
+      await screen.findByText('A newer release (v1.9.27) was made first.'),
+    ).toBeTruthy()
+    expect(screen.getByRole('link', { name: ChangeWords.STOPPED })).toBeTruthy()
+  })
+
+  it('shows on each change what the operator asked for', async () => {
+    replies = [
+      [
+        {
+          ...change(ChangeStage.TESTING),
+          instruction: '- Close at 0.25 in on sunny days.\n- And windy days.',
+        },
+        change(ChangeStage.DONE, 6),
+      ],
+    ]
+    render(<ForecastChanges sent={null} lookEvery={10} />)
+    expect(await screen.findByText(ChangeWords.ASKED)).toBeTruthy()
+    expect(screen.getByText('Close at 0.25 in on sunny days.')).toBeTruthy()
+    expect(screen.getByText('And windy days.')).toBeTruthy()
+    // An older change, without the list, says nothing of it.
+    expect(screen.getAllByText(ChangeWords.ASKED)).toHaveLength(1)
   })
 
   it("keeps trying when GitHub can't be read, and says so", async () => {

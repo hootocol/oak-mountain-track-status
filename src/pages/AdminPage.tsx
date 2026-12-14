@@ -24,6 +24,7 @@ import { RacesTab, type RaceSheetState } from './admin/RacesTab'
 import { TodayTab } from './admin/TodayTab'
 import { Trouble } from './admin/Trouble'
 import type { AdminTools, Notice, Problem } from './admin/tools'
+import { whileShown } from '../visit'
 
 /** The admin's own menu, in place of the site's (D23). */
 const TABS: { path: string; name: string; icon: ReactNode }[] = [
@@ -86,6 +87,14 @@ export function AdminPage() {
       (me) => setEmail(me.email),
       (e) => setSignIn(messageOf(e)),
     )
+  }, [])
+
+  // Counted as on the admin pages right now while one's open (user,
+  // 2026-12-14); a failure is nobody's problem.
+  useEffect(() => {
+    const say = () => void api.stillHere().catch(() => {})
+    say()
+    return whileShown(say)
   }, [])
 
   const shell = (body: ReactNode) => (

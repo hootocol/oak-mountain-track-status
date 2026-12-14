@@ -11,11 +11,14 @@ export const ReviewWords = {
   SAVED: 'Note saved.',
   CLEARED: 'Note taken away.',
   REVIEW_TITLE: 'Improve the forecast',
-  REVIEW_INTRO: `Claude reads the last ${REVIEW_DAYS} days, what the forecast said, what happened and your notes, then suggests changes to the forecast's rules. Nothing changes until you approve it.`,
-  APPROVE:
-    "Agree with Claude's last answer? Claude Code makes the change, then GitHub asks you to approve it before it goes live. This conversation goes on GitHub, where anyone can read it.",
-  MAKE: 'Make this change',
-  SENDING: 'Sending the change to GitHub…',
+  REVIEW_INTRO: `Claude reads the last ${REVIEW_DAYS} days, what the forecast said, what happened and your notes, then suggests changes to the forecast's rules. You decide what changes, and nothing changes until you approve it.`,
+  CHANGES_TITLE: 'What will change',
+  NO_CHANGES_YET:
+    'Nothing yet. Tell Claude what you want changed and it goes on this list, even if Claude advises against it.',
+  DEPLOY_HINT:
+    'This list is exactly what gets changed. Reply to Claude to change it. When it looks right, deploy: Claude Code makes these changes and shows you what it did before anything goes live. This conversation goes on GitHub, where anyone can read it.',
+  DEPLOY: 'Deploy these changes',
+  SENDING: 'Sending the changes to GitHub…',
   SENT: 'Sent. Follow it under Changes below.',
   SEE: 'See it on GitHub',
   SUGGEST: 'Suggest changes',
@@ -52,6 +55,7 @@ export const ChangeWords = {
   DECIDE_HELP:
     'Approving puts it on the site in a few minutes. Abandoning it leaves the site as it is.',
   STOPPED: 'Stopped: see why on GitHub',
+  ASKED: 'You asked for:',
   DONE: 'Live on the site.',
   /** Said after a stage done, to screen readers: the bar shows it. */
   STAGE_DONE: ', done',

@@ -75,8 +75,12 @@ export async function reviewAdmin(
         days,
         turns: turns as ReviewTurn[],
       })
-      return reply({ text: reviewerText(text) })
+      const kept = reviewerText(text)
+      // A list cut short would deploy less than it shows.
+      if (kept === null) throw new Problem(502, ReviewProblem.LIST_TOO_LONG)
+      return reply({ text: kept })
     } catch (error) {
+      if (error instanceof Problem) throw error
       console.error('No forecast review:', reason(error))
       throw new Problem(502, ReviewProblem.FAILED)
     }

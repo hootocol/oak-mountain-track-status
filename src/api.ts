@@ -133,6 +133,8 @@ export const api = {
       }),
     ),
   visits: () => call<VisitCounts>(AdminPath.VISITS),
+  /** An admin page still open, for who's on them right now (D26). */
+  stillHere: () => call<null>(AdminPath.HERE, send(Method.POST, {})),
   /** Moto's questions, the last 30 days (user, 2026-12-13). */
   questions: () => call<QuestionLog>(QUESTIONS_PATH),
   /** Feedback about the site, from a rider (user, 2026-12-13). */

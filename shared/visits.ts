@@ -15,10 +15,26 @@ export interface VisitCounts {
   month: VisitCount
   /** Phones and computers with alerts on, now (D28). */
   alerts: number
+  /** People on the site, and on the admin pages, right now (D26). */
+  now: { site: number; admin: number }
 }
 
 /** Where the site reports a page load. */
 export const VISIT_PATH = `${API}/visit`
+/**
+ * Where an open page says it's still open (D26): the same address as a
+ * visit, so the same limit covers both, but not counted as one.
+ */
+export const STILL_HERE_PARAM = 'here'
+export const STILL_HERE_PATH = `${VISIT_PATH}?${STILL_HERE_PARAM}`
+/** Someone seen this recently is on the site right now. */
+export const HERE_MS = 5 * 60_000
+/** How often an open page that's showing says it's still open. */
+export const HERE_EVERY_MS = 60_000
+
+/** The two sites counted right now: the public one and the admin pages. */
+export const HereSite = { SITE: 'site', ADMIN: 'admin' } as const
+export type HereSite = (typeof HereSite)[keyof typeof HereSite]
 
 const BOT =
   /bot|crawl|spider|slurp|facebookexternalhit|headless|preview|lighthouse/i

@@ -76,9 +76,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STAGE: ${{ job.status == 'success' && 'done' || 'stopped' }}
-        run: >-
-          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/${BRANCH#forecast-change/issue-}/labels"
-          -f "labels[]=forecast-change" -f "labels[]=stage:$STAGE" --silent
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          issue="${BRANCH#forecast-change/issue-}"
+          # Why it stopped, marked (SUMMARY_MARK in shared/forecastReview.ts)
+          # for the admin page, in place of the summary of what it changed.
+          if [ "$STAGE" = stopped ]; then
+            gh issue comment "$issue" -R "$GITHUB_REPOSITORY" --body "<!-- forecast-change-summary -->
+          The deploy didn't finish. The run: $RUN_URL" || true
+          fi
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$issue/labels" \
+            -f "labels[]=forecast-change" -f "labels[]=stage:$STAGE" --silent
 
   # Changes made before this release can't go live now: set aside.
   outdate:

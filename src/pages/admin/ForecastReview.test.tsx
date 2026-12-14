@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  CHANGES_HEADING,
   FORECAST_CHANGE_PATH,
   FORECAST_REVIEW_PATH,
   REVIEW_TURNS,
@@ -51,6 +52,19 @@ afterEach(() => {
 
 const start = () =>
   userEvent.click(screen.getByRole('button', { name: ReviewWords.SUGGEST }))
+
+const reply = async (text: string) => {
+  await userEvent.type(screen.getByLabelText(ReviewWords.REPLY), text)
+  await userEvent.click(screen.getByRole('button', { name: ReviewWords.SEND }))
+}
+
+const SUNNY_WORDS = 'Close at 0.25 in on sunny days (was 0.15 in).'
+const WINDY_WORDS = 'Close at 0.25 in on windy days too.'
+const SUNNY = `- ${SUNNY_WORDS}`
+const BOTH = `${SUNNY}\n- ${WINDY_WORDS}`
+/** Claude's answer, ending on its running list of changes. */
+const listing = (answer: string, changes: string) =>
+  `${answer}\n\n${CHANGES_HEADING}\n\n${changes}`
 
 describe('suggestions for the forecast (user, 2026-12-14)', () => {
   it('asks for suggestions, then carries the conversation on', async () => {
@@ -131,15 +145,43 @@ describe('suggestions for the forecast (user, 2026-12-14)', () => {
     // Ten turns: slow when the whole suite runs at once.
   }, 15_000)
 
-  // A change agreed is made by Claude Code on GitHub (user, 2026-12-14).
-  it('sends the change agreed to GitHub, and links to it', async () => {
+  // The running list of changes, deployed when it looks right to the
+  // operator (user, 2026-12-14).
+  it('shows nothing to deploy until Claude lists a change', async () => {
     render(<ForecastReview />)
-    expect(screen.queryByRole('button', { name: ReviewWords.MAKE })).toBeNull()
     await start()
     await screen.findByText('Count sunshine: Dec 14 dried by noon.')
-    expect(screen.getByText(ReviewWords.APPROVE)).toBeTruthy()
+    expect(screen.getByText(ReviewWords.NO_CHANGES_YET)).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: ReviewWords.DEPLOY }),
+    ).toBeNull()
+  })
+
+  it('shows the changes as Claude lists them, apart from its answer, and updates them with each answer', async () => {
+    answers = [listing('Sun dries it.', SUNNY), listing('Wind too.', BOTH)]
+    render(<ForecastReview />)
+    await start()
+    expect(await screen.findByText('Sun dries it.')).toBeTruthy()
+    const list = () =>
+      within(screen.getByRole('list', { name: ReviewWords.CHANGES_TITLE }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent)
+    expect(list()).toEqual([SUNNY_WORDS])
+    // The list shows once, under the conversation, not in Claude's answer.
+    expect(screen.getAllByText(SUNNY_WORDS)).toHaveLength(1)
+    await reply('And windy days.')
+    await screen.findByText('Wind too.')
+    expect(list()).toEqual([SUNNY_WORDS, WINDY_WORDS])
+  })
+
+  it('deploys the changes listed, and links to them', async () => {
+    answers = [listing('Sun dries it.', SUNNY)]
+    render(<ForecastReview />)
+    await start()
+    await screen.findByText('Sun dries it.')
+    expect(screen.getByText(ReviewWords.DEPLOY_HINT)).toBeTruthy()
     await userEvent.click(
-      screen.getByRole('button', { name: ReviewWords.MAKE }),
+      screen.getByRole('button', { name: ReviewWords.DEPLOY }),
     )
     const link = await screen.findByRole('link', { name: ReviewWords.SEE })
     expect(link.getAttribute('href')).toBe(
@@ -149,43 +191,61 @@ describe('suggestions for the forecast (user, 2026-12-14)', () => {
     // The changes below look again at once, to show the new one.
     await vi.waitFor(() => expect(followed).toBe(2))
     expect(filed).toEqual([
-      [
-        {
-          role: ReviewRole.REVIEWER,
-          text: 'Count sunshine: Dec 14 dried by noon.',
-        },
-      ],
+      [{ role: ReviewRole.REVIEWER, text: listing('Sun dries it.', SUNNY) }],
     ])
     // Sent once: the button goes.
-    expect(screen.queryByRole('button', { name: ReviewWords.MAKE })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: ReviewWords.DEPLOY }),
+    ).toBeNull()
   })
 
-  it("says why a change couldn't be sent, and lets it be tried again", async () => {
+  it("says why the changes couldn't be sent, and lets them be tried again", async () => {
+    answers = [listing('Sun dries it.', SUNNY)]
     render(<ForecastReview />)
     await start()
-    await screen.findByText('Count sunshine: Dec 14 dried by noon.')
+    await screen.findByText('Sun dries it.')
     refuseChange = ReviewProblem.NOT_FILED
     await userEvent.click(
-      screen.getByRole('button', { name: ReviewWords.MAKE }),
+      screen.getByRole('button', { name: ReviewWords.DEPLOY }),
     )
     expect(await screen.findByText(ReviewProblem.NOT_FILED)).toBeTruthy()
-    expect(screen.getByRole('button', { name: ReviewWords.MAKE })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: ReviewWords.DEPLOY }),
+    ).toBeTruthy()
   })
 
-  it("offers the change again once Claude's answer changes", async () => {
+  it('offers to deploy again once the list changes', async () => {
+    answers = [listing('Sun dries it.', SUNNY), listing('Wind too.', BOTH)]
     render(<ForecastReview />)
     await start()
-    await screen.findByText('Count sunshine: Dec 14 dried by noon.')
+    await screen.findByText('Sun dries it.')
     await userEvent.click(
-      screen.getByRole('button', { name: ReviewWords.MAKE }),
+      screen.getByRole('button', { name: ReviewWords.DEPLOY }),
     )
     await screen.findByRole('link', { name: ReviewWords.SEE })
-    await userEvent.type(screen.getByLabelText(ReviewWords.REPLY), 'And wind?')
-    await userEvent.click(
-      screen.getByRole('button', { name: ReviewWords.SEND }),
-    )
-    await screen.findByText('Wind helps too.')
+    await reply('And windy days.')
+    await screen.findByText('Wind too.')
     expect(screen.queryByRole('link', { name: ReviewWords.SEE })).toBeNull()
-    expect(screen.getByRole('button', { name: ReviewWords.MAKE })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: ReviewWords.DEPLOY }),
+    ).toBeTruthy()
+  })
+
+  // Review, 2026-12-14: one tap away from sending the same changes twice.
+  it("doesn't offer the same list again after another answer", async () => {
+    answers = [listing('Sun dries it.', SUNNY), 'It dries by noon.']
+    render(<ForecastReview />)
+    await start()
+    await screen.findByText('Sun dries it.')
+    await userEvent.click(
+      screen.getByRole('button', { name: ReviewWords.DEPLOY }),
+    )
+    await screen.findByRole('link', { name: ReviewWords.SEE })
+    await reply('How fast?')
+    await screen.findByText('It dries by noon.')
+    expect(screen.getByRole('link', { name: ReviewWords.SEE })).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: ReviewWords.DEPLOY }),
+    ).toBeNull()
   })
 })

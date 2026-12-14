@@ -1,7 +1,15 @@
-The track's operator agreed a change to the Track forecast's rules with Claude
-on the site's admin page (Improve the forecast). The GitHub issue below holds
-the conversation. Make the change Claude's last answer describes, as the
-operator agreed it, and nothing else.
+The track's operator decided changes to the Track forecast's rules on the
+site's admin page (Improve the forecast). The GitHub issue below holds the
+list they deployed, under "The operator's changes", then the conversation
+with Claude behind it.
+
+**The operator's changes decide.** Make each one as listed, and nothing else,
+even where Claude advised against it or the log has few days to go on: they
+run the track and it's their call. Use the conversation only to fill in
+details the list leaves open (which numbers, which days), and where it still
+leaves something open, pick the plainest reading and say what you picked. Never refuse because the data is thin, the change seems unwise, or
+Claude disagreed: say so under "Things to check" instead, for the operator to
+weigh before approving.
 
 Work the way this repo does (read CLAUDE.md and docs/PLAN.md first):
 
@@ -22,8 +30,11 @@ Work the way this repo does (read CLAUDE.md and docs/PLAN.md first):
   `npm run lint` and `npm run build`. All must pass.
 - Don't commit, push or open a pull request: the workflow does that once the
   checks pass, and the operator approves it there.
-- If the change can't be made safely, or the conversation doesn't agree on
-  one, change nothing and say why.
+- Change nothing only if a change on the list can't be built at all: it
+  contradicts itself, or it needs something no weather source gives. Then
+  say exactly what's missing and how they could word it so it can be made.
 
-End with two or three plain sentences for the operator: what changed and
+End with "**What changed:**", the change as made in plain words (each rule
+before and after, with the numbers), "**Things to check:**" for anything you
+picked or any concern, and two or three plain sentences for the operator on
 what riders will notice.

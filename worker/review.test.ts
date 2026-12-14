@@ -1,6 +1,10 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { describe, expect, it, vi } from 'vitest'
-import { ReviewRole } from '../shared/forecastReview'
+import {
+  CHANGES_HEADING,
+  NO_CHANGES,
+  ReviewRole,
+} from '../shared/forecastReview'
 import { ASK_MODEL } from './ask'
 import { claudeReviewer, type Review } from './review'
 
@@ -34,6 +38,12 @@ describe('asking Claude for suggestions (user, 2026-12-14)', () => {
     const request = sent(create)
     expect(request.model).toBe(ASK_MODEL)
     expect(request.system).toMatch(/suggest specific changes/i)
+    // The running list the page shows, and the operator deploys; theirs to
+    // decide (user, 2026-12-14).
+    expect(request.system).toContain(CHANGES_HEADING)
+    expect(request.system).toContain(NO_CHANGES)
+    expect(request.system).toMatch(/even against your advice/i)
+    expect(request.system).not.toMatch(/can't change anything yourself/i)
     expect(request.messages).toHaveLength(1)
     const [first] = request.messages
     expect(first.role).toBe('user')

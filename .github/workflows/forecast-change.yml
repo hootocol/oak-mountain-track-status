@@ -161,9 +161,13 @@ jobs:
             gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" \
               -f "labels[]=forecast-change" -f "labels[]=stage:$1" --silent || true
           }
-          # Says why on the issue, once, and that the change stopped.
+          # Says why on the issue, once, and that the change stopped; marked
+          # (SUMMARY_MARK in shared/forecastReview.ts) for the admin page to
+          # show why, not just "Stopped" (user, 2026-12-14).
           say() {
-            gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/comment.md"
+            { printf '%s\n' '<!-- forecast-change-summary -->'
+              cat "$RUNNER_TEMP/comment.md"; } > "$RUNNER_TEMP/said.md"
+            gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/said.md"
             stage stopped
             touch "$RUNNER_TEMP/said-so"
           }
@@ -256,6 +260,7 @@ jobs:
         if: failure()
         run: |
           [ -e "$RUNNER_TEMP/said-so" ] || gh issue comment "$ISSUE" \
-            --body "The change couldn't be turned into a pull request. The run: $RUN_URL"
+            --body "<!-- forecast-change-summary -->
+          The change couldn't be turned into a pull request. The run: $RUN_URL"
           gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" \
             -f "labels[]=forecast-change" -f "labels[]=stage:stopped" --silent || true

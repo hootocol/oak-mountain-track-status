@@ -6,11 +6,12 @@ import {
   DECISION_STAGE,
   STAGE_LABEL,
   SUMMARY_MARK,
+  instructionIn,
   stageOf,
   type ChangeDecision,
   type ForecastChange,
 } from '../shared/forecastReview'
-import { ContentType, Header, Method } from '../shared/http'
+import { ContentType, Header, Method, bearer } from '../shared/http'
 import { SITE_USER_AGENT } from '../shared/place'
 
 /** The site's repo on GitHub: public. */
@@ -67,6 +68,7 @@ interface IssueReply {
   html_url?: unknown
   created_at?: unknown
   updated_at?: unknown
+  body?: unknown
   labels?: { name?: unknown }[]
 }
 
@@ -95,6 +97,7 @@ function changeOf(reply: IssueReply): ForecastChange | null {
     stage: stageOf(labelsOf(reply)),
     openedAt: created_at,
     updatedAt: typeof updated_at === 'string' ? updated_at : created_at,
+    instruction: instructionIn(reply.body),
     summary: null,
   }
 }
@@ -103,6 +106,12 @@ interface CommentReply {
   user?: { login?: unknown }
   body?: unknown
 }
+
+/** The stages whose changes say what they did, or why they stopped. */
+const SAYS_WHAT: ReadonlySet<ChangeStage> = new Set([
+  ChangeStage.APPROVING,
+  ChangeStage.STOPPED,
+])
 
 /** The newest summary the workflow left among an issue's comments. */
 function summaryIn(comments: unknown): string | null {
@@ -126,7 +135,7 @@ export function githubIssues(token: string): GitHub {
     const response = await fetch(`${API}${path}`, {
       ...init,
       headers: {
-        Authorization: `Bearer ${token}`,
+        [Header.AUTHORIZATION]: bearer(token),
         Accept: 'application/vnd.github+json',
         [Header.CONTENT_TYPE]: ContentType.JSON,
         [Header.USER_AGENT]: SITE_USER_AGENT,
@@ -166,11 +175,12 @@ export function githubIssues(token: string): GitHub {
         const change = changeOf(issue)
         return change ? [change] : []
       })
-      // What a change waiting on the operator does, for them to decide on;
-      // without it, the page points to GitHub.
+      // What a change waiting on the operator does, for them to decide on,
+      // and why a stopped one stopped (user, 2026-12-14); without it, the
+      // page points to GitHub.
       return Promise.all(
         changes.map(async (change) =>
-          change.stage === ChangeStage.APPROVING
+          SAYS_WHAT.has(change.stage)
             ? {
                 ...change,
                 summary: await call(

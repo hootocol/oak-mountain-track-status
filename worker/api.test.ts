@@ -16,6 +16,8 @@ import { OutlookPath, OutlookProblem, PlannedForecast } from '../shared/outlook'
 import { PracticeProblem } from '../shared/practice'
 import { RacePoints, RaceProblem } from '../shared/races'
 import { RaceState, TrackStatus } from '../shared/track'
+import { AdminPath } from '../shared/apiPaths'
+import { HERE_MS, STILL_HERE_PATH } from '../shared/visits'
 import {
   ASK_LIMITS,
   ApiProblem,
@@ -884,6 +886,83 @@ describe('counting visits', () => {
     expect((await call('GET', '/api/visit')).status).toBe(405)
   })
 
+  // Who's on the site and the admin pages right now (user, 2026-12-14).
+  describe('right now', () => {
+    const here = (ip: string, at = NOW, agent = PHONE) =>
+      handle(
+        new Request(SITE + STILL_HERE_PATH, {
+          method: 'POST',
+          headers: { 'CF-Connecting-IP': ip, 'User-Agent': agent },
+        }),
+        env,
+        { now: () => at },
+      )
+    const adminHere = (agent = LAPTOP) =>
+      call('POST', AdminPath.HERE, {}, { 'User-Agent': agent })
+    /** Just longer ago than counts as here. */
+    const gone = new Date(NOW.getTime() - HERE_MS - 1000)
+
+    it('counts each person on the site and the admin pages in the last few minutes, once', async () => {
+      // A page load counts as here.
+      await visit('203.0.113.7')
+      // A page still open says so, and counts once however often it does.
+      expect((await here('198.51.100.2')).status).toBe(204)
+      await here('198.51.100.2')
+      await here('192.0.2.9', gone)
+      expect((await adminHere()).status).toBe(204)
+      await adminHere()
+      await adminHere(PHONE)
+      expect((await counts()).now).toEqual({ site: 2, admin: 2 })
+    })
+
+    it('counts no one seen too long ago, before anyone else comes along', async () => {
+      await here('198.51.100.2', gone)
+      expect((await counts()).now).toEqual({ site: 0, admin: 0 })
+    })
+
+    it("doesn't count a page still open as another visit", async () => {
+      await here('198.51.100.2')
+      expect((await counts()).today).toEqual({ visits: 0, visitors: 0 })
+    })
+
+    it('forgets who was here once they have gone, and keeps no address', async () => {
+      await here('192.0.2.9', gone)
+      await here('198.51.100.2')
+      const { results } = await env.DB.prepare(
+        'SELECT * FROM visitor_now',
+      ).all()
+      expect(results).toHaveLength(1)
+      expect(JSON.stringify(results)).not.toContain('198.51.100.2')
+      expect(JSON.stringify(results)).not.toContain('iPhone')
+    })
+
+    it('leaves out search engines and other sites', async () => {
+      await here('66.249.66.1', NOW, 'Mozilla/5.0 (compatible; Googlebot/2.1)')
+      const response = await handle(
+        new Request(SITE + STILL_HERE_PATH, {
+          method: 'POST',
+          headers: {
+            'CF-Connecting-IP': '203.0.113.7',
+            'User-Agent': PHONE,
+            Origin: 'https://elsewhere.example',
+          },
+        }),
+        env,
+        { now: () => NOW },
+      )
+      expect(response.status).toBe(403)
+      expect((await counts()).now).toEqual({ site: 0, admin: 0 })
+    })
+
+    it('counts the admin pages only for the operator', async () => {
+      env = { DB: env.DB }
+      expect((await adminHere()).status).toBe(403)
+      expect(
+        await env.DB.prepare('SELECT * FROM visitor_now').all(),
+      ).toMatchObject({ results: [] })
+    })
+  })
+
   it('adds up today, the last 7 days and the last 30, in track time', async () => {
     const day = (date: string, visitor: string, visits: number) =>
       env.DB.prepare('INSERT INTO visitor_day VALUES (?, ?, ?)').bind(
@@ -908,6 +987,7 @@ describe('counting visits', () => {
       week: { visits: 6, visitors: 3 },
       month: { visits: 15, visitors: 5 },
       alerts: 0,
+      now: { site: 0, admin: 0 },
     })
   })
 

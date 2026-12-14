@@ -13,6 +13,8 @@ export const ApiPath = {
 export const AdminPath = {
   ME: `${ADMIN_API}/me`,
   VISITS: `${ADMIN_API}/visits`,
+  /** An admin page still open, for who's on them right now (D26). */
+  HERE: `${ADMIN_API}/here`,
   STATUS: `${ADMIN_API}/status`,
   PRACTICE: `${ADMIN_API}/practice`,
   RACES: `${ADMIN_API}/races`,
