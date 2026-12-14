@@ -1637,6 +1637,20 @@ describe('hearing the answer', () => {
     ).toBe(true)
   })
 
+  it('shows the reminder that drive times are rough only once, in its box (user, 2026-12-13)', async () => {
+    fakeAnswers(
+      answered(
+        "Bradley BMX is about 1.5 hours' drive.\nDrive times and distances are rough estimates; double-check them with a map app before you go.",
+      ),
+    )
+    render(<AskBox />)
+    await userEvent.type(question(), 'Tracks near Huntsville?')
+    await userEvent.click(askButton())
+    await screen.findByText("Bradley BMX is about 1.5 hours' drive.")
+    expect(screen.getByRole('note')).toHaveTextContent(AskWords.ROUGH_DRIVING)
+    expect(screen.queryAllByText(/rough estimates/i)).toHaveLength(1)
+  })
+
   it('remembers the conversation for typed follow-ups too', async () => {
     const fetch = fakeAnswers(answered('Saturday.'), answered('July 10.'))
     render(<AskBox />)

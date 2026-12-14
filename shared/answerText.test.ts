@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { answerParts, mentionsDriving, spokenText } from './answerText'
+import {
+  DRIVING_REMINDER,
+  answerParts,
+  mentionsDriving,
+  spokenText,
+  withoutDrivingReminder,
+} from './answerText'
 
 describe('answers about drive times and distances (user, 2026-12-13)', () => {
   it('are found, however Moto puts it', () => {
@@ -50,5 +56,47 @@ describe("an answer's lists (user, 2026-12-13)", () => {
     expect(spokenText('Two:\n- Cajun,\n- Carolina')).toBe(
       'Two: Cajun. Carolina.',
     )
+  })
+})
+
+describe("Moto's own reminder that drive times are rough (user, 2026-12-13)", () => {
+  it('comes out of the answer: the page says it once, in its box', () => {
+    expect(
+      withoutDrivingReminder(
+        'Fountain City is about 70 miles.\nDrive times and distances are rough estimates; double-check them with a map app before you go.',
+      ),
+    ).toBe('Fountain City is about 70 miles.')
+    expect(
+      withoutDrivingReminder(
+        'Fountain City is about 70 miles. These drive times are rough estimates, so check a map app first. Races are on Sundays.',
+      ),
+    ).toBe('Fountain City is about 70 miles. Races are on Sundays.')
+    expect(
+      withoutDrivingReminder(
+        'Two:\n- Cajun, 5 hours\n- Carolina, 7 hours\nDistances are rough estimates: double-check them before you go.',
+      ),
+    ).toBe('Two:\n- Cajun, 5 hours\n- Carolina, 7 hours')
+  })
+
+  it('leaves everything else as it is', () => {
+    for (const text of [
+      'Saturday, December 19, at 9:00 am.',
+      "It's a rough track after rain, about an hour's drive.",
+      'Check the drive with a map app.',
+      'Two:\n- Cajun\n- Carolina',
+    ])
+      expect(withoutDrivingReminder(text), text).toBe(text)
+  })
+
+  it('is said once, at the end, when an answer is read aloud', () => {
+    expect(
+      spokenText(
+        'Fountain City is about 70 miles.\nDrive times and distances are rough estimates; double-check them with a map app before you go.',
+      ),
+    ).toBe(`Fountain City is about 70 miles. ${DRIVING_REMINDER}`)
+    expect(spokenText('Fountain City is about 70 miles.')).toBe(
+      `Fountain City is about 70 miles. ${DRIVING_REMINDER}`,
+    )
+    expect(spokenText('Saturday.')).toBe('Saturday.')
   })
 })

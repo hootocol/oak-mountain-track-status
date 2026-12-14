@@ -1,3 +1,4 @@
+import { DRIVING_REMINDER } from '../../shared/answerText'
 /** What the question box says (D31). */
 export const AskWords = {
   BUTTON: 'Ask Moto',
@@ -10,8 +11,7 @@ export const AskWords = {
   PLACEHOLDER: "When's the next clinic?",
   TRY: 'Try asking',
   TOPICS: 'Ask Moto about',
-  ROUGH_DRIVING:
-    'Drive times and distances are rough estimates. Double-check them with a map app before you go.',
+  ROUGH_DRIVING: DRIVING_REMINDER,
   ASK: 'Ask',
   THINKING: 'Thinking…',
   MIC: 'Ask out loud',

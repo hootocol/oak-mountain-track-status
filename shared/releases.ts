@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.14',
+    date: '2026-12-13',
+    title: 'Said once',
+    fixed: [
+      {
+        what: "Moto's answers about drive times now remind you once, in the highlighted box, that times and distances are rough, instead of saying it twice.",
+        how: 'Tap Moto and ask: How far is Fountain City BMX?',
+      },
+    ],
+  },
+  {
     version: '1.9.13',
     date: '2026-12-13',
     title: "Other tracks' schedules",

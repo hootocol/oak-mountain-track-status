@@ -17,13 +17,17 @@ export function answerParts(text: string): (string | string[])[] {
 
 const ENDED = /[.!?:;]$/
 
-/** An answer as it's said aloud: a list's items as sentences, no dashes. */
+/**
+ * An answer as it's said aloud: a list's items as sentences, no dashes, and
+ * the reminder that drive times are rough said once, at the end.
+ */
 export function spokenText(text: string): string {
-  return answerParts(text)
+  const said = answerParts(withoutDrivingReminder(text))
     .flat()
     .map((line) => line.replace(/,$/, ''))
     .map((line) => (ENDED.test(line) ? line : `${line}.`))
     .join(' ')
+  return mentionsDriving(text) ? `${said} ${DRIVING_REMINDER}` : said
 }
 
 /** Words that put a distance or drive time in an answer. */
@@ -35,4 +39,30 @@ const DRIVING = /\b(?:miles?|mi|drives?|driving|trip)\b|\bhours?\s+away\b/i
  */
 export function mentionsDriving(text: string): boolean {
   return DRIVING.test(text)
+}
+
+/** What the page says under an answer with a drive time or distance. */
+export const DRIVING_REMINDER =
+  'Drive times and distances are rough estimates. Double-check them with a map app before you go.'
+
+/** A sentence that's only the reminder that drive times are rough. */
+const isDrivingReminder = (sentence: string) =>
+  /\brough\b/i.test(sentence) &&
+  /\b(?:estimates?|check)/i.test(sentence) &&
+  /\b(?:drive|driving|distances?)\b/i.test(sentence)
+
+/**
+ * An answer without Moto's own reminder that drive times are rough: the page
+ * shows it once, in its box under the answer (user, 2026-12-13). A line that
+ * was only the reminder goes; other lines are kept as they were.
+ */
+export function withoutDrivingReminder(text: string): string {
+  const kept: string[] = []
+  for (const line of text.split('\n')) {
+    const sentences = line.split(/(?<=[.!?])\s+/)
+    const said = sentences.filter((s) => !isDrivingReminder(s))
+    if (said.length === sentences.length) kept.push(line)
+    else if (said.length > 0) kept.push(said.join(' '))
+  }
+  return kept.join('\n')
 }

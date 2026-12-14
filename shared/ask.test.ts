@@ -695,11 +695,11 @@ describe('the facts sent with a question', () => {
     )
   })
 
-  it('ends an answer with a drive time or distance with a reminder to check it (user, 2026-12-13)', () => {
+  it('leaves the reminder that drive times are rough to the page, which shows it once (user, 2026-12-13)', () => {
     expect(ASK_RULES).toContain(
-      'drive times and distances are rough estimates; double-check them with a map app before you go',
+      "Don't add a reminder that drive times or distances are rough estimates: the page shows one under the answer.",
     )
-    expect(ASK_RULES).toMatch(
+    expect(ASK_RULES).not.toMatch(
       /End every answer that gives a drive time or distance/,
     )
   })

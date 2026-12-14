@@ -1,4 +1,8 @@
-import { answerParts, mentionsDriving } from '../../shared/answerText'
+import {
+  answerParts,
+  mentionsDriving,
+  withoutDrivingReminder,
+} from '../../shared/answerText'
 import { AskWords } from './askWords'
 
 /**
@@ -8,7 +12,7 @@ import { AskWords } from './askWords'
 export function AnswerText({ text }: { text: string }) {
   return (
     <>
-      {answerParts(text).map((part, i) =>
+      {answerParts(withoutDrivingReminder(text)).map((part, i) =>
         Array.isArray(part) ? (
           <ul key={i} className="ask__list">
             {part.map((item, j) => (
