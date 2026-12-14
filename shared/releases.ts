@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.9',
+    date: '2026-12-13',
+    title: 'Weather fits small phones',
+    fixed: [
+      {
+        what: "On the smallest phones, the front page's weather for the next five days now fits on the screen instead of running off the edge.",
+      },
+    ],
+  },
+  {
     version: '1.9.8',
     date: '2026-12-13',
     title: 'Surer about dates',

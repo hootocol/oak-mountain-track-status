@@ -1683,7 +1683,7 @@ a {
 
 .forecast {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.5rem;
   list-style: none;
   margin: 0;
@@ -1740,6 +1740,21 @@ a {
   font-weight: 700;
   color: var(--wet);
   min-height: 1.3em;
+}
+
+/* The smallest phones (320px): five days still fit, the low under the high. */
+@media (max-width: 22.5rem) {
+  .forecast {
+    gap: 0.3rem;
+  }
+
+  .forecast__day {
+    padding: 0.5rem 0.1rem;
+  }
+
+  .forecast__temps .muted {
+    display: block;
+  }
 }
 
 .credit {
