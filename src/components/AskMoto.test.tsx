@@ -45,7 +45,11 @@ describe('announcing Moto', () => {
     expect(hello()).toBeNull()
   })
 
-  it('opens with a handle to drag the pane down by (user, 2026-12-14)', async () => {
+  it('slides up from the corner with a handle to drag it down by (user, 2026-12-14)', async () => {
+    // Moto sits in the bottom corner of the screen.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(300, window.innerHeight - 80, 60, 60),
+    )
     render(<AskMoto />)
     await userEvent.click(moto())
     expect(
@@ -53,6 +57,7 @@ describe('announcing Moto', () => {
         .getByRole('dialog', { name: AskWords.HEADING })
         .querySelector('.sheet__handle'),
     ).not.toBeNull()
+    expect(document.querySelector('.sheet')).toHaveClass('sheet--bottom')
   })
 
   it('stops announcing once Moto is opened from its own button', async () => {

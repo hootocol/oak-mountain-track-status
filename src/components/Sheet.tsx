@@ -25,9 +25,9 @@ export type RevealFrom = { x: number; y: number }
  * neither Tab nor a screen reader can wander behind it. Escape closes it.
  * Given `revealFrom`, it spreads out in a circle from that point, such as
  * the button that opened it, dropping from the top, or rising from the
- * bottom when the point is low on the screen. With `handle`, a bar at its
- * top drags it down to close it (user, 2026-12-14); Close and Escape still
- * do, so the bar is only for the finger.
+ * bottom when the point is low on the screen. A pane from the bottom slides
+ * up, with a bar at its top to drag it down and close it (user, 2026-12-14,
+ * 2026-12-15); Close and Escape still do, so the bar is only for the finger.
  */
 export function Sheet({
   heading,
@@ -35,7 +35,6 @@ export function Sheet({
   badge,
   returnFocus,
   revealFrom,
-  handle = false,
   onClose,
   children,
 }: {
@@ -46,8 +45,6 @@ export function Sheet({
   /** Where the focus goes on closing if what opened it is gone or unfocused. */
   returnFocus?: RefObject<HTMLElement | null>
   revealFrom?: RevealFrom
-  /** A bar at the top to drag the sheet down by, closing it. */
-  handle?: boolean
   onClose: () => void
   children: ReactNode
 }) {
@@ -120,16 +117,21 @@ export function Sheet({
     setTimeout(() => onCloseRef.current(), reducedMotion() ? 0 : DRAG_AWAY_MS)
   }
 
+  // From low on the screen, as Moto in the corner, a revealed sheet rises
+  // instead of dropping from the top.
+  const rise = revealFrom !== undefined && revealFrom.y > window.innerHeight / 2
+  const fromBottom = revealFrom === undefined || rise
+
   return createPortal(
     <div
-      className={
-        revealFrom
-          ? // From low on the screen, as Moto in the corner, it rises instead.
-            revealFrom.y > window.innerHeight / 2
-            ? 'sheet sheet--reveal sheet--rise'
-            : 'sheet sheet--reveal'
-          : 'sheet'
-      }
+      className={[
+        'sheet',
+        revealFrom && 'sheet--reveal',
+        rise && 'sheet--rise',
+        fromBottom && 'sheet--bottom',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={
         revealFrom &&
         ({
@@ -148,7 +150,7 @@ export function Sheet({
         aria-labelledby={headingId}
         aria-describedby={subheading ? subheadingId : undefined}
       >
-        {handle && (
+        {fromBottom && (
           <div
             className="sheet__handle"
             aria-hidden="true"

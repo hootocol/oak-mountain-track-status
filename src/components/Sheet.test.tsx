@@ -27,7 +27,7 @@ describe('a sheet revealed from a point', () => {
 describe("a sheet's handle (user, 2026-12-14)", () => {
   const withHandle = (onClose: () => void) =>
     render(
-      <Sheet heading="Ask Moto" handle onClose={onClose}>
+      <Sheet heading="Ask Moto" onClose={onClose}>
         <p>Hi</p>
       </Sheet>,
     )
@@ -65,14 +65,21 @@ describe("a sheet's handle (user, 2026-12-14)", () => {
     expect(screen.getByRole('dialog').style.transform).toBe('translateY(0px)')
   })
 
-  it("isn't there unless asked for, and screen readers skip it", () => {
-    render(
-      <Sheet heading="Races" onClose={() => {}}>
-        <p>Hi</p>
-      </Sheet>,
-    )
-    expect(handle()).toBeNull()
-    withHandle(() => {})
+  it('is on every pane that slides up from the bottom, and screen readers skip it (user, 2026-12-15)', () => {
+    const races = withHandle(() => {})
+    expect(sheet()).toHaveClass('sheet--bottom')
     expect(handle()).toHaveAttribute('aria-hidden', 'true')
+    races.unmount()
+    // Moto, from the corner.
+    const moto = open(window.innerHeight - 40)
+    expect(sheet()).toHaveClass('sheet--bottom')
+    expect(handle()).not.toBeNull()
+    moto.unmount()
+  })
+
+  it("isn't on a pane that drops from the top, as the bell's does", () => {
+    open(30)
+    expect(sheet()).not.toHaveClass('sheet--bottom')
+    expect(handle()).toBeNull()
   })
 })

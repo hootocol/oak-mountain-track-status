@@ -155,12 +155,7 @@ export function WhatsNew({
       </button>
     ),
     sheet: isOpen && (
-      <Sheet
-        heading={WhatsNewWords.HEADING}
-        returnFocus={spot}
-        handle
-        onClose={close}
-      >
+      <Sheet heading={WhatsNewWords.HEADING} returnFocus={spot} onClose={close}>
         <div className="releases">
           {RELEASES.map((release) => (
             <ReleaseNotes key={release.version} release={release} />
