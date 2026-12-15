@@ -61,7 +61,7 @@ export const TRACK_EXAMPLES = [
   'What does a race cost?',
   'What should my kid wear to ride?',
   'Can we borrow a bike and helmet?',
-  'How young can kids start racing?',
+  'How can I start racing at any age?',
   "What's the Strider class?",
   'Will it rain at practice this week?',
   'Can we just come ride when there is no race?',
