@@ -46,6 +46,12 @@ export interface GitHub {
     number: number,
     decision: ChangeDecision,
   ) => Promise<{ stage: ChangeStage }>
+  /**
+   * When each pull request opened from `since` (an instant) on was opened,
+   * newest first: the newest 100 at most, far more than the site's 14 days
+   * hold (user, 2026-12-14).
+   */
+  pullsOpened: (since: string) => Promise<string[]>
 }
 
 /** A decision on a change that isn't waiting on the operator. */
@@ -128,7 +134,8 @@ function summaryIn(comments: unknown): string | null {
 
 /**
  * GitHub's issues, with a token that may only read and write the repo's
- * issues (user, 2026-12-14).
+ * issues (user, 2026-12-14); its pull requests it reads as anyone may, the
+ * repo being public.
  */
 export function githubIssues(token: string): GitHub {
   const call = async (path: string, init: RequestInit = {}) => {
@@ -146,6 +153,23 @@ export function githubIssues(token: string): GitHub {
     return response.json()
   }
   return {
+    async pullsOpened(since) {
+      const query = new URLSearchParams({
+        state: 'all',
+        sort: 'created',
+        direction: 'desc',
+        per_page: '100',
+      })
+      const pulls: unknown = await call(`/pulls?${query}`)
+      if (!Array.isArray(pulls))
+        throw new Error('GitHub gave no pull requests.')
+      const from = Date.parse(since)
+      return pulls.flatMap(({ created_at }: { created_at?: unknown }) =>
+        typeof created_at === 'string' && Date.parse(created_at) >= from
+          ? [created_at]
+          : [],
+      )
+    },
     async file(issue) {
       const reply = (await call('/issues', {
         method: Method.POST,

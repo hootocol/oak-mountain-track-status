@@ -33,6 +33,7 @@ const CHANGE_GITHUB = (): GitHub => ({
   file: async () => ({ url: 'https://github.com/example/issues/7' }),
   changes: async () => [CHANGE],
   decide: async () => ({ stage: ChangeStage.DEPLOYING }),
+  pullsOpened: async () => [],
 })
 
 const errorOf = async (response: Response) =>
@@ -72,6 +73,7 @@ beforeEach(() => {
       decided.push([number, decision])
       return { stage: ChangeStage.DEPLOYING }
     },
+    pullsOpened: async () => [],
   }
   decided = []
   env = { DB: fakeD1(), DEV_ADMIN_EMAIL: 'operator@example.com' }

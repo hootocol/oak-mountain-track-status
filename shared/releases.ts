@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.38',
+    date: '2026-12-14',
+    title: 'Two weeks at a glance',
+    improved: [
+      {
+        what: 'For track staff: the bottom of Today has a chart of the last 14 days, showing releases or pull requests a day; slide the switch under it to choose.',
+        how: "On the admin's Today, scroll to the bottom; tap a day to see its number.",
+      },
+    ],
+  },
+  {
     version: '1.9.37',
     date: '2026-12-14',
     title: 'Who to call, and easier closing',

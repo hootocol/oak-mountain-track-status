@@ -1,3 +1,4 @@
+import { ACTIVITY_PATH, activityDays } from '../../shared/activity'
 import { AdminPath, ApiPath } from '../../shared/apiPaths'
 import { Method } from '../../shared/http'
 import {
@@ -135,6 +136,13 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       // Read with the weather, so not among the site's calls.
       if (url.pathname === RAIN_MEMORY_PATH) {
         return reply({ memory: site.rainMemory, measured: site.measuredRain })
+      }
+      // Read in the background at the bottom of Today, so not among the calls.
+      if (url.pathname === ACTIVITY_PATH) {
+        return reply({
+          days: activityDays(trackDate(new Date()), [], []),
+          pullsKnown: true,
+        })
       }
       const method = init.method ?? Method.GET
       // Like the API: single-point races still on, after today.

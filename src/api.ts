@@ -1,4 +1,5 @@
 import { ACCURACY_PATH, type AccuracyReply } from '../shared/forecastAccuracy'
+import { ACTIVITY_PATH, type SiteActivity } from '../shared/activity'
 import {
   DAY_NOTE_PATH,
   FORECAST_CHANGE_PATH,
@@ -143,6 +144,7 @@ export const api = {
       }),
     ),
   visits: () => call<VisitCounts>(AdminPath.VISITS),
+  activity: () => call<SiteActivity>(ACTIVITY_PATH),
   /** An admin page still open, for who's on them right now (D26). */
   stillHere: () => call<null>(AdminPath.HERE, send(Method.POST, {})),
   /** Moto's questions, the last 30 days (user, 2026-12-13). */

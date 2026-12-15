@@ -24,6 +24,7 @@ import { Link } from '../../router'
 import { nextRaceWhen, raceLine } from './raceLine'
 import type { AdminTools } from './tools'
 import { VisitorsCard } from './VisitorsCard'
+import { ActivityChart } from './ActivityChart'
 import { TodayWeather } from './TodayWeather'
 import { useWeatherCheck } from './useWeatherCheck'
 import { WeatherCheck } from './WeatherCheck'
@@ -282,6 +283,7 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
       )}
 
       <VisitorsCard />
+      <ActivityChart />
     </>
   )
 }

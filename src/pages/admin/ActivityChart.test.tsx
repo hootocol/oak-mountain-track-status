@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  ACTIVITY_DAYS,
+  ACTIVITY_PATH,
+  type SiteActivity,
+} from '../../../shared/activity'
+import { addDays } from '../../../shared/trackTime'
+import { ActivityChart, ActivityWords } from './ActivityChart'
+
+let activity: SiteActivity
+beforeEach(() => {
+  activity = {
+    days: Array.from({ length: ACTIVITY_DAYS }, (_, i) => ({
+      date: addDays('2026-12-01', i),
+      releases: i === 13 ? 4 : i === 10 ? 1 : 0,
+      pulls: i === 13 ? 3 : 0,
+    })),
+    pullsKnown: true,
+  }
+  vi.stubGlobal('fetch', async (path: string) => {
+    expect(path).toBe(ACTIVITY_PATH)
+    return Response.json(activity)
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+/** The chart's numbers, as its table gives them to a screen reader. */
+const rows = async () =>
+  within(await screen.findByRole('table'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      [...row.querySelectorAll('th, td')].map((cell) => cell.textContent),
+    )
+const pick = () => screen.getByRole('switch', { name: ActivityWords.PICK })
+
+describe('the activity chart on Today (user, 2026-12-14)', () => {
+  it('shows releases a day over the last 14 days, the newest last', async () => {
+    render(<ActivityChart />)
+    expect(
+      screen.getByRole('heading', { name: ActivityWords.HEADING }),
+    ).toBeInTheDocument()
+    const shown = await rows()
+    expect(shown).toHaveLength(ACTIVITY_DAYS)
+    expect(shown[0]).toEqual(['Dec 1', '0'])
+    expect(shown.at(-1)).toEqual(['Dec 14', '4'])
+    expect(pick()).toHaveAttribute('aria-checked', 'false')
+    expect(
+      screen.getByRole('img', { name: /releases a day/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('switches to pull requests with the slider below the chart', async () => {
+    render(<ActivityChart />)
+    await rows()
+    await userEvent.click(pick())
+    expect(pick()).toHaveAttribute('aria-checked', 'true')
+    expect((await rows()).at(-1)).toEqual(['Dec 14', '3'])
+    expect(
+      screen.getByRole('img', { name: /pull requests a day/i }),
+    ).toBeInTheDocument()
+    // Below the chart.
+    expect(
+      screen.getByRole('img').compareDocumentPosition(pick()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('reads out the day tapped or pointed at, and keeps it once the finger lifts', async () => {
+    render(<ActivityChart />)
+    await rows()
+    expect(screen.getByText('Dec 14: 4 releases')).toBeInTheDocument()
+    const chart = screen.getByRole('img')
+    // The chart drawn 320 wide, as its own drawing is.
+    chart.getBoundingClientRect = () => ({ left: 0, width: 320 }) as DOMRect
+    // Dec 11 is the 11th of 14 days across the plot, 26 to 302.
+    const dec11 = 26 + (10 * (302 - 26)) / 13
+    fireEvent.pointerDown(chart, { clientX: dec11, pointerType: 'touch' })
+    expect(screen.getByText('Dec 11: 1 release')).toBeInTheDocument()
+    // Sliding the finger along moves the day.
+    fireEvent.pointerMove(chart, { clientX: 26, pointerType: 'touch' })
+    expect(screen.getByText('Dec 1: 0 releases')).toBeInTheDocument()
+    fireEvent.pointerLeave(chart, { pointerType: 'touch' })
+    expect(screen.getByText('Dec 1: 0 releases')).toBeInTheDocument()
+    // A mouse leaving goes back to today.
+    fireEvent.pointerLeave(chart, { pointerType: 'mouse' })
+    expect(screen.getByText('Dec 14: 4 releases')).toBeInTheDocument()
+  })
+
+  it("says so when GitHub couldn't be asked, rather than showing no pull requests", async () => {
+    activity.pullsKnown = false
+    render(<ActivityChart />)
+    await rows()
+    await userEvent.click(pick())
+    expect(screen.getByText(ActivityWords.NO_PULLS)).toBeInTheDocument()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+})

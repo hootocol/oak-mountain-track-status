@@ -259,3 +259,36 @@ describe("the operator's decision on a change (user, 2026-12-14)", () => {
     ).rejects.toThrow('label')
   })
 })
+
+describe('pull requests opened lately (user, 2026-12-14)', () => {
+  it('asks for the newest, open or closed, and gives when each since the day was opened', async () => {
+    const sent = gitHubAnswers([
+      { created_at: '2026-12-14T17:00:00Z' },
+      { created_at: '2026-12-01T06:00:00Z' },
+      { created_at: '2026-11-30T05:00:00Z' },
+      { created_at: null },
+    ])
+    expect(
+      await githubIssues('tok').pullsOpened('2026-12-01T06:00:00Z'),
+    ).toEqual(['2026-12-14T17:00:00Z', '2026-12-01T06:00:00Z'])
+    const url = new URL(sent[0].url)
+    expect(url.pathname).toBe(`/repos/${GITHUB_REPO}/pulls`)
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      state: 'all',
+      sort: 'created',
+      direction: 'desc',
+      per_page: '100',
+    })
+  })
+
+  it("throws when GitHub doesn't answer with a list", async () => {
+    gitHubAnswers({ message: 'Bad credentials' }, 401)
+    await expect(
+      githubIssues('tok').pullsOpened('2026-12-01T06:00:00Z'),
+    ).rejects.toThrow()
+    gitHubAnswers({ message: 'odd' })
+    await expect(
+      githubIssues('tok').pullsOpened('2026-12-01T06:00:00Z'),
+    ).rejects.toThrow()
+  })
+})

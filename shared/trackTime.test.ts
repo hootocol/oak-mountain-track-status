@@ -8,6 +8,7 @@ import {
   formatMonth,
   shiftClock,
   daysUntil,
+  formatDayMonth,
   formatShortDate,
   formatTrackDate,
   formatUpdated,
@@ -83,6 +84,7 @@ describe('writing dates and times for riders', () => {
 
   it('writes a race date short', () => {
     expect(formatShortDate('2027-01-09')).toBe('Sat, Jan 9')
+    expect(formatDayMonth('2026-12-14')).toBe('Dec 14')
   })
 
   it('splits a race date for its number plate', () => {

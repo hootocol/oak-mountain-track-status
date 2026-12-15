@@ -288,4 +288,5 @@ site can't make them on the operator's behalf.
 - [x] Each race after the next on the front page reads as four lines: the date; **P/R** and its times; **Racing** and its time; the points (user, 2026-12-14)
 - [x] Moto knows who to reach at every other US track: the names and numbers each track lists on its USA BMX contact page (read December 14, 2026; no emails; roles only as listed), in `shared/trackContacts.ts` (user, 2026-12-14)
 - [x] Moto's window has a hollow handle at the top; dragging it down closes the window (user, 2026-12-14)
+- [x] At the bottom of the admin's Today, a line chart of the last 14 days (dates across, count up), with a slider below it choosing Releases (the site's own release list) or Pull requests (GitHub's, with the forecast-change token; says so when GitHub can't be asked) (user, 2026-12-14)
 - [ ] Refresh Moto's guide to other tracks (`shared/bmxTracks.ts`, `shared/usTracks.ts`) when 2027 state series and track schedules are posted, and the 2028 nationals when USA BMX announces them

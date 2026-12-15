@@ -133,6 +133,11 @@ export function formatShortDate(date: string): string {
   return weekdayShortDate.format(calendarDay(date))
 }
 
+/** `'Dec 14'`: a day on a chart's axis. */
+export function formatDayMonth(date: string): string {
+  return shortDate.format(calendarDay(date))
+}
+
 /** A date in pieces, for a number plate: `{ weekday: 'Sat', day: '9', month: 'Jan' }`. */
 export function datePlate(date: string): {
   weekday: string

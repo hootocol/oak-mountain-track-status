@@ -3,6 +3,7 @@ import { Method } from '../../shared/http'
 import { QUESTIONS_PATH } from '../../shared/questionLog'
 import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
+import { activityAdmin } from './activity'
 import { questionLog } from '../questions'
 import { feedbackAdmin } from './feedback'
 import { forecastAdmin } from './forecast'
@@ -78,6 +79,7 @@ export async function admin(
     (await reviewAdmin(request, env, now, route, helpers)) ??
     (await statusAdmin(request, env, email, now, route)) ??
     (await usaBmxAdmin(request, env, now, route, helpers.usaBmx)) ??
+    (await activityAdmin(request, now, route, helpers.github)) ??
     (await scheduleAdmin(request, env, email, now, route))
   if (answered) return answered
   throw new Problem(404, ApiProblem.NOT_FOUND)
