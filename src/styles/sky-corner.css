@@ -353,4 +353,13 @@
   .sky-corner__tap {
     grid-area: hero;
   }
+
+  /* Away from the page's edge, its top and right edges fade out too. */
+  .sky-corner {
+    mask-image:
+      radial-gradient(circle at 100% 0, #000 42%, transparent 96%),
+      linear-gradient(to left, transparent, #000 30%),
+      linear-gradient(to bottom, transparent, #000 25%);
+    mask-composite: intersect;
+  }
 }

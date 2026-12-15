@@ -233,7 +233,8 @@
     color: rgb(255 255 255 / 0.72);
   }
 
-  .next-race .race-card__about strong {
+  .next-race .race-card__name,
+  .next-race .next-race__name {
     color: var(--plate);
   }
 

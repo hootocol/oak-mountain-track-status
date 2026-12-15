@@ -41,6 +41,8 @@ export const RaceWords = {
   PRACTICE: 'Practice & registration',
   RACING: 'Racing',
   RACING_AFTER: 'Racing starts right after',
+  /** A race with no event name (user, 2026-12-15). */
+  LOCAL: 'Local race',
 } as const
 
 /** What's wrong with moving the race on `date` to `postponedTo`, if anything: it has to be later than both (D27). */

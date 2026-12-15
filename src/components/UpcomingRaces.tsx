@@ -71,8 +71,9 @@ export function RaceOffNote({ race }: { race: Race }) {
 }
 
 /**
- * A race's name, its points and what entry costs, when they're set; neither
- * points nor fee for a race that's off, which says why instead.
+ * Under a race's date: its name ("Local race" when it has none), then its
+ * points and what entry costs, each on its own line (user, 2026-12-15);
+ * neither points nor fee for a race that's off, which says why instead.
  */
 export function RaceAbout({ race }: { race: Race }) {
   const on = isRaceOn(race)
@@ -82,26 +83,24 @@ export function RaceAbout({ race }: { race: Race }) {
   // A makeup says so, and which race it makes up (D42).
   const name = raceName(race)
   const note = makeupNote(race)
-  if (name === null && !on) return null
   return (
     <>
-      <p className="race-card__about">
-        {name && <strong>{name}</strong>}
-        {name && on && ' '}
-        {/* Each part keeps to one line, the dot with the fee after it. */}
-        {on && (
+      <p className="race-card__name">{name ?? RaceWords.LOCAL}</p>
+      {on && (points || fee !== null) && (
+        <p className="race-card__about">
+          {/* Each part keeps to one line, the dot with the fee after it. */}
           <span className="race-card__terms">
-            {points && <span>{points}</span>}
+            {points && <span className="race-card__terms-part">{points}</span>}
             {points && fee !== null && ' '}
             {fee !== null && (
-              <span>
+              <span className="race-card__terms-part">
                 {points && '· '}
                 <EntryFee fee={fee} />
               </span>
             )}
           </span>
-        )}
-      </p>
+        </p>
+      )}
       {note && <p className="race-card__makeup">{note}</p>}
     </>
   )
@@ -135,9 +134,9 @@ export function NoRacesYet({ races }: { races: Race[] | null }) {
 }
 
 /**
- * A race after the next one: its date and name, then practice &
- * registration (P/R), then when racing starts, then its points, each on its
- * own line, the labels bold (user, 2026-12-14); or why it's off.
+ * A race after the next one: its date and points, its name, then practice &
+ * registration (P/R), then when racing starts, each on its own line, the
+ * labels bold (user, 2026-12-14; 2026-12-15); or why it's off.
  */
 function LaterRace({ race }: { race: Race }) {
   const off = raceOff(race)
@@ -145,10 +144,12 @@ function LaterRace({ race }: { race: Race }) {
   const name = raceName(race)
   return (
     <li className="next-race__later">
+      {/* The date and points on top, then the name (user, 2026-12-15). */}
       <span className="next-race__date">
         {formatShortDate(race.date)}
-        {name && <span className="next-race__name"> {name}</span>}
+        {!off && points && ` · ${points}`}
       </span>
+      <span className="next-race__name">{name ?? RaceWords.LOCAL}</span>
       {off ? (
         <span className="next-race__times race-off">{off}</span>
       ) : (
@@ -166,7 +167,6 @@ function LaterRace({ race }: { race: Race }) {
           <span className="next-race__times">
             <b>{RaceWords.RACING}</b> {formatClock(race.practiceEnd)}
           </span>
-          {points && <span className="next-race__times">{points}</span>}
         </>
       )}
     </li>

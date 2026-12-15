@@ -137,7 +137,7 @@ describe('the race schedule', () => {
     const [goldCup, local] = (
       await screen.findByRole('list', { name: 'Races in December 2026' })
     ).children
-    expect(goldCup).toHaveTextContent('Gold Cup Triple points · Entry $35*')
+    expect(goldCup).toHaveTextContent('Gold CupTriple points · Entry $35*')
     expect(local).toHaveTextContent('Single point')
     // A race that's off says why, not its points.
     const [off] = (
@@ -154,6 +154,17 @@ describe('the race schedule', () => {
     )
     expect(screen.getByRole('dialog', { name: 'Gold Cup' })).toHaveTextContent(
       'Triple points',
+    )
+  })
+
+  it('calls a race with no name a local race (user, 2026-12-15)', async () => {
+    fakeSite({ races: RACES })
+    render(<SchedulePage />)
+    const december = await screen.findByRole('list', {
+      name: 'Races in December 2026',
+    })
+    expect(within(december).getByText('Local race')).toHaveClass(
+      'race-card__name',
     )
   })
 

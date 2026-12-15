@@ -312,4 +312,5 @@ site can't make them on the operator's behalf.
 - [ ] Ask Moto for a rider's points (user, 2026-12-15): district, national and track points, read straight from USA BMX, for every track the rider has points at, class and cruiser both, with the rider's assigned class at the top of the answer. First find whether USA BMX shows a rider's points anywhere the site can read (public rider pages or the admin API); a child's record, so nothing about the rider is kept or logged (COPPA)
 - [x] "No practice tonight" stands out on the front page, in a yellow bar under the big Open (user, 2026-12-15)
 - [x] The link picture on Facebook shows Moto waving, clear of the rider (user, 2026-12-15; D25)
+- [x] A race's lines on the front page and schedule: the date, then the name ("Local race" when it has none), then points and entry; a later race on the front page has its points beside its date (user, 2026-12-15)
 - [ ] Refresh Moto's guide to other tracks (`shared/bmxTracks.ts`, `shared/usTracks.ts`) when 2027 state series and track schedules are posted, and the 2028 nationals when USA BMX announces them

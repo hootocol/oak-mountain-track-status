@@ -319,7 +319,13 @@
   margin: 0;
 }
 
-/* The race's name and what entry costs, under its date. */
+/* Under a race's date: its name, then its points and what entry costs. */
+.race-card__name {
+  margin: 0.2rem 0 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
 .race-card__about {
   display: flex;
   flex-wrap: wrap;
@@ -328,19 +334,13 @@
   color: var(--muted);
 }
 
-.race-card__about strong {
-  color: var(--ink);
-}
-
 .race-card__terms > span {
   white-space: nowrap;
 }
 
 .next-race__name {
-  display: block;
-  font-weight: 400;
-  font-size: 0.85em;
-  color: var(--plate);
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .sheet__entry {
@@ -363,7 +363,8 @@
 }
 
 .next-race__later {
-  /* The date, practice & registration, racing, then points, a line each. */
+  /* The date and points, the name, practice & registration, then racing,
+     a line each. */
   display: flex;
   flex-direction: column;
   gap: 0.15rem;

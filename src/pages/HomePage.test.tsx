@@ -359,7 +359,7 @@ describe('coming up', () => {
     // when racing starts, then its points, each on its own line, the
     // labels bold (user, 2026-12-14).
     const lines = within(races[1]).getAllByText(/./, {
-      selector: '.next-race__date, .next-race__times',
+      selector: '.next-race__date, .next-race__name, .next-race__times',
     })
     // What's seen: P/R is read out in full to a screen reader.
     const seen = (line: HTMLElement) => {
@@ -367,11 +367,12 @@ describe('coming up', () => {
       copy.querySelectorAll('.sr-only').forEach((spoken) => spoken.remove())
       return copy.textContent
     }
+    // The date and points on top, then the race's name (user, 2026-12-15).
     expect(lines.map(seen)).toEqual([
-      'Sat, Jan 9',
+      'Sat, Jan 9 · Single point',
+      'Local race',
       'P/R 8:30 am to 10:00 am',
       'Racing 10:00 am',
-      'Single point',
     ])
     expect(
       within(races[1])
@@ -384,7 +385,7 @@ describe('coming up', () => {
     expect(
       within(races[1]).getByTitle('Practice & registration'),
     ).toHaveTextContent('P/R')
-    expect(lines[1]).toHaveTextContent(
+    expect(lines[2]).toHaveTextContent(
       'P/RPractice & registration 8:30 am to 10:00 am',
     )
     // Each race's points (user, 2026-12-13).
@@ -431,6 +432,14 @@ describe('coming up', () => {
     expect(races[0]).toHaveTextContent('Gold Cup')
     expect(races[0]).toHaveTextContent('Entry $35*')
     expect(races[1]).toHaveTextContent('Race For Life')
+    // The next race: its date, then its name, then points and entry, each
+    // on its own line; a race with no name is a local race (user, 2026-12-15).
+    const next = within(screen.getByRole('region', { name: 'Next race' }))
+    expect(next.getByText('Gold Cup')).toHaveClass('race-card__name')
+    expect(next.getByText('Single point')).toHaveClass('race-card__terms-part')
+    expect(
+      next.getByText('Single point').closest('.race-card__about'),
+    ).toHaveTextContent('Single point · Entry $35*')
     expect(
       within(screen.getByRole('region', { name: 'Next race' })).getByText(
         MEMBERSHIP_NOTE,

@@ -31,6 +31,21 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.59',
+    date: '2026-12-15',
+    title: 'Races that read in order',
+    improved: [
+      {
+        what: "Each race now reads in order: the date, then the race's name (or Local race), then its points and entry fee. Races further down the front page show their points beside the date.",
+      },
+    ],
+    fixed: [
+      {
+        what: 'On a computer screen, the weather picture fades softly at its edges instead of ending in a hard line.',
+      },
+    ],
+  },
+  {
     version: '1.9.58',
     date: '2026-12-15',
     title: 'Clearer no-practice nights',

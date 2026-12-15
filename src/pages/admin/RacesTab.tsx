@@ -4,6 +4,7 @@ import {
   MAX_NAME,
   RACE_POINT_CHOICES,
   RacePoints,
+  RaceWords,
   USUAL_RACE,
   isMakeup,
   makeupNote,
@@ -45,7 +46,6 @@ const FEES = [
 ] as const
 
 /** A race with no event name: a regular local race. */
-const LOCAL_RACE = 'Local race'
 
 /**
  * How long a clinic runs, a tap each, ending as practice starts; an hour
@@ -315,7 +315,7 @@ export function RacesTab({
         ('race' in sheet ? (
           <RaceSheet
             key={sheet.race.date}
-            heading={raceName(sheet.race) ?? LOCAL_RACE}
+            heading={raceName(sheet.race) ?? RaceWords.LOCAL}
             subheading={formatTrackDate(sheet.race.date)}
             badge={
               <DatePlate
