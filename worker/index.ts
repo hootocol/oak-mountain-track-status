@@ -7,6 +7,7 @@ import { forgetOldQuestions } from './questions'
 import { forgetOldFeedback } from './feedback'
 import { runTrackDays } from './trackDays'
 import { EVERY_MINUTE_CRON } from './schedules'
+import { POINTS_READ_CRON, runPointsReads } from './riderPoints'
 import { EVENT_READ_CRON, runEventReads } from './usaBmx'
 import { serve, type SiteEnv } from './site'
 
@@ -31,6 +32,13 @@ export default {
             console.error("Old feedback wasn't deleted:", reason(error)),
           ),
         ]),
+      )
+    else if (controller.cron === POINTS_READ_CRON)
+      // Its own schedule: riders' points, from USA BMX's standings (D44).
+      context.waitUntil(
+        runPointsReads(env, { now: () => new Date() }).catch((error: unknown) =>
+          console.error("USA BMX's standings weren't read:", reason(error)),
+        ),
       )
     else if (controller.cron === EVERY_MINUTE_CRON)
       context.waitUntil(

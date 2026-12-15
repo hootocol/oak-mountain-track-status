@@ -24,6 +24,7 @@ import {
   type AlertTopic,
 } from '../shared/alerts'
 import type { Closure } from '../shared/closures'
+import { searchQuery, type RiderSearch } from '../shared/riderPoints'
 import {
   RaceState,
   type Practice,
@@ -126,6 +127,9 @@ export const api = {
       send(Method.POST, { endpoint }),
     ),
   closures: () => call<{ closures: Closure[] }>(ApiPath.CLOSURES),
+  /** Riders' points by name (D44). */
+  riders: (name: string, season: string | null = null) =>
+    call<RiderSearch>(`${ApiPath.RIDERS}?${searchQuery(name, season)}`),
   me: () => call<{ email: string }>(AdminPath.ME),
   /** The local races USA BMX doesn't have yet (D41). */
   usaBmxRaces: () => call<UsaBmxRaces>(USA_BMX_RACES_PATH),

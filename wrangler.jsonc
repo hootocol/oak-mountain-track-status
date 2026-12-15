@@ -29,8 +29,10 @@
   // Moto's voice (D31): Deepgram's Aura-2 on Workers AI. It always runs on
   // Cloudflare, even in local development, and counts against the account.
   "ai": { "binding": "AI", "remote": true },
-  // Sends alerts that are due, every minute (D28).
-  "triggers": { "crons": ["* * * * *", "*/5 7-11 * * *"] },
+  // Every minute: alerts that are due (D28). Every five minutes from 7 to 11
+  // UTC: USA BMX's event list. Every minute from 8 to 11 UTC: its points
+  // standings, read in the small hours at the track (D44).
+  "triggers": { "crons": ["* * * * *", "*/5 7-11 * * *", "* 8-11 * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

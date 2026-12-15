@@ -17,6 +17,7 @@ import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import { claudeAsker, claudeClient, type Asker } from '../ask'
 import { readPlanned } from '../outlook'
+import { lookUpPoints } from '../pointsLookup'
 import { keepQuestion } from '../questions'
 import { aiSpeaker, type Speaker } from '../speak'
 import { otherRaces } from '../usaBmx'
@@ -155,7 +156,13 @@ async function answer(
   const asked = String(question).trim()
   let said: string
   try {
-    said = await ask({ facts, question: asked, rulebook, history: turns })
+    said = await ask({
+      facts,
+      question: asked,
+      rulebook,
+      history: turns,
+      lookUpPoints: (input) => lookUpPoints(env, input, today),
+    })
   } catch (error) {
     // The reason only: the question stays out of the logs.
     console.error('No answer to a question:', reason(error))

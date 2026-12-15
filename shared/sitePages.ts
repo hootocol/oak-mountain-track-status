@@ -4,6 +4,8 @@ export const SitePath = {
   SCHEDULE: '/schedule',
   FIND: '/finding-the-track',
   CLOSURES: '/closures',
+  /** Riders' points, from USA BMX's standings (D44). */
+  RIDERS: '/rider-points',
 } as const
 export type SitePath = (typeof SitePath)[keyof typeof SitePath]
 

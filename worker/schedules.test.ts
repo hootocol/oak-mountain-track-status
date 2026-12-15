@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { EVERY_MINUTE_CRON } from './schedules'
+import { POINTS_READ_CRON } from './riderPoints'
 import { EVENT_READ_CRON } from './usaBmx'
 
 describe('the scheduled runs', () => {
@@ -11,6 +12,10 @@ describe('the scheduled runs', () => {
       'utf8',
     )
     const crons = JSON.parse(/"crons":\s*(\[[^\]]*\])/.exec(config)![1])
-    expect(crons).toEqual([EVERY_MINUTE_CRON, EVENT_READ_CRON])
+    expect(crons).toEqual([
+      EVERY_MINUTE_CRON,
+      EVENT_READ_CRON,
+      POINTS_READ_CRON,
+    ])
   })
 })

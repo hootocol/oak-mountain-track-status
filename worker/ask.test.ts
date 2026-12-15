@@ -7,8 +7,11 @@ import {
   ASK_TIMEOUT_MS,
   claudeAsker,
   claudeClient,
+  ASK_WAIT_MS,
+  MOST_LOOKUPS,
   type Question,
 } from './ask'
+import { POINTS_TOOL } from './pointsLookup'
 
 const QUESTION: Question = {
   facts: 'Races from today on:\n- Saturday, December 19, 2026',
@@ -117,5 +120,183 @@ describe('asking Claude', () => {
   it('fails when there is no answer', async () => {
     const { asker } = fakeClaude({ content: [] })
     await expect(asker(QUESTION)).rejects.toThrow()
+  })
+})
+
+describe("Moto looking up riders' points (D44)", () => {
+  const lookUp = (id: string, input: unknown) =>
+    ({
+      type: 'tool_use',
+      id,
+      name: POINTS_TOOL.name,
+      input,
+    }) as unknown as Anthropic.ToolUseBlock
+
+  /** Claude's replies in turn: a lookup each, then an answer. */
+  function claudeLooking(...replies: Partial<Anthropic.Message>[]) {
+    const create = vi.fn()
+    for (const reply of replies)
+      create.mockResolvedValueOnce({
+        stop_reason: 'end_turn',
+        content: [],
+        ...reply,
+      })
+    return { create, asker: claudeAsker({ messages: { create } } as never) }
+  }
+
+  const requests = (create: ReturnType<typeof vi.fn>) =>
+    create.mock.calls.map(
+      ([request]) => request as Anthropic.MessageCreateParams,
+    )
+
+  it('looks points up when Claude asks, and answers from what it found', async () => {
+    const { create, asker } = claudeLooking(
+      {
+        stop_reason: 'tool_use',
+        content: [
+          lookUp('t1', { kind: 'nag', list: '10 Boys', season: '2025' }),
+        ],
+      },
+      { content: [text('Bo Two was second.')] },
+    )
+    const lookUpPoints = vi.fn(async () => '2nd Bo Two: 1,900 points')
+    expect(
+      await asker({
+        ...QUESTION,
+        question: 'Who was second in 10x NAG last year?',
+        lookUpPoints,
+      }),
+    ).toBe('Bo Two was second.')
+    expect(lookUpPoints).toHaveBeenCalledWith({
+      kind: 'nag',
+      list: '10 Boys',
+      season: '2025',
+    })
+    const [first, second] = requests(create)
+    expect(first.tools).toEqual([POINTS_TOOL])
+    expect(second.messages.slice(-2)).toEqual([
+      {
+        role: 'assistant',
+        content: [
+          lookUp('t1', { kind: 'nag', list: '10 Boys', season: '2025' }),
+        ],
+      },
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 't1',
+            content: '<standings>\n2nd Bo Two: 1,900 points\n</standings>',
+          },
+        ],
+      },
+    ])
+  })
+
+  it("offers no lookup when points can't be looked up", async () => {
+    const { create, asker } = claudeLooking({ content: [text('Saturday.')] })
+    await asker(QUESTION)
+    expect(requests(create)[0].tools).toBeUndefined()
+  })
+
+  it('says a lookup failed, so Claude can say so too', async () => {
+    const { create, asker } = claudeLooking(
+      { stop_reason: 'tool_use', content: [lookUp('t1', { rider: 'beebe' })] },
+      { content: [text("I couldn't read the standings.")] },
+    )
+    await asker({
+      ...QUESTION,
+      lookUpPoints: async () => {
+        throw new Error('D1 down')
+      },
+    })
+    expect(requests(create)[1].messages.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 't1',
+          content:
+            "<standings>\nThe standings couldn't be read just now.\n</standings>",
+          is_error: true,
+        },
+      ],
+    })
+  })
+
+  it('looks one thing up a turn, and turns away lookups past the few allowed', async () => {
+    const { create, asker } = claudeLooking(
+      {
+        stop_reason: 'tool_use',
+        content: Array.from({ length: MOST_LOOKUPS + 1 }, (_, n) =>
+          lookUp(`t${n}`, {}),
+        ),
+      },
+      { content: [text('Here is what I found.')] },
+    )
+    const lookUpPoints = vi.fn(async () => 'Nothing.')
+    await asker({ ...QUESTION, lookUpPoints })
+    expect(lookUpPoints).toHaveBeenCalledTimes(MOST_LOOKUPS)
+    const [first, second] = requests(create)
+    expect(first.tool_choice).toEqual({
+      type: 'auto',
+      disable_parallel_tool_use: true,
+    })
+    const results = second.messages.at(-1)!
+      .content as Anthropic.ToolResultBlockParam[]
+    expect(results).toHaveLength(MOST_LOOKUPS + 1)
+    expect(results.at(-1)).toMatchObject({
+      tool_use_id: `t${MOST_LOOKUPS}`,
+      is_error: true,
+    })
+    expect(second.tool_choice).toEqual({ type: 'none' })
+  })
+
+  it('gives each request only the time left of the wait for the whole question', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-16T12:00:00Z') })
+    try {
+      const { create, asker } = claudeLooking(
+        { stop_reason: 'tool_use', content: [lookUp('t1', {})] },
+        { content: [text('Done.')] },
+      )
+      await asker({
+        ...QUESTION,
+        lookUpPoints: async () => {
+          vi.setSystemTime(Date.now() + ASK_WAIT_MS - 3000)
+          return 'Slow.'
+        },
+      })
+      const [, [, firstOptions], [, secondOptions]] = [
+        null,
+        ...create.mock.calls,
+      ] as unknown as [
+        null,
+        [unknown, { timeout: number }],
+        [unknown, { timeout: number }],
+      ]
+      expect(firstOptions.timeout).toBe(ASK_TIMEOUT_MS)
+      expect(secondOptions.timeout).toBe(3000)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops looking after a few lookups and has Claude answer', async () => {
+    const looking = {
+      stop_reason: 'tool_use' as const,
+      content: [lookUp('t', {})],
+    }
+    const { create, asker } = claudeLooking(
+      ...Array<Partial<Anthropic.Message>>(MOST_LOOKUPS).fill(looking),
+      { content: [text('Here is what I found.')] },
+    )
+    const lookUpPoints = vi.fn(async () => 'Nothing.')
+    expect(await asker({ ...QUESTION, lookUpPoints })).toBe(
+      'Here is what I found.',
+    )
+    expect(lookUpPoints).toHaveBeenCalledTimes(MOST_LOOKUPS)
+    const last = requests(create).at(-1)!
+    expect(last.tool_choice).toEqual({ type: 'none' })
   })
 })

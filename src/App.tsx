@@ -6,11 +6,18 @@ import { AlertsBell } from './components/AlertsBell'
 import { FeedbackButton } from './components/Feedback'
 import { AskMoto } from './components/AskMoto'
 import { WhatsNew } from './components/WhatsNew'
-import { LogIcon, MapIcon, ScheduleIcon, StatusIcon } from './components/icons'
+import {
+  LogIcon,
+  MapIcon,
+  PodiumIcon,
+  ScheduleIcon,
+  StatusIcon,
+} from './components/icons'
 import { AdminPage } from './pages/AdminPage'
 import { ClosuresPage } from './pages/ClosuresPage'
 import { FindTrackPage } from './pages/FindTrackPage'
 import { HomePage } from './pages/HomePage'
+import { RiderPointsPage } from './pages/RiderPointsPage'
 import { SchedulePage } from './pages/SchedulePage'
 import { Path, isAdminPath, usePath } from './navigation'
 import { Link } from './router'
@@ -22,6 +29,8 @@ function Page({ path }: { path: string }) {
       return <HomePage />
     case Path.SCHEDULE:
       return <SchedulePage />
+    case Path.RIDERS:
+      return <RiderPointsPage />
     case Path.FIND:
       return <FindTrackPage />
     case Path.CLOSURES:
@@ -41,6 +50,7 @@ function Page({ path }: { path: string }) {
 const PAGES: { path: string; name: string; icon: ReactNode }[] = [
   { path: Path.HOME, name: 'Track status', icon: <StatusIcon /> },
   { path: Path.SCHEDULE, name: 'Race schedule', icon: <ScheduleIcon /> },
+  { path: Path.RIDERS, name: 'Rider points', icon: <PodiumIcon /> },
   { path: Path.FIND, name: 'Finding the track', icon: <MapIcon /> },
   { path: Path.CLOSURES, name: 'Closure log', icon: <LogIcon /> },
 ]

@@ -11,11 +11,13 @@ import {
 import { OutlookPath, OutlookProblem, PlannedForecast } from '../shared/outlook'
 import { PracticeProblem } from '../shared/practice'
 import { RacePoints, RaceProblem } from '../shared/races'
+import { RidersProblem } from '../shared/riderPoints'
 import { RaceState, TrackStatus } from '../shared/track'
 import { AdminPath } from '../shared/apiPaths'
 import { HERE_MS, STILL_HERE_PATH } from '../shared/visits'
 import {
   ASK_LIMITS,
+  RIDER_SEARCH_LIMITS,
   ApiProblem,
   SPEAK_LIMITS,
   forecast,
@@ -1725,6 +1727,19 @@ describe('a conversation with Moto', () => {
       deps,
     )
 
+  it("lets Moto look up riders' points in the standings kept (D44)", async () => {
+    await env.DB.prepare(
+      `INSERT INTO points_page (season, list, page, crawl, kind, area, grp, riders)
+       VALUES ('2026', 'nag||10 Boys', 1, 1, 'nag', '', '10 Boys', ?)`,
+    )
+      .bind(JSON.stringify([[77, 'BRADEN', 'BEEBE', 2, 1450, null, null]]))
+      .run()
+    await ask('Who is second in 10x NAG?')
+    expect(
+      await asked[0].lookUpPoints?.({ kind: 'nag', list: '10 Boys' }),
+    ).toContain('2nd Braden Beebe: 1,450 points')
+  })
+
   it('passes on the conversation so far, so follow-ups make sense', async () => {
     await ask('When is the next race?')
     const response = await ask('What about July?', [
@@ -1772,5 +1787,71 @@ describe('reading the weather (D7)', () => {
     expect(await forecast({ DB: fakeD1() } as unknown as Env)).toBeNull()
     expect(warn).toHaveBeenLastCalledWith('Weather not read: TimeoutError')
     vi.unstubAllGlobals()
+  })
+})
+
+describe('rider points (D44)', () => {
+  it("finds a rider by name in this season's standings", async () => {
+    const keep = (season: string, place: number) =>
+      env.DB.prepare(
+        `INSERT INTO points_page (season, list, page, crawl, kind, area, grp, riders)
+         VALUES (?, 'district|AL01|Boys', 1, 1, 'district', 'AL01', 'Boys', ?)`,
+      )
+        .bind(
+          season,
+          JSON.stringify([
+            [77, 'BRADEN', 'BEEBE', place, 412, '10 Expert', null],
+          ]),
+        )
+        .run()
+    await keep('2026', 3)
+    await keep('2025', 7)
+    await env.DB.prepare(
+      `INSERT INTO points_read (id, read_on, crawl, lists, list_index, page, done_on, seasons)
+       VALUES (1, '2026-12-16', 1, '[]', 0, 1, '2026-12-16', '["2026","2025"]')`,
+    ).run()
+    expect(
+      (await json(call('GET', '/api/riders?name=braden&season=2025'))).riders[0]
+        .rankings[0].place,
+    ).toBe(7)
+    expect(await json(call('GET', '/api/riders?name=braden'))).toEqual({
+      season: '2026',
+      seasons: ['2026', '2025'],
+      readOn: '2026-12-16',
+      more: false,
+      riders: [
+        {
+          name: 'Braden Beebe',
+          from: null,
+          rankings: [
+            {
+              kind: 'district',
+              area: 'AL01',
+              group: 'Boys',
+              riderClass: '10 Expert',
+              place: 3,
+              points: 412,
+            },
+          ],
+        },
+      ],
+    })
+  })
+
+  it('only reads', async () => {
+    expect((await call('POST', '/api/riders?name=braden', {})).status).toBe(405)
+  })
+
+  it("stops a visitor after the day's searches, but not others", async () => {
+    const search = (ip: string) =>
+      call('GET', '/api/riders?name=braden', undefined, {
+        'CF-Connecting-IP': ip,
+      })
+    for (let i = 0; i < RIDER_SEARCH_LIMITS.visitor; i++)
+      expect((await search('203.0.113.7')).status).toBe(200)
+    const over = await search('203.0.113.7')
+    expect(over.status).toBe(429)
+    expect(await over.json()).toEqual({ error: RidersProblem.VISITOR_LIMIT })
+    expect((await search('198.51.100.2')).status).toBe(200)
   })
 })

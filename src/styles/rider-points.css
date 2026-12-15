@@ -1,0 +1,192 @@
+/* Rider points (D44): a search, then one card per rider. */
+
+.rider-points__search {
+  display: grid;
+  gap: 0.35rem;
+  margin: 1.25rem 0;
+}
+
+.rider-points__search > label:first-child {
+  font-weight: 700;
+}
+
+.rider-points__row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.rider-points__row input,
+.rider-points__season select {
+  min-width: 0;
+  min-height: 2.75rem;
+  font: inherit;
+  font-size: 1.1rem;
+  padding: 0.4rem 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.rider-points__row input {
+  flex: 1;
+}
+
+/* Beside the name, even on phones, where buttons otherwise run full width. */
+.rider-points__row .button {
+  flex: none;
+  width: auto;
+}
+
+.rider-points__season {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+  font-weight: 700;
+}
+
+.rider-points__none {
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--mist);
+}
+
+.rider-points__picks {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.rider-points__pick {
+  display: grid;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--mist);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.rider-points__pick:hover,
+.rider-points__pick:focus-visible {
+  border-color: var(--ink);
+}
+
+.rider-points__pick-name {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.35rem;
+  color: var(--ink);
+}
+
+.rider-points__pick-from,
+.rider-points__pick-where {
+  color: var(--muted);
+}
+
+.rider-points__back {
+  margin-bottom: 0.75rem;
+}
+
+/* The card: the rider's name on a number plate, then each kind's places. */
+.rider-card {
+  margin-top: 0.5rem;
+}
+
+.rider-card__name {
+  margin: 0;
+  padding: 0.6rem 1rem 0.5rem;
+  font-family: var(--display);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--ink);
+  background: var(--plate);
+  border: 3px solid var(--ink);
+  border-radius: var(--radius);
+}
+
+.rider-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.9rem 0 0.25rem;
+}
+
+.rider-card__facts dt {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.rider-card__facts dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+
+.rider-card__table {
+  width: 100%;
+  /* Place and Points at the same widths in every table, so they line up. */
+  table-layout: fixed;
+  margin-top: 1.25rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.rider-card__table caption {
+  text-align: left;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.3rem;
+  color: var(--ink);
+  padding-bottom: 0.25rem;
+}
+
+.rider-card__table th {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
+  text-align: left;
+  padding: 0.3rem 0.5rem 0.3rem 0;
+  border-bottom: 2px solid var(--rule);
+}
+
+.rider-card__table td {
+  padding: 0.45rem 0.5rem 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rider-card__table th:nth-last-child(-n + 2) {
+  width: 22%;
+}
+
+.rider-card__table th:last-child,
+.rider-card__table td:last-child {
+  text-align: right;
+  padding-right: 0;
+}
+
+.rider-card__place {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.rider-card__source {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* Focus moves here for keyboards and screen readers; they aren't controls,
+   so no ring. */
+.rider-points__summary:focus,
+.rider-card__name:focus {
+  outline: none;
+}

@@ -8,6 +8,8 @@ import { ADMIN_API, API } from './adminApp'
 export const ApiPath = {
   TRACK: `${API}/track`,
   CLOSURES: `${API}/closures`,
+  /** Riders' points, by name: `?name=` (D44). */
+  RIDERS: `${API}/riders`,
 } as const
 
 export const AdminPath = {

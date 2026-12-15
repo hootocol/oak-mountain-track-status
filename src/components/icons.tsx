@@ -88,6 +88,16 @@ export function MapIcon() {
   )
 }
 
+/** Rider points: a podium. */
+export function PodiumIcon() {
+  return (
+    <Icon>
+      <path d="M3 20h18M4 20v-6h5v6M9.5 20V9h5v11M15 20v-4h5v4" />
+      <path d="M12 3.5l.8 1.6 1.7.2-1.2 1.2.3 1.7-1.6-.8-1.6.8.3-1.7-1.2-1.2 1.7-.2z" />
+    </Icon>
+  )
+}
+
 export function LogIcon() {
   return (
     <Icon>

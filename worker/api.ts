@@ -14,6 +14,7 @@ import { forecast, forecastRoute } from './routes/forecast'
 import { ApiProblem, Problem, reply } from './routes/http'
 import { motoRoute } from './routes/moto'
 import { pushRoute } from './routes/push'
+import { ridersRoute } from './routes/riders'
 import { calendar } from './routes/schedule'
 import { statusRoute } from './routes/status'
 import { visitRoute } from './routes/visits'
@@ -26,6 +27,7 @@ import { visitRoute } from './routes/visits'
 export { ApiProblem } from './routes/http'
 export { forecast, weatherReply } from './routes/forecast'
 export { ASK_LIMITS, SPEAK_LIMITS } from './routes/moto'
+export { RIDER_SEARCH_LIMITS } from './routes/riders'
 export { readTrack } from './routes/status'
 
 export interface Env extends AuthEnv {
@@ -120,6 +122,7 @@ export async function handle(
       (await feedbackRoute(request, env, pathname, at)) ??
       (await visitRoute(request, env, pathname, at)) ??
       (await forecastRoute(request, env, pathname, at)) ??
+      (await ridersRoute(request, env, pathname, at)) ??
       (await statusRoute(request, env, pathname, at))
     if (answered) return answered
     throw new Problem(404, ApiProblem.NOT_FOUND)

@@ -1,0 +1,325 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
+import {
+  KIND_ORDER,
+  KIND_WORDS,
+  MIN_SEARCH_LETTERS,
+  PointsKind,
+  ordinal,
+  riderClasses,
+  SearchQuery,
+  searchLetters,
+  searchQuery,
+  type RiderPoints,
+  type RiderSearch,
+} from '../../shared/riderPoints'
+import { formatTrackDate } from '../../shared/trackTime'
+import { api, messageOf } from '../api'
+
+const TOO_SHORT = `Type at least ${MIN_SEARCH_LETTERS} letters of the name.`
+const tooShort = (name: string) =>
+  name.trim() !== '' && searchLetters(name) < MIN_SEARCH_LETTERS
+
+/** Kinds whose lists have an area: a district or Gold Cup region. */
+const HAS_AREA = new Set<PointsKind>([PointsKind.DISTRICT, PointsKind.GOLD_CUP])
+
+/** A search shown, with the name as typed. */
+interface Found {
+  name: string
+  search: RiderSearch
+}
+
+/**
+ * Any rider's rankings, found by name (D44): every district, Gold Cup, NAG
+ * and national place together, easier to read than USA BMX's own pages.
+ */
+export function RiderPointsPage() {
+  const [start] = useState(() => new URLSearchParams(window.location.search))
+  // A link's name (Moto gives them), looked for as the page opens.
+  const linked = start.get(SearchQuery.NAME)?.trim() ?? ''
+  const [name, setName] = useState(linked)
+  // A season picked, kept for the next name; none is the newest.
+  const [season, setSeason] = useState(start.get(SearchQuery.SEASON))
+  const [found, setFound] = useState<Found | null>(null)
+  const [picked, setPicked] = useState<RiderPoints | null>(null)
+  const [busy, setBusy] = useState(linked !== '' && !tooShort(linked))
+  const [error, setError] = useState(tooShort(linked) ? TOO_SHORT : null)
+  // Only the newest search's answer shows.
+  const latest = useRef(0)
+
+  /** Asks for a name; what shows waits for the answer. */
+  const look = (trimmed: string, season: string | null) => {
+    const mine = ++latest.current
+    const newest = () => mine === latest.current
+    void api
+      .riders(trimmed, season)
+      .then(
+        (reply) => {
+          if (!newest()) return
+          setFound({ name: trimmed, search: reply })
+          setPicked(null)
+          const url = new URL(window.location.href)
+          url.search = searchQuery(trimmed, season).toString()
+          window.history.replaceState(window.history.state, '', url)
+        },
+        (e: unknown) => {
+          if (newest()) setError(messageOf(e))
+        },
+      )
+      .finally(() => {
+        if (newest()) setBusy(false)
+      })
+  }
+
+  const search = (asked: string, season: string | null) => {
+    const trimmed = asked.trim()
+    if (trimmed === '') return
+    setBusy(true)
+    setError(null)
+    look(trimmed, season)
+  }
+
+  useEffect(() => {
+    if (busy) look(linked, season)
+    // Once, for a link that names a rider.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    if (tooShort(name)) {
+      // Whatever was found before isn't what this asks for.
+      ++latest.current
+      setFound(null)
+      setBusy(false)
+      setError(TOO_SHORT)
+      return
+    }
+    search(name, season)
+  }
+
+  return (
+    <div className="page rider-points">
+      <h1>Rider points</h1>
+      <p>
+        Any rider's district, Gold Cup, national age group and national
+        rankings, from USA BMX's standings, all in one place.
+      </p>
+      <form role="search" className="rider-points__search" onSubmit={onSubmit}>
+        <label htmlFor="rider-name">Rider's name</label>
+        <div className="rider-points__row">
+          <input
+            id="rider-name"
+            type="search"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            autoComplete="off"
+            autoCapitalize="words"
+            enterKeyHint="search"
+          />
+          <button type="submit" className="button" disabled={busy}>
+            Find
+          </button>
+        </div>
+        {found && found.search.seasons.length > 1 && (
+          <label className="rider-points__season">
+            Season
+            <select
+              value={found.search.season}
+              onChange={(event) => {
+                setSeason(event.target.value)
+                search(found.name, event.target.value)
+              }}
+            >
+              {found.search.seasons.map((season) => (
+                <option key={season}>{season}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {busy && (
+        <p className="muted" role="status">
+          Looking…
+        </p>
+      )}
+      {found && !busy && (
+        <Results found={found} picked={picked} onPick={setPicked} />
+      )}
+    </div>
+  )
+}
+
+function Results({
+  found: { name, search },
+  picked,
+  onPick,
+}: {
+  found: Found
+  picked: RiderPoints | null
+  onPick: (rider: RiderPoints | null) => void
+}) {
+  const { riders, more } = search
+  if (riders.length === 0)
+    return (
+      <p className="rider-points__none" role="status">
+        {search.readOn === null
+          ? "USA BMX's standings are read each night, and the first read hasn't finished yet. Try again tomorrow."
+          : more
+            ? 'Too many riders match to show. Type more of the name.'
+            : `No rider named “${name}” in USA BMX's ${search.season} standings. Check the spelling, or try just the last name.`}
+      </p>
+    )
+  const shown = picked ?? (riders.length === 1 ? riders[0] : null)
+  const moreLine = more && (
+    <p className="muted">
+      More riders match than are shown. Type more of the name.
+    </p>
+  )
+  if (shown)
+    return (
+      <>
+        {riders.length > 1 && (
+          <button
+            type="button"
+            className="button button--quiet rider-points__back"
+            onClick={() => onPick(null)}
+          >
+            All riders found
+          </button>
+        )}
+        <RiderCard rider={shown} search={search} />
+      </>
+    )
+  return (
+    <>
+      <Summary>{riders.length} riders match. Pick one.</Summary>
+      {moreLine}
+      <ul className="rider-points__picks" aria-label="Riders found">
+        {riders.map((rider, n) => (
+          <li key={n}>
+            <button
+              type="button"
+              className="rider-points__pick"
+              onClick={() => onPick(rider)}
+            >
+              <span className="rider-points__pick-name">{rider.name}</span>
+              {rider.from && (
+                <span className="rider-points__pick-from">{rider.from}</span>
+              )}
+              <span className="rider-points__pick-where">{whereOf(rider)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** What tells riders with the same name apart: districts, then classes. */
+function whereOf(rider: RiderPoints) {
+  const areas = [
+    ...new Set(
+      rider.rankings
+        .filter((r) => r.kind === PointsKind.DISTRICT)
+        .map((r) => r.area),
+    ),
+  ]
+  const { race, cruiser } = riderClasses(rider.rankings)
+  return [...areas, race, cruiser].filter(Boolean).join(', ')
+}
+
+/**
+ * The riders found, said first: where keyboard and screen reader go on
+ * from, coming back from a rider.
+ */
+function Summary({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  useEffect(() => ref.current?.focus(), [])
+  return (
+    <p ref={ref} tabIndex={-1} className="rider-points__summary">
+      {children}
+    </p>
+  )
+}
+
+function RiderCard({
+  rider,
+  search,
+}: {
+  rider: RiderPoints
+  search: RiderSearch
+}) {
+  const id = useId()
+  // The rider opened: where keyboard and screen reader go on from.
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus(), [rider])
+  const { age, race, cruiser } = riderClasses(rider.rankings)
+  const facts: [string, string | null][] = [
+    ['From', rider.from],
+    ['Age', age],
+    ['Class', race],
+    ['Cruiser', cruiser],
+  ]
+  const current =
+    search.readOn !== null && search.readOn.startsWith(search.season)
+  return (
+    <article className="rider-card" aria-labelledby={id}>
+      <h2 id={id} ref={heading} tabIndex={-1} className="rider-card__name">
+        {rider.name}
+      </h2>
+      <dl className="rider-card__facts">
+        {facts.map(([term, value]) =>
+          value === null ? null : (
+            <div key={term}>
+              <dt>{term}</dt>
+              <dd>{value}</dd>
+            </div>
+          ),
+        )}
+      </dl>
+      {KIND_ORDER.map((kind) => {
+        const rankings = rider.rankings.filter((r) => r.kind === kind)
+        if (rankings.length === 0) return null
+        const area = HAS_AREA.has(kind)
+        return (
+          <table key={kind} className="rider-card__table">
+            <caption>{KIND_WORDS[kind]}</caption>
+            <thead>
+              <tr>
+                {area && <th scope="col">Where</th>}
+                <th scope="col">Ranked in</th>
+                <th scope="col">Place</th>
+                <th scope="col">Points</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rankings.map((r) => (
+                <tr key={`${r.area}|${r.group}`}>
+                  {area && <td>{r.area}</td>}
+                  <td>{r.group}</td>
+                  <td className="rider-card__place">{ordinal(r.place)}</td>
+                  <td className="rider-card__points">
+                    {r.points.toLocaleString('en-US')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      })}
+      <p className="rider-card__source">
+        {current
+          ? `From USA BMX's ${search.season} standings, as read ${formatTrackDate(search.readOn as string)}.`
+          : `From USA BMX's ${search.season} standings.`}
+      </p>
+    </article>
+  )
+}

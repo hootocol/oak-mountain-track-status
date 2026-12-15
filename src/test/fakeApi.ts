@@ -8,6 +8,13 @@ import {
 import { vi } from 'vitest'
 import { PushPath, PushProblem } from '../../shared/alerts'
 import type { Closure } from '../../shared/closures'
+import {
+  MIN_SEARCH_LETTERS,
+  nameMatches,
+  searchLetters,
+  searchWords,
+  type RiderPoints,
+} from '../../shared/riderPoints'
 import { OutlookPath, type PlannedDay } from '../../shared/outlook'
 import { RAIN_MEMORY_PATH } from '../../shared/rainMemory'
 import { RacePoints } from '../../shared/races'
@@ -42,6 +49,15 @@ export interface FakeSite {
   /** Today's practice, if announced. */
   practice: Practice | null
   closures: Closure[]
+  /** Riders USA BMX's standings hold (D44), and the day they were read. */
+  riders: RiderPoints[]
+  pointsReadOn: string | null
+  /** More riders match than are shown. */
+  ridersMore: boolean
+  /** Seasons there are standings for, newest first. */
+  pointsSeasons: string[]
+  /** Each search asked, oldest first. */
+  riderSearches: { name: string; season: string | null }[]
   /** What the admin's visitor counts say. */
   visits: VisitCounts
   /** What Open-Meteo answers; null fails the request. */
@@ -92,6 +108,11 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     races: [],
     practice: null,
     closures: [],
+    riders: [],
+    pointsReadOn: '2026-12-16',
+    ridersMore: false,
+    pointsSeasons: ['2026'],
+    riderSearches: [],
     visits: {
       today: { visits: 0, visitors: 0 },
       week: { visits: 0, visitors: 0 },
@@ -259,6 +280,27 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           }
           const topics = site.adminAlerts.get(body.endpoint) ?? []
           return reply({ on: topics.length > 0, topics })
+        }
+        case `${Method.GET} ${ApiPath.RIDERS}`: {
+          // As the API matches: each word starts a part of the name.
+          const name = url.searchParams.get('name') ?? ''
+          const season = url.searchParams.get('season')
+          site.riderSearches.push({ name, season })
+          const words = searchWords(name)
+          const riders =
+            searchLetters(name) < MIN_SEARCH_LETTERS
+              ? []
+              : site.riders.filter((rider) => {
+                  const [first, ...last] = rider.name.toUpperCase().split(' ')
+                  return nameMatches(words, first, last.join(' '))
+                })
+          return reply({
+            season: season ?? site.pointsSeasons[0],
+            seasons: site.pointsSeasons,
+            readOn: site.pointsReadOn,
+            more: site.ridersMore,
+            riders,
+          })
         }
         case `${Method.GET} ${ApiPath.CLOSURES}`:
           return reply({ closures: site.closures })
