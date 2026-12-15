@@ -113,6 +113,21 @@ input[type='time'],
   border-radius: 6px;
 }
 
+/* iPhone Safari gives a date field its own minimum width and ignores
+   width: 100%, so the postpone date stuck out past the buttons (user,
+   2026-12-15). Without its own look it takes the column's width. */
+.race-state input[type='date'] {
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.race-state input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 .calendar__head {
   display: flex;
   align-items: center;

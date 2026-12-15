@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.64',
+    date: '2026-12-15',
+    title: 'A tidier postpone box',
+    fixed: [
+      {
+        what: 'For track staff: on an iPhone, the new date box for a postponed race now lines up with the buttons under it instead of sticking out.',
+      },
+    ],
+  },
+  {
     version: '1.9.63',
     date: '2026-12-15',
     title: 'Clearer race buttons',
