@@ -1,6 +1,11 @@
 import { TRACK_NAME } from './place'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
-import { NEW_RIDERS_INVITE, termsSentence, raceDayPhrases } from './races'
+import {
+  NEW_RIDERS_INVITE,
+  raceDayLines,
+  raceName,
+  termsSentence,
+} from './races'
 import type { Race, TrackViewState } from './track'
 import { TrackStatus, TrackView } from './track'
 import { clockWindow, formatTrackDate } from './trackTime'
@@ -9,9 +14,13 @@ const TRACK = TRACK_NAME
 
 const link = (url: string) => `\n\nTrack status: ${url}`
 
-const named = (race: Race) => (race.name ? `: ${race.name}` : '')
+const named = (race: Race) => {
+  const name = raceName(race)
+  return name ? `: ${name}` : ''
+}
 
-const raceTimes = (race: Race) => raceDayPhrases(race).join('. ')
+/** A makeup says which race it makes up, then the times (D42). */
+const raceTimes = (race: Race) => raceDayLines(race).join('. ')
 
 /**
  * Clinics are how new riders start (D19): clinic, then race the same day, and
@@ -42,5 +51,6 @@ export function statusPost(view: TrackViewState, url: string): string {
 
 /** A ready-to-paste post announcing a race (D10). */
 export function nextRacePost(race: Race, url: string): string {
-  return `Next race at ${TRACK}: ${race.name ? `${race.name}, ` : ''}${formatTrackDate(race.date)}! 🏁\n\n${raceTimes(race)}.${termsSentence(race)}${newRiders(race)}${link(url)}`
+  const name = raceName(race)
+  return `Next race at ${TRACK}: ${name ? `${name}, ` : ''}${formatTrackDate(race.date)}! 🏁\n\n${raceTimes(race)}.${termsSentence(race)}${newRiders(race)}${link(url)}`
 }

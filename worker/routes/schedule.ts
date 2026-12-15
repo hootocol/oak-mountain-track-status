@@ -44,7 +44,7 @@ const RACE_ROUTE = new RegExp(`^${RACES_ROUTE}/([^/]+)$`)
 const RACE_STATE_ROUTE = new RegExp(`^${RACES_ROUTE}/([^/]+)/state$`)
 
 const RACE_COLUMNS =
-  'race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points, state, postponed_to'
+  'race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points, state, postponed_to, makeup_for'
 
 interface RaceRow {
   race_date: string
@@ -57,6 +57,7 @@ interface RaceRow {
   points: RacePoints
   state: RaceState
   postponed_to: string | null
+  makeup_for: string | null
 }
 
 function toRace(r: RaceRow): Race {
@@ -73,6 +74,7 @@ function toRace(r: RaceRow): Race {
     points: r.points,
     state: r.state,
     postponedTo: r.postponed_to,
+    makeupFor: r.makeup_for,
   }
 }
 
@@ -321,8 +323,8 @@ async function saveRaces(
 
 /**
  * Puts a race on, postponed or cancelled (D27). Postponing it to a date moves
- * it there: a make-up race with the same details goes on the new date, linked
- * back by `makeup_for`. The make-up, and any make-up of it, goes away when the
+ * it there: a makeup race with the same details goes on the new date, linked
+ * back by `makeup_for`. The makeup, and any makeup of it, goes away when the
  * race moves elsewhere or isn't postponed any more; a race that only happens
  * to be on that date never does.
  */

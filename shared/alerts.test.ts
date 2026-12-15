@@ -26,6 +26,7 @@ const RACE: Race = {
   points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
+  makeupFor: null,
 }
 
 describe('alert wording', () => {
@@ -109,6 +110,33 @@ describe('alert wording', () => {
       tag: 'race-day-2026-12-19',
     })
     expect(raceDayAlert(RACE).title).toBe('Race day today!')
+  })
+
+  it('says a makeup is a makeup, in every race alert (user, 2026-12-15; D42)', () => {
+    const makeup = { ...RACE, date: '2027-01-09', makeupFor: '2026-12-19' }
+    expect(raceDayAlert(makeup)).toMatchObject({
+      title: 'Makeup race today!',
+      body: 'Makeup for the race on Saturday, December 19. Practice & registration 9:00 am to 10:30 am. Racing starts right after.',
+    })
+    expect(raceDayAlert({ ...makeup, name: 'Gold Cup' }).title).toBe(
+      'Race day: Gold Cup makeup',
+    )
+    expect(
+      raceChangeAlert({ ...makeup, state: RaceState.CANCELLED }),
+    ).toMatchObject({
+      title: 'Makeup race cancelled',
+      body: 'The makeup race on Saturday, January 9 is cancelled.',
+    })
+    expect(
+      raceChangeAlert({
+        ...makeup,
+        name: 'Gold Cup',
+        state: RaceState.POSTPONED,
+      }).body,
+    ).toBe(
+      'The Gold Cup makeup on Saturday, January 9 is postponed. The new date is still to come.',
+    )
+    expect(raceChangeAlert(makeup).title).toBe('Makeup race back on')
   })
 
   it('reminds 3 hours before practice & registration, never before 7:30 am', () => {

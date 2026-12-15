@@ -1,4 +1,5 @@
 import { NO_PRACTICE_NOTE, practiceWhen } from '../../shared/practice'
+import { MakeupWords, makeupNote } from '../../shared/races'
 import type { StatusChange, TrackViewState } from '../../shared/track'
 import { CLOSURE_REASON, TrackView } from '../../shared/track'
 import { formatUpdated } from '../../shared/trackTime'
@@ -49,10 +50,13 @@ export function StatusHero({ view, status, error, now }: Props) {
   }
 
   if (view.kind === TrackView.RACE_DAY) {
+    // A makeup says so, and which race it makes up (D42).
+    const note = makeupNote(view.race)
     return (
       <section className="hero" aria-labelledby="status-word">
         <Chip>Today at the track</Chip>
-        <Word>Race day!</Word>
+        <Word>{note ? MakeupWords.RACE_DAY : 'Race day!'}</Word>
+        {note && <p className="hero__why">{note}</p>}
         <TimeSlots slots={raceSlots(view.race)} label="Today's times" tiles />
       </section>
     )

@@ -77,6 +77,47 @@ export function raceOff(race: Race): string | null {
   }
 }
 
+/** What a makeup race is called, wherever it's shown (user, 2026-12-15; D42). */
+export const MakeupWords = {
+  RACE: 'Makeup race',
+  /** On a calendar day, where there's room for one word. */
+  DAY: 'Makeup',
+  RACE_DAY: 'Makeup race day!',
+} as const
+
+/**
+ * Whether a race makes up a postponed one (D42). A race from a server rolled
+ * back to before makeups has no `makeupFor` at all, and isn't one (review,
+ * 2026-12-15).
+ */
+export const isMakeup = (
+  race: Pick<Race, 'makeupFor'>,
+): race is { makeupFor: string } => race.makeupFor != null
+
+/**
+ * A race's name as shown: its event name, said to be a makeup when it is
+ * ("Gold Cup makeup", or "Makeup race"); null for a plain local race. So a
+ * makeup is never taken for a race of its own (D42).
+ */
+export function raceName(
+  race: Pick<Race, 'name' | 'makeupFor'>,
+): string | null {
+  if (!isMakeup(race)) return race.name
+  return race.name ? `${race.name} makeup` : MakeupWords.RACE
+}
+
+/** `'Makeup for the race on Saturday, March 6'`; null for any other race (D42). */
+export const makeupNote = (race: Pick<Race, 'makeupFor'>): string | null =>
+  isMakeup(race)
+    ? `Makeup for the race on ${formatTrackDate(race.makeupFor)}`
+    : null
+
+/** A race day's phrases, a makeup's note first: for alerts, posts and calendars. */
+export function raceDayLines(race: Race): string[] {
+  const note = makeupNote(race)
+  return [...(note ? [note] : []), ...raceDayPhrases(race)]
+}
+
 /** A race day in order, one phrase each, for posts and the calendar. */
 export function raceDayPhrases(race: Race): string[] {
   return [

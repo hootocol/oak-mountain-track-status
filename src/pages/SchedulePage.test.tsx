@@ -19,6 +19,7 @@ const RACE = {
   points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
+  makeupFor: null,
 }
 const CLINIC = { start: '08:00', end: '09:00' }
 const RACES = [
@@ -164,6 +165,7 @@ describe('the race schedule', () => {
           ...RACES[1],
           state: RaceState.POSTPONED,
           postponedTo: null,
+          makeupFor: null,
         },
       ],
     })
@@ -179,6 +181,15 @@ describe('the race schedule', () => {
     expect(
       screen.getByRole('list', { name: 'Races in January 2027' }),
     ).toHaveTextContent('Postponed, new date to come')
+    // A postponed race's plate is shaded, so it stands out (user, 2026-12-15).
+    const plateOf = (list: string) =>
+      screen
+        .getByRole('list', { name: list })
+        .querySelector('.plate') as HTMLElement
+    expect(plateOf('Races in January 2027')).toHaveClass('plate--postponed')
+    expect(plateOf('Races in December 2026')).not.toHaveClass(
+      'plate--postponed',
+    )
     const user = await showCalendar()
     await user.click(
       screen.getByRole('button', {
@@ -190,6 +201,39 @@ describe('the race schedule', () => {
     expect(
       within(details).queryByRole('link', { name: 'Add to my calendar' }),
     ).toBeNull()
+  })
+
+  it('says a makeup race is one, in the list, on the month and in its details (user, 2026-12-15; D42)', async () => {
+    fakeSite({
+      races: [
+        {
+          ...RACES[0],
+          state: RaceState.POSTPONED,
+          postponedTo: '2027-01-09',
+        },
+        { ...RACES[1], makeupFor: '2026-12-19' },
+      ],
+    })
+    render(<SchedulePage />)
+    const january = await screen.findByRole('list', {
+      name: 'Races in January 2027',
+    })
+    expect(january).toHaveTextContent('Makeup race')
+    expect(january).toHaveTextContent(
+      'Makeup for the race on Saturday, December 19',
+    )
+    const user = await showCalendar()
+    await user.click(screen.getByRole('button', { name: 'Next month' }))
+    const day = screen.getByRole('button', {
+      name: 'Saturday, January 9, makeup race',
+    })
+    // The word on the day itself, where there's room for one.
+    expect(day).toHaveTextContent('Makeup')
+    await user.click(day)
+    const details = screen.getByRole('dialog', { name: 'Makeup race' })
+    expect(details).toHaveTextContent(
+      'Makeup for the race on Saturday, December 19',
+    )
   })
 
   it('shows a month at a time, and a race day opens its times', async () => {

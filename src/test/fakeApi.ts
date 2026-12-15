@@ -147,7 +147,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         })
       }
       const method = init.method ?? Method.GET
-      // Like the API: single-point races still on, after today, not make-ups.
+      // Like the API: single-point races still on, after today, not makeups.
       const usaBmxMissing = (onUsaBmx: Set<string>) =>
         toSend(site.races, onUsaBmx, trackDate(new Date()))
       // Looked at again whenever the races change, so not among the calls.
@@ -294,6 +294,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             site.races.push({
               state: was?.state ?? RaceState.ON,
               postponedTo: was?.postponedTo ?? null,
+              makeupFor: was?.makeupFor ?? null,
               date,
               practiceStart: body.practiceStart,
               practiceEnd: body.practiceEnd,

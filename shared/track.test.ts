@@ -5,7 +5,10 @@ import { PracticeProblem, practiceTimesProblem } from './practice'
 import {
   RaceProblem,
   entryPhrase,
+  isMakeup,
+  makeupNote,
   raceDetailsProblem,
+  raceName,
   raceOff,
   raceTimesProblem,
   RACE_POINT_CHOICES,
@@ -32,6 +35,7 @@ const race: Race = {
   points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
+  makeupFor: null,
 }
 const goldCup: Race = {
   ...race,
@@ -348,6 +352,18 @@ describe('posts for Facebook', () => {
     )
   })
 
+  it('says a makeup race is one, in posts (D42)', () => {
+    const makeup = { ...race, makeupFor: '2026-12-12' }
+    expect(nextRacePost(makeup, URL)).toContain(
+      'Next race at Oak Mountain BMX: Makeup race, Saturday, December 19! 🏁\n\nMakeup for the race on Saturday, December 12. Practice',
+    )
+    expect(
+      statusPost({ kind: TrackView.RACE_DAY, race: makeup }, URL),
+    ).toContain(
+      "It's RACE DAY at Oak Mountain BMX: Makeup race! 🏁\n\nMakeup for the race on Saturday, December 12. Practice",
+    )
+  })
+
   it('announces the next race', () => {
     expect(nextRacePost(race, URL)).toBe(
       'Next race at Oak Mountain BMX: Saturday, December 19! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after. Single point.\n\nTrack status: https://example.org',
@@ -379,5 +395,29 @@ describe('races that are off', () => {
         postponedTo: '2027-01-09',
       }),
     ).toBe('Postponed to Saturday, January 9')
+  })
+
+  it('names a makeup as one, wherever a race is named (user, 2026-12-15; D42)', () => {
+    const makeup = { ...race, makeupFor: '2026-12-12' }
+    expect(raceName(race)).toBeNull()
+    expect(raceName({ ...race, name: 'Gold Cup' })).toBe('Gold Cup')
+    expect(raceName(makeup)).toBe('Makeup race')
+    expect(raceName({ ...makeup, name: 'Gold Cup' })).toBe('Gold Cup makeup')
+  })
+
+  it('takes a race from a server rolled back to before makeups as no makeup (review, 2026-12-15)', () => {
+    const { makeupFor: _gone, ...old } = race
+    const fromOldServer = old as Race
+    expect(isMakeup(fromOldServer)).toBe(false)
+    expect(raceName(fromOldServer)).toBeNull()
+    expect(makeupNote(fromOldServer)).toBeNull()
+    expect(isMakeup({ ...race, makeupFor: '2026-12-12' })).toBe(true)
+  })
+
+  it('says which race a makeup makes up', () => {
+    expect(makeupNote(race)).toBeNull()
+    expect(makeupNote({ ...race, makeupFor: '2026-12-12' })).toBe(
+      'Makeup for the race on Saturday, December 12',
+    )
   })
 })

@@ -13,6 +13,7 @@ const RACE = {
   points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
+  makeupFor: null,
 }
 const PRACTICE = { date: '2026-12-19', start: '17:00', end: '19:00' }
 

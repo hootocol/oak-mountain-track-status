@@ -15,6 +15,7 @@ const race = (date: string, points: RacePoints | undefined): Race => ({
   points: points as RacePoints,
   state: RaceState.ON,
   postponedTo: null,
+  makeupFor: null,
 })
 
 describe('the races coming up', () => {

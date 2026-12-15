@@ -1,7 +1,7 @@
 import { API } from './adminApp'
 import { fromBase64Url } from './base64url'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
-import { raceDayPhrases } from './races'
+import { MakeupWords, isMakeup, raceDayLines, raceName } from './races'
 import type { Release } from './releases'
 import { RaceState, TrackStatus, type Practice, type Race } from './track'
 import { clockWindow, formatTrackDate, shiftClock } from './trackTime'
@@ -160,17 +160,23 @@ export function practiceTakenBackAlert(date: string): Alert {
   }
 }
 
+/** A makeup race, mid-sentence. */
+const MAKEUP_IN_A_SENTENCE = MakeupWords.RACE.toLowerCase()
+
 export function raceChangeAlert(race: Race): Alert {
-  const which = `${race.name ? `The ${race.name}` : 'The race'} on ${formatTrackDate(race.date)}`
+  // A makeup says so, so it's never taken for a race of its own (D42).
+  const name = raceName(race)
+  const which = `The ${name === MakeupWords.RACE ? MAKEUP_IN_A_SENTENCE : (name ?? 'race')} on ${formatTrackDate(race.date)}`
+  const kind = isMakeup(race) ? MakeupWords.RACE : 'Race'
   const said = (() => {
     switch (race.state) {
       case RaceState.ON:
-        return { title: 'Race back on', body: `${which} is back on.` }
+        return { title: `${kind} back on`, body: `${which} is back on.` }
       case RaceState.CANCELLED:
-        return { title: 'Race cancelled', body: `${which} is cancelled.` }
+        return { title: `${kind} cancelled`, body: `${which} is cancelled.` }
       case RaceState.POSTPONED:
         return {
-          title: 'Race postponed',
+          title: `${kind} postponed`,
           body:
             race.postponedTo === null
               ? `${which} is postponed. The new date is still to come.`
@@ -196,9 +202,15 @@ export function raceDayReminderTime(race: Race): string {
 }
 
 export function raceDayAlert(race: Race): Alert {
+  const name = raceName(race)
   return {
-    title: race.name ? `Race day: ${race.name}` : 'Race day today!',
-    body: `${raceDayPhrases(race).join('. ')}.`,
+    title:
+      race.name === null
+        ? name === null
+          ? 'Race day today!'
+          : `${name} today!`
+        : `Race day: ${name}`,
+    body: `${raceDayLines(race).join('. ')}.`,
     url: '/',
     tag: AlertTag.raceDay(race.date),
   }

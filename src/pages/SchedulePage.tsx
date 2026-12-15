@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import { CALENDAR_PATH, raceCalendarPath } from '../../shared/calendarFeed'
-import { NEW_RIDERS_INVITE, pointsPhrase } from '../../shared/races'
-import { isRaceOn, type Race } from '../../shared/track'
+import {
+  NEW_RIDERS_INVITE,
+  isMakeup,
+  makeupNote,
+  pointsPhrase,
+  raceName,
+} from '../../shared/races'
+import { RaceState, isRaceOn, type Race } from '../../shared/track'
 import { formatMonth, formatTrackDate, trackDate } from '../../shared/trackTime'
 import { BikeIcon, CalendarIcon } from '../components/icons'
 import { TimeSlots } from '../components/TimeSlots'
@@ -55,7 +61,10 @@ function RaceList({ races }: { races: Race[] }) {
                       {CLINIC_DAY}
                     </p>
                   )}
-                  <DatePlate date={race.date} />
+                  <DatePlate
+                    date={race.date}
+                    postponed={race.state === RaceState.POSTPONED}
+                  />
                   <div>
                     <h3>{formatTrackDate(race.date)}</h3>
                     <RaceAbout race={race} />
@@ -79,10 +88,11 @@ function RaceList({ races }: { races: Race[] }) {
 function RaceDetails({ race, onClose }: { race: Race; onClose: () => void }) {
   return (
     <Sheet
-      heading={race.name ?? 'Race day'}
+      heading={raceName(race) ?? 'Race day'}
       subheading={formatTrackDate(race.date)}
       onClose={onClose}
     >
+      {isMakeup(race) && <p className="sheet__entry">{makeupNote(race)}</p>}
       {isRaceOn(race) ? (
         <>
           <TimeSlots slots={raceSlots(race)} label="Times" />

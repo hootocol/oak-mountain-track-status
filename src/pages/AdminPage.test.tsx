@@ -53,7 +53,12 @@ const SETUP = {
   points: RacePoints.SINGLE,
 }
 /** A race that's on, as the site gives it back. */
-const RACE = { ...SETUP, state: RaceState.ON, postponedTo: null }
+const RACE = {
+  ...SETUP,
+  state: RaceState.ON,
+  postponedTo: null,
+  makeupFor: null,
+}
 
 let site: FakeSite
 
@@ -596,6 +601,34 @@ describe('races: the calendar and what is coming up', () => {
   it('says when no races are scheduled', async () => {
     await openRaces()
     expect(screen.getByText('No races coming up.')).toBeInTheDocument()
+  })
+})
+
+describe('races: makeups (user, 2026-12-15; D42)', () => {
+  it('says a makeup is one, and which race it makes up, in Coming up and its sheet', async () => {
+    const user = await openRaces({
+      races: [
+        {
+          date: '2026-12-12',
+          ...RACE,
+          state: RaceState.POSTPONED,
+          postponedTo: '2026-12-19',
+        },
+        { date: '2026-12-19', ...RACE, makeupFor: '2026-12-12' },
+      ],
+    })
+    const comingUp = screen.getByRole('list', { name: 'Coming up' })
+    expect(comingUp).toHaveTextContent('Makeup race')
+    expect(comingUp).toHaveTextContent(
+      'Makeup for the race on Saturday, December 12',
+    )
+    const race = await openRace(user, /Makeup race/)
+    expect(
+      screen.getByRole('dialog', { name: 'Makeup race' }),
+    ).toBeInTheDocument()
+    expect(
+      race.getByText('Makeup for the race on Saturday, December 12'),
+    ).toBeVisible()
   })
 })
 
@@ -1190,6 +1223,7 @@ describe('races: changing one', () => {
       points: RacePoints.TRIPLE,
       state: RaceState.ON,
       postponedTo: null,
+      makeupFor: null,
     }
     const user = await openRaces({ races: [goldCup] })
     const race = await openRace(user, /Gold Cup/)
@@ -1206,7 +1240,13 @@ describe('races: changing one', () => {
     // The race it was opened from is gone; the focus lands somewhere useful.
     expect(screen.getByRole('button', { name: 'Add a race' })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
-    const { date, state: _state, postponedTo: _to, ...setup } = goldCup
+    const {
+      date,
+      state: _state,
+      postponedTo: _to,
+      makeupFor: _for,
+      ...setup
+    } = goldCup
     expect(site.calls.at(-1)?.body).toEqual({ dates: [date], ...setup })
     expect(
       await screen.findByText('Put back the race on Saturday, December 19.'),
@@ -1327,7 +1367,7 @@ describe('races: postponed or cancelled', () => {
     expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
-  it('says the make-up race goes when a postponed race is back on', async () => {
+  it('says the makeup race goes when a postponed race is back on', async () => {
     const user = await openRaces({
       races: [
         {
@@ -1342,7 +1382,7 @@ describe('races: postponed or cancelled', () => {
     await user.click(race.getByRole('button', { name: "It's back on" }))
     expect(
       await screen.findByText(
-        'The race on Saturday, December 19 is back on. The make-up race on Saturday, January 9 is taken off.',
+        'The race on Saturday, December 19 is back on. The makeup race on Saturday, January 9 is taken off.',
       ),
     ).toBeInTheDocument()
   })

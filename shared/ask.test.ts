@@ -33,6 +33,7 @@ const race = (date: string, more: Partial<Race> = {}): Race => ({
   points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
+  makeupFor: null,
   ...more,
 })
 
@@ -439,6 +440,15 @@ describe('the facts sent with a question', () => {
     expect(text).toContain('Free clinic with Coach Donna 11:00 am to 12:00 pm')
     expect(text).toContain('Practice & registration 12:00 pm to 1:30 pm')
     expect(text).toContain('Entry $35')
+  })
+
+  it('says a makeup race is one, and which race it makes up (D42)', () => {
+    const text = facts({
+      races: [race('2027-06-12', { makeupFor: '2027-06-05' })],
+    })
+    expect(text).toContain(
+      'Saturday, June 12, 2027. Makeup race. Makeup for the race on Saturday, June 5.',
+    )
   })
 
   it('keeps past races apart from the ones ahead', () => {

@@ -1,4 +1,4 @@
-import { raceOff } from '../../shared/races'
+import { MakeupWords, isMakeup, raceName, raceOff } from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
 import { formatTrackDate } from '../../shared/trackTime'
 import { WEEKDAYS, type Month } from '../useMonth'
@@ -7,7 +7,14 @@ import { MonthHead } from './MonthHead'
 /** `'Saturday, December 19, race: Gold Cup with a free clinic'`, and `' (cancelled)'` when it's off. */
 function raceDayLabel(race: Race): string {
   const off = raceOff(race)
-  return `${formatTrackDate(race.date)}, race${race.name ? `: ${race.name}` : ''}${race.clinic ? ' with a free clinic' : ''}${off ? ` (${off[0].toLowerCase()}${off.slice(1)})` : ''}`
+  // "…, makeup race", not "…, race: Makeup race" (review, 2026-12-15).
+  const what =
+    race.name === null
+      ? isMakeup(race)
+        ? MakeupWords.RACE.toLowerCase()
+        : 'race'
+      : `race: ${raceName(race)}`
+  return `${formatTrackDate(race.date)}, ${what}${race.clinic ? ' with a free clinic' : ''}${off ? ` (${off[0].toLowerCase()}${off.slice(1)})` : ''}`
 }
 
 /**
@@ -64,8 +71,11 @@ export function RaceMonth({
                 onClick={() => onOpen(race)}
               >
                 {day}
-                <span className="month__race" aria-hidden="true">
-                  Race
+                <span
+                  className={`month__race${isMakeup(race) ? ' month__race--makeup' : ''}`}
+                  aria-hidden="true"
+                >
+                  {isMakeup(race) ? MakeupWords.DAY : 'Race'}
                 </span>
               </button>
             )

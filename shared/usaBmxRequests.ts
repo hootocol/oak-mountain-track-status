@@ -1,5 +1,5 @@
 import { ADMIN_API } from './adminApp'
-import { RacePoints } from './races'
+import { RacePoints, isMakeup } from './races'
 import { RaceState, isRaceOn, type Race } from './track'
 
 /**
@@ -81,14 +81,7 @@ export function usaBmxClock(time: string): string {
 }
 
 /**
- * The make-up races: each on the day a postponed race moved to (D27). They
- * stay off USA BMX, which keeps the race they're for (user, 2026-12-15).
- */
-const makeUps = (races: readonly Race[]) =>
-  new Set(races.flatMap((race) => (race.postponedTo ? [race.postponedTo] : [])))
-
-/**
- * The races to send: single point, still on, after `today`, not a make-up,
+ * The races to send: single point, still on, after `today`, not a makeup,
  * and not among the dates USA BMX already has.
  */
 export function toSend(
@@ -96,14 +89,14 @@ export function toSend(
   onUsaBmx: ReadonlySet<string>,
   today: string,
 ): UsaBmxRace[] {
-  const makeUp = makeUps(races)
   return races
     .filter(
       (race) =>
         race.date > today &&
         race.points === RacePoints.SINGLE &&
         isRaceOn(race) &&
-        !makeUp.has(race.date) &&
+        // Never a makeup: USA BMX keeps the race it's for (D42).
+        !isMakeup(race) &&
         !onUsaBmx.has(race.date),
     )
     .map((race) => ({

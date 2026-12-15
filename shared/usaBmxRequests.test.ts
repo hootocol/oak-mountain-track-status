@@ -13,6 +13,7 @@ const race = (date: string, change: Partial<Race> = {}): Race => ({
   points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
+  makeupFor: null,
   ...change,
 })
 
@@ -61,21 +62,25 @@ describe('toSend (user, 2026-12-14)', () => {
     ])
   })
 
-  it("never sends a make-up race: USA BMX keeps the race it's for (user, 2026-12-15)", () => {
+  it("never sends a makeup race: USA BMX keeps the race it's for (user, 2026-12-15)", () => {
     expect(
       toSend(
         [
-          race('2027-03-06', {
-            state: RaceState.POSTPONED,
-            postponedTo: '2027-03-07',
-          }),
-          race('2027-03-07'),
+          // A makeup, known by its own link, even with the race it's for
+          // long past (D42).
+          race('2027-03-07', { makeupFor: '2026-11-07' }),
           race('2027-03-13'),
+          // Postponed to a day another race happens to be on: that one goes.
+          race('2027-03-20', {
+            state: RaceState.POSTPONED,
+            postponedTo: '2027-03-27',
+          }),
+          race('2027-03-27'),
         ],
         new Set(),
         today,
       ).map(({ date }) => date),
-    ).toEqual(['2027-03-13'])
+    ).toEqual(['2027-03-13', '2027-03-27'])
   })
 
   it('is nothing when every race is there', () => {
@@ -101,7 +106,7 @@ describe('notHere (user, 2026-12-15)', () => {
           // Any points: a Gold Cup here is a race here.
           race('2027-05-22', { points: RacePoints.TRIPLE }),
           race('2027-06-19', { state: RaceState.CANCELLED }),
-          // Postponed: that day and its make-up are both still here, so
+          // Postponed: that day and its makeup are both still here, so
           // USA BMX's race for it stays (user, 2026-12-15).
           race('2027-06-26', {
             state: RaceState.POSTPONED,

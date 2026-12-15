@@ -31,6 +31,27 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.56',
+    date: '2026-12-15',
+    title: 'Makeup races, clearly marked',
+    improved: [
+      {
+        what: 'Makeup races now say so everywhere: on the calendar, the front page, the schedule, alerts and Moto, each with the race it makes up, so nobody mistakes one for an extra race.',
+      },
+      {
+        what: "A postponed race's date now has a red, striped plate on the schedule, so it stands out.",
+      },
+      {
+        what: 'For track staff: makeup races are no longer sent to USA BMX, since USA BMX keeps the race they make up.',
+      },
+    ],
+    fixed: [
+      {
+        what: "On the schedule, a postponed or cancelled race's date sits beside its plate again instead of drifting to the middle.",
+      },
+    ],
+  },
+  {
     version: '1.9.55',
     date: '2026-12-15',
     title: 'A simpler Moto',

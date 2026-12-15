@@ -35,6 +35,7 @@ describe('a race at a glance', () => {
     points: RacePoints.SINGLE,
     state: RaceState.ON,
     postponedTo: null,
+    makeupFor: null,
   }
 
   it('gives practice, the points, and the entry fee when there is one', () => {

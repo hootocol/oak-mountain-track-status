@@ -59,7 +59,7 @@ async function json(response: Response | Promise<Response>): Promise<any> {
 
 const times = { practiceStart: '09:00', practiceEnd: '10:30' }
 /** A race that's on, as the API gives it back. */
-const ON = { state: RaceState.ON, postponedTo: null }
+const ON = { state: RaceState.ON, postponedTo: null, makeupFor: null }
 
 describe('the public track status', () => {
   it('has no status before the operator sets one', async () => {
@@ -1021,6 +1021,7 @@ describe('postponing and cancelling races', () => {
         ...GOLD_CUP,
         state: RaceState.CANCELLED,
         postponedTo: null,
+        makeupFor: null,
       },
     ])
     await setState('2026-12-19', { state: RaceState.ON })
@@ -1038,8 +1039,10 @@ describe('postponing and cancelling races', () => {
         ...GOLD_CUP,
         state: RaceState.POSTPONED,
         postponedTo: '2027-01-09',
+        makeupFor: null,
       },
-      { date: '2027-01-09', ...GOLD_CUP, ...ON },
+      // The makeup knows the race it's for (user, 2026-12-15; D42).
+      { date: '2027-01-09', ...GOLD_CUP, ...ON, makeupFor: '2026-12-19' },
     ])
   })
 
@@ -1051,6 +1054,7 @@ describe('postponing and cancelling races', () => {
         ...GOLD_CUP,
         state: RaceState.POSTPONED,
         postponedTo: null,
+        makeupFor: null,
       },
     ])
     await setState('2026-12-19', {
@@ -1063,7 +1067,7 @@ describe('postponing and cancelling races', () => {
     ])
   })
 
-  it('moves the make-up race when the new date changes', async () => {
+  it('moves the makeup race when the new date changes', async () => {
     await setState('2026-12-19', {
       state: RaceState.POSTPONED,
       postponedTo: '2027-01-09',
@@ -1078,7 +1082,7 @@ describe('postponing and cancelling races', () => {
     ])
   })
 
-  it('takes the make-up race away when the race is back on, or cancelled', async () => {
+  it('takes the makeup race away when the race is back on, or cancelled', async () => {
     for (const state of [RaceState.ON, RaceState.CANCELLED]) {
       await setState('2026-12-19', {
         state: RaceState.POSTPONED,
@@ -1086,7 +1090,13 @@ describe('postponing and cancelling races', () => {
       })
       await setState('2026-12-19', { state })
       expect(await races()).toEqual([
-        { date: '2026-12-19', ...GOLD_CUP, state, postponedTo: null },
+        {
+          date: '2026-12-19',
+          ...GOLD_CUP,
+          state,
+          postponedTo: null,
+          makeupFor: null,
+        },
       ])
     }
   })
@@ -1098,7 +1108,7 @@ describe('postponing and cancelling races', () => {
       [r.date, r.name].join(' '),
     )
 
-  it('puts back a removed make-up when the same new date is set again', async () => {
+  it('puts back a removed makeup when the same new date is set again', async () => {
     await postpone('2026-12-19', '2027-01-09')
     await call('DELETE', '/admin/api/races/2027-01-09')
     expect((await postpone('2026-12-19', '2027-01-09')).status).toBe(200)
@@ -1106,7 +1116,7 @@ describe('postponing and cancelling races', () => {
       '2026-12-19 Gold Cup',
       '2027-01-09 Gold Cup',
     ])
-    // Setting it again with the make-up there keeps the make-up as it is.
+    // Setting it again with the makeup there keeps the makeup as it is.
     await call('POST', '/admin/api/races', {
       dates: ['2027-01-09'],
       ...GOLD_CUP,
@@ -1117,14 +1127,14 @@ describe('postponing and cancelling races', () => {
     expect((await races())[1].fee).toBe(25)
   })
 
-  it("gives the make-up the race's points", async () => {
+  it("gives the makeup the race's points", async () => {
     await postpone('2026-12-19', '2027-01-09')
     expect(
       (await races()).map((race: { points: number }) => race.points),
     ).toEqual([RacePoints.TRIPLE, RacePoints.TRIPLE])
   })
 
-  it("never takes away a race that isn't the make-up", async () => {
+  it("never takes away a race that isn't the makeup", async () => {
     await postpone('2026-12-19', '2027-01-09')
     await call('DELETE', '/admin/api/races/2027-01-09')
     await call('POST', '/admin/api/races', {
@@ -1139,7 +1149,7 @@ describe('postponing and cancelling races', () => {
     ])
   })
 
-  it('keeps the make-up when the new date is refused', async () => {
+  it('keeps the makeup when the new date is refused', async () => {
     await postpone('2026-12-19', '2027-01-09')
     await call('POST', '/admin/api/races', { dates: ['2027-01-16'], ...times })
     expect((await postpone('2026-12-19', '2027-01-16')).status).toBe(409)
@@ -1151,14 +1161,14 @@ describe('postponing and cancelling races', () => {
     expect((await races())[0].postponedTo).toBe('2027-01-09')
   })
 
-  it("takes away a make-up's own make-up too", async () => {
+  it("takes away a makeup's own makeup too", async () => {
     await postpone('2026-12-19', '2027-01-09')
     await postpone('2027-01-09', '2027-01-16')
     await setState('2026-12-19', { state: RaceState.ON })
     expect(await dates()).toEqual(['2026-12-19 Gold Cup'])
   })
 
-  it('cancels a postponed race, taking its make-up away', async () => {
+  it('cancels a postponed race, taking its makeup away', async () => {
     await postpone('2026-12-19', '2027-01-09')
     await setState('2026-12-19', { state: RaceState.CANCELLED })
     expect(await races()).toEqual([
@@ -1167,6 +1177,7 @@ describe('postponing and cancelling races', () => {
         ...GOLD_CUP,
         state: RaceState.CANCELLED,
         postponedTo: null,
+        makeupFor: null,
       },
     ])
   })

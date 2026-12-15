@@ -11,8 +11,10 @@ import {
   MEMBERSHIP_NOTE,
   RIDER_GEAR,
   entryPhrase,
+  makeupNote,
   pointsPhrase,
   raceDayPhrases,
+  raceName,
   raceOff,
 } from './races'
 import {
@@ -206,7 +208,8 @@ const withYear = (date: string) =>
 function raceLine(race: Race): string {
   const parts = [
     withYear(race.date),
-    ...(race.name ? [race.name] : []),
+    // A makeup says so, and which race it makes up (D42).
+    ...[raceName(race), makeupNote(race)].filter((part) => part !== null),
     // A race that's off says why: neither its points nor its fee.
     ...(isRaceOn(race) && pointsPhrase(race.points)
       ? [pointsPhrase(race.points)]

@@ -19,6 +19,7 @@ const RACE: Race = {
   points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
+  makeupFor: null,
 }
 const WITH_CLINIC: Race = { ...RACE, clinic: { start: '08:00', end: '09:00' } }
 
@@ -138,6 +139,16 @@ describe('the race calendar riders subscribe to', () => {
     const [free] = events(raceCalendar([{ ...RACE, fee: 0 }], SITE, STAMP))
     expect(free.find((l) => l.startsWith('DESCRIPTION:'))).toContain(
       'Free entry.',
+    )
+  })
+
+  it('names a makeup race as one, saying which race it makes up (D42)', () => {
+    const [event] = events(
+      raceCalendar([{ ...RACE, makeupFor: '2026-12-12' }], SITE, STAMP),
+    )
+    expect(event).toContain('SUMMARY:Makeup race at Oak Mountain BMX')
+    expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toContain(
+      'DESCRIPTION:Makeup for the race on Saturday\\, December 12.\\nPractice',
     )
   })
 

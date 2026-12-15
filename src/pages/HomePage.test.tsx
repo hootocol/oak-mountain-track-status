@@ -24,6 +24,7 @@ const RACE = {
   points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
+  makeupFor: null,
 }
 const CLINIC = { start: '08:00', end: '09:00' }
 
@@ -131,6 +132,31 @@ describe('the track status', () => {
     ])
     // An old "open" isn't news on race day.
     expect(region).not.toHaveTextContent('Updated')
+  })
+
+  it('makes a makeup race day a makeup race day (user, 2026-12-15; D42)', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-01T13:42:00Z' },
+      races: [
+        {
+          date: '2026-12-12',
+          ...RACE,
+          state: RaceState.POSTPONED,
+          postponedTo: '2026-12-19',
+        },
+        { date: '2026-12-19', ...RACE, makeupFor: '2026-12-12' },
+      ],
+    })
+    render(<HomePage />)
+    const region = await status()
+    expect(
+      await within(region).findByRole('heading', {
+        name: /^Track status: ?Makeup race day!$/,
+      }),
+    ).toBeInTheDocument()
+    expect(region).toHaveTextContent(
+      'Makeup for the race on Saturday, December 12',
+    )
   })
 
   it("isn't race day when today's race is off, and says so", async () => {
@@ -315,6 +341,7 @@ describe('coming up', () => {
           points: RacePoints.SINGLE,
           state: RaceState.ON,
           postponedTo: null,
+          makeupFor: null,
         },
       ],
     })

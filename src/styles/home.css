@@ -348,6 +348,8 @@
   font-weight: 700;
 }
 
+/* Why a race is off spans the card, so it never widens the date's column. */
+.race-card > .race-off,
 .race-card .slots {
   grid-column: 1 / -1;
 }
@@ -411,6 +413,17 @@
 
 .plate span {
   display: block;
+}
+
+/* A postponed race's plate: hatched in the red of "Postponed", so it stands
+   out by more than its colour (user, 2026-12-15). */
+.plate--postponed {
+  background: repeating-linear-gradient(
+    135deg,
+    #ffd6cf 0 6px,
+    #ffece8 6px 12px
+  );
+  border-color: var(--problem);
 }
 
 .plate__weekday,

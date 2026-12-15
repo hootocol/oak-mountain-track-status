@@ -5,8 +5,11 @@ import {
   RACE_POINT_CHOICES,
   RacePoints,
   USUAL_RACE,
+  isMakeup,
+  makeupNote,
   postponedToProblem,
   raceDetailsProblem,
+  raceName,
   raceOff,
   raceTimesProblem,
 } from '../../../shared/races'
@@ -184,7 +187,7 @@ export function RacesTab({
             text:
               race.postponedTo === null
                 ? `The race on ${day} is back on.`
-                : `The race on ${day} is back on. The make-up race on ${formatTrackDate(race.postponedTo)} is taken off.`,
+                : `The race on ${day} is back on. The makeup race on ${formatTrackDate(race.postponedTo)} is taken off.`,
           }
         case RaceState.CANCELLED:
           return {
@@ -260,13 +263,17 @@ export function RacesTab({
                   disabled={busy}
                   onClick={() => openSheet({ race })}
                 >
-                  <DatePlate date={race.date} month />
+                  <DatePlate
+                    date={race.date}
+                    month
+                    postponed={race.state === RaceState.POSTPONED}
+                  />
                   <span className="coming-up__what">
                     <span className="coming-up__title">
-                      {race.name ?? formatTrackDate(race.date)}
+                      {raceName(race) ?? formatTrackDate(race.date)}
                       {race.clinic && <ClinicTag />}
                     </span>
-                    {race.name && (
+                    {raceName(race) && (
                       <span className="sr-only">
                         {formatTrackDate(race.date)}
                       </span>
@@ -276,6 +283,11 @@ export function RacesTab({
                     >
                       {raceOff(race) ?? raceLine(race)}
                     </span>
+                    {isMakeup(race) && (
+                      <span className="coming-up__line">
+                        {makeupNote(race)}
+                      </span>
+                    )}
                   </span>
                   <span className="coming-up__open" aria-hidden="true">
                     ›
@@ -303,9 +315,15 @@ export function RacesTab({
         ('race' in sheet ? (
           <RaceSheet
             key={sheet.race.date}
-            heading={sheet.race.name ?? LOCAL_RACE}
+            heading={raceName(sheet.race) ?? LOCAL_RACE}
             subheading={formatTrackDate(sheet.race.date)}
-            badge={<DatePlate date={sheet.race.date} month />}
+            badge={
+              <DatePlate
+                date={sheet.race.date}
+                month
+                postponed={sheet.race.state === RaceState.POSTPONED}
+              />
+            }
             start={raceSetup(sheet.race)}
             busy={busy}
             problem={problem}
@@ -378,7 +396,7 @@ function RaceSheet({
   const [hasClinic, setHasClinic] = useState(setup.clinic !== null)
   // Null: a saved clinic at other times, kept until a length is picked.
   const [clinicHours, setClinicHours] = useState(clinicHoursOf(setup))
-  const [raceName, setRaceName] = useState(setup.name ?? '')
+  const [eventName, setEventName] = useState(setup.name ?? '')
   const [fee, setFee] = useState(setup.fee === null ? '' : String(setup.fee))
   const [points, setPoints] = useState(setup.points)
   // A fee none of the chips is: typed in.
@@ -399,7 +417,7 @@ function RaceSheet({
     practiceStart: start,
     practiceEnd: end,
     clinic: hasClinic ? clinic : null,
-    name: raceName.trim() === '' ? null : raceName.trim(),
+    name: eventName.trim() === '' ? null : eventName.trim(),
     fee: fee.trim() === '' ? null : Number(fee.trim()),
     points,
   }
@@ -413,6 +431,9 @@ function RaceSheet({
       onClose={onClose}
     >
       {problem && <Trouble problem={problem} />}
+      {race && isMakeup(race) && (
+        <p className="admin-card__note">{makeupNote(race)}</p>
+      )}
       <div className="race-form">
         {newOn !== undefined && (
           <label className="race-form__wide">
@@ -432,9 +453,9 @@ function RaceSheet({
           </span>
           <input
             type="text"
-            value={raceName}
+            value={eventName}
             maxLength={MAX_NAME}
-            onChange={(e) => setRaceName(e.target.value)}
+            onChange={(e) => setEventName(e.target.value)}
           />
         </label>
 

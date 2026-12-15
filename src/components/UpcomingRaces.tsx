@@ -5,9 +5,11 @@ import {
   NOTE_MARK,
   RIDER_GEAR,
   entryPhrase,
+  makeupNote,
   pointsPhrase,
   PRACTICE_SHORT,
   RaceWords,
+  raceName,
   raceOff,
 } from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
@@ -32,15 +34,19 @@ export function DatePlate({
   date,
   big,
   month: withMonth,
+  postponed,
 }: {
   date: string
   big?: boolean
   /** Show the month on a small plate too; a big plate always has it. */
   month?: boolean
+  /** Shaded, so a postponed race stands out (user, 2026-12-15). */
+  postponed?: boolean
 }) {
   const { weekday, day, month } = datePlate(date)
+  const className = `plate${big ? ' plate--big' : ''}${postponed ? ' plate--postponed' : ''}`
   return (
-    <p className={big ? 'plate plate--big' : 'plate'} aria-hidden="true">
+    <p className={className} aria-hidden="true">
       <span className="plate__weekday">{weekday}</span>
       <span className="plate__day">{day}</span>
       {(big || withMonth) && <span className="plate__month">{month}</span>}
@@ -73,25 +79,31 @@ export function RaceAbout({ race }: { race: Race }) {
   const fee = on ? race.fee : null
   // Empty from a server rolled back to before points.
   const points = pointsPhrase(race.points)
-  if (race.name === null && !on) return null
+  // A makeup says so, and which race it makes up (D42).
+  const name = raceName(race)
+  const note = makeupNote(race)
+  if (name === null && !on) return null
   return (
-    <p className="race-card__about">
-      {race.name && <strong>{race.name}</strong>}
-      {race.name && on && ' '}
-      {/* Each part keeps to one line, the dot with the fee after it. */}
-      {on && (
-        <span className="race-card__terms">
-          {points && <span>{points}</span>}
-          {points && fee !== null && ' '}
-          {fee !== null && (
-            <span>
-              {points && '· '}
-              <EntryFee fee={fee} />
-            </span>
-          )}
-        </span>
-      )}
-    </p>
+    <>
+      <p className="race-card__about">
+        {name && <strong>{name}</strong>}
+        {name && on && ' '}
+        {/* Each part keeps to one line, the dot with the fee after it. */}
+        {on && (
+          <span className="race-card__terms">
+            {points && <span>{points}</span>}
+            {points && fee !== null && ' '}
+            {fee !== null && (
+              <span>
+                {points && '· '}
+                <EntryFee fee={fee} />
+              </span>
+            )}
+          </span>
+        )}
+      </p>
+      {note && <p className="race-card__makeup">{note}</p>}
+    </>
   )
 }
 
@@ -130,11 +142,12 @@ export function NoRacesYet({ races }: { races: Race[] | null }) {
 function LaterRace({ race }: { race: Race }) {
   const off = raceOff(race)
   const points = pointsPhrase(race.points)
+  const name = raceName(race)
   return (
     <li className="next-race__later">
       <span className="next-race__date">
         {formatShortDate(race.date)}
-        {race.name && <span className="next-race__name"> {race.name}</span>}
+        {name && <span className="next-race__name"> {name}</span>}
       </span>
       {off ? (
         <span className="next-race__times race-off">{off}</span>

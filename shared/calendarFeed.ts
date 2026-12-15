@@ -6,6 +6,8 @@ import {
   pointsPhrase,
   raceDayPhrases,
   raceOff,
+  makeupNote,
+  raceName,
 } from './races'
 import { RaceState, type Race } from './track'
 import { DATE, TRACK_TIME_ZONE, shiftClock } from './trackTime'
@@ -91,11 +93,13 @@ const TIME_ZONE = [
   'END:VTIMEZONE',
 ]
 
-/** `'Gold Cup at Oak Mountain BMX'`, or `'BMX race at Oak Mountain'`; and the clinic. */
+/**
+ * `'Gold Cup at Oak Mountain BMX'`, `'Makeup race at Oak Mountain BMX'`, or
+ * `'BMX race at Oak Mountain'`; and the clinic.
+ */
 function summary(race: Race): string {
-  const what = race.name
-    ? `${race.name} at ${TRACK_NAME}`
-    : 'BMX race at Oak Mountain'
+  const name = raceName(race)
+  const what = name ? `${name} at ${TRACK_NAME}` : 'BMX race at Oak Mountain'
   // A race that's off says so first: "Cancelled: ..." (D27).
   if (race.state !== RaceState.ON) return `${RaceOffWord[race.state]}: ${what}`
   return race.clinic ? `${what}, free clinic first` : what
@@ -105,7 +109,10 @@ function event(race: Race, site: string, at: Date): string[] {
   const start = race.clinic?.start ?? race.practiceStart
   // A race that's off gives only why: no times, fee or invitation (D27).
   const off = raceOff(race)
+  const note = makeupNote(race)
   const details = [
+    // A makeup says which race it makes up (D42).
+    ...(note ? [`${note}.`] : []),
     ...(off
       ? [`${off}.`]
       : [

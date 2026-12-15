@@ -30,6 +30,7 @@ const race = (date: string): Race => ({
   points: RacePoints.SINGLE,
   state: RaceState.ON,
   postponedTo: null,
+  makeupFor: null,
 })
 const asSent = (date: string): UsaBmxRace => ({
   date,

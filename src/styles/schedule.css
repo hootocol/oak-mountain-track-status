@@ -111,6 +111,13 @@
   text-transform: uppercase;
 }
 
+/* "Makeup" is longer than "Race": smaller, so it fits a day on a narrow phone (D42). */
+.month__race--makeup {
+  font-size: 0.55rem;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
 .month__day--clinic::after,
 .month__key-clinic::before {
   content: '';

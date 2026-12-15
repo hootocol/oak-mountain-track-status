@@ -63,10 +63,18 @@ export interface Race {
   state: RaceState
   /** Where a postponed race moved to, once that's known. */
   postponedTo: string | null
+  /**
+   * For a makeup race, the date of the postponed race it makes up (user,
+   * 2026-12-15; D42); null for any other race.
+   */
+  makeupFor: string | null
 }
 
 /** Everything about a race the admin sets for one or more dates. */
-export type RaceSetup = Omit<Race, 'date' | 'state' | 'postponedTo'>
+export type RaceSetup = Omit<
+  Race,
+  'date' | 'state' | 'postponedTo' | 'makeupFor'
+>
 
 export const isRaceOn = (race: Race) => race.state === RaceState.ON
 
