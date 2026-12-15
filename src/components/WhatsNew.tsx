@@ -104,9 +104,16 @@ export function WhatsNew({
     markSeen()
     setUnseen(false)
   }
+  // Seen at once, but the notice stays put until the notes close: taking it
+  // away as they opened shifted the page under them, and an iPhone then
+  // scrolled the page instead of the notes (user, 2026-12-15).
   const open = () => {
-    seen()
+    markSeen()
     setOpen(true)
+  }
+  const close = () => {
+    setOpen(false)
+    setUnseen(false)
   }
 
   return children({
@@ -151,7 +158,8 @@ export function WhatsNew({
       <Sheet
         heading={WhatsNewWords.HEADING}
         returnFocus={spot}
-        onClose={() => setOpen(false)}
+        handle
+        onClose={close}
       >
         <div className="releases">
           {RELEASES.map((release) => (

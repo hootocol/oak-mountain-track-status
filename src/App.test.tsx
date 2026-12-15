@@ -216,6 +216,13 @@ describe("what's new (user, 2026-12-13)", () => {
       await screen.findByRole('button', { name: SEE_BUTTON }),
     )
     const pane = screen.getByRole('dialog', { name: WhatsNewWords.HEADING })
+    // The notice stays put while the notes are open, so the page doesn't
+    // shift under them as they open: it caught the scrolling on an iPhone
+    // (user, 2026-12-15). It's seen already, though.
+    expect(document.querySelector('.whats-new')).not.toBeNull()
+    expect(localStorage.getItem(RELEASE_SEEN_KEY)).toBe(newest.version)
+    // A handle to drag the notes down and away by (user, 2026-12-15).
+    expect(pane.querySelector('.sheet__handle')).not.toBeNull()
     const releases = within(pane).getAllByRole('article')
     expect(releases).toHaveLength(RELEASES.length)
     expect(
