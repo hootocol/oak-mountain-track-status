@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.45',
+    date: '2026-12-15',
+    title: 'Racing at any age',
+    improved: [
+      {
+        what: 'Moto now offers to help anyone start racing, at any age, not just young kids.',
+      },
+    ],
+  },
+  {
     version: '1.9.44',
     date: '2026-12-15',
     title: 'Quicker clinic setup',
