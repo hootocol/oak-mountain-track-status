@@ -1738,7 +1738,8 @@ describe("the admin page's bell (user, 2026-12-15)", () => {
 })
 
 describe('the note on today (user, 2026-12-14)', () => {
-  const note = { name: 'Tell the forecast about today' }
+  // Moto asks, its own little picture first (user, 2026-12-15).
+  const note = { name: 'Moto wants to know' }
 
   it("is on the Forecast tab, where it belongs, not Today's", async () => {
     await open()
@@ -1746,6 +1747,19 @@ describe('the note on today (user, 2026-12-14)', () => {
     cleanup()
     await open({}, Path.ADMIN_FORECAST)
     expect(await screen.findByRole('region', note)).toBeInTheDocument()
+  })
+
+  it('is headed by Moto asking, with Moto before the words', async () => {
+    await open({}, Path.ADMIN_FORECAST)
+    const card = await screen.findByRole('region', note)
+    const heading = within(card).getByRole('heading', note)
+    const moto = heading.querySelector('svg.moto-bot')!
+    expect(moto).not.toBeNull()
+    expect(moto.closest('[aria-hidden="true"]')).not.toBeNull()
+    expect(heading.firstElementChild).toBe(moto.closest('.moto-badge'))
+    expect(
+      within(card).getByLabelText("What's the track really like?"),
+    ).toBeInTheDocument()
   })
 })
 

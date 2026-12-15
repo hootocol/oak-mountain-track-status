@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { NOTE_MAX, type DayNote as Note } from '../../../shared/forecastReview'
 import { api } from '../../api'
+import { MotoBot } from '../../components/MotoBot'
 import { ReviewWords } from './reviewWords'
 import type { AdminTools } from './tools'
 
@@ -63,7 +64,10 @@ export function DayNote({
       className="admin-card day-note"
       aria-labelledby={`${fieldId}-title`}
     >
-      <h2 id={`${fieldId}-title`} className="admin-card__title">
+      <h2 id={`${fieldId}-title`} className="admin-card__title day-note__title">
+        <span className="moto-badge" aria-hidden="true">
+          <MotoBot />
+        </span>
         {ReviewWords.NOTE_TITLE}
       </h2>
       <label htmlFor={fieldId} className="day-note__label">

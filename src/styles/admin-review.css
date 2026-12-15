@@ -5,6 +5,19 @@
   gap: 0.5rem;
 }
 
+/* Moto asking, small, before the words (user, 2026-12-15). */
+.day-note__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.day-note__title .moto-badge {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+}
+
 .day-note__label,
 .review__reply label {
   font-weight: 700;

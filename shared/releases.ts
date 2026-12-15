@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.51',
+    date: '2026-12-15',
+    title: 'Moto asks about the track',
+    improved: [
+      {
+        what: 'For track staff: the box on Forecast where you say what the track is really like is now headed Moto wants to know, with a little Moto beside it.',
+      },
+    ],
+  },
+  {
     version: '1.9.50',
     date: '2026-12-15',
     title: 'Gentler panes',

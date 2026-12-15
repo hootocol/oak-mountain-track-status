@@ -2,7 +2,8 @@ import { ChangeStage, REVIEW_DAYS } from '../../../shared/forecastReview'
 
 /** The note on today, and the suggestions for the forecast (user, 2026-12-14). */
 export const ReviewWords = {
-  NOTE_TITLE: 'Tell the forecast about today',
+  /** Moto asking, Moto's picture before it (user, 2026-12-15). */
+  NOTE_TITLE: 'Moto wants to know',
   NOTE_LABEL: "What's the track really like?",
   NOTE_HINT:
     "Rain enough to close, but the sun's out and it's dry. Your notes are what the forecast's suggestions learn from.",
