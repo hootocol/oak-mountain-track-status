@@ -31,6 +31,24 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.37',
+    date: '2026-12-14',
+    title: 'Who to call, and easier closing',
+    improved: [
+      {
+        what: 'Races on the front page now read a line at a time: the date, P/R and its times, when racing starts, then the points.',
+      },
+      {
+        what: 'Moto now knows who to reach at other BMX tracks around the country, with the phone numbers each track lists on USA BMX.',
+        how: 'Tap Moto and ask who to call at another track.',
+      },
+      {
+        what: "Moto's window has a handle at the top: drag it down to close the window.",
+        how: 'Open Moto, then pull the bar at the top down.',
+      },
+    ],
+  },
+  {
     version: '1.9.36',
     date: '2026-12-14',
     title: 'Race times, clearer',

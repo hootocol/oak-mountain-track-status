@@ -11,9 +11,6 @@ import {
   RACE_POINT_CHOICES,
   RacePoints,
   pointsPhrase,
-  PRACTICE_SHORT,
-  practiceGlance,
-  raceGlance,
 } from './races'
 import type { Practice, Race } from './track'
 import {
@@ -180,22 +177,6 @@ describe("a race's name and fee", () => {
     expect(
       RACE_POINT_CHOICES.map(({ points }) => pointsPhrase(points)),
     ).toEqual(['Single point', 'Double points', 'Triple points'])
-  })
-
-  it('gives a race at a glance as a race, not a practice (user, 2026-12-13)', () => {
-    expect(raceGlance(race)).toBe('Racing at 10:30 am · Single point')
-    expect(
-      raceGlance({ ...race, practiceEnd: '13:30', points: RacePoints.TRIPLE }),
-    ).toBe('Racing at 1:30 pm · Triple points')
-    // From a server rolled back to before points: no empty part.
-    expect(raceGlance({ ...race, points: undefined as never })).toBe(
-      'Racing at 10:30 am',
-    )
-  })
-
-  it('gives practice & registration at a glance, as P/R (user, 2026-12-14)', () => {
-    expect(practiceGlance(race)).toBe('9:00 am to 10:30 am')
-    expect(PRACTICE_SHORT).toBe('P/R')
   })
 
   it('says what entry costs', () => {

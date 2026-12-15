@@ -1019,3 +1019,36 @@
 .questions__asked h3 {
   font-size: 1rem;
 }
+
+/* A hollow bar at the top of a sheet to drag it down by, closing it (user,
+   2026-12-14). The strip around it is the finger's target. */
+.sheet__handle {
+  display: flex;
+  justify-content: center;
+  margin: -1rem -1.25rem 0.25rem;
+  padding: 0.6rem 0 0.75rem;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sheet__handle span {
+  width: 3rem;
+  height: 0.45rem;
+  border: 2px solid var(--muted);
+  border-radius: 999px;
+}
+
+.sheet__panel {
+  transition: transform 0.18s ease-out;
+}
+
+.sheet__panel--dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet__panel {
+    transition: none;
+  }
+}

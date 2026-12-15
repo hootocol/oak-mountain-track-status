@@ -322,18 +322,37 @@ describe('coming up', () => {
     expect(races[0]).toHaveTextContent('9:00 amPractice & registration')
     expect(races[1]).toHaveTextContent('Sat, Jan 9')
     // A later race: its date, then practice & registration as P/R, then
-    // when racing starts, each on its own line (user, 2026-12-14).
+    // when racing starts, then its points, each on its own line, the
+    // labels bold (user, 2026-12-14).
     const lines = within(races[1]).getAllByText(/./, {
       selector: '.next-race__date, .next-race__times',
     })
-    expect(lines.map((line) => line.textContent)).toEqual([
+    // What's seen: P/R is read out in full to a screen reader.
+    const seen = (line: HTMLElement) => {
+      const copy = line.cloneNode(true) as HTMLElement
+      copy.querySelectorAll('.sr-only').forEach((spoken) => spoken.remove())
+      return copy.textContent
+    }
+    expect(lines.map(seen)).toEqual([
       'Sat, Jan 9',
       'P/R 8:30 am to 10:00 am',
-      'Racing at 10:00 am · Single point',
+      'Racing 10:00 am',
+      'Single point',
+    ])
+    expect(
+      within(races[1])
+        .getAllByText(/^(P\/R|Racing)$/, { selector: 'b, abbr' })
+        .map((label) => [label.textContent, label.closest('b') !== null]),
+    ).toEqual([
+      ['P/R', true],
+      ['Racing', true],
     ])
     expect(
       within(races[1]).getByTitle('Practice & registration'),
     ).toHaveTextContent('P/R')
+    expect(lines[1]).toHaveTextContent(
+      'P/RPractice & registration 8:30 am to 10:00 am',
+    )
     // Each race's points (user, 2026-12-13).
     expect(races[0]).toHaveTextContent('Single point')
     expect(

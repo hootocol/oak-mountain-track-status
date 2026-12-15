@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { Sheet } from './Sheet'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { DRAG_CLOSE_PX, Sheet } from './Sheet'
 
 const open = (y: number) =>
   render(
@@ -21,5 +21,58 @@ describe('a sheet revealed from a point', () => {
     open(30)
     expect(sheet()).toHaveClass('sheet--reveal')
     expect(sheet()).not.toHaveClass('sheet--rise')
+  })
+})
+
+describe("a sheet's handle (user, 2026-12-14)", () => {
+  const withHandle = (onClose: () => void) =>
+    render(
+      <Sheet heading="Ask Moto" handle onClose={onClose}>
+        <p>Hi</p>
+      </Sheet>,
+    )
+  const handle = () => document.querySelector('.sheet__handle')!
+  const drag = (to: number) => {
+    fireEvent.pointerDown(handle(), { pointerId: 1, clientY: 100 })
+    fireEvent.pointerMove(handle(), { pointerId: 1, clientY: 100 + to })
+    fireEvent.pointerUp(handle(), { pointerId: 1, clientY: 100 + to })
+  }
+
+  it('closes the sheet when dragged down far enough', async () => {
+    const onClose = vi.fn()
+    withHandle(onClose)
+    drag(DRAG_CLOSE_PX + 1)
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+  })
+
+  it('springs back from a short drag', async () => {
+    const onClose = vi.fn()
+    withHandle(onClose)
+    drag(DRAG_CLOSE_PX - 10)
+    await new Promise((done) => setTimeout(done, 300))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog').style.transform.includes('px')).toBe(
+      false,
+    )
+  })
+
+  it('follows the finger down, not up', () => {
+    withHandle(() => {})
+    fireEvent.pointerDown(handle(), { pointerId: 1, clientY: 100 })
+    fireEvent.pointerMove(handle(), { pointerId: 1, clientY: 140 })
+    expect(screen.getByRole('dialog').style.transform).toBe('translateY(40px)')
+    fireEvent.pointerMove(handle(), { pointerId: 1, clientY: 60 })
+    expect(screen.getByRole('dialog').style.transform).toBe('translateY(0px)')
+  })
+
+  it("isn't there unless asked for, and screen readers skip it", () => {
+    render(
+      <Sheet heading="Races" onClose={() => {}}>
+        <p>Hi</p>
+      </Sheet>,
+    )
+    expect(handle()).toBeNull()
+    withHandle(() => {})
+    expect(handle()).toHaveAttribute('aria-hidden', 'true')
   })
 })

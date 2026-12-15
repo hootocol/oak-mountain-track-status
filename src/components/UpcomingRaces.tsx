@@ -8,16 +8,16 @@ import {
   pointsPhrase,
   PRACTICE_SHORT,
   RaceWords,
-  practiceGlance,
-  raceGlance,
   raceOff,
 } from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
 import {
   clockWindow,
   datePlate,
+  formatClock,
   formatShortDate,
   formatTrackDate,
+  practiceWindow,
 } from '../../shared/trackTime'
 import { Path } from '../navigation'
 import { Link } from '../router'
@@ -124,11 +124,12 @@ export function NoRacesYet({ races }: { races: Race[] | null }) {
 
 /**
  * A race after the next one: its date and name, then practice &
- * registration, then when racing starts and its points, each on its own line
- * (user, 2026-12-14); or why it's off.
+ * registration (P/R), then when racing starts, then its points, each on its
+ * own line, the labels bold (user, 2026-12-14); or why it's off.
  */
 function LaterRace({ race }: { race: Race }) {
   const off = raceOff(race)
+  const points = pointsPhrase(race.points)
   return (
     <li className="next-race__later">
       <span className="next-race__date">
@@ -141,10 +142,18 @@ function LaterRace({ race }: { race: Race }) {
         <>
           <span className="next-race__times">
             {race.clinic && <ClinicTag />}
-            <abbr title={RaceWords.PRACTICE}>{PRACTICE_SHORT}</abbr>{' '}
-            {practiceGlance(race)}
+            <b>
+              <abbr title={RaceWords.PRACTICE} aria-hidden="true">
+                {PRACTICE_SHORT}
+              </abbr>
+              <span className="sr-only">{RaceWords.PRACTICE}</span>
+            </b>{' '}
+            {practiceWindow(race)}
           </span>
-          <span className="next-race__times">{raceGlance(race)}</span>
+          <span className="next-race__times">
+            <b>{RaceWords.RACING}</b> {formatClock(race.practiceEnd)}
+          </span>
+          {points && <span className="next-race__times">{points}</span>}
         </>
       )}
     </li>

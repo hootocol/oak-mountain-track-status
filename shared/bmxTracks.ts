@@ -1,4 +1,5 @@
 import { GOLD_CUP_2027, SOUTHEAST_MILES, goldCupLines } from './goldCup'
+import { CONTACTS_READ, TRACK_CONTACTS } from './trackContacts'
 import { US_TRACKS } from './usTracks'
 
 export { GOLD_CUP_2027, SOUTHEAST_MILES, goldCupLines }
@@ -336,4 +337,7 @@ The 2027 USA BMX Gold Cup series (from USA BMX's Gold Cup schedule, Oct 9, 2026)
 ${GOLD_CUP_2027.flatMap(goldCupLines).join('\n')}
 
 Every USA BMX track in the US, by state (name, then city). It doesn't say which are racing now: seasonal tracks close for the winter.
-${directory()}`
+${directory()}
+
+Who to reach at each other track (for Oak Mountain, use the track guide), as USA BMX lists them under "Reach out to us" on the track's contact page, read ${CONTACTS_READ}: names and phone numbers as each track wrote them, with roles only where the track gave them; TO means track operator. When asked who runs or leads a track, who its track operator is, or how to reach it, give its listing and say it's from the track's USA BMX contact page, which can change. Don't say who the track operator is unless the listing says so: otherwise say these are the people the track lists to reach. No emails here: point to the track's USA BMX contact page for those.
+${TRACK_CONTACTS.map(([state, name, contacts]) => `${name} (${state}): ${contacts}`).join('\n')}`

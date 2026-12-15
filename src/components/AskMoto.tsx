@@ -115,6 +115,7 @@ export function AskMoto() {
             </span>
           }
           revealFrom={revealFrom}
+          handle
           returnFocus={button}
           onClose={() => setRevealFrom(null)}
         >

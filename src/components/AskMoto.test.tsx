@@ -45,6 +45,16 @@ describe('announcing Moto', () => {
     expect(hello()).toBeNull()
   })
 
+  it('opens with a handle to drag the pane down by (user, 2026-12-14)', async () => {
+    render(<AskMoto />)
+    await userEvent.click(moto())
+    expect(
+      screen
+        .getByRole('dialog', { name: AskWords.HEADING })
+        .querySelector('.sheet__handle'),
+    ).not.toBeNull()
+  })
+
   it('stops announcing once Moto is opened from its own button', async () => {
     const { unmount } = render(<AskMoto />)
     await userEvent.click(moto())

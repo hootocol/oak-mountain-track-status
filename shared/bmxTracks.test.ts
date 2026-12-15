@@ -7,6 +7,7 @@ import {
   goldCupLines,
   nationalLine,
 } from './bmxTracks'
+import { TRACK_CONTACTS } from './trackContacts'
 import { US_TRACKS } from './usTracks'
 
 describe('the guide to other tracks and the nationals', () => {
@@ -152,5 +153,24 @@ describe('the guide to every US track', () => {
     expect(US_TRACKS).toHaveLength(261)
     for (const [state, city, name] of US_TRACKS)
       expect(BMX_GUIDE).toContain(`${name} (${city}, ${state})`)
+  })
+
+  it('gives who to reach at each track, as USA BMX lists them (user, 2026-12-14)', () => {
+    expect(TRACK_CONTACTS.length).toBeGreaterThan(200)
+    for (const [state, name, contacts] of TRACK_CONTACTS)
+      expect(BMX_GUIDE).toContain(`${name} (${state}): ${contacts}`)
+    // A track's own roles come through where it gives them.
+    expect(BMX_GUIDE).toContain('Track Operator: Clark Dufrene Jr')
+    // No emails: USA BMX hides them from automatic reading.
+    expect(BMX_GUIDE).not.toMatch(/[\w.]+@[\w-]+\.[a-z]/i)
+    // Oak Mountain's own people come from the track guide, not this list.
+    expect(TRACK_CONTACTS.map(([, name]) => name)).not.toContain(
+      'Oak Mountain BMX',
+    )
+    expect(BMX_GUIDE).toContain('TO means track operator')
+    // Roles only as listed: a name alone isn't called the operator.
+    expect(BMX_GUIDE).toContain(
+      "Don't say who the track operator is unless the listing says so",
+    )
   })
 })

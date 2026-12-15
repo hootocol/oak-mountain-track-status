@@ -356,7 +356,7 @@
 }
 
 .next-race__later {
-  /* The date, then practice & registration, then racing, a line each. */
+  /* The date, practice & registration, racing, then points, a line each. */
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
@@ -379,7 +379,6 @@
 
 .next-race__times abbr {
   text-decoration: none;
-  font-weight: 700;
 }
 
 .next-race__times .tag {

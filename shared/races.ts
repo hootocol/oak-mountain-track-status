@@ -1,7 +1,6 @@
 import { RaceState, type Race } from './track'
 import {
   clockWindow,
-  formatClock,
   formatTrackDate,
   isClockTime,
   isTrackDate,
@@ -164,27 +163,6 @@ export const pointsPhrase = (points: RacePoints): string =>
 
 /** Practice & registration, short, for a race in a short row. */
 export const PRACTICE_SHORT = 'P/R'
-
-/**
- * `'12:00 pm to 1:30 pm'`: a race's practice & registration in a short row,
- * on its own line after PRACTICE_SHORT, above when racing starts (user,
- * 2026-12-14): racing at 1:30 alone read as if riders could come at 1:30.
- */
-export const practiceGlance = (race: Race): string => practiceWindow(race)
-
-/**
- * `'Racing at 1:30 pm · Single point'`: when racing starts, in a short row,
- * under practice & registration. Racing starts right after practice &
- * registration ends.
- */
-export function raceGlance(race: Race): string {
-  return [
-    `${RaceWords.RACING} at ${formatClock(race.practiceEnd)}`,
-    pointsPhrase(race.points),
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
 
 /**
  * What's wrong with a race's name and fee (null or missing for none), and

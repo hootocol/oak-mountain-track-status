@@ -285,4 +285,7 @@ site can't make them on the operator's behalf.
 - [x] A Send races to USA BMX button on the Races tab: the single-point local races not on USA BMX yet, sent with one tap, once the operator sets their USA BMX key (user, 2026-12-14; D41)
 - [x] The swipe slides: the page moves with the finger and the page it goes to slides in beside it; past the first or last tab it slides halfway over green, with Moto leaning out from behind it at 45 degrees, waving (user, 2026-12-14; `src/SwipePages.tsx`)
 - [x] On the front page, each race after the next shows its date, then practice & registration (P/R) with its times, then when racing starts, a line each: racing at 1:30 alone read as if riders could come at 1:30 (user, 2026-12-14)
+- [x] Each race after the next on the front page reads as four lines: the date; **P/R** and its times; **Racing** and its time; the points (user, 2026-12-14)
+- [x] Moto knows who to reach at every other US track: the names and numbers each track lists on its USA BMX contact page (read December 14, 2026; no emails; roles only as listed), in `shared/trackContacts.ts` (user, 2026-12-14)
+- [x] Moto's window has a hollow handle at the top; dragging it down closes the window (user, 2026-12-14)
 - [ ] Refresh Moto's guide to other tracks (`shared/bmxTracks.ts`, `shared/usTracks.ts`) when 2027 state series and track schedules are posted, and the 2028 nationals when USA BMX announces them
