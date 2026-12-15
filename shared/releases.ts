@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.41',
+    date: '2026-12-14',
+    title: 'Holidays at the track',
+    improved: [
+      {
+        what: 'On holidays the top of the front page dresses up: Santa flies on Christmas Eve evening, with fireworks, hearts, shamrocks, Easter weekend, the flag, a Halloween moon, falling leaves and Christmas lights.',
+        how: 'On Track status, look at the top of the page on the next holiday. Santa first flies on Christmas Eve, from 5 pm.',
+      },
+    ],
+  },
+  {
     version: '1.9.40',
     date: '2026-12-14',
     title: 'A night-time sky',

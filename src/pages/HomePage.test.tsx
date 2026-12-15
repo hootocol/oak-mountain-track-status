@@ -7,6 +7,7 @@ import { MEMBERSHIP_NOTE, RacePoints } from '../../shared/races'
 import { PlannedForecast } from '../../shared/outlook'
 import { CONTACT } from '../../shared/contact'
 import { CornerSky } from '../../shared/skyCorner'
+import { Holiday } from '../../shared/holidays'
 import { SkyWords } from '../components/skyWords'
 import { fakeSite } from '../test/fakeApi'
 import { LAST_TRACK_KEY } from '../useTrack'
@@ -721,6 +722,29 @@ describe('the weather', () => {
       'data-sky',
       CornerSky.CLOUD,
     )
+  })
+
+  it('dresses the top up for a holiday, in place of the weather picture (user, 2026-12-14)', async () => {
+    // 6 pm on Christmas Eve at the track.
+    vi.setSystemTime(new Date('2026-12-25T00:00:00Z'))
+    fakeSite({ weather: SAMPLE_WEATHER })
+    const { container } = render(<HomePage />)
+    const top = container.querySelector('.top')!
+    await waitFor(() =>
+      expect(top.querySelector('.holiday')).toHaveAttribute(
+        'data-holiday',
+        Holiday.CHRISTMAS_EVE,
+      ),
+    )
+    await screen.findByRole('region', { name: 'Weather at the track' })
+    expect(top.querySelector('.sky-corner')).toBeNull()
+  })
+
+  it('keeps the weather picture on an ordinary day', async () => {
+    fakeSite({ weather: SAMPLE_WEATHER })
+    const { container } = render(<HomePage />)
+    await screen.findByRole('button', { name: SkyWords.tap('Cloudy', 48) })
+    expect(container.querySelector('.holiday')).toBeNull()
   })
 
   it('shows the weather at the track, with credit to Open-Meteo', async () => {

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 56 410 264" preserveAspectRatio="xMaxYMin meet" aria-hidden="true" focusable="false" data-art="st_patricks">
+<defs><g id="hol-clover" fill="currentColor"><circle cx="0" cy="-6" r="5" /><circle cx="-5.6" cy="2" r="5" /><circle cx="5.6" cy="2" r="5" /><path d="M0 2Q2 10 7 14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" /></g></defs>
+<g opacity=".38"><circle cx="410" cy="56" r="150" stroke="#ff5a4e" stroke-width="12" fill="none"></circle>
+<circle cx="410" cy="56" r="138" stroke="#ff9a5c" stroke-width="12" fill="none"></circle>
+<circle cx="410" cy="56" r="126" stroke="#ffd23f" stroke-width="12" fill="none"></circle>
+<circle cx="410" cy="56" r="114" stroke="#3ddc84" stroke-width="12" fill="none"></circle>
+<circle cx="410" cy="56" r="102" stroke="#7fb6f0" stroke-width="12" fill="none"></circle>
+<circle cx="410" cy="56" r="90" stroke="#b79cff" stroke-width="12" fill="none"></circle></g>
+<g transform="translate(190 -10) scale(1.2)"><use class="hol-f" href="#hol-clover" style="color: #3ddc84; animation-duration: 10.2s; animation-delay: -0.7s"></use></g>
+<g transform="translate(240 -10) scale(0.96)"><use class="hol-f" href="#hol-clover" style="color: #2fa865; animation-duration: 8.1s; animation-delay: -5.6s"></use></g>
+<g transform="translate(285 -10) scale(0.94)"><use class="hol-f" href="#hol-clover" style="color: #8fe3b0; animation-duration: 9.9s; animation-delay: -3.1s"></use></g>
+<g transform="translate(330 -10) scale(1.25)"><use class="hol-f" href="#hol-clover" style="color: #3ddc84; animation-duration: 9.7s; animation-delay: -4.3s"></use></g>
+<g transform="translate(372 -10) scale(1.33)"><use class="hol-f" href="#hol-clover" style="color: #2fa865; animation-duration: 10.5s; animation-delay: -3.6s"></use></g>
+<g transform="translate(220 -10) scale(1.46)"><use class="hol-f" href="#hol-clover" style="color: #8fe3b0; animation-duration: 8.4s; animation-delay: -5.1s"></use></g>
+<g transform="translate(355 -10) scale(1.2)"><use class="hol-f" href="#hol-clover" style="color: #3ddc84; animation-duration: 7.9s; animation-delay: -2.3s"></use></g>
+</svg>

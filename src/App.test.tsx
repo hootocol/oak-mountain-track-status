@@ -39,6 +39,26 @@ describe('a new version (user, 2026-12-14)', () => {
   })
 })
 
+describe('Santa on Christmas Eve (user, 2026-12-14)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('flies across the top of the front page, over the header', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 6 pm at the track.
+    vi.setSystemTime(new Date('2026-12-25T00:00:00Z'))
+    fakeSite()
+    fakePush()
+    const { container } = render(<App />)
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector('.holiday-sky [data-part="santa"]'),
+      ).not.toBeNull(),
+    )
+  })
+})
+
 describe('swiping between pages (user, 2026-12-14)', () => {
   it('moves to the page before on a swipe right', async () => {
     fakeSite()

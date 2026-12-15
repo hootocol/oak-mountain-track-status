@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { VersionPlate } from './components/VersionPlate'
+import { HolidaySky } from './components/HolidayScene'
 import { useAppUpdate } from './appUpdate'
 import { AlertsBell } from './components/AlertsBell'
 import { FeedbackButton } from './components/Feedback'
@@ -82,6 +83,7 @@ function RiderSite({ path }: { path: string }) {
               <AlertsBell />
             </div>
           </header>
+          <HolidaySky path={path} />
           <main>
             {whatsNew.notice}
             <SwipePages

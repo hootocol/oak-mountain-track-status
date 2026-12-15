@@ -1,7 +1,9 @@
+import { holidayAt } from '../../shared/holidays'
 import { isRaceOn, trackView } from '../../shared/track'
 import { trackDate, trackTimeOfDay } from '../../shared/trackTime'
 import { Contact } from '../components/Contact'
 import { FeedbackAsk } from '../components/Feedback'
+import { HolidayScene } from '../components/HolidayScene'
 import { CantReach } from '../components/CantReach'
 import { NewRiders } from '../components/NewRiders'
 import { Scene } from '../components/Scene'
@@ -33,6 +35,7 @@ export function HomePage() {
     )
   const { tone, rider } = heroLook(view)
   const races = reply?.races ?? null
+  const holiday = holidayAt(now)
 
   return (
     <>
@@ -43,8 +46,14 @@ export function HomePage() {
           error={error}
           now={now}
         />
-        {/* After the status, so it's read first; drawn behind it all the same. */}
-        <SkyCorner weather={weather} />
+        {/* After the status, so it's read first; drawn behind it all the same.
+            On a holiday, the holiday's picture takes the weather picture's place
+            (user, 2026-12-14); the weather is still right there down the page. */}
+        {holiday ? (
+          <HolidayScene look={holiday} />
+        ) : (
+          <SkyCorner weather={weather} />
+        )}
         <CantReach
           error={error}
           checkedAt={reply ? checkedAt : null}

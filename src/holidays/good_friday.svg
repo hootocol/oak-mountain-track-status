@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 56 410 264" preserveAspectRatio="xMaxYMin meet" aria-hidden="true" focusable="false" data-art="good_friday">
+<defs><radialGradient id="hol-pale"><stop offset="0" stop-color="#9a9d97" stop-opacity=".5" /><stop offset="1" stop-color="#9a9d97" stop-opacity="0" /></radialGradient></defs>
+<circle cx="335" cy="236" r="160" fill="url(#hol-pale)"></circle>
+<g class="hol-drift" fill="#262d2e" opacity=".85"><ellipse cx="250" cy="92" rx="90" ry="22"></ellipse>
+<ellipse cx="330" cy="80" rx="70" ry="20"></ellipse>
+<ellipse cx="400" cy="118" rx="80" ry="18"></ellipse></g>
+<path d="M190 320Q300 232 410 248V320Z" fill="#050807"></path>
+<g data-part="cross" transform="translate(334 246) rotate(-11)" fill="#050807"><rect x="-6" y="-130" width="12" height="136"></rect>
+<rect x="-41" y="-106" width="82" height="11"></rect></g>
+</svg>

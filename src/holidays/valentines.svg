@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 56 410 264" preserveAspectRatio="xMaxYMin meet" aria-hidden="true" focusable="false" data-art="valentines">
+<defs><path id="hol-heart" d="M0 7C-11 -1 -9 -10 -3.5 -10C-1.5 -10 0 -8.5 0 -7C0 -8.5 1.5 -10 3.5 -10C9 -10 11 -1 0 7Z" fill="currentColor" /></defs>
+<g transform="translate(250 335) scale(1.16)"><use class="hol-r" href="#hol-heart" style="color: #ff6b8b; animation-delay: -1.2s"></use></g>
+<g transform="translate(300 335) scale(1.55)"><use class="hol-r" href="#hol-heart" style="color: #ff9bb3; animation-delay: -1.3s"></use></g>
+<g transform="translate(345 335) scale(1.73)"><use class="hol-r" href="#hol-heart" style="color: #ff5a4e; animation-delay: -2.6s"></use></g>
+<g transform="translate(385 335) scale(1.75)"><use class="hol-r" href="#hol-heart" style="color: #ff6b8b; animation-delay: -3.9s"></use></g>
+<g transform="translate(275 335) scale(1.37)"><use class="hol-r" href="#hol-heart" style="color: #ff9bb3; animation-delay: -5.2s"></use></g>
+<g transform="translate(365 335) scale(1.38)"><use class="hol-r" href="#hol-heart" style="color: #ff5a4e; animation-delay: -6.5s"></use></g>
+</svg>

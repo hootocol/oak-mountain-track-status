@@ -13,6 +13,8 @@
   color: var(--paper);
   position: relative;
   overflow: hidden;
+  /* Its own layer, so the holiday picture can sit just above its background. */
+  isolation: isolate;
 }
 
 .top--closed_wet,
