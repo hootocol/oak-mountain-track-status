@@ -1,14 +1,5 @@
 import { ContentType, Header, Method } from '../shared/http'
-import {
-  ASK_PATH,
-  AskProblem,
-  HEAR_PATH,
-  HearProblem,
-  SPEAK_PATH,
-  type Turn,
-  VOICE_PATH,
-  type VoiceStatus,
-} from '../shared/ask'
+import { ASK_PATH, AskProblem, SPEAK_PATH, type Turn } from '../shared/ask'
 
 /** Set on a rider's phone once they've opened Moto or hidden its hello. */
 export const MOTO_MET_KEY = 'moto-met'
@@ -65,32 +56,6 @@ export async function askTrack(
   return 'value' in reply
     ? { answer: reply.value }
     : { error: reply.error ?? AskProblem.FAILED }
-}
-
-export type HearReply = { text: string } | { error: string }
-
-/** What a rider said to Moto (D31), as text, or why it couldn't be heard. */
-export async function hearSpeech(audio: string): Promise<HearReply> {
-  const reply = await post(HEAR_PATH, { audio }, 'text')
-  return 'value' in reply
-    ? { text: reply.value }
-    : { error: reply.error ?? HearProblem.FAILED }
-}
-
-/** Whether asking out loud and talking work right now (D31); neither, if the site can't say. */
-export async function voiceStatus(): Promise<VoiceStatus> {
-  try {
-    const response = await fetch(VOICE_PATH)
-    const reply: unknown = await response.json()
-    if (response.ok && typeof reply === 'object' && reply !== null) {
-      const { hear, talk } = reply as Record<string, unknown>
-      if (typeof hear === 'boolean' && typeof talk === 'boolean')
-        return { hear, talk }
-    }
-  } catch {
-    // Falls through: the site couldn't be reached or read.
-  }
-  return { hear: false, talk: false }
 }
 
 /** Posts to the site and reads back one text field, or the site's reason why not. */

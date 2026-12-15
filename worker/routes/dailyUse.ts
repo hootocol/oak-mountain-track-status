@@ -48,23 +48,9 @@ export async function countUse(
   )
 }
 
-/** Whether today's limits leave room for one more, for this visitor. */
-export async function hasRoom(
-  use: DailyUse,
-  env: Env,
-  today: string,
-  visitor: string,
-): Promise<boolean> {
-  const room = await env.DB.prepare(`SELECT ${roomLeft(use)} AS room`)
-    .bind(today, visitor, use.limits.site, use.limits.visitor)
-    .first<{ room: number }>()
-  return room?.room === 1
-}
-
 /**
- * Whether today's limits leave room for one more (SQL), the one rule both
- * counting and asking use: ?1 today, ?2 the visitor, ?3 and ?4 the site's and
- * a visitor's limits.
+ * Whether today's limits leave room for one more (SQL): ?1 today, ?2 the
+ * visitor, ?3 and ?4 the site's and a visitor's limits.
  */
 const roomLeft = ({ table, date, count }: DailyUse) =>
   `((SELECT COALESCE(SUM(${count}), 0) FROM ${table} WHERE ${date} = ?1) < ?3

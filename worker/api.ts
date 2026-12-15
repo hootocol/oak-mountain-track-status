@@ -4,7 +4,6 @@ import { CALENDAR_PATH, raceCalendarDate } from '../shared/calendarFeed'
 import type { Weather } from '../shared/weather'
 import { claudeClient, type Asker } from './ask'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
-import type { Hearer } from './hear'
 import { githubIssues, type GitHub } from './github'
 import { usaBmxAdmin, type UsaBmxAdmin } from './usaBmxAdmin'
 import { REVIEW_TIMEOUT_MS, claudeReviewer, type Reviewer } from './review'
@@ -26,7 +25,7 @@ import { visitRoute } from './routes/visits'
 
 export { ApiProblem } from './routes/http'
 export { forecast, weatherReply } from './routes/forecast'
-export { ASK_LIMITS, HEAR_LIMITS, SPEAK_LIMITS } from './routes/moto'
+export { ASK_LIMITS, SPEAK_LIMITS } from './routes/moto'
 export { readTrack } from './routes/status'
 
 export interface Env extends AuthEnv {
@@ -60,8 +59,6 @@ export interface Deps {
   weather?: () => Promise<Weather | null>
   /** Reads answers aloud; Moto's voice on Workers AI, when it's bound. */
   speak?: Speaker
-  /** Turns what a rider said into text; Whisper on Workers AI, when it's bound. */
-  hear?: Hearer
   /** Suggests changes to the forecast's rules; Claude, when the key is set. */
   review?: Reviewer
   /** Files and follows agreed forecast changes; GitHub's, when the token is set. */
@@ -79,7 +76,6 @@ export async function handle(
     ask,
     weather = () => forecast(env, now()),
     speak,
-    hear,
     review,
     github,
     usaBmx,
@@ -120,14 +116,7 @@ export async function handle(
     }
     const answered =
       (await pushRoute(request, env, pathname, at)) ??
-      (await motoRoute(
-        request,
-        env,
-        pathname,
-        at,
-        { ask, hear, speak },
-        weather,
-      )) ??
+      (await motoRoute(request, env, pathname, at, { ask, speak }, weather)) ??
       (await feedbackRoute(request, env, pathname, at)) ??
       (await visitRoute(request, env, pathname, at)) ??
       (await forecastRoute(request, env, pathname, at)) ??

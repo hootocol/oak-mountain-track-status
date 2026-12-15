@@ -26,7 +26,7 @@ export class Problem extends Error {
   }
 }
 
-/** The most any request body may be, but a recording's (D31). */
+/** The most a request body may be, unless its route allows more. */
 const MAX_BODY = 64 * 1024
 
 // No browser keeps an answer: the status must be the latest every time.

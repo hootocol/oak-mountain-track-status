@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.55',
+    date: '2026-12-15',
+    title: 'A simpler Moto',
+    improved: [
+      {
+        what: "Moto's question box is simpler: the microphone and Talk to Moto are gone. To ask out loud, tap the microphone on your phone's keyboard, which hears you better. Moto can still read its answers to you.",
+      },
+    ],
+  },
+  {
     version: '1.9.54',
     date: '2026-12-15',
     title: 'USA BMX, both ways',

@@ -1,18 +1,13 @@
 import {
   ASK_PATH,
   AskProblem,
-  HEAR_PATH,
-  HearProblem,
-  MAX_HEAR,
   MAX_HISTORY,
   MAX_SPEAK,
   SPEAK_PATH,
   SpeakProblem,
-  VOICE_PATH,
   questionProblem,
   trackFacts,
   type Turn,
-  type VoiceStatus,
 } from '../../shared/ask'
 import { closureLog, type Closure } from '../../shared/closures'
 import { ContentType, Header, Method, NO_STORE } from '../../shared/http'
@@ -21,12 +16,11 @@ import { addDays, trackDate } from '../../shared/trackTime'
 import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import { claudeAsker, claudeClient, type Asker } from '../ask'
-import { aiHearer, type Hearer } from '../hear'
 import { readPlanned } from '../outlook'
 import { keepQuestion } from '../questions'
-import { aiSpeaker, isAllowanceUsedUp, type Speaker } from '../speak'
+import { aiSpeaker, type Speaker } from '../speak'
 import { otherRaces } from '../usaBmx'
-import { countUse, hasRoom, type DailyUse } from './dailyUse'
+import { countUse, type DailyUse } from './dailyUse'
 import {
   Problem,
   allow,
@@ -38,16 +32,12 @@ import {
 } from './http'
 import { races } from './schedule'
 import { changes, readTrack } from './status'
-import { visitorOf } from './visits'
 
 /** Questions a day (D31), each visitor's and the whole site's, to keep the bill small. */
 export const ASK_LIMITS = { visitor: 20, site: 300 } as const
 
 /** Answers read aloud a day (D31): about a cent each past Cloudflare's free allowance. */
 export const SPEAK_LIMITS = { visitor: 20, site: 150 } as const
-
-/** Times a rider talks to Moto a day (D31); a fraction of a cent each. */
-export const HEAR_LIMITS = { visitor: 40, site: 400 } as const
 
 const QUESTIONS: DailyUse = {
   table: 'ask_count',
@@ -56,15 +46,6 @@ const QUESTIONS: DailyUse = {
   limits: ASK_LIMITS,
   visitorLimit: AskProblem.VISITOR_LIMIT,
   siteLimit: AskProblem.SITE_LIMIT,
-}
-
-const HEARS: DailyUse = {
-  table: 'hear_count',
-  date: 'hear_date',
-  count: 'hears',
-  limits: HEAR_LIMITS,
-  visitorLimit: HearProblem.LIMIT,
-  siteLimit: HearProblem.LIMIT,
 }
 
 const READS: DailyUse = {
@@ -79,20 +60,13 @@ const READS: DailyUse = {
 /** Questions can be about races this far back, such as "when was the last race?". */
 const ASK_DAYS_BACK = 365
 
-/** How a WAV file's "RIFF" starts, in base64. */
-const WAV_START = 'UklGR'
-
-/** Room in a recording's request for what comes with the audio. */
-const HEAR_ROOM = 1024
-
 /** What Moto can do on this Worker: the test's, or the real services. */
 export interface MotoServices {
   ask?: Asker
-  hear?: Hearer
   speak?: Speaker
 }
 
-/** Moto's routes (D31): asking, talking and reading aloud; null for other paths. */
+/** Moto's routes (D31): asking and reading aloud; null for other paths. */
 export async function motoRoute(
   request: Request,
   env: Env,
@@ -106,31 +80,13 @@ export async function motoRoute(
     (env.ANTHROPIC_API_KEY
       ? claudeAsker(claudeClient(env.ANTHROPIC_API_KEY))
       : null)
-  const hearerOf = () => services.hear ?? (env.AI ? aiHearer(env.AI) : null)
   const speakerOf = () => services.speak ?? (env.AI ? aiSpeaker(env.AI) : null)
-  if (path === VOICE_PATH) {
-    allow(request, Method.GET)
-    return reply(
-      await voiceStatus(request, env, now, {
-        ask: askerOf() !== null,
-        hear: hearerOf() !== null,
-        speak: speakerOf() !== null,
-      }),
-    )
-  }
   if (path === ASK_PATH) {
     allow(request, Method.POST)
     guardChange(request)
     const asker = askerOf()
     if (asker === null) throw new Problem(503, AskProblem.OFF)
     return reply({ answer: await answer(request, env, now, asker, weather) })
-  }
-  if (path === HEAR_PATH) {
-    allow(request, Method.POST)
-    guardChange(request)
-    const hearer = hearerOf()
-    if (hearer === null) throw new Problem(503, HearProblem.OFF)
-    return reply({ text: await listenTo(request, env, now, hearer) })
   }
   if (path === SPEAK_PATH) {
     allow(request, Method.POST)
@@ -230,38 +186,6 @@ async function conversation(
   return turns
 }
 
-/**
- * What a rider said, as text (D31). The recording is only passed on to be
- * turned into text, never stored or logged, as a child's voice must not be.
- */
-async function listenTo(
-  request: Request,
-  env: Env,
-  now: Date,
-  hear: Hearer,
-): Promise<string> {
-  const { audio } = await body(request, MAX_HEAR + HEAR_ROOM)
-  if (
-    typeof audio !== 'string' ||
-    !audio.startsWith(WAV_START) ||
-    audio.length > MAX_HEAR
-  ) {
-    throw new Problem(400, HearProblem.AUDIO)
-  }
-  await countUse(HEARS, request, env, trackDate(now))
-  let text: string
-  try {
-    text = await hear(audio)
-  } catch (error) {
-    // The reason only: what was said stays out of the logs.
-    console.error("Couldn't hear a rider:", reason(error))
-    if (isAllowanceUsedUp(error)) await noteUsedUp(env, now)
-    throw new Problem(502, HearProblem.FAILED)
-  }
-  if (text === '') throw new Problem(422, HearProblem.NOTHING)
-  return text
-}
-
 /** A one-way code for an answer, so it can be known again without keeping it. */
 const answerHash = (text: string) => hexDigest(text.trim())
 
@@ -319,58 +243,8 @@ async function readAloud(
   } catch (error) {
     // The reason only: the answer stays out of the logs.
     console.error("Couldn't read an answer aloud:", reason(error))
-    if (isAllowanceUsedUp(error)) await noteUsedUp(env, now)
     throw new Problem(502, SpeakProblem.FAILED)
   }
-}
-
-/** The day by UTC, which is when Workers AI's free allowance starts again. */
-const utcDate = (now: Date) => now.toISOString().slice(0, 10)
-
-/**
- * Notes that Workers AI turned the site away for today's allowance (D31). A
- * failure here is only logged: the rider still hears why nothing came back.
- */
-async function noteUsedUp(env: Env, now: Date) {
-  const day = utcDate(now)
-  try {
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM ai_used_up WHERE used_date <> ?').bind(day),
-      env.DB.prepare(
-        'INSERT OR IGNORE INTO ai_used_up (used_date) VALUES (?)',
-      ).bind(day),
-    ])
-  } catch (error) {
-    console.error("Couldn't note the AI allowance used up:", reason(error))
-  }
-}
-
-/**
- * Whether asking out loud and Talk to Moto can work for this visitor right
- * now (D31), so the page offers only what works: what's switched on, today's
- * limits not reached, and Workers AI not out of today's allowance.
- */
-async function voiceStatus(
-  request: Request,
-  env: Env,
-  now: Date,
-  on: { ask: boolean; hear: boolean; speak: boolean },
-): Promise<VoiceStatus> {
-  const off = { hear: false, talk: false }
-  if (!on.ask || !on.hear) return off
-  const usedUp = await env.DB.prepare(
-    'SELECT 1 AS found FROM ai_used_up WHERE used_date = ?',
-  )
-    .bind(utcDate(now))
-    .first()
-  if (usedUp !== null) return off
-  const today = trackDate(now)
-  const visitor = await visitorOf(request, env, today)
-  const [asks, hears, reads] = await Promise.all(
-    [QUESTIONS, HEARS, READS].map((use) => hasRoom(use, env, today, visitor)),
-  )
-  const hear = asks && hears
-  return { hear, talk: hear && on.speak && reads }
 }
 
 /**
