@@ -617,6 +617,16 @@ function RaceSheet({
         >
           {newOn !== undefined ? 'Add the race' : 'Save'}
         </button>
+        {/* Closes without saving, beside Save so nobody has to hunt for it
+            (user, 2026-12-15). */}
+        <button
+          type="button"
+          className="button button--quiet"
+          disabled={busy}
+          onClick={onClose}
+        >
+          Cancel
+        </button>
         {onRemove && (
           <button
             type="button"

@@ -902,6 +902,20 @@ describe('races: the end of a month', () => {
 })
 
 describe('races: changing one', () => {
+  it('closes without saving from a Cancel button beside Save (user, 2026-12-15)', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.clear(race.getByLabelText('Starts'))
+    await user.type(race.getByLabelText('Starts'), '0800')
+    const cancel = race.getByRole('button', { name: 'Cancel' })
+    expect(cancel.parentElement).toBe(
+      race.getByRole('button', { name: 'Save' }).parentElement,
+    )
+    await user.click(cancel)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
   it('changes its times', async () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
@@ -2083,10 +2097,104 @@ describe("Moto's questions (user, 2026-12-13)", () => {
     ).toBeVisible()
   })
 
+  it('shows who used Moto today, and the signs of a script (user, 2026-12-15)', async () => {
+    const quick = Array.from({ length: 8 }, (_, i) => ({
+      askedAt: `2026-12-19T15:0${i}Z`,
+      question: `Spam ${i}`,
+      answer: null,
+    }))
+    const user = await openQuestions({
+      motoUse: {
+        limits: { visitor: 20, site: 300 },
+        siteAsks: 23,
+        people: [
+          {
+            label: 'Person 1',
+            asks: 20,
+            questions: quick,
+            visits: 0,
+            notFromSite: 8,
+          },
+          {
+            label: 'Person 2',
+            asks: 3,
+            questions: [
+              {
+                askedAt: '2026-12-19T15:00Z',
+                question: 'When is the next race?',
+                answer: 'Saturday.',
+              },
+              {
+                askedAt: '2026-12-19T20:30Z',
+                question: 'Is the track open?',
+                answer: 'Yes.',
+              },
+            ],
+            visits: 2,
+            notFromSite: 0,
+          },
+        ],
+      },
+    })
+    const today = within(
+      await screen.findByRole('region', { name: 'Moto today' }),
+    )
+    expect(today.getByText('23 of 300 answers today')).toBeVisible()
+    const [first, second] = today.getAllByRole('group')
+    expect(first).toHaveTextContent('Person 1')
+    expect(first).toHaveTextContent('20 of 20')
+    expect(first).toHaveTextContent('Asks faster than a person types')
+    expect(first).toHaveTextContent(
+      'No site visits today from that phone and network',
+    )
+    expect(first).toHaveTextContent(
+      'Sent without the site header a browser adds',
+    )
+    expect(second).toHaveTextContent('Looks like a rider')
+    expect(second).not.toHaveTextContent('faster')
+    // Opened: their day, then what they asked.
+    await user.click(within(second).getByText('Person 2'))
+    expect(second).toHaveTextContent('9:00 am to 2:30 pm')
+    expect(second).toHaveTextContent('At most 1 in any 10 minutes')
+    expect(second).toHaveTextContent('Opened the site 2 times')
+    expect(within(second).getByText('Is the track open?')).toBeVisible()
+  })
+
+  it("says when a person's questions were counted but not kept", async () => {
+    const user = await openQuestions({
+      motoUse: {
+        limits: { visitor: 20, site: 300 },
+        siteAsks: 2,
+        people: [
+          {
+            label: 'Person 1',
+            asks: 2,
+            questions: [],
+            visits: 1,
+            notFromSite: 0,
+          },
+        ],
+      },
+    })
+    const person = await screen.findByRole('group')
+    await user.click(within(person).getByText('Person 1'))
+    expect(person).toHaveTextContent("Their questions weren't kept.")
+    expect(person).not.toHaveTextContent('At most')
+  })
+
+  it('says when nobody has asked Moto today', async () => {
+    await openQuestions()
+    expect(
+      await screen.findByText('Nobody has asked Moto today.'),
+    ).toBeVisible()
+  })
+
   it('says it is loading until they come', async () => {
     vi.spyOn(api, 'questions').mockReturnValue(new Promise(() => {}))
+    vi.spyOn(api, 'motoUse').mockReturnValue(new Promise(() => {}))
     await openQuestions()
-    expect(panel().getByText('Loading…')).toBeVisible()
+    // The questions, and who used Moto today.
+    expect(panel().getAllByText('Loading…')).toHaveLength(2)
   })
 
   it('says how long they are kept, and when there are none', async () => {
@@ -2096,7 +2204,7 @@ describe("Moto's questions (user, 2026-12-13)", () => {
     ).toBeVisible()
     expect(
       panel().getByText(
-        'Kept 30 days, with phone numbers and emails taken out, and nothing about who asked.',
+        'Kept 30 days, with phone numbers and emails taken out. Who asked is only Person 1, 2 and so on, for that day only.',
       ),
     ).toBeVisible()
   })

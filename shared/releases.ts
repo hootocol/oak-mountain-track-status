@@ -31,6 +31,19 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.61',
+    date: '2026-12-15',
+    title: 'Keeping Moto for riders',
+    improved: [
+      {
+        what: 'For track staff: the Questions page now shows who used Moto today, as Person 1, Person 2 and so on, with a note when it looks like a script rather than a rider. Nobody is named, and only for the day.',
+      },
+      {
+        what: 'For track staff: a Cancel button beside Save closes a race without saving your changes.',
+      },
+    ],
+  },
+  {
     version: '1.9.60',
     date: '2026-12-15',
     title: 'A thermometer you can see',

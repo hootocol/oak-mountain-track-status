@@ -7,6 +7,7 @@ import {
 import { addDays, formatInstant } from '../../../shared/trackTime'
 import { api } from '../../api'
 import { AnswerText } from '../../components/AnswerText'
+import { MotoToday } from './MotoToday'
 import { Totals } from './Totals'
 import { TotalsWords } from './totalsWords'
 
@@ -17,7 +18,7 @@ const QuestionsWords = {
   NO_ANSWER: "Moto couldn't answer this one.",
   LOADING: 'Loading…',
   NEWEST: `Showing the newest ${QUESTIONS_SHOWN}.`,
-  KEPT: `Kept ${QUESTION_KEEP_DAYS} days, with phone numbers and emails taken out, and nothing about who asked.`,
+  KEPT: `Kept ${QUESTION_KEEP_DAYS} days, with phone numbers and emails taken out. Who asked is only Person 1, 2 and so on, for that day only.`,
 } as const
 
 const number = new Intl.NumberFormat('en-US')
@@ -55,6 +56,7 @@ export function QuestionsTab({ today }: { today: string }) {
   return (
     <section className="panel questions" aria-labelledby={headingId}>
       <h2 id={headingId}>{QuestionsWords.HEADING}</h2>
+      <MotoToday />
       {failed ? (
         <p className="admin-card__note">{QuestionsWords.FAILED}</p>
       ) : log === null ? (

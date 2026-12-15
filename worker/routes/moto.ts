@@ -114,7 +114,13 @@ async function answer(
   if (problem) throw new Problem(400, problem)
   const today = trackDate(now)
   const turns = await conversation(env, today, history)
-  await countUse(QUESTIONS, request, env, today)
+  const visitor = await countUse(QUESTIONS, request, env, today)
+  // Every browser on the site adds its Origin; a careless script doesn't.
+  const asker = {
+    visitor,
+    fromSite:
+      request.headers.get(Header.ORIGIN) === new URL(request.url).origin,
+  }
   const [
     track,
     raceList,
@@ -153,12 +159,12 @@ async function answer(
   } catch (error) {
     // The reason only: the question stays out of the logs.
     console.error('No answer to a question:', reason(error))
-    await keepQuestion(env, now, asked, null).catch(notKept)
+    await keepQuestion(env, now, asked, null, asker).catch(notKept)
     throw new Problem(502, AskProblem.FAILED)
   }
   await rememberAnswer(env, today, said)
   // For the admin page; a rider's answer doesn't wait on it working.
-  await keepQuestion(env, now, asked, said).catch(notKept)
+  await keepQuestion(env, now, asked, said, asker).catch(notKept)
   return said
 }
 

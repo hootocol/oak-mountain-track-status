@@ -20,6 +20,7 @@ import {
 } from '../../shared/track'
 import { trackDate } from '../../shared/trackTime'
 import type { VisitCounts } from '../../shared/visits'
+import { MOTO_USE_PATH, type MotoUse } from '../../shared/motoUse'
 import { QUESTIONS_PATH, type QuestionLog } from '../../shared/questionLog'
 import {
   USA_BMX_CANCEL_PATH,
@@ -70,6 +71,7 @@ export interface FakeSite {
   adminAlerts: Map<string, string[]>
   /** Moto's questions for the admin page. */
   questionLog: QuestionLog
+  motoUse: MotoUse
   /** Days of the 7-day track forecast the operator set. */
   planned: PlannedDay[]
   /** How the forecast did, for the admin's Forecast tab. */
@@ -111,6 +113,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     failWeatherCheck: false,
     adminAlerts: new Map(),
     questionLog: { days: [], questions: [] },
+    motoUse: { limits: { visitor: 20, site: 300 }, siteAsks: 0, people: [] },
     accuracy: { days: [] },
     failAccuracy: false,
     planned: [],
@@ -244,6 +247,8 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         }
         case `${Method.GET} ${QUESTIONS_PATH}`:
           return reply(site.questionLog)
+        case `${Method.GET} ${MOTO_USE_PATH}`:
+          return reply(site.motoUse)
         case `${Method.GET} ${ACCURACY_PATH}`:
           if (site.failAccuracy) return reply({ error: 'Nothing here.' }, 500)
           return reply(site.accuracy)

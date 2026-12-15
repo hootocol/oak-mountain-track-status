@@ -33,6 +33,7 @@ import {
   type TrackStatus,
 } from '../shared/track'
 import type { VisitCounts } from '../shared/visits'
+import { MOTO_USE_PATH, type MotoUse } from '../shared/motoUse'
 import { QUESTIONS_PATH, type QuestionLog } from '../shared/questionLog'
 import {
   FEEDBACK_ADMIN_PATH,
@@ -160,6 +161,7 @@ export const api = {
   stillHere: () => call<null>(AdminPath.HERE, send(Method.POST, {})),
   /** Moto's questions, the last 30 days (user, 2026-12-13). */
   questions: () => call<QuestionLog>(QUESTIONS_PATH),
+  motoUse: () => call<MotoUse>(MOTO_USE_PATH),
   /** Feedback about the site, from a rider (user, 2026-12-13). */
   sendFeedback: (message: string, kind: FeedbackKind | null, page: string) =>
     call<{ sent: true }>(

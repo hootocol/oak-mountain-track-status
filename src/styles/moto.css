@@ -996,6 +996,80 @@
 }
 
 /* Moto's questions, on the admin page (user, 2026-12-13). */
+/* Who used Moto today (user, 2026-12-15): the site against its limit,
+   then a line per person, opened to see their day. */
+.moto-today {
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.moto-today h3 {
+  margin: 0 0 0.5rem;
+}
+
+.moto-today__site {
+  margin: 0;
+  font-weight: 700;
+}
+
+.moto-today__meter {
+  width: 100%;
+  height: 0.75rem;
+  margin: 0.4rem 0 0.2rem;
+}
+
+.moto-today__person {
+  border-top: 1px solid var(--rule);
+  padding: 0.6rem 0;
+}
+
+.moto-today__person summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  cursor: pointer;
+}
+
+.moto-today__who {
+  font-weight: 700;
+}
+
+.moto-today__asks {
+  color: var(--muted);
+}
+
+.moto-today__ok,
+.moto-today__sign {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.moto-today__ok {
+  background: var(--open-tint);
+  color: var(--open-ink);
+}
+
+.moto-today__sign {
+  background: var(--work-tint);
+  color: var(--warn-ink);
+}
+
+.moto-today__day,
+.moto-today__asked {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.moto-today__when {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .questions__list {
   display: grid;
   gap: 0.75rem;

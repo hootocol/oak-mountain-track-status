@@ -16,14 +16,15 @@ export interface DailyUse {
  * Counts a question or a read against today's limits, or turns it away. The
  * check and the count are one statement, so ones sent all at once can't each
  * slip in under the limit. Only ones let through count, so one visitor going
- * past their limit doesn't use up everyone else's.
+ * past their limit doesn't use up everyone else's. Gives the visitor's code
+ * for today.
  */
 export async function countUse(
   use: DailyUse,
   request: Request,
   env: Env,
   today: string,
-) {
+): Promise<string> {
   const { table, date, count, limits } = use
   const visitor = await visitorOf(request, env, today)
   const [, counted] = await env.DB.batch<{ n: number }>([
@@ -36,7 +37,7 @@ export async function countUse(
        RETURNING ${count} AS n`,
     ).bind(today, visitor, limits.site, limits.visitor),
   ])
-  if (counted.results.length > 0) return
+  if (counted.results.length > 0) return visitor
   const mine = await env.DB.prepare(
     `SELECT ${count} AS n FROM ${table} WHERE ${date} = ? AND visitor = ?`,
   )

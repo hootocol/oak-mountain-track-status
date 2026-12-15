@@ -1,9 +1,11 @@
 import { AdminPath, adminRoute } from '../../shared/apiPaths'
 import { Method } from '../../shared/http'
+import { MOTO_USE_PATH } from '../../shared/motoUse'
 import { QUESTIONS_PATH } from '../../shared/questionLog'
 import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import { activityAdmin } from './activity'
+import { motoUse } from '../motoUse'
 import { questionLog } from '../questions'
 import { feedbackAdmin } from './feedback'
 import { forecastAdmin } from './forecast'
@@ -28,6 +30,7 @@ const ME_ROUTE = adminRoute(AdminPath.ME)
 const VISITS_ROUTE = adminRoute(AdminPath.VISITS)
 const HERE_ROUTE = adminRoute(AdminPath.HERE)
 const QUESTIONS_ROUTE = adminRoute(QUESTIONS_PATH)
+const MOTO_USE_ROUTE = adminRoute(MOTO_USE_PATH)
 
 /** The admin's outside helpers, each null when its key isn't set. */
 export interface AdminHelpers extends ReviewHelpers {
@@ -71,6 +74,10 @@ export async function admin(
   if (route === QUESTIONS_ROUTE) {
     allow(request, Method.GET)
     return reply(await questionLog(env, now))
+  }
+  if (route === MOTO_USE_ROUTE) {
+    allow(request, Method.GET)
+    return reply(await motoUse(env, now))
   }
   const answered =
     (await forecastAdmin(request, env, email, now, route, weather)) ??
