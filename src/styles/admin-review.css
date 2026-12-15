@@ -9,13 +9,17 @@
 .day-note__title {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
 }
 
+/* Moto's drawing starts 10 of its 80 units in, so it's pulled left by
+   that much to line up with the label under it, and it overhangs the
+   line a little so the heading stays as tall as the other cards'. */
 .day-note__title .moto-badge {
   flex: none;
-  width: 2rem;
-  height: 2rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: -0.15rem 0 -0.15rem calc(-1.75rem * 10 / 80);
 }
 
 .day-note__label,
