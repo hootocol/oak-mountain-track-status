@@ -1046,6 +1046,37 @@ describe('postponing and cancelling races', () => {
     ])
   })
 
+  it("sets the makeup's own times, leaving the postponed race's (user, 2026-12-15)", async () => {
+    await setState('2026-12-19', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-09',
+    })
+    const later = { practiceStart: '12:00', practiceEnd: '13:30' }
+    await call('POST', '/admin/api/races', {
+      dates: ['2027-01-09'],
+      ...GOLD_CUP,
+      ...later,
+      clinic: { start: '11:00', end: '12:00' },
+    })
+    expect(await races()).toEqual([
+      {
+        date: '2026-12-19',
+        ...GOLD_CUP,
+        state: RaceState.POSTPONED,
+        postponedTo: '2027-01-09',
+        makeupFor: null,
+      },
+      {
+        date: '2027-01-09',
+        ...GOLD_CUP,
+        ...later,
+        clinic: { start: '11:00', end: '12:00' },
+        ...ON,
+        makeupFor: '2026-12-19',
+      },
+    ])
+  })
+
   it('postpones a race before the new date is known, then sets it', async () => {
     await setState('2026-12-19', { state: RaceState.POSTPONED })
     expect(await races()).toEqual([

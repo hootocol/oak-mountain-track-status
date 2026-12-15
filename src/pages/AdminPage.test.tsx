@@ -1387,11 +1387,50 @@ describe('races: postponed or cancelled', () => {
     })
     expect(
       await screen.findByText(
-        'Postponed the race on Saturday, December 19 to Saturday, January 9.',
+        "Postponed the race on Saturday, December 19 to Saturday, January 9. Set the makeup's times, then tap Save.",
       ),
     ).toBeInTheDocument()
     const comingUp = screen.getByRole('list', { name: 'Coming up' })
     expect(comingUp).toHaveTextContent('Postponed to Saturday, January 9')
+  })
+
+  it('opens the makeup race to set its times, the same as any race (user, 2026-12-15)', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.click(race.getByRole('button', { name: 'Postpone…' }))
+    await user.type(race.getByLabelText(/^New date/), '2027-01-09')
+    await user.click(race.getByRole('button', { name: 'Postpone the race' }))
+    // The pane is now the makeup's: the same fields as any race.
+    const makeup = within(
+      await screen.findByRole('dialog', { name: 'Makeup race' }),
+    )
+    expect(
+      makeup.getByText('Makeup for the race on Saturday, December 19'),
+    ).toBeVisible()
+    expect(
+      screen.getByText(
+        "Postponed the race on Saturday, December 19 to Saturday, January 9. Set the makeup's times, then tap Save.",
+      ),
+    ).toBeInTheDocument()
+    await user.clear(makeup.getByLabelText('Starts'))
+    await user.type(makeup.getByLabelText('Starts'), '1200')
+    await user.clear(makeup.getByLabelText('Ends'))
+    await user.type(makeup.getByLabelText('Ends'), '1330')
+    await user.click(makeup.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)).toEqual({
+      method: 'POST',
+      path: '/admin/api/races',
+      body: {
+        dates: ['2027-01-09'],
+        ...SETUP,
+        practiceStart: '12:00',
+        practiceEnd: '13:30',
+      },
+    })
+    // The postponed race keeps its own times.
+    expect(site.races.find((r) => r.date === '2026-12-19')?.practiceStart).toBe(
+      '09:00',
+    )
   })
 
   it('postpones a race before the new date is known, then sets it', async () => {

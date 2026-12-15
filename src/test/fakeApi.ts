@@ -315,7 +315,27 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         url.pathname,
       )
       if (method === Method.POST && stateChange) {
-        // Like the API, without moving a postponed race to its new date.
+        // Like the API: postponing to a date puts a makeup race there, with
+        // the same details, linked back (D42).
+        const was = site.races.find((r) => r.date === stateChange[1])
+        const to =
+          body.state === RaceState.POSTPONED ? (body.postponedTo ?? null) : null
+        if (
+          was &&
+          to !== null &&
+          !site.races.some((r) => r.makeupFor === was.date && r.date === to)
+        ) {
+          site.races = [
+            ...site.races.filter((r) => r.makeupFor !== was.date),
+            {
+              ...was,
+              date: to,
+              state: RaceState.ON,
+              postponedTo: null,
+              makeupFor: was.date,
+            },
+          ]
+        }
         site.races = site.races.map((r) =>
           r.date === stateChange[1]
             ? {

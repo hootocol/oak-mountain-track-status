@@ -180,7 +180,8 @@ export function RacesTab({
       if (problem) return refuse(problem)
     }
     return change(async () => {
-      setRaces((await api.setRaceState(race.date, state, postponedTo)).races)
+      const next = (await api.setRaceState(race.date, state, postponedTo)).races
+      setRaces(next)
       const day = formatTrackDate(race.date)
       switch (state) {
         case RaceState.ON:
@@ -195,13 +196,20 @@ export function RacesTab({
             text: `Cancelled the race on ${day}.`,
             undo: () => void setState(race, RaceState.ON),
           }
-        case RaceState.POSTPONED:
-          return {
-            text:
-              postponedTo === null
-                ? `Postponed the race on ${day}. Set the new date when it's known.`
-                : `Postponed the race on ${day} to ${formatTrackDate(postponedTo)}.`,
+        case RaceState.POSTPONED: {
+          if (postponedTo === null) {
+            return {
+              text: `Postponed the race on ${day}. Set the new date when it's known.`,
+            }
           }
+          // The makeup is a race like any other: its own sheet, the same
+          // fields, set without touching the postponed race (user, 2026-12-15).
+          const makeup = next.find((r) => r.makeupFor === race.date)
+          if (makeup) openSheet({ race: makeup })
+          return {
+            text: `Postponed the race on ${day} to ${formatTrackDate(postponedTo)}. Set the makeup's times, then tap Save.`,
+          }
+        }
       }
     })
   }
@@ -335,7 +343,10 @@ export function RacesTab({
             race={sheet.race}
             today={today}
             onSetState={(state, postponedTo) =>
-              void fromSheet(setState(sheet.race, state, postponedTo))
+              void (state === RaceState.POSTPONED && postponedTo
+                ? // The sheet turns into the makeup's, so it stays open.
+                  setState(sheet.race, state, postponedTo)
+                : fromSheet(setState(sheet.race, state, postponedTo)))
             }
           />
         ) : (

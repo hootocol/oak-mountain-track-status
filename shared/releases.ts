@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.66',
+    date: '2026-12-15',
+    title: 'Times for a makeup race',
+    improved: [
+      {
+        what: 'For track staff: postponing a race to a new date now opens the makeup race, the same as any race, so you can set its practice times and the rest. The postponed race keeps its own.',
+      },
+    ],
+  },
+  {
     version: '1.9.65',
     date: '2026-12-15',
     title: 'Asking before a race is called off',
