@@ -210,8 +210,20 @@
 
 .race-form__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.6rem;
   margin-top: 1.25rem;
+}
+
+/* Don't save sits beside Save; Remove from schedule gets a row of its own
+   under them, apart from the buttons that keep the race (user,
+   2026-12-15). */
+.race-form__actions .button--quiet {
+  flex: 1;
+}
+
+.race-form__actions .button--danger {
+  flex-basis: 100%;
 }
 
 .button--dark {

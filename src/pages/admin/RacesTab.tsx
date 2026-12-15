@@ -617,15 +617,16 @@ function RaceSheet({
         >
           {newOn !== undefined ? 'Add the race' : 'Save'}
         </button>
-        {/* Closes without saving, beside Save so nobody has to hunt for it
-            (user, 2026-12-15). */}
+        {/* Closes without saving, beside Save so nobody has to hunt for it;
+            not "Cancel", which reads as cancelling the race (user,
+            2026-12-15). */}
         <button
           type="button"
           className="button button--quiet"
           disabled={busy}
           onClick={onClose}
         >
-          Cancel
+          Don't save
         </button>
         {onRemove && (
           <button
@@ -634,7 +635,7 @@ function RaceSheet({
             disabled={busy}
             onClick={onRemove}
           >
-            Remove
+            Remove from schedule
           </button>
         )}
       </div>

@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.63',
+    date: '2026-12-15',
+    title: 'Clearer race buttons',
+    improved: [
+      {
+        what: 'For track staff: a race\'s buttons now say what they do. "Don\'t save" closes it with nothing changed, and "Remove from schedule" sits apart, so neither is mistaken for "Cancel the race".',
+      },
+    ],
+  },
+  {
     version: '1.9.62',
     date: '2026-12-15',
     title: 'Tidier staff pages',

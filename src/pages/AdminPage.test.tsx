@@ -213,7 +213,7 @@ describe('switching tabs', () => {
   it("doesn't carry what was done on one tab to the next", async () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
-    await user.click(race.getByRole('button', { name: 'Remove' }))
+    await user.click(race.getByRole('button', { name: 'Remove from schedule' }))
     expect(
       await screen.findByRole('button', { name: 'Undo' }),
     ).toBeInTheDocument()
@@ -902,12 +902,15 @@ describe('races: the end of a month', () => {
 })
 
 describe('races: changing one', () => {
-  it('closes without saving from a Cancel button beside Save (user, 2026-12-15)', async () => {
+  it("closes without saving from a Don't save button beside Save (user, 2026-12-15)", async () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
+    // "Cancel" would read as cancelling the race, which is another button.
+    expect(race.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(race.getByRole('button', { name: 'Cancel the race' })).toBeVisible()
     await user.clear(race.getByLabelText('Starts'))
     await user.type(race.getByLabelText('Starts'), '0800')
-    const cancel = race.getByRole('button', { name: 'Cancel' })
+    const cancel = race.getByRole('button', { name: "Don't save" })
     expect(cancel.parentElement).toBe(
       race.getByRole('button', { name: 'Save' }).parentElement,
     )
@@ -1241,7 +1244,7 @@ describe('races: changing one', () => {
     }
     const user = await openRaces({ races: [goldCup] })
     const race = await openRace(user, /Gold Cup/)
-    await user.click(race.getByRole('button', { name: 'Remove' }))
+    await user.click(race.getByRole('button', { name: 'Remove from schedule' }))
     expect(site.calls.at(-1)).toEqual({
       method: 'DELETE',
       path: '/admin/api/races/2026-12-19',
@@ -1406,7 +1409,7 @@ describe('races: postponed or cancelled', () => {
       races: [{ date: '2026-12-19', ...RACE, state: RaceState.CANCELLED }],
     })
     const race = await openRace(user, /December 19/)
-    await user.click(race.getByRole('button', { name: 'Remove' }))
+    await user.click(race.getByRole('button', { name: 'Remove from schedule' }))
     await screen.findByText('Removed the race on Saturday, December 19.')
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(
