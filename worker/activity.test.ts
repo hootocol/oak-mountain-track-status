@@ -44,13 +44,13 @@ const activity = async (helper: GitHub | undefined) =>
   ).json()) as SiteActivity
 
 describe("the site's activity for the admin's Today (user, 2026-12-14)", () => {
-  it('gives the last 14 days of releases and pull requests', async () => {
+  it('gives the last 30 days of releases and pull requests', async () => {
     const days = await activity(
       github(async () => ['2026-12-14T17:00:00Z', '2026-12-14T16:00:00Z']),
     )
     expect(days.pullsKnown).toBe(true)
     expect(days.days).toHaveLength(ACTIVITY_DAYS)
-    expect(days.days[0].date).toBe('2026-12-01')
+    expect(days.days[0].date).toBe('2026-11-15')
     expect(days.days.at(-1)).toEqual({
       date: '2026-12-14',
       releases: RELEASES.filter((release) => release.date === '2026-12-14')
@@ -58,7 +58,7 @@ describe("the site's activity for the admin's Today (user, 2026-12-14)", () => {
       pulls: 2,
     })
     // From the start of the first day in UTC, before it starts at the track.
-    expect(asked).toEqual(['2026-12-01T00:00:00Z'])
+    expect(asked).toEqual(['2026-11-15T00:00:00Z'])
   })
 
   it("gives the releases, and says the pull requests aren't known, when GitHub can't be asked", async () => {

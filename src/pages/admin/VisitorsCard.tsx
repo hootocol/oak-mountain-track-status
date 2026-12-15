@@ -6,14 +6,17 @@ import {
 } from '../../../shared/visits'
 import { api } from '../../api'
 import { whileShown } from '../../visit'
+import { Totals } from './Totals'
+import { TotalsWords } from './totalsWords'
 
-const ROWS: {
+/** The days counted (D26): today, the last 7 and the last 30. */
+const PERIODS: {
   key: Exclude<keyof VisitCounts, 'alerts' | 'now'>
   label: string
 }[] = [
-  { key: 'today', label: 'Today' },
-  { key: 'week', label: 'Last 7 days' },
-  { key: 'month', label: 'Last 30 days' },
+  { key: 'today', label: TotalsWords.TODAY },
+  { key: 'week', label: TotalsWords.lastDays(7) },
+  { key: 'month', label: TotalsWords.lastDays(30) },
 ]
 
 /** Who's on the site, and on the admin pages, right now (user, 2026-12-14). */
@@ -51,8 +54,12 @@ export function VisitorsCard() {
     }
   }, [])
 
-  const cell = (count: VisitCount | undefined, field: keyof VisitCount) =>
+  const shown = (count: VisitCount | undefined, field: keyof VisitCount) =>
     count ? number.format(count[field]) : '…'
+  const visits = (count: VisitCount | undefined) =>
+    count
+      ? `${number.format(count.visits)} ${count.visits === 1 ? 'visit' : 'visits'}`
+      : undefined
 
   const unloaded = failed && counts === null
   return (
@@ -63,37 +70,26 @@ export function VisitorsCard() {
       {unloaded ? (
         <p className="admin-card__note">Couldn't load the visitor counts.</p>
       ) : (
-        <table className="visitors__table" aria-labelledby={headingId}>
-          <thead>
-            <tr>
-              <td />
-              <th scope="col">Visits</th>
-              <th scope="col">Visitors</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ROWS.map(({ key, label }) => (
-              <tr key={key}>
-                <th scope="row">{label}</th>
-                <td>{cell(counts?.[key], 'visits')}</td>
-                <td>{cell(counts?.[key], 'visitors')}</td>
-              </tr>
-            ))}
-            {NOW_ROWS.map(({ key, label }) => (
-              <tr key={key} className="visitors__now">
-                <th scope="row">{label}</th>
-                <td />
-                <td>{counts ? number.format(counts.now[key]) : '…'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {!unloaded && (
-        <p className="visitors__alerts">
-          <span>Getting alerts</span>
-          <strong>{counts ? number.format(counts.alerts) : '…'}</strong>
-        </p>
+        <>
+          {/* The people, with their visits under them (user, 2026-12-15). */}
+          <Totals
+            totals={PERIODS.map(({ key, label }) => ({
+              label,
+              count: shown(counts?.[key], 'visitors'),
+              detail: visits(counts?.[key]),
+            }))}
+          />
+          {NOW_ROWS.map(({ key, label }) => (
+            <p key={key} className="visitors__alerts">
+              <span>{label}</span>
+              <strong>{counts ? number.format(counts.now[key]) : '…'}</strong>
+            </p>
+          ))}
+          <p className="visitors__alerts">
+            <span>Getting alerts</span>
+            <strong>{counts ? number.format(counts.alerts) : '…'}</strong>
+          </p>
+        </>
       )}
       <p className="admin-card__note">
         A visit is one look at the site. Visitors are people, counted once a

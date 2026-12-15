@@ -2,11 +2,16 @@ import { useEffect, useId, useState, type PointerEvent } from 'react'
 import {
   ACTIVITY_DAYS,
   Activity,
+  CHART_DAYS,
+  WEEK_DAYS,
+  activityTotals,
   type ActivityDay,
   type SiteActivity,
 } from '../../../shared/activity'
 import { formatDayMonth } from '../../../shared/trackTime'
 import { api } from '../../api'
+import { Totals } from './Totals'
+import { TotalsWords } from './totalsWords'
 
 const dayLabel = formatDayMonth
 
@@ -20,13 +25,15 @@ const NAME: Record<Activity, string> = {
 }
 
 export const ActivityWords = {
-  HEADING: `Last ${ACTIVITY_DAYS} days`,
+  HEADING: 'Site updates',
+  TODAY: TotalsWords.TODAY,
+  WEEK: TotalsWords.lastDays(WEEK_DAYS),
+  MONTH: TotalsWords.lastDays(ACTIVITY_DAYS),
   PICK: 'Show pull requests',
   LOADING: 'Loading…',
-  FAILED: `The last ${ACTIVITY_DAYS} days couldn't be loaded. Try again in a minute.`,
+  FAILED: "The site's updates couldn't be loaded. Try again in a minute.",
   NO_PULLS: "GitHub couldn't be reached, so the pull requests can't be shown.",
-  chart: (what: Activity) =>
-    `${NAME[what]} a day, the last ${ACTIVITY_DAYS} days`,
+  chart: (what: Activity) => `${NAME[what]} a day, the last ${CHART_DAYS} days`,
   readout: (date: string, count: number, what: Activity) =>
     `${dayLabel(date)}: ${count} ${NOUN[what][count === 1 ? 0 : 1]}`,
 } as const
@@ -41,7 +48,30 @@ const BOTTOM = 24
 /** Every this many days gets a date under the chart, counted back from today. */
 const DATE_EVERY = 4
 
-/** A line of one count a day, with a readout of the day pointed at. */
+/** Today's, the last 7 days' and the last 30 days' count, over the chart. */
+function ActivityTotals({
+  days,
+  what,
+}: {
+  days: ActivityDay[]
+  what: Activity
+}) {
+  const { today, week, month } = activityTotals(days, what)
+  return (
+    <Totals
+      totals={[
+        { label: ActivityWords.TODAY, count: String(today) },
+        { label: ActivityWords.WEEK, count: String(week) },
+        { label: ActivityWords.MONTH, count: String(month) },
+      ]}
+    />
+  )
+}
+
+/**
+ * A line of one count a day over the last CHART_DAYS days, with a readout
+ * of the day pointed at or tapped.
+ */
 function Chart({ days, what }: { days: ActivityDay[]; what: Activity }) {
   const [active, setActive] = useState<number | null>(null)
   const counts = days.map((day) => day[what])
@@ -50,7 +80,7 @@ function Chart({ days, what }: { days: ActivityDay[]; what: Activity }) {
   const step = (WIDTH - LEFT - RIGHT) / (days.length - 1)
   const x = (i: number) => LEFT + i * step
   const y = (count: number) => TOP + (1 - count / top) * (HEIGHT - TOP - BOTTOM)
-  const shown = active ?? days.length - 1
+
   const line = counts.map((count, i) => `${x(i)},${y(count)}`).join(' ')
   // The day nearest the finger or pointer. A touch stays with the element it
   // started on, so the day comes from where it is, not what it's over.
@@ -64,7 +94,8 @@ function Chart({ days, what }: { days: ActivityDay[]; what: Activity }) {
   return (
     <>
       <p className="activity__readout" aria-hidden="true">
-        {ActivityWords.readout(days[shown].date, counts[shown], what)}
+        {active !== null &&
+          ActivityWords.readout(days[active].date, counts[active], what)}
       </p>
       <svg
         className="activity__chart"
@@ -114,13 +145,13 @@ function Chart({ days, what }: { days: ActivityDay[]; what: Activity }) {
           <circle
             key={days[i].date}
             className={
-              i === shown
+              i === active
                 ? 'activity__dot activity__dot--shown'
                 : 'activity__dot'
             }
             cx={x(i)}
             cy={y(count)}
-            r={i === shown ? 5 : 4}
+            r={i === active ? 5 : 4}
           />
         ))}
       </svg>
@@ -146,8 +177,9 @@ function Chart({ days, what }: { days: ActivityDay[]; what: Activity }) {
 }
 
 /**
- * The site's releases or pull requests a day over the last 14 days, at the
- * bottom of Today, picked with the slider below it (user, 2026-12-14).
+ * The site's releases or pull requests, at the bottom of Today, picked with
+ * the slider below it (user, 2026-12-14): today's, the last 7 days' and the
+ * last 30 days' count, then a day at a time over the last 14 (user, 2026-12-15).
  */
 export function ActivityChart() {
   const [activity, setActivity] = useState<SiteActivity | null>(null)
@@ -179,7 +211,14 @@ export function ActivityChart() {
       ) : pulls && !activity.pullsKnown ? (
         <p className="muted">{ActivityWords.NO_PULLS}</p>
       ) : (
-        <Chart key={what} days={activity.days} what={what} />
+        <>
+          <ActivityTotals days={activity.days} what={what} />
+          <Chart
+            key={what}
+            days={activity.days.slice(-CHART_DAYS)}
+            what={what}
+          />
+        </>
       )}
       <button
         type="button"

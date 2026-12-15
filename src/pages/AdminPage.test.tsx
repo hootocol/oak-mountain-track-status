@@ -272,6 +272,15 @@ describe('today: setting the status', () => {
   })
 })
 
+/** The today, 7-day and 30-day boxes in a card: label, number, and any line under it. */
+const totalsIn = (card: HTMLElement) =>
+  [...card.querySelectorAll('.totals__item')].map((item) =>
+    [...item.querySelectorAll('dt, dd')].map((part) => part.textContent),
+  )
+/** A count right now in the visitors card, as its row reads. */
+const here = (card: HTMLElement, label: string) =>
+  within(card).getByText(label).parentElement!
+
 describe('today: visitors', () => {
   it('shows visits and visitors for today, the week and the month', async () => {
     await open({
@@ -292,24 +301,21 @@ describe('today: visitors', () => {
     expect(screen.getByText('Getting alerts').parentElement).toHaveTextContent(
       'Getting alerts37',
     )
-    const table = screen.getByRole('table', { name: 'Visitors' })
-    const row = (name: string) =>
-      within(table)
-        .getByRole('rowheader', { name })
-        .closest('tr') as HTMLElement
-    await waitFor(() => expect(row('Today')).toHaveTextContent('Today129'))
-    expect(row('Last 7 days')).toHaveTextContent('Last 7 days14096')
-    expect(row('Last 30 days')).toHaveTextContent('Last 30 days610402')
+    const card = screen.getByRole('region', { name: 'Visitors' })
+    // Side by side, like the site updates' (user, 2026-12-15): the people,
+    // with their visits under them.
+    await waitFor(() =>
+      expect(totalsIn(card)).toEqual([
+        ['Today', '9', '12 visits'],
+        ['Last 7 days', '96', '140 visits'],
+        ['Last 30 days', '402', '610 visits'],
+      ]),
+    )
     // Who's on the site and the admin pages right now (user, 2026-12-14).
-    expect(row('On the site now')).toHaveTextContent('On the site now4')
-    expect(row('On the admin pages now')).toHaveTextContent(
+    expect(here(card, 'On the site now')).toHaveTextContent('On the site now4')
+    expect(here(card, 'On the admin pages now')).toHaveTextContent(
       'On the admin pages now1',
     )
-    expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .map((h) => h.textContent),
-    ).toEqual(['Visits', 'Visitors'])
   })
 
   it('keeps the counts right now up to date, and says the admin page is open', async () => {
@@ -325,20 +331,18 @@ describe('today: visitors', () => {
       await vi.advanceTimersByTimeAsync(HERE_EVERY_MS)
       expect(looks()).toBe(2)
       expect(site.stillHere).toBe(2)
-      const table = screen.getByRole('table', { name: 'Visitors' })
+      const card = screen.getByRole('region', { name: 'Visitors' })
       await waitFor(() =>
-        expect(
-          within(table)
-            .getByRole('rowheader', { name: 'On the site now' })
-            .closest('tr'),
-        ).toHaveTextContent('On the site now7'),
+        expect(here(card, 'On the site now')).toHaveTextContent(
+          'On the site now7',
+        ),
       )
       // A look that fails keeps the counts already shown (review, 2026-12-14).
       site.failNext.set(AdminPath.VISITS, 'Offline.')
       await vi.advanceTimersByTimeAsync(HERE_EVERY_MS)
       expect(looks()).toBe(3)
       expect(screen.queryByText("Couldn't load the visitor counts.")).toBeNull()
-      expect(screen.getByRole('table', { name: 'Visitors' })).toHaveTextContent(
+      expect(here(card, 'On the site now')).toHaveTextContent(
         'On the site now7',
       )
     } finally {
@@ -1798,13 +1802,12 @@ describe("Moto's questions (user, 2026-12-13)", () => {
       },
     })
     await panel().findByText('No questions in the last 30 days.')
-    const counts = panel()
-      .getAllByRole('listitem')
-      .map((item) => item.textContent)
-    expect(counts).toEqual([
-      '2 today',
-      '5 in the last 7 days',
-      '10 in the last 30 days',
+    expect(
+      totalsIn(screen.getByRole('region', { name: "Moto's questions" })),
+    ).toEqual([
+      ['Today', '2'],
+      ['Last 7 days', '5'],
+      ['Last 30 days', '10'],
     ])
   })
 

@@ -31,6 +31,19 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.48',
+    date: '2026-12-15',
+    title: 'Panes that slide',
+    improved: [
+      {
+        what: "Panes that open from the bottom, like What's new, Feedback, Ask Moto and a race's details, now slide up, with a bar at the top you can drag down to close them.",
+      },
+      {
+        what: "For track staff: Visitors, Site updates and Moto's questions now show today, the last 7 days and the last 30 days the same way, side by side in boxes with the numbers lined up.",
+      },
+    ],
+  },
+  {
     version: '1.9.47',
     date: '2026-12-15',
     title: "Smoother What's new",

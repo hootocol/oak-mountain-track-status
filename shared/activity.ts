@@ -4,8 +4,12 @@ import { addDays, trackDate } from './trackTime'
 /** The site's releases and pull requests by day, for the admin's Today. */
 export const ACTIVITY_PATH = `${ADMIN_API}/activity`
 
-/** How many days the chart shows, today last (user, 2026-12-14). */
-export const ACTIVITY_DAYS = 14
+/** How many days the site gives, today last: the 30-day total's (user, 2026-12-15). */
+export const ACTIVITY_DAYS = 30
+/** How many of them the chart draws, today last (user, 2026-12-14). */
+export const CHART_DAYS = 14
+/** The middle total: today and the 6 days before. */
+export const WEEK_DAYS = 7
 
 /** What the chart counts, picked below it (user, 2026-12-14). */
 export const Activity = {
@@ -51,4 +55,18 @@ export function activityDays(
     if (day) day.pulls += 1
   }
   return days
+}
+
+/** Today's, the last 7 days' and the last 30 days' count of one kind (user, 2026-12-15). */
+export function activityTotals(
+  days: readonly ActivityDay[],
+  what: Activity,
+): { today: number; week: number; month: number } {
+  const sum = (from: readonly ActivityDay[]) =>
+    from.reduce((total, day) => total + day[what], 0)
+  return {
+    today: days.at(-1)?.[what] ?? 0,
+    week: sum(days.slice(-WEEK_DAYS)),
+    month: sum(days.slice(-ACTIVITY_DAYS)),
+  }
 }

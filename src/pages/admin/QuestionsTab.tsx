@@ -7,6 +7,8 @@ import {
 import { addDays, formatInstant } from '../../../shared/trackTime'
 import { api } from '../../api'
 import { AnswerText } from '../../components/AnswerText'
+import { Totals } from './Totals'
+import { TotalsWords } from './totalsWords'
 
 const QuestionsWords = {
   HEADING: "Moto's questions",
@@ -42,10 +44,10 @@ export function QuestionsTab({ today }: { today: string }) {
       .filter((day) => day.date >= from)
       .reduce((sum, day) => sum + day.asked, 0)
   const counts = [
-    { label: 'today', asked: askedSince(today) },
-    { label: 'in the last 7 days', asked: askedSince(addDays(today, -6)) },
+    { label: TotalsWords.TODAY, asked: askedSince(today) },
+    { label: TotalsWords.lastDays(7), asked: askedSince(addDays(today, -6)) },
     {
-      label: `in the last ${QUESTION_KEEP_DAYS} days`,
+      label: TotalsWords.lastDays(QUESTION_KEEP_DAYS),
       asked: askedSince(addDays(today, 1 - QUESTION_KEEP_DAYS)),
     },
   ]
@@ -60,13 +62,12 @@ export function QuestionsTab({ today }: { today: string }) {
       ) : (
         log && (
           <>
-            <ul className="questions__counts">
-              {counts.map(({ label, asked }) => (
-                <li key={label}>
-                  <strong>{number.format(asked)}</strong> {label}
-                </li>
-              ))}
-            </ul>
+            <Totals
+              totals={counts.map(({ label, asked }) => ({
+                label,
+                count: number.format(asked),
+              }))}
+            />
             {log.questions.length === QUESTIONS_SHOWN && (
               <p className="admin-card__note">{QuestionsWords.NEWEST}</p>
             )}

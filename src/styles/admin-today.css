@@ -334,44 +334,8 @@
   padding: 0 1.1rem;
 }
 
-/* Visitors: three rows of counts. */
-.visitors__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.visitors__table th,
-.visitors__table td {
-  padding: 0.4rem 0;
-  text-align: right;
-}
-
-.visitors__table thead th {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.visitors__table tbody th {
-  font-weight: 600;
-  text-align: left;
-}
-
-.visitors__table tbody td {
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: 1.35rem;
-  color: var(--ink);
-}
-
-/* Who's here right now, set off from the days (user, 2026-12-14). */
-.visitors__table tr:not(.visitors__now) + .visitors__now th,
-.visitors__table tr:not(.visitors__now) + .visitors__now td {
-  border-top: 1px solid var(--rule);
-}
-
-/* Phones getting alerts (D28), under the visit counts. */
+/* Who's here right now (user, 2026-12-14) and the phones getting alerts
+   (D28), a row each under the boxes. */
 .visitors__alerts {
   display: flex;
   justify-content: space-between;
@@ -390,14 +354,54 @@
   font-variant-numeric: tabular-nums;
 }
 
-.visitors__table tbody tr + tr {
-  border-top: 1px solid var(--rule);
+/* Today, the last 7 days and the last 30, side by side in boxes on every
+   admin card that has them (user, 2026-12-15). */
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.totals__item {
+  /* The label takes the room left over, so the numbers line up along the
+     bottom even when a label wraps. */
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.6rem 0.7rem;
+  /* Outlined, so a box shows on the page's own grey too (Questions). */
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--mist);
+}
+
+.totals__item dt {
+  margin-bottom: auto;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.totals__count {
+  margin: 0;
+  font:
+    italic 900 1.9rem/1 var(--display),
+    sans-serif;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.totals__detail {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
 /* Releases or pull requests a day, at the bottom of Today (user,
-   2026-12-14). One series: one ink, recessive grid, the day pointed at read
-   out above. */
+   2026-12-14). One series: one ink, recessive grid, the day picked read out
+   above; that line keeps its room so the chart doesn't jump. */
 .activity__readout {
+  min-height: 1.5em;
   margin: 0 0 0.25rem;
   font-weight: 700;
   color: var(--ink);
