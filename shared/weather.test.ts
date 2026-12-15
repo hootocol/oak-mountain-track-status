@@ -78,6 +78,10 @@ describe('the weather at the track', () => {
     expect(url.searchParams.get('hourly')).toBe(
       'precipitation,precipitation_probability',
     )
+    // Day or night, for the sun or the moon in the corner (user, 2026-12-14).
+    expect(url.searchParams.get('current')).toBe(
+      'temperature_2m,weather_code,wind_speed_10m,is_day',
+    )
   })
 
   it('reads the conditions now, rounded', () => {
@@ -85,7 +89,70 @@ describe('the weather at the track', () => {
       temperature: 54,
       label: 'Light rain',
       windMph: 8,
+      sky: Sky.RAIN,
+      isDay: true,
+      rainMeasured: false,
     })
+  })
+
+  it("knows it's night when Open-Meteo says so, and day when it doesn't say", () => {
+    const night = reply() as any
+    night.current.is_day = 0
+    expect(readWeather(night)!.now.isDay).toBe(false)
+    night.current.is_day = 1
+    expect(readWeather(night)!.now.isDay).toBe(true)
+  })
+
+  it('has no picture for a weather code Open-Meteo doesn’t document', () => {
+    const odd = reply()
+    odd.current.weather_code = 42
+    expect(readWeather(odd)!.now.sky).toBeNull()
+  })
+
+  // Drops only for rain that really fell (user, 2026-12-14): the forecast's
+  // rain is a guess.
+  it('says rain was measured when a station saw it in the two hours just ended', () => {
+    // 2:15 pm at the track, on the offset Open-Meteo sends: the hours ending
+    // 1 and 2 pm count, noon's doesn't.
+    const standard = { ...reply(), utc_offset_seconds: -6 * 3600 }
+    const rained = (utc: string, inches: number, weather: object = standard) =>
+      readWeather(weather, null, { time: [utc], inches: [inches] })!.now
+        .rainMeasured
+    expect(rained('2026-12-19T20:00Z', 0.02)).toBe(true)
+    expect(rained('2026-12-19T19:00Z', 0.01)).toBe(true)
+    expect(rained('2026-12-19T18:00Z', 0.3)).toBe(false)
+    expect(rained('2026-12-19T20:00Z', 0)).toBe(false)
+    // On the hour, the hour ending two hours back is out.
+    const onTheHour = {
+      ...standard,
+      current: { ...standard.current, time: '2026-12-19T14:00' },
+    }
+    expect(rained('2026-12-19T19:00Z', 0.1, onTheHour)).toBe(true)
+    expect(rained('2026-12-19T18:00Z', 0.1, onTheHour)).toBe(false)
+    // Without an offset, by the track's clock.
+    expect(rained('2026-12-19T19:00Z', 0.1, reply())).toBe(true)
+    expect(rained('2026-12-19T18:00Z', 0.1, reply())).toBe(false)
+  })
+
+  it("matches the last two hours by the forecast's own offset from UTC", () => {
+    // On daylight time, 1 pm is 6 PM UTC; by the track's clock in December
+    // that hour would be noon, and out.
+    const daylight = { ...reply(), utc_offset_seconds: -5 * 3600 }
+    const rained = (utc: string) =>
+      readWeather(daylight, null, { time: [utc], inches: [0.1] })!.now
+        .rainMeasured
+    expect(rained('2026-12-19T18:00Z')).toBe(true)
+    expect(rained('2026-12-19T17:00Z')).toBe(false)
+  })
+
+  it("says no rain was measured, rather than failing, when the time now can't be read", () => {
+    const garbled = reply()
+    garbled.current.time = 'soon'
+    const weather = readWeather(garbled, null, {
+      time: ['2026-12-19T20:00Z'],
+      inches: [0.2],
+    })
+    expect(weather?.now.rainMeasured).toBe(false)
   })
 
   it('adds up the rain in the 24 hours to now', () => {

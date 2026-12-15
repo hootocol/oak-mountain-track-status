@@ -8,15 +8,13 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { reducedMotion } from '../reducedMotion'
 
 /** How far the handle must be dragged down to close the sheet. */
 export const DRAG_CLOSE_PX = 80
 
 /** How long the sheet takes to slide away once let go past DRAG_CLOSE_PX. */
 const DRAG_AWAY_MS = 180
-
-const reducedMotion = () =>
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 /** A point on the screen, in CSS pixels from its top left. */
 export type RevealFrom = { x: number; y: number }

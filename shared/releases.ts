@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.39',
+    date: '2026-12-14',
+    title: 'The weather, at a glance',
+    improved: [
+      {
+        what: 'The top of the front page now shows the weather at the track right now as a picture in the corner: sun, clouds, rain, a storm, fog or the moon, with wind, heat or cold added, checked each time you open the page.',
+        how: 'On Track status, tap the picture in the top corner to jump to the weather.',
+      },
+    ],
+  },
+  {
     version: '1.9.38',
     date: '2026-12-14',
     title: 'Two weeks at a glance',

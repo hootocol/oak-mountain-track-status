@@ -59,7 +59,14 @@ const weather = async (): Promise<Weather | null> => {
   fetched++
   if (weatherFails) return null
   return {
-    now: { temperature: 50, label: 'Clear', windMph: 2 },
+    now: {
+      temperature: 50,
+      label: 'Clear',
+      windMph: 2,
+      sky: null,
+      isDay: true,
+      rainMeasured: false,
+    },
     rainLast24h: 0,
     days: [],
     rainDays: Array.from({ length: 13 }, (_, i) => ({

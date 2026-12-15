@@ -27,6 +27,7 @@
    bar and a word for what's likely, the full words read out. It sits in the
    dark band right under the status (user, 2026-12-13); tap a day for why. */
 .top .outlook {
+  /* In front of the scene, and of the corner weather picture's tap. */
   position: relative;
   z-index: 1;
   margin: 0.5rem 0 0.75rem;
@@ -333,4 +334,14 @@
   margin-top: 0.75rem;
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+/* Where a tap on the corner picture lands: a little room above, and no focus
+   ring on a heading that only takes focus to move the reader there. */
+#weather-heading {
+  scroll-margin-top: 1rem;
+}
+
+#weather-heading:focus {
+  outline: none;
 }

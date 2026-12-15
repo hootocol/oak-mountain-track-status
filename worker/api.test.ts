@@ -1366,7 +1366,14 @@ describe("answering riders' questions", () => {
 
   it('sends the weather at the track', async () => {
     deps.weather = async () => ({
-      now: { temperature: 54, label: 'Clear', windMph: 3 },
+      now: {
+        temperature: 54,
+        label: 'Clear',
+        windMph: 3,
+        sky: null,
+        isDay: true,
+        rainMeasured: false,
+      },
       rainLast24h: 0,
       days: [],
       rainDays: [],

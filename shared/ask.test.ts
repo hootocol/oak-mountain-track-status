@@ -569,7 +569,14 @@ describe('the facts sent with a question', () => {
   it('gives the weather now and the forecast', () => {
     const text = facts({
       weather: {
-        now: { temperature: 54, label: 'Light rain', windMph: 8 },
+        now: {
+          temperature: 54,
+          label: 'Light rain',
+          windMph: 8,
+          sky: null,
+          isDay: true,
+          rainMeasured: false,
+        },
         rainLast24h: 0.35,
         rainDays: [],
         days: [
@@ -609,7 +616,14 @@ describe('the facts sent with a question', () => {
     }))
     const text = facts({
       weather: {
-        now: { temperature: 40, label: 'Clear', windMph: 3 },
+        now: {
+          temperature: 40,
+          label: 'Clear',
+          windMph: 3,
+          sky: null,
+          isDay: true,
+          rainMeasured: false,
+        },
         rainLast24h: 0,
         days: [],
         rainDays,
@@ -634,7 +648,14 @@ describe('the facts sent with a question', () => {
     }))
     const text = facts({
       weather: {
-        now: { temperature: 60, label: 'Clear', windMph: 3 },
+        now: {
+          temperature: 60,
+          label: 'Clear',
+          windMph: 3,
+          sky: null,
+          isDay: true,
+          rainMeasured: false,
+        },
         rainLast24h: 0,
         days: [],
         rainDays,

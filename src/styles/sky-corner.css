@@ -1,0 +1,278 @@
+/* The weather now, large and faint, hanging off the top right corner of the
+   front page behind the status (user, 2026-12-14). */
+
+.top {
+  --sky-size: clamp(12.5rem, 64vw, 19rem);
+}
+
+.sky-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 0;
+  width: var(--sky-size);
+  aspect-ratio: 1;
+  opacity: 0.35;
+  pointer-events: none;
+  /* Fades out toward the words. */
+  mask-image: radial-gradient(circle at 100% 0, #000 42%, transparent 96%);
+}
+
+.sky-corner svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sky-corner * {
+  transform-box: view-box;
+}
+
+/* The tap target over the picture's strongest part; it takes you to the
+   weather. It comes after the status, so at the same level it's in front of
+   it; whatever comes after it with something to tap (the retry message, the
+   track forecast, the next race's card on wide screens) is in front of it. */
+.sky-corner__tap {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: calc(var(--sky-size) * 0.62);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sky-corner__tap:focus-visible {
+  outline: 3px solid var(--plate);
+  outline-offset: -6px;
+  border-radius: 0 0 0 1.5rem;
+}
+
+.sky-corner__sun {
+  fill: var(--plate);
+}
+
+.sky-corner__rays {
+  fill: none;
+  stroke: var(--plate);
+  stroke-width: 9;
+  stroke-linecap: round;
+  transform-origin: 172px 28px;
+  animation: sky-spin 40s linear infinite;
+}
+
+.sky-corner__moon {
+  fill: #f4ecc2;
+  animation: sky-bob 4s ease-in-out infinite alternate;
+}
+
+.sky-corner__cloud {
+  fill: var(--on-dark-bright);
+  animation: sky-drift 6s ease-in-out infinite alternate;
+}
+
+.sky-corner__cloud--storm {
+  fill: #7d9289;
+}
+
+.sky-corner__drops {
+  stroke: #7fb6f0;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.sky-corner__drops path {
+  animation: sky-drop 1.2s linear infinite;
+}
+
+.sky-corner__drops path:nth-child(2) {
+  animation-delay: 0.3s;
+}
+
+.sky-corner__drops path:nth-child(3) {
+  animation-delay: 0.6s;
+}
+
+.sky-corner__drops path:nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+.sky-corner__drops path:nth-child(5) {
+  animation-delay: 0.45s;
+}
+
+.sky-corner__bolt {
+  fill: var(--plate);
+  animation: sky-flash 3.6s steps(1) infinite;
+}
+
+.sky-corner__fog {
+  stroke: var(--on-dark);
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+
+.sky-corner__fog path {
+  animation: sky-drift 5s ease-in-out infinite alternate;
+}
+
+.sky-corner__fog path + path {
+  animation-direction: alternate-reverse;
+}
+
+/* Wind and snowflakes have a dark edge, so they read over a light cloud. */
+.sky-corner__wind,
+.sky-corner__flakes {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.sky-corner__wind {
+  stroke: var(--on-dark-strong);
+  stroke-width: 7;
+  stroke-dasharray: 120 18;
+  animation: sky-blow 1.8s linear infinite;
+}
+
+.sky-corner__flakes {
+  stroke: #cfe8ff;
+  stroke-width: 4;
+  animation: sky-fall 4s ease-in-out infinite;
+}
+
+.sky-corner__wind.sky-corner__edge,
+.sky-corner__flakes.sky-corner__edge {
+  stroke: var(--pine-deep);
+}
+
+.sky-corner__wind.sky-corner__edge {
+  stroke-width: 13;
+}
+
+.sky-corner__flakes.sky-corner__edge {
+  stroke-width: 9;
+}
+
+.sky-corner__wave {
+  fill: none;
+  stroke: #ff9a5c;
+  stroke-width: 4;
+  stroke-linecap: round;
+  animation: sky-rise 1.8s ease-in-out infinite;
+}
+
+.sky-corner__wave + .sky-corner__wave {
+  animation-delay: 0.8s;
+}
+
+.sky-corner__glass {
+  fill: var(--on-dark-bright);
+}
+
+.sky-corner__bulb {
+  fill: #ff6a3d;
+  stroke: var(--on-dark-bright);
+  stroke-width: 4;
+}
+
+.sky-corner__mercury {
+  fill: #ff6a3d;
+}
+
+@keyframes sky-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sky-drift {
+  from {
+    transform: translateX(-4px);
+  }
+  to {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes sky-bob {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: translateY(3px);
+  }
+}
+
+@keyframes sky-drop {
+  0% {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+
+@keyframes sky-flash {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  46%,
+  54% {
+    opacity: 0.2;
+  }
+  50%,
+  58% {
+    opacity: 1;
+  }
+}
+
+@keyframes sky-blow {
+  to {
+    stroke-dashoffset: 138;
+  }
+}
+
+@keyframes sky-fall {
+  0% {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+@keyframes sky-rise {
+  0% {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-corner * {
+    animation: none;
+  }
+}

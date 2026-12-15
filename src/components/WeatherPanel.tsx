@@ -18,6 +18,9 @@ function rainLine(inches: number): string {
     : `${inches.toFixed(2)} in of rain in the last 24 hours`
 }
 
+/** The weather's heading, which the corner picture takes a tap to. */
+export const WEATHER_HEADING_ID = 'weather-heading'
+
 export function WeatherPanel({
   weather,
   today,
@@ -26,8 +29,10 @@ export function WeatherPanel({
   today: string
 }) {
   return (
-    <section className="panel weather" aria-labelledby="weather-heading">
-      <h2 id="weather-heading">Weather at the track</h2>
+    <section className="panel weather" aria-labelledby={WEATHER_HEADING_ID}>
+      <h2 id={WEATHER_HEADING_ID} tabIndex={-1}>
+        Weather at the track
+      </h2>
       {weather === 'loading' && <p className="muted">Checking the weather…</p>}
       {weather === 'unavailable' && (
         <p className="muted">The weather isn't available right now.</p>

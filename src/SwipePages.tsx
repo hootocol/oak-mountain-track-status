@@ -16,12 +16,10 @@ import {
   landsOn,
   swipeOffset,
 } from './swipeTabs'
+import { reducedMotion } from './reducedMotion'
 
 /** The side of the page a swipe past the first or last tab shows. */
 type Edge = 'left' | 'right'
-
-const reducedMotion = () =>
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 /**
  * The tab shown, `render`ed, which a swipe left or right slides to the next

@@ -98,6 +98,9 @@
 /* When a phone can't reach the site (user, 2026-12-13): what's wrong, how
    old the status shown is, and what to do: try again, or call. */
 .cant-reach {
+  /* In front of the corner weather picture's tap. */
+  position: relative;
+  z-index: 1;
   margin: 0 0 1rem;
   padding: 0.75rem 0.85rem;
   border-left: 4px solid var(--plate);

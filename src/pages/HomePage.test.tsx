@@ -6,6 +6,8 @@ import { RaceState, TrackStatus } from '../../shared/track'
 import { MEMBERSHIP_NOTE, RacePoints } from '../../shared/races'
 import { PlannedForecast } from '../../shared/outlook'
 import { CONTACT } from '../../shared/contact'
+import { CornerSky } from '../../shared/skyCorner'
+import { SkyWords } from '../components/skyWords'
 import { fakeSite } from '../test/fakeApi'
 import { LAST_TRACK_KEY } from '../useTrack'
 import { HomePage } from './HomePage'
@@ -707,6 +709,20 @@ describe('why the forecast says what it does (user, 2026-12-13)', () => {
 })
 
 describe('the weather', () => {
+  it('hangs a picture of the weather now off the top corner (user, 2026-12-14)', async () => {
+    fakeSite({ weather: SAMPLE_WEATHER })
+    const { container } = render(<HomePage />)
+    const tap = await screen.findByRole('button', {
+      name: SkyWords.tap('Cloudy', 48),
+    })
+    const top = container.querySelector('.top')!
+    expect(top).toContainElement(tap)
+    expect(top.querySelector('.sky-corner')).toHaveAttribute(
+      'data-sky',
+      CornerSky.CLOUD,
+    )
+  })
+
   it('shows the weather at the track, with credit to Open-Meteo', async () => {
     fakeSite({ weather: SAMPLE_WEATHER })
     render(<HomePage />)

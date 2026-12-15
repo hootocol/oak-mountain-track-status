@@ -1,5 +1,5 @@
 import { TRACK_LOCATION } from './place'
-import { withMeasured, type MeasuredRain } from './measuredRain'
+import { rainedLately, withMeasured, type MeasuredRain } from './measuredRain'
 import { withRemembered, type RememberedRun } from './rainMemory'
 import { TRACK_TIME_ZONE } from './trackTime'
 
@@ -30,7 +30,7 @@ export function weatherUrl(): string {
   const params = {
     latitude: String(TRACK_LOCATION.latitude),
     longitude: String(TRACK_LOCATION.longitude),
-    current: 'temperature_2m,weather_code,wind_speed_10m',
+    current: 'temperature_2m,weather_code,wind_speed_10m,is_day',
     hourly: 'precipitation,precipitation_probability',
     daily:
       'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunshine_duration,wind_speed_10m_max',
@@ -103,6 +103,15 @@ export interface Weather {
     temperature: number
     label: string
     windMph: number
+    /** Null for a weather code Open-Meteo doesn't document. */
+    sky: Sky | null
+    /** Day unless Open-Meteo says it's night. */
+    isDay: boolean
+    /**
+     * Rain measured near the track in the two whole hours just ended (user,
+     * 2026-12-14); the hour under way isn't measured yet.
+     */
+    rainMeasured: boolean
   }
   /** Inches; null when the reply doesn't cover the whole 24 hours. */
   rainLast24h: number | null
@@ -207,10 +216,11 @@ export function readWeather(
   const winds = averaged(daily, 'wind_speed_10m_max', 0) ?? []
   // Rain measured nearby, in place of any forecast for the hours it covers,
   // matched by the forecast's one offset from UTC.
-  const { utc_offset_seconds: offset } = reply as Record<string, unknown>
+  const { utc_offset_seconds: replyOffset } = reply as Record<string, unknown>
+  const offset = isNumber(replyOffset) ? replyOffset : null
   const measuredHours = <T extends Record<string, unknown> | undefined>(
     readings: T,
-  ) => withMeasured(readings, measured, isNumber(offset) ? offset : null)
+  ) => withMeasured(readings, measured, offset)
   const hourlyRain = averaged(measuredHours(hourly), 'precipitation', 4)
   const remembered = measuredHours(withRemembered(hourly, memory))
   const rememberedRain = averaged(remembered, 'precipitation', 4)
@@ -237,6 +247,9 @@ export function readWeather(
       temperature: Math.round(current.temperature_2m),
       label: weatherLabel(current.weather_code),
       windMph: Math.round(current.wind_speed_10m),
+      sky: weatherSky(current.weather_code),
+      isDay: current.is_day !== 0,
+      rainMeasured: rainedLately(measured, current.time, offset),
     },
     rainLast24h: rainBefore(current.time, hourly, hourlyRain),
     days: days.slice(0, FORECAST_DAYS),

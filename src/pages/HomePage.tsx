@@ -5,6 +5,7 @@ import { FeedbackAsk } from '../components/Feedback'
 import { CantReach } from '../components/CantReach'
 import { NewRiders } from '../components/NewRiders'
 import { Scene } from '../components/Scene'
+import { SkyCorner } from '../components/SkyCorner'
 import { StatusHero } from '../components/StatusHero'
 import { TrackOutlook } from '../components/TrackOutlook'
 import { heroLook } from '../look'
@@ -42,6 +43,8 @@ export function HomePage() {
           error={error}
           now={now}
         />
+        {/* After the status, so it's read first; drawn behind it all the same. */}
+        <SkyCorner weather={weather} />
         <CantReach
           error={error}
           checkedAt={reply ? checkedAt : null}

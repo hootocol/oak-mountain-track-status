@@ -112,6 +112,31 @@ function forecastStamp(utc: string, offsetSeconds: number | null): string {
   return new Date(ms + offsetSeconds * 1000).toISOString().slice(0, 16)
 }
 
+/** How far back measured rain counts as raining now, in hours (user, 2026-12-14). */
+export const RAINED_LATELY_HOURS = 2
+
+/**
+ * Whether rain was measured in an hour that ended in the RAINED_LATELY_HOURS
+ * before `now`, a forecast stamp (`2026-12-19T14:15`): the hour under way
+ * isn't measured yet. Matched by the forecast's offset from UTC as
+ * `withMeasured` matches them; a stamp that can't be read has no rain.
+ */
+export function rainedLately(
+  measured: MeasuredRain | null,
+  now: string,
+  offsetSeconds: number | null = null,
+): boolean {
+  // The stamp is the forecast's own time, so it's counted back as if in UTC.
+  const at = Date.parse(`${now}Z`)
+  if (!measured || Number.isNaN(at)) return false
+  const since = new Date(at - RAINED_LATELY_HOURS * HOUR_MS)
+    .toISOString()
+    .slice(0, 16)
+  return measured.time.some(
+    (t, i) => measured.inches[i] > 0 && forecastStamp(t, offsetSeconds) > since,
+  )
+}
+
 /**
  * The forecast's hourly readings with each measured hour's rain in every
  * model's place; chances and other hours as they were. `offsetSeconds` is
