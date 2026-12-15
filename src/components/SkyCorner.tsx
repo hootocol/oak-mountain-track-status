@@ -24,6 +24,14 @@ const DROPS = [
   'M170 132l-6 16',
   'M96 158l-6 16',
 ]
+/** A cold rain's drops, kept left of the cold thermometer and its shiver lines. */
+const DROPS_BESIDE_THERMOMETER = [
+  'M56 126l-6 16',
+  'M86 132l-6 16',
+  'M116 124l-6 16',
+  'M72 158l-6 16',
+  'M102 160l-6 16',
+]
 const BOLT = '132,108 110,150 126,150 112,190 154,138 136,138 148,108'
 /** Cartoon wind, blowing in from the right edge with curls at the ends. */
 const WIND = [
@@ -31,26 +39,93 @@ const WIND = [
   'M210 150H64',
   'M210 168H118C104 168 102 184 114 186C122 187 124 178 118 176',
 ]
-const FLAKES = [
-  'M24 130H48M30 119.6L42 140.4M30 140.4L42 119.6',
-  'M75 182H93M79.5 174.2L88.5 189.8M79.5 189.8L88.5 174.2',
-  'M150 178H170M155 169.3L165 186.7M155 186.7L165 169.3',
+/** A six-armed snowflake at (x, y), arms r long. */
+function flake([x, y, r]: readonly [number, number, number]): string {
+  const dx = r / 2
+  const dy = +((r * Math.sqrt(3)) / 2).toFixed(1)
+  return `M${x - r} ${y}H${x + r}M${x - dx} ${y - dy}L${x + dx} ${y + dy}M${x - dx} ${y + dy}L${x + dx} ${y - dy}`
+}
+/** Plenty of flakes under the cloud, big and small (user, 2026-12-15). */
+const FLAKES = (
+  [
+    [34, 128, 11],
+    [70, 146, 8],
+    [102, 126, 10],
+    [134, 150, 9],
+    [168, 128, 11],
+    [190, 156, 7],
+    [46, 162, 9],
+    [86, 166, 10],
+    [122, 172, 7],
+    [156, 164, 10],
+    [186, 172, 7],
+  ] as const
+).map(flake)
+/** Each flake starts falling this long after the one before. */
+const FLAKE_STAGGER_S = 0.37
+/** Shiver lines either side of the cold thermometer. */
+const SHIVER = [
+  'M152 126l-8 -4',
+  'M150 140h-9',
+  'M152 154l-8 4',
+  'M192 126l6 -3',
+  'M194 140h5',
+  'M192 154l6 3',
 ]
 
-/** Lines drawn twice: a dark edge, so they read over a light cloud, then the line. */
-function Edged({ paths, className }: { paths: string[]; className: string }) {
+/**
+ * Lines drawn twice: a dark edge, so they read over a light cloud, then the
+ * line. With a stagger, each line's animation starts that much after the last.
+ */
+function Edged({
+  paths,
+  className,
+  stagger,
+}: {
+  paths: string[]
+  className: string
+  stagger?: number
+}) {
+  const lines = paths.map((d, i) => (
+    <path
+      key={d}
+      d={d}
+      style={
+        stagger
+          ? { animationDelay: `${-(i * stagger).toFixed(2)}s` }
+          : undefined
+      }
+    />
+  ))
   return (
     <>
-      <g className={`${className} sky-corner__edge`}>
-        {paths.map((d) => (
-          <path key={d} d={d} />
-        ))}
-      </g>
-      <g className={className}>
-        {paths.map((d) => (
-          <path key={d} d={d} />
-        ))}
-      </g>
+      <g className={`${className} sky-corner__edge`}>{lines}</g>
+      <g className={className}>{lines}</g>
+    </>
+  )
+}
+
+/** A thermometer standing at x, its mercury up to top (lower is colder). */
+function Thermometer({ x, top }: { x: number; top: number }) {
+  return (
+    <>
+      <rect
+        className="sky-corner__glass"
+        x={x - 8}
+        y="118"
+        width="16"
+        height="40"
+        rx="8"
+      />
+      <circle className="sky-corner__bulb" cx={x} cy="162" r="11" />
+      <rect
+        className="sky-corner__mercury"
+        x={x - 3.5}
+        y={top}
+        width="7"
+        height={162 - top}
+        rx="3.5"
+      />
     </>
   )
 }
@@ -117,7 +192,7 @@ export function SkyCorner({ weather }: { weather: WeatherState }) {
           )}
           {picture.drops && (
             <g data-part="drops" className="sky-corner__drops">
-              {DROPS.map((d) => (
+              {(picture.cold ? DROPS_BESIDE_THERMOMETER : DROPS).map((d) => (
                 <path key={d} d={d} />
               ))}
             </g>
@@ -150,28 +225,28 @@ export function SkyCorner({ weather }: { weather: WeatherState }) {
                 className="sky-corner__wave"
                 d="M152 132q4 5 0 10q-4 5 0 10"
               />
-              <rect
-                className="sky-corner__glass"
-                x="178"
-                y="118"
-                width="16"
-                height="40"
-                rx="8"
-              />
-              <circle className="sky-corner__bulb" cx="186" cy="162" r="11" />
-              <rect
-                className="sky-corner__mercury"
-                x="182.5"
-                y="130"
-                width="7"
-                height="32"
-                rx="3.5"
-              />
+              <Thermometer x={186} top={130} />
             </g>
           )}
           {picture.cold && (
-            <g data-part="cold">
-              <Edged paths={FLAKES} className="sky-corner__flakes" />
+            <g data-part="cold" className="sky-corner__cold">
+              <g className="sky-corner__shiver">
+                {SHIVER.map((d) => (
+                  <path key={d} d={d} />
+                ))}
+              </g>
+              <g className="sky-corner__shaking">
+                <Thermometer x={172} top={150} />
+              </g>
+            </g>
+          )}
+          {picture.snow && (
+            <g data-part="snow">
+              <Edged
+                paths={FLAKES}
+                className="sky-corner__flakes"
+                stagger={FLAKE_STAGGER_S}
+              />
             </g>
           )}
         </svg>

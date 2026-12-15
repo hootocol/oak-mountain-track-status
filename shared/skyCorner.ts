@@ -3,7 +3,7 @@ import { Sky, type Weather } from './weather'
 /**
  * The picture hanging off the top right corner of the front page, chosen
  * from the weather at the track now (user, 2026-12-14): one sky, with wind,
- * heat or cold added.
+ * heat, cold or snow added.
  */
 export const CornerSky = {
   SUN: 'sun',
@@ -21,7 +21,7 @@ export type CornerSky = (typeof CornerSky)[keyof typeof CornerSky]
 export const WINDY_MPH = 12
 /** The thermometer from this temperature, °F. */
 export const HOT_F = 85
-/** Snowflakes at or below this temperature, °F, unless it's raining. */
+/** The cold thermometer at or below this temperature, °F. */
 export const COLD_F = 45
 
 export interface CornerPicture {
@@ -32,7 +32,10 @@ export interface CornerPicture {
   night: boolean
   windy: boolean
   hot: boolean
+  /** A low, blue, shivering thermometer, when it isn't snowing (user, 2026-12-15). */
   cold: boolean
+  /** Snowflakes, only when it's snowing (user, 2026-12-15). */
+  snow: boolean
 }
 
 /** The sky, first that fits: storm, measured rain, then the weather code's. */
@@ -65,8 +68,8 @@ export function cornerPicture(now: Weather['now']): CornerPicture | null {
     night: !now.isDay,
     windy: now.windMph >= WINDY_MPH,
     hot: now.temperature >= HOT_F,
-    // Drops and snowflakes together would read as snow on a cold rainy day.
-    cold:
-      now.sky === Sky.SNOW || (now.temperature <= COLD_F && !now.rainMeasured),
+    // Snow already says cold, and the flakes need the room.
+    cold: now.temperature <= COLD_F && now.sky !== Sky.SNOW,
+    snow: now.sky === Sky.SNOW,
   }
 }

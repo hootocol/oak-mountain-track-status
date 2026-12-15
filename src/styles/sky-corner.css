@@ -150,6 +150,10 @@
 .sky-corner__flakes {
   stroke: #cfe8ff;
   stroke-width: 4;
+}
+
+/* Each flake falls on its own, one after another (the delays are set on each). */
+.sky-corner__flakes path {
   animation: sky-fall 4s ease-in-out infinite;
 }
 
@@ -178,18 +182,39 @@
   animation-delay: 0.8s;
 }
 
+.sky-corner__heat {
+  --mercury: #ff6a3d;
+}
+
+/* Cold: low blue mercury, shaking now and then, with shiver lines (user, 2026-12-15). */
+.sky-corner__cold {
+  --mercury: #4fa3ff;
+}
+
+.sky-corner__shaking {
+  animation: sky-shiver 2.4s linear infinite;
+}
+
+.sky-corner__shiver {
+  fill: none;
+  stroke: #9fd0ff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  animation: sky-shiver-lines 2.4s linear infinite;
+}
+
 .sky-corner__glass {
   fill: var(--on-dark-bright);
 }
 
 .sky-corner__bulb {
-  fill: #ff6a3d;
+  fill: var(--mercury);
   stroke: var(--on-dark-bright);
   stroke-width: 4;
 }
 
 .sky-corner__mercury {
-  fill: #ff6a3d;
+  fill: var(--mercury);
 }
 
 @keyframes sky-spin {
@@ -253,16 +278,51 @@
 
 @keyframes sky-fall {
   0% {
-    transform: translateY(-6px);
+    transform: translate(-3px, -8px);
     opacity: 0;
   }
-  30%,
-  70% {
+  25%,
+  75% {
     opacity: 1;
   }
   100% {
-    transform: translateY(8px);
+    transform: translate(3px, 12px);
     opacity: 0;
+  }
+}
+
+/* A burst of shaking, then a rest. */
+@keyframes sky-shiver {
+  0%,
+  50%,
+  100% {
+    transform: translateX(0);
+  }
+  54%,
+  62%,
+  70%,
+  78%,
+  86% {
+    transform: translateX(-2.5px);
+  }
+  58%,
+  66%,
+  74%,
+  82%,
+  90% {
+    transform: translateX(2.5px);
+  }
+}
+
+@keyframes sky-shiver-lines {
+  0%,
+  46%,
+  100% {
+    opacity: 0.35;
+  }
+  52%,
+  92% {
+    opacity: 1;
   }
 }
 

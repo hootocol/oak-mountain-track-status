@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.42',
+    date: '2026-12-15',
+    title: 'A shivering thermometer for cold days',
+    improved: [
+      {
+        what: 'The weather picture at the top of the front page now shows a cold day as a shivering blue thermometer, and saves the snowflakes for real snow, with lots more of them falling.',
+      },
+    ],
+  },
+  {
     version: '1.9.41',
     date: '2026-12-14',
     title: 'Holidays at the track',

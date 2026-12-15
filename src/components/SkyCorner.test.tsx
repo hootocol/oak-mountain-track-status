@@ -91,6 +91,67 @@ describe("the weather picture in the front page's corner (user, 2026-12-14)", ()
     expect(parts(cold.container)).toEqual(['fog', 'cold'])
   })
 
+  it('shows a cold day as a low, blue, shivering thermometer (user, 2026-12-15)', () => {
+    const { container } = render(
+      <SkyCorner weather={weather({ temperature: 30 })} />,
+    )
+    const cold = container.querySelector('[data-part="cold"]')!
+    expect(cold).toHaveClass('sky-corner__cold')
+    expect(cold.querySelector('.sky-corner__bulb')).not.toBeNull()
+    expect(cold.querySelectorAll('.sky-corner__shiver path').length).toBe(6)
+    // Low: the cold mercury is shorter than the hot.
+    const height = (c: Element) =>
+      Number(c.querySelector('.sky-corner__mercury')!.getAttribute('height'))
+    const hot = render(<SkyCorner weather={weather({ temperature: 90 })} />)
+    expect(height(cold)).toBeLessThan(
+      height(hot.container.querySelector('[data-part="heat"]')!),
+    )
+    expect(container.querySelector('.sky-corner__flakes')).toBeNull()
+  })
+
+  it('snows plenty of flakes, falling one after another (user, 2026-12-15)', () => {
+    const { container } = render(
+      <SkyCorner weather={weather({ sky: Sky.SNOW, temperature: 30 })} />,
+    )
+    expect(parts(container)).toEqual(['cloud', 'snow'])
+    const flakes = [
+      ...container.querySelectorAll(
+        '.sky-corner__flakes:not(.sky-corner__edge) path',
+      ),
+    ] as SVGPathElement[]
+    expect(flakes.length).toBeGreaterThanOrEqual(10)
+    const delays = new Set(flakes.map((flake) => flake.style.animationDelay))
+    expect(delays.size).toBe(flakes.length)
+    // Room under the lowest flake for its fall, so none is cut off.
+    const lowest = Math.max(
+      ...flakes.flatMap((flake) =>
+        [...flake.getAttribute('d')!.matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(
+          (point) => Number(point[1]),
+        ),
+      ),
+    )
+    expect(lowest).toBeLessThanOrEqual(180)
+  })
+
+  it('keeps a cold rain’s drops clear of the thermometer', () => {
+    const { container } = render(
+      <SkyCorner
+        weather={weather({
+          sky: Sky.RAIN,
+          rainMeasured: true,
+          temperature: 38,
+        })}
+      />,
+    )
+    expect(parts(container)).toEqual(['cloud', 'drops', 'cold'])
+    const startX = [
+      ...container.querySelectorAll('[data-part="drops"] path'),
+    ].map((drop) => Number(drop.getAttribute('d')!.match(/^M([\d.]+)/)![1]))
+    expect(startX).toHaveLength(5)
+    // The shiver lines start at x 141.
+    for (const x of startX) expect(x).toBeLessThanOrEqual(130)
+  })
+
   it("shows nothing until the weather's in, or for weather it can't name", () => {
     for (const state of ['loading', 'unavailable'] as const) {
       const { container, unmount } = render(<SkyCorner weather={state} />)

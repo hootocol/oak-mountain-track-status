@@ -45,7 +45,15 @@ describe("the picture in the front page's corner (user, 2026-12-14)", () => {
   it('draws snow as a cloud with snowflakes, whatever the temperature', () => {
     const snow = cornerPicture(now({ sky: Sky.SNOW, temperature: 50 }))
     expect(snow?.sky).toBe(CornerSky.CLOUD)
-    expect(snow?.cold).toBe(true)
+    expect(snow?.snow).toBe(true)
+    expect(cornerPicture(now({ sky: Sky.CLOUDY }))?.snow).toBe(false)
+  })
+
+  it('keeps the snowflakes for snow, and the cold thermometer for a cold day that isn’t snowing (user, 2026-12-15)', () => {
+    const coldDay = cornerPicture(now({ temperature: 30 }))!
+    expect([coldDay.cold, coldDay.snow]).toEqual([true, false])
+    const snowing = cornerPicture(now({ sky: Sky.SNOW, temperature: 30 }))!
+    expect([snowing.cold, snowing.snow]).toEqual([false, true])
   })
 
   it('adds wind at 12 mph, heat at 85° and cold at 45° (user, 2026-12-14)', () => {
@@ -63,15 +71,19 @@ describe("the picture in the front page's corner (user, 2026-12-14)", () => {
     expect(add({ temperature: 45 }).cold).toBe(true)
   })
 
-  it("leaves the snowflakes off a cold rain, so it doesn't read as snow", () => {
+  it('draws a cold rain as drops with the cold thermometer, never snowflakes', () => {
     const coldRain = cornerPicture(
       now({ sky: Sky.RAIN, temperature: 40, rainMeasured: true }),
     )!
-    expect([coldRain.drops, coldRain.cold]).toEqual([true, false])
+    expect([coldRain.drops, coldRain.cold, coldRain.snow]).toEqual([
+      true,
+      true,
+      false,
+    ])
     const snow = cornerPicture(
       now({ sky: Sky.SNOW, temperature: 31, rainMeasured: true }),
     )!
-    expect(snow.cold).toBe(true)
+    expect(snow.snow).toBe(true)
   })
 
   it('knows night, for a darker cloud after sunset (user, 2026-12-14)', () => {
