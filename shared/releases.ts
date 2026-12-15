@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.67',
+    date: '2026-12-15',
+    title: 'Postponing in one step',
+    improved: [
+      {
+        what: 'For track staff: Postpone now opens the makeup race with the same boxes as adding a race. Pick the new date and set its times, fee and the rest, then tap Postpone the race to do it all at once.',
+      },
+    ],
+  },
+  {
     version: '1.9.66',
     date: '2026-12-15',
     title: 'Times for a makeup race',

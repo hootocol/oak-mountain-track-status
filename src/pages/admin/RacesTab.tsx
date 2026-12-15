@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import {
   CLINIC_COACH,
   MAX_NAME,
+  MakeupWords,
   RACE_POINT_CHOICES,
   RacePoints,
   RaceWords,
@@ -76,10 +77,16 @@ const DateProblem = {
   PAST: 'That date has passed. Pick one from today on.',
   taken: (date: string) =>
     `There's already a race on ${formatTrackDate(date)}. Tap it on the calendar to change it.`,
+  makeupTaken: (date: string) =>
+    `There's already a race on ${formatTrackDate(date)}. Pick another date for the makeup.`,
 } as const
 
 /** The race sheet open over the tab: a race on the schedule, or a new one. */
-export type RaceSheetState = { race: Race } | { newOn: string }
+export type RaceSheetState =
+  | { race: Race }
+  | { newOn: string }
+  /** Postponing a race: its makeup, set up like any race (user, 2026-12-15). */
+  | { postpone: Race }
 
 /** The first Saturday from today without a race. */
 function openSaturday(today: string, taken: Set<string>): string {
@@ -170,18 +177,9 @@ export function RacesTab({
     })
 
   /** Puts a race on, postponed or cancelled (D27). */
-  const setState = async (
-    race: Race,
-    state: RaceState,
-    postponedTo: string | null = null,
-  ): Promise<boolean> => {
-    if (postponedTo !== null) {
-      const problem = postponedToProblem(race.date, postponedTo, today)
-      if (problem) return refuse(problem)
-    }
-    return change(async () => {
-      const next = (await api.setRaceState(race.date, state, postponedTo)).races
-      setRaces(next)
+  const setState = (race: Race, state: RaceState): Promise<boolean> =>
+    change(async () => {
+      setRaces((await api.setRaceState(race.date, state, null)).races)
       const day = formatTrackDate(race.date)
       switch (state) {
         case RaceState.ON:
@@ -196,20 +194,45 @@ export function RacesTab({
             text: `Cancelled the race on ${day}.`,
             undo: () => void setState(race, RaceState.ON),
           }
-        case RaceState.POSTPONED: {
-          if (postponedTo === null) {
-            return {
-              text: `Postponed the race on ${day}. Set the new date when it's known.`,
-            }
-          }
-          // The makeup is a race like any other: its own sheet, the same
-          // fields, set without touching the postponed race (user, 2026-12-15).
-          const makeup = next.find((r) => r.makeupFor === race.date)
-          if (makeup) openSheet({ race: makeup })
+        case RaceState.POSTPONED:
+          // With no new date: one set before goes, and its makeup with it.
           return {
-            text: `Postponed the race on ${day} to ${formatTrackDate(postponedTo)}. Set the makeup's times, then tap Save.`,
+            text:
+              race.postponedTo === null
+                ? `Postponed the race on ${day}. Set the new date when it's known.`
+                : `Postponed the race on ${day}, with no new date yet. The makeup race on ${formatTrackDate(race.postponedTo)} is taken off.`,
           }
-        }
+      }
+    })
+
+  /**
+   * Postpones a race to a date, with its makeup's details (times, clinic and
+   * the rest) as set in the makeup's sheet, or with no date yet (user,
+   * 2026-12-15). The makeup's details never change the postponed race's.
+   */
+  const postpone = async (
+    race: Race,
+    date: string,
+    setup: RaceSetup,
+  ): Promise<boolean> => {
+    if (date === '') return setState(race, RaceState.POSTPONED)
+    // Its own makeup's date is fine: the makeup stays and takes the details.
+    if (taken.has(date) && date !== race.postponedTo) {
+      return refuse(DateProblem.makeupTaken(date))
+    }
+    const problem =
+      postponedToProblem(race.date, date, today) ??
+      raceTimesProblem(setup.practiceStart, setup.practiceEnd, setup.clinic) ??
+      raceDetailsProblem(setup.name, setup.fee)
+    if (problem) return refuse(problem)
+    return change(async () => {
+      // One request: the race and its makeup change together, or not at all.
+      setRaces(
+        (await api.setRaceState(race.date, RaceState.POSTPONED, date, setup))
+          .races,
+      )
+      return {
+        text: `Postponed the race on ${formatTrackDate(race.date)} to ${formatTrackDate(date)}.`,
       }
     })
   }
@@ -341,12 +364,44 @@ export function RacesTab({
             onSave={(_, setup) => void fromSheet(save(sheet.race, setup))}
             onRemove={() => void fromSheet(remove(sheet.race))}
             race={sheet.race}
-            today={today}
-            onSetState={(state, postponedTo) =>
-              void (state === RaceState.POSTPONED && postponedTo
-                ? // The sheet turns into the makeup's, so it stays open.
-                  setState(sheet.race, state, postponedTo)
-                : fromSheet(setState(sheet.race, state, postponedTo)))
+            onSetState={(state) => void fromSheet(setState(sheet.race, state))}
+            onPostpone={() => openSheet({ postpone: sheet.race })}
+          />
+        ) : 'postpone' in sheet ? (
+          <RaceSheet
+            key={`postpone-${sheet.postpone.date}`}
+            heading={MakeupWords.RACE}
+            subheading={`For the race on ${formatTrackDate(sheet.postpone.date)}`}
+            newOn={sheet.postpone.postponedTo ?? ''}
+            dateLabel={
+              <span>
+                New date{' '}
+                <span className="race-form__hint">
+                  (empty if not known yet)
+                </span>
+              </span>
+            }
+            saveLabel={
+              sheet.postpone.state === RaceState.POSTPONED
+                ? 'Set the new date'
+                : 'Postpone the race'
+            }
+            // After the race and after today, as the API needs.
+            today={addDays(
+              sheet.postpone.date > today ? sheet.postpone.date : today,
+              1,
+            )}
+            // A makeup already set keeps its own details when it moves.
+            start={raceSetup(
+              races.find((r) => r.makeupFor === sheet.postpone.date) ??
+                sheet.postpone,
+            )}
+            busy={busy}
+            problem={problem}
+            returnFocus={addButton}
+            onClose={closeSheet}
+            onSave={(date, setup) =>
+              void fromSheet(postpone(sheet.postpone, date, setup))
             }
           />
         ) : (
@@ -383,11 +438,17 @@ function RaceSheet({
   onRemove,
   race,
   onSetState,
+  onPostpone,
+  dateLabel = 'Date',
+  saveLabel,
 }: {
   heading: string
   subheading?: string
   badge?: ReactNode
-  /** For a new race, the date it starts on; the operator can change it. */
+  /**
+   * For a new race or a makeup, the date it starts on (empty for none yet);
+   * the operator can change it.
+   */
   newOn?: string
   today?: string
   start: RaceSetup
@@ -399,7 +460,12 @@ function RaceSheet({
   onRemove?: () => void
   /** A race already on the schedule, to postpone or cancel. */
   race?: Race
-  onSetState?: (state: RaceState, postponedTo?: string | null) => void
+  onSetState?: (state: RaceState) => void
+  /** Opens the makeup's sheet, where the race is postponed. */
+  onPostpone?: () => void
+  dateLabel?: ReactNode
+  /** The main button's words; "Add the race" or "Save" by default. */
+  saveLabel?: string
 }) {
   const id = useId()
   const [date, setDate] = useState(newOn ?? '')
@@ -451,7 +517,7 @@ function RaceSheet({
       <div className="race-form">
         {newOn !== undefined && (
           <label className="race-form__wide">
-            Date
+            {dateLabel}
             <input
               type="date"
               value={date}
@@ -614,12 +680,12 @@ function RaceSheet({
           )}
         </div>
       </div>
-      {race && onSetState && today && (
+      {race && onSetState && onPostpone && (
         <RaceStateControls
           race={race}
-          today={today}
           busy={busy}
           onSetState={onSetState}
+          onPostpone={onPostpone}
         />
       )}
       <div className="race-form__actions">
@@ -629,7 +695,7 @@ function RaceSheet({
           disabled={busy}
           onClick={() => onSave(date, changed)}
         >
-          {newOn !== undefined ? 'Add the race' : 'Save'}
+          {saveLabel ?? (newOn !== undefined ? 'Add the race' : 'Save')}
         </button>
         {/* Closes without saving, beside Save so nobody has to hunt for it;
             not "Cancel", which reads as cancelling the race (user,
@@ -685,22 +751,22 @@ const AskWords = {
   KEEP: 'Keep it',
 } as const
 
-/** Postpone or cancel a race, or put it back on (D27). Each takes effect at once. */
+/**
+ * Postpone or cancel a race, or put it back on (D27). Postponing opens the
+ * makeup's own sheet; the rest take effect at once (cancelling once asked).
+ */
 function RaceStateControls({
   race,
-  today,
   busy,
   onSetState,
+  onPostpone,
 }: {
   race: Race
-  today: string
   busy: boolean
-  onSetState: (state: RaceState, postponedTo?: string | null) => void
+  onSetState: (state: RaceState) => void
+  onPostpone: () => void
 }) {
   const id = useId()
-  const postponed = race.state === RaceState.POSTPONED
-  const [postponing, setPostponing] = useState(postponed)
-  const [newDate, setNewDate] = useState(race.postponedTo ?? '')
   const off = raceOff(race)
   const [askingCancel, setAskingCancel] = useState(false)
   const cancelButton = useRef<HTMLButtonElement>(null)
@@ -711,41 +777,27 @@ function RaceStateControls({
         Postponed or cancelled?
       </h3>
       {off && <p className="race-off">{off}</p>}
-      {postponing && (
-        <div className="race-state__postpone">
-          <label>
-            <span>
-              New date{' '}
-              <span className="race-form__hint">(empty if not known yet)</span>
-            </span>
-            <input
-              type="date"
-              value={newDate}
-              min={addDays(today, 1)}
-              onChange={(e) => setNewDate(e.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            className="button button--dark"
-            disabled={busy}
-            onClick={() =>
-              onSetState(RaceState.POSTPONED, newDate === '' ? null : newDate)
-            }
-          >
-            {postponed ? 'Set the new date' : 'Postpone the race'}
-          </button>
-        </div>
-      )}
       <div className="race-state__actions">
         {race.state === RaceState.ON && (
           <button
             type="button"
             className="pill"
             disabled={busy}
-            onClick={() => setPostponing(!postponing)}
+            onClick={onPostpone}
           >
-            {postponing ? "Don't postpone" : 'Postpone…'}
+            Postpone…
+          </button>
+        )}
+        {race.state === RaceState.POSTPONED && (
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={onPostpone}
+          >
+            {race.postponedTo === null
+              ? 'Set the new date…'
+              : 'Change the new date…'}
           </button>
         )}
         {race.state !== RaceState.CANCELLED && (

@@ -170,11 +170,17 @@ export async function scheduleAdmin(
   const stateRoute = RACE_STATE_ROUTE.exec(route)
   if (stateRoute) {
     allow(request, Method.POST)
-    const { state, postponedTo } = await body(request)
+    const { state, postponedTo, makeup } = await body(request)
     if (!isRaceState(state)) throw new Problem(400, ApiProblem.RACE_STATE)
     const race = await raceOn(env, stateRoute[1])
     if (!race) throw new Problem(404, ApiProblem.NO_RACE)
-    await setRaceState(env, race, state, postponedTo ?? null, now)
+    // The makeup's own details, set in its sheet (user, 2026-12-15); without
+    // them (an older page), it takes the race's.
+    const details =
+      state === RaceState.POSTPONED && makeup !== undefined && makeup !== null
+        ? raceDetailsOf(makeup as Record<string, unknown>)
+        : null
+    await setRaceState(env, race, state, postponedTo ?? null, details, now)
     return reply({ races: await races(env, trackDate(now)) })
   }
   const raceRoute = RACE_ROUTE.exec(route)
@@ -262,14 +268,46 @@ async function announcePractice(
   return reply({ practice })
 }
 
+/** A race's details as stored, checked: as sent to save a race or a makeup. */
+interface RaceDetails {
+  practiceStart: string
+  practiceEnd: string
+  clinicStart: string | null
+  clinicEnd: string | null
+  name: string | null
+  fee: number | null
+  /** Null: missing, from a page before points; what's set stays. */
+  points: number | null
+}
+
+/** A race's details from what was sent, or the reason they can't be saved. */
+function raceDetailsOf(sent: Record<string, unknown>): RaceDetails {
+  const { practiceStart, practiceEnd, clinic, name, fee, points } = sent
+  const problem =
+    raceTimesProblem(practiceStart, practiceEnd, clinic) ??
+    raceDetailsProblem(name, fee, points)
+  if (problem) throw new Problem(400, problem)
+  const { start = null, end = null } = (clinic ?? {}) as Partial<Clinic>
+  return {
+    practiceStart: practiceStart as string,
+    practiceEnd: practiceEnd as string,
+    clinicStart: start,
+    clinicEnd: end,
+    // Missing means none: saving a race sets all of it.
+    name: typeof name === 'string' ? name.trim() : null,
+    fee: typeof fee === 'number' ? fee : null,
+    points: isRacePoints(points) ? points : null,
+  }
+}
+
 /** Puts races on dates, each with all of its details. */
 async function saveRaces(
   request: Request,
   env: Env,
   now: Date,
 ): Promise<Response> {
-  const { dates, practiceStart, practiceEnd, clinic, name, fee, points } =
-    await body(request)
+  const sent = await body(request)
+  const { dates } = sent
   if (
     !Array.isArray(dates) ||
     dates.length === 0 ||
@@ -281,17 +319,7 @@ async function saveRaces(
   const today = trackDate(now)
   if (dates.some((date) => date < today))
     throw new Problem(400, ApiProblem.PAST)
-  const problem =
-    raceTimesProblem(practiceStart, practiceEnd, clinic) ??
-    raceDetailsProblem(name, fee, points)
-  if (problem) throw new Problem(400, problem)
-  // Missing means none: saving a race sets all of it.
-  const raceName = typeof name === 'string' ? name.trim() : null
-  const raceFee = typeof fee === 'number' ? fee : null
-  // Missing (a page from before points) keeps what's set; a new race
-  // is single, like a local race.
-  const racePoints = isRacePoints(points) ? points : null
-  const { start = null, end = null } = (clinic ?? {}) as Partial<Clinic>
+  const details = raceDetailsOf(sent)
   const upsert = env.DB.prepare(
     `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, COALESCE(?8, ${RacePoints.SINGLE}))
@@ -308,13 +336,13 @@ async function saveRaces(
     dates.map((date) =>
       upsert.bind(
         date,
-        practiceStart,
-        practiceEnd,
-        start,
-        end,
-        raceName,
-        raceFee,
-        racePoints,
+        details.practiceStart,
+        details.practiceEnd,
+        details.clinicStart,
+        details.clinicEnd,
+        details.name,
+        details.fee,
+        details.points,
       ),
     ),
   )
@@ -323,8 +351,9 @@ async function saveRaces(
 
 /**
  * Puts a race on, postponed or cancelled (D27). Postponing it to a date moves
- * it there: a makeup race with the same details goes on the new date, linked
- * back by `makeup_for`. The makeup, and any makeup of it, goes away when the
+ * it there: a makeup race goes on the new date, linked back by `makeup_for`,
+ * with the details sent for it, or the race's own; details sent for a makeup
+ * already there change it. All in one batch, so it's all or nothing. The makeup, and any makeup of it, goes away when the
  * race moves elsewhere or isn't postponed any more; a race that only happens
  * to be on that date never does.
  */
@@ -333,6 +362,7 @@ async function setRaceState(
   race: Race,
   state: RaceState,
   postponedTo: unknown,
+  details: RaceDetails | null,
   at: Date,
 ) {
   const today = trackDate(at)
@@ -390,14 +420,32 @@ async function setRaceState(
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         moveTo,
-        race.practiceStart,
-        race.practiceEnd,
-        race.clinic?.start ?? null,
-        race.clinic?.end ?? null,
-        race.name,
-        race.fee,
-        race.points,
+        details?.practiceStart ?? race.practiceStart,
+        details?.practiceEnd ?? race.practiceEnd,
+        details ? details.clinicStart : (race.clinic?.start ?? null),
+        details ? details.clinicEnd : (race.clinic?.end ?? null),
+        details ? details.name : race.name,
+        details ? details.fee : race.fee,
+        details?.points ?? race.points,
         race.date,
+      ),
+    )
+  }
+  if (keepMakeup && details) {
+    statements.push(
+      env.DB.prepare(
+        `UPDATE race SET practice_start = ?, practice_end = ?, clinic_start = ?,
+           clinic_end = ?, name = ?, fee = ?, points = COALESCE(?, points)
+         WHERE race_date = ?`,
+      ).bind(
+        details.practiceStart,
+        details.practiceEnd,
+        details.clinicStart,
+        details.clinicEnd,
+        details.name,
+        details.fee,
+        details.points,
+        moveTo,
       ),
     )
   }

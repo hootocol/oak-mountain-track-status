@@ -329,12 +329,17 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             ...site.races.filter((r) => r.makeupFor !== was.date),
             {
               ...was,
+              ...body.makeup,
               date: to,
               state: RaceState.ON,
               postponedTo: null,
               makeupFor: was.date,
             },
           ]
+        } else if (to !== null && body.makeup) {
+          site.races = site.races.map((r) =>
+            r.date === to ? { ...r, ...body.makeup } : r,
+          )
         }
         site.races = site.races.map((r) =>
           r.date === stateChange[1]

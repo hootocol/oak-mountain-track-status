@@ -1046,17 +1046,21 @@ describe('postponing and cancelling races', () => {
     ])
   })
 
-  it("sets the makeup's own times, leaving the postponed race's (user, 2026-12-15)", async () => {
+  /** The makeup's own details, set in its sheet when postponing. */
+  const LATER = {
+    ...GOLD_CUP,
+    practiceStart: '12:00',
+    practiceEnd: '13:30',
+    clinic: { start: '11:00', end: '12:00' },
+    name: 'Gold Cup',
+    fee: 30,
+  }
+
+  it("postpones with the makeup's own details, in one go, leaving the race's (user, 2026-12-15)", async () => {
     await setState('2026-12-19', {
       state: RaceState.POSTPONED,
       postponedTo: '2027-01-09',
-    })
-    const later = { practiceStart: '12:00', practiceEnd: '13:30' }
-    await call('POST', '/admin/api/races', {
-      dates: ['2027-01-09'],
-      ...GOLD_CUP,
-      ...later,
-      clinic: { start: '11:00', end: '12:00' },
+      makeup: LATER,
     })
     expect(await races()).toEqual([
       {
@@ -1066,15 +1070,55 @@ describe('postponing and cancelling races', () => {
         postponedTo: '2027-01-09',
         makeupFor: null,
       },
-      {
-        date: '2027-01-09',
-        ...GOLD_CUP,
-        ...later,
-        clinic: { start: '11:00', end: '12:00' },
-        ...ON,
-        makeupFor: '2026-12-19',
-      },
+      { date: '2027-01-09', ...LATER, ...ON, makeupFor: '2026-12-19' },
     ])
+  })
+
+  it("changes a makeup's details when postponed to the same date again", async () => {
+    await setState('2026-12-19', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-09',
+    })
+    await setState('2026-12-19', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-09',
+      makeup: LATER,
+    })
+    expect((await races())[1]).toEqual({
+      date: '2027-01-09',
+      ...LATER,
+      ...ON,
+      makeupFor: '2026-12-19',
+    })
+  })
+
+  it('moves a makeup to a new date with the details sent', async () => {
+    await setState('2026-12-19', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-09',
+      makeup: LATER,
+    })
+    await setState('2026-12-19', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-16',
+      makeup: LATER,
+    })
+    expect((await races()).slice(1)).toEqual([
+      { date: '2027-01-16', ...LATER, ...ON, makeupFor: '2026-12-19' },
+    ])
+  })
+
+  it("refuses a makeup's details that don't add up, changing nothing", async () => {
+    const response = await setState('2026-12-19', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-09',
+      makeup: { ...LATER, practiceStart: '14:00' },
+    })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({
+      error: 'Practice & registration has to start before it ends.',
+    })
+    expect(await races()).toEqual([{ date: '2026-12-19', ...GOLD_CUP, ...ON }])
   })
 
   it('postpones a race before the new date is known, then sets it', async () => {

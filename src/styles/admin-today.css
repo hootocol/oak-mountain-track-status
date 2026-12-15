@@ -309,21 +309,6 @@
   margin-bottom: 0.6rem;
 }
 
-.race-state__postpone {
-  display: grid;
-  gap: 0.6rem;
-  margin-bottom: 0.75rem;
-}
-
-.race-state__postpone label {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.race-state__postpone .button {
-  margin-top: 0;
-}
-
 .race-state__actions {
   display: flex;
   flex-wrap: wrap;

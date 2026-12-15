@@ -208,13 +208,25 @@ export const api = {
       AdminPath.PRACTICE,
       send(Method.POST, { isOn, start, end }),
     ),
-  /** Puts a race on, postponed (to a date, once known) or cancelled. */
-  setRaceState: (date: string, state: RaceState, postponedTo?: string | null) =>
+  /**
+   * Puts a race on, postponed (to a date, once known, with its makeup's own
+   * details) or cancelled.
+   */
+  setRaceState: (
+    date: string,
+    state: RaceState,
+    postponedTo?: string | null,
+    makeup?: RaceSetup,
+  ) =>
     call<{ races: Race[] }>(
       raceStatePath(date),
       send(
         Method.POST,
-        state === RaceState.POSTPONED ? { state, postponedTo } : { state },
+        state !== RaceState.POSTPONED
+          ? { state }
+          : makeup && postponedTo
+            ? { state, postponedTo, makeup }
+            : { state, postponedTo },
       ),
     ),
   /** The photo library (D39), newest first. */
