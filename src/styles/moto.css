@@ -1035,13 +1035,18 @@
 }
 
 /* A pane from the bottom slides up over a fading scrim, so it reads as one
-   to drag back down (user, 2026-12-15). */
+   to drag back down (user, 2026-12-15), unhurried enough to see it rise
+   (a little slower, user, 2026-12-15). */
+.sheet--bottom {
+  --sheet-rise: 0.45s;
+}
+
 .sheet--bottom .sheet__panel {
-  animation: sheet-slide-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: sheet-slide-up var(--sheet-rise) cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .sheet--bottom .sheet__scrim {
-  animation: sheet-fade-in 0.32s ease-out;
+  animation: sheet-fade-in var(--sheet-rise) ease-out;
 }
 
 /* Moto's pane on a phone slides up too, in place of the circle. */

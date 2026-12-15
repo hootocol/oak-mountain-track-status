@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.50',
+    date: '2026-12-15',
+    title: 'Gentler panes',
+    improved: [
+      {
+        what: "Panes that slide up from the bottom now rise a little slower, so it's easier to see where they came from and how to drag them back down.",
+      },
+    ],
+  },
+  {
     version: '1.9.49',
     date: '2026-12-15',
     title: 'An alerts bell for track staff',
