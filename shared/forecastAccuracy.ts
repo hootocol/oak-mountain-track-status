@@ -6,7 +6,16 @@ import { addDays, trackDate } from './trackTime'
 /** Forecast accuracy on the admin page (user, 2026-12-13; PLAN D36). */
 
 /** What happened on a day, as far as rain goes. */
-export const Happened = { OPEN: 'open', WET: 'wet' } as const
+export const Happened = {
+  OPEN: 'open',
+  WET: 'wet',
+  /**
+   * Closed for track work at any point that day: it says nothing about the
+   * weather, so the day is left out of grading and the forecast's
+   * suggestions (user, 2026-12-15).
+   */
+  WORK: 'work',
+} as const
 export type Happened = (typeof Happened)[keyof typeof Happened]
 
 export interface StatusChange {
@@ -17,10 +26,10 @@ export interface StatusChange {
 
 /**
  * What happened each day from `from` to `until`, from the status the site
- * showed (user's choice): wet if it showed closed for wet at any point that
- * day, open if it showed open at any point otherwise. A day closed only for
- * track work, or before any status, isn't there. `changes` oldest first;
- * one pass over them.
+ * showed (user's choice): work if it showed closed for track work at any
+ * point that day (user, 2026-12-15), else wet if it showed closed for wet at
+ * any point, else open. A day before any status isn't there. `changes`
+ * oldest first; one pass over them.
  */
 export function happenings(
   from: string,
@@ -46,7 +55,8 @@ export function happenings(
       showing = changes[next++].status
       shown.add(showing)
     }
-    if (shown.has(TrackStatus.CLOSED_WET)) days.set(date, Happened.WET)
+    if (shown.has(TrackStatus.CLOSED_TRACK_WORK)) days.set(date, Happened.WORK)
+    else if (shown.has(TrackStatus.CLOSED_WET)) days.set(date, Happened.WET)
     else if (shown.has(TrackStatus.OPEN)) days.set(date, Happened.OPEN)
   }
   return days
@@ -63,13 +73,15 @@ const SAYS: Partial<Record<OutlookKind, Happened>> = {
 
 /**
  * Likely open or likely closed (wet) against what happened; could go either
- * way is counted but not graded; track work and no forecast aren't graded.
+ * way is counted but not graded; a forecast of track work, no forecast, and
+ * a day closed for track work aren't graded or counted.
  */
 export function grade(
   forecast: OutlookKind | null,
   happened: Happened | null,
 ): Grade | null {
-  if (forecast === null || happened === null) return null
+  if (forecast === null || happened === null || happened === Happened.WORK)
+    return null
   if (forecast === OutlookKind.UNSURE) return Grade.MAYBE
   const says = SAYS[forecast]
   if (!says) return null

@@ -27,7 +27,7 @@ export interface Review {
 /** Claude's next turn; throws when none comes back. */
 export type Reviewer = (review: Review) => Promise<string>
 
-const REVIEW_RULES = `You help the operator of Oak Mountain BMX, a dirt BMX track in Alabama, improve the Track forecast: rules that say each day whether the track is likely open, could go either way, or likely closed because it's wet. You get the rules as they are and a log of recent days: the weather, what the forecast said, what happened (the status the operator set), and the operator's notes.
+const REVIEW_RULES = `You help the operator of Oak Mountain BMX, a dirt BMX track in Alabama, improve the Track forecast: rules that say each day whether the track is likely open, could go either way, or likely closed because it's wet. You get the rules as they are and a log of recent days: the weather, what the forecast said, what happened (the status the operator set), and the operator's notes. Days the track was closed for track work are left out: they say nothing about the weather.
 
 Suggest specific changes to the rules: a number to change (from what to what), or something new to take into account, like sunshine, wind or humidity, which the rules leave out today. For each suggestion, name the days in the log that support it and say what it would have changed on those days, and any day it would have made wrong.
 

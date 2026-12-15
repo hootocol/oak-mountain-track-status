@@ -1798,7 +1798,8 @@ describe('forecast accuracy (user, 2026-12-13)', () => {
       date: '2026-12-09',
       dayBefore: OutlookKind.WORK,
       morning: OutlookKind.OPEN,
-      happened: null,
+      // Closed for work: shown, never graded (user, 2026-12-15).
+      happened: Happened.WORK,
     },
     {
       date: '2026-12-10',
@@ -1837,7 +1838,7 @@ describe('forecast accuracy (user, 2026-12-13)', () => {
     expect(cells(table)).toEqual([
       ['Day', 'The day before', 'That morning', 'What happened'],
       ['Thu, Dec 10', 'Open ✓ (right)', 'Open ✓ (right)', 'Open'],
-      ['Wed, Dec 9', 'Closed (work)', 'Open', 'Not known'],
+      ['Wed, Dec 9', 'Closed (work)', 'Open', 'Closed (work)'],
       ['Tue, Dec 8', 'Closed (wet) ✗ (wrong)', 'Maybe', 'Open'],
       [
         'Tue, Dec 1',

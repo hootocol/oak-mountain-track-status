@@ -188,12 +188,13 @@ const dayRow = (date: string, over: Record<string, unknown> = {}) => {
     .run()
 }
 
-const opened = (at: string) =>
+const setStatus = (status: TrackStatus, at: string) =>
   env.DB.prepare(
     'INSERT INTO status_change (status, changed_at, changed_by) VALUES (?, ?, ?)',
   )
-    .bind(TrackStatus.OPEN, at, 'operator@example.com')
+    .bind(status, at, 'operator@example.com')
     .run()
+const opened = (at: string) => setStatus(TrackStatus.OPEN, at)
 
 describe('suggestions for the forecast rules (user, 2026-12-14)', () => {
   it('gives Claude the rules, the days with their notes, and asks for suggestions', async () => {
@@ -220,6 +221,22 @@ describe('suggestions for the forecast rules (user, 2026-12-14)', () => {
     expect(lines[1]).toContain(`what happened: ${Happened.OPEN}`)
     expect(lines[1]).toContain(`operator's note: "Sun's out, fine."`)
     expect(lines).toHaveLength(2)
+  })
+
+  it('leaves out the days the track was closed for work (user, 2026-12-15)', async () => {
+    await dayRow('2026-12-12')
+    await dayRow('2026-12-13')
+    await setStatus(TrackStatus.CLOSED_TRACK_WORK, '2026-12-12T15:00:00Z')
+    // Reopened that afternoon, so the 13th starts open.
+    await setStatus(TrackStatus.OPEN, '2026-12-12T22:00:00Z')
+    // Even a note on that day: it's about the work, not the weather.
+    await call(DAY_NOTE_PATH, { date: '2026-12-12', note: 'Moving dirt.' })
+    await call(FORECAST_REVIEW_PATH, { turns: [] })
+    const [{ days }] = reviews
+    expect(days).not.toContain('Dec 12')
+    expect(days).not.toContain('Moving dirt.')
+    expect(days.split('\n')).toHaveLength(1)
+    expect(days).toContain(`Sun, Dec 13`)
   })
 
   it('carries the conversation on', async () => {

@@ -57,6 +57,7 @@ const SHORT: Record<OutlookKind, string> = {
 const HAPPENED: Record<Happened, string> = {
   [Happened.OPEN]: 'Open',
   [Happened.WET]: 'Closed (wet)',
+  [Happened.WORK]: SHORT[OutlookKind.WORK],
 }
 const NOT_KNOWN = 'Not known'
 const NO_FORECAST = '–'

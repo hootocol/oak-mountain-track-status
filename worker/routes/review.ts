@@ -18,6 +18,7 @@ import {
   type ReviewDay,
   type ReviewTurn,
 } from '../../shared/forecastReview'
+import { Happened } from '../../shared/forecastAccuracy'
 import { Method } from '../../shared/http'
 import type { OutlookKind } from '../../shared/outlook'
 import { RULES_IN_WORDS, type OpenChance } from '../../shared/trackDrying'
@@ -195,17 +196,21 @@ async function reviewDays(env: Env, today: string): Promise<ReviewDay[]> {
       }>(),
     statusHappenings(env, from, today),
   ])
-  return rows.results.map((row) => ({
-    date: row.day_date,
-    rainIn: row.rain_in,
-    nightRainIn: row.night_rain_in,
-    highF: row.high_f,
-    sunHours: row.sun_hours,
-    windMph: row.wind_mph,
-    morning: row.chance,
-    why: row.why,
-    dayBefore: row.ahead_forecast,
-    happened: happened.get(row.day_date) ?? null,
-    note: row.note,
-  }))
+  // A day closed for track work says nothing about the weather: Claude
+  // doesn't see it, nor its note (user, 2026-12-15).
+  return rows.results
+    .filter((row) => happened.get(row.day_date) !== Happened.WORK)
+    .map((row) => ({
+      date: row.day_date,
+      rainIn: row.rain_in,
+      nightRainIn: row.night_rain_in,
+      highF: row.high_f,
+      sunHours: row.sun_hours,
+      windMph: row.wind_mph,
+      morning: row.chance,
+      why: row.why,
+      dayBefore: row.ahead_forecast,
+      happened: happened.get(row.day_date) ?? null,
+      note: row.note,
+    }))
 }

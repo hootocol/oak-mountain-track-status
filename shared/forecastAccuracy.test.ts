@@ -44,7 +44,7 @@ describe('what happened each day, from the status the site showed', () => {
     expect(days.get('2026-12-10')).toBe(Happened.WET)
   })
 
-  it("doesn't judge a day closed only for track work, or before any status", () => {
+  it('marks a day closed for track work at any point, to be left out (user, 2026-12-15)', () => {
     const days = happenings('2026-12-09', '2026-12-12', [
       {
         status: TrackStatus.CLOSED_TRACK_WORK,
@@ -56,11 +56,23 @@ describe('what happened each day, from the status the site showed', () => {
         changedAt: at('2026-12-12', '06:00'),
       },
     ])
+    // Before any status: not known.
     expect(days.has('2026-12-09')).toBe(false)
-    expect(days.has('2026-12-10')).toBe(false)
-    // Open for part of the day, closed for work the rest: it was open.
-    expect(days.get('2026-12-11')).toBe(Happened.OPEN)
-    expect(days.get('2026-12-12')).toBe(Happened.OPEN)
+    expect(days.get('2026-12-10')).toBe(Happened.WORK)
+    // Closed for work part of the day, open the rest: still work.
+    expect(days.get('2026-12-11')).toBe(Happened.WORK)
+    expect(days.get('2026-12-12')).toBe(Happened.WORK)
+  })
+
+  it('leaves out a day closed for work even if it was wet too', () => {
+    const days = happenings('2026-12-10', '2026-12-10', [
+      { status: TrackStatus.CLOSED_WET, changedAt: at('2026-12-10', '07:00') },
+      {
+        status: TrackStatus.CLOSED_TRACK_WORK,
+        changedAt: at('2026-12-10', '12:00'),
+      },
+    ])
+    expect(days.get('2026-12-10')).toBe(Happened.WORK)
   })
 })
 
@@ -84,6 +96,12 @@ describe('grading a forecast', () => {
     expect(grade(OutlookKind.UNKNOWN, Happened.OPEN)).toBeNull()
     expect(grade(null, Happened.WET)).toBeNull()
     expect(grade(OutlookKind.OPEN, null)).toBeNull()
+  })
+
+  it("doesn't grade or count a day closed for track work (user, 2026-12-15)", () => {
+    expect(grade(OutlookKind.OPEN, Happened.WORK)).toBeNull()
+    expect(grade(OutlookKind.WET, Happened.WORK)).toBeNull()
+    expect(grade(OutlookKind.UNSURE, Happened.WORK)).toBeNull()
   })
 })
 

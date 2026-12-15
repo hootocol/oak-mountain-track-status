@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.53',
+    date: '2026-12-15',
+    title: 'A fairer forecast check',
+    improved: [
+      {
+        what: "For track staff: days the track was closed for work are now left out of the forecast's accuracy and its suggestions, since work says nothing about the weather.",
+      },
+    ],
+  },
+  {
     version: '1.9.52',
     date: '2026-12-15',
     title: 'Moto, lined up',
