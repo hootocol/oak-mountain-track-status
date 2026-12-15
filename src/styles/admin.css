@@ -10,6 +10,15 @@
   background: var(--paper);
 }
 
+/* A tab's first panel starts right under the messages, as the Races
+   calendar does; the gap between panels on the rider pages, and the
+   heading's own top margin, left Posts, Photos and Feedback's headings far
+   down the page (user, 2026-12-15). */
+.admin .swipe__pane > .panel:first-child,
+.admin .swipe__pane > .panel:first-child > h2:first-child {
+  margin-top: 0;
+}
+
 .admin__messages .button {
   margin-left: 0.5rem;
   min-height: 2.75rem;

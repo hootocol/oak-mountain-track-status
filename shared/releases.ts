@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.62',
+    date: '2026-12-15',
+    title: 'Tidier staff pages',
+    fixed: [
+      {
+        what: 'For track staff: the Posts, Photos, Feedback and Questions pages now start at the top of the screen instead of halfway down.',
+      },
+    ],
+  },
+  {
     version: '1.9.61',
     date: '2026-12-15',
     title: 'Keeping Moto for riders',
