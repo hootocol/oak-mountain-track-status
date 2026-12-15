@@ -31,6 +31,21 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.10.0',
+    date: '2026-12-15',
+    title: 'Rider points',
+    newThings: [
+      {
+        what: "Look up any rider's USA BMX points: their district, Gold Cup, national age group and national rankings, together on one page, for this season or past ones. Updated every night.",
+        how: "Open Rider points in the menu and type a rider's name. If more than one rider has it, pick yours from the list.",
+      },
+      {
+        what: 'Ask Moto about the standings, like who was second in 10 Boys last year or where a rider ranks this season, and Moto looks it up.',
+        how: 'Tap Moto and ask about a rider by name, then tap the button under the answer to see their card.',
+      },
+    ],
+  },
+  {
     version: '1.9.67',
     date: '2026-12-15',
     title: 'Postponing in one step',
