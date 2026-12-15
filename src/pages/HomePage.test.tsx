@@ -390,6 +390,17 @@ describe('coming up', () => {
     ).toHaveAttribute('href', '/schedule')
   })
 
+  it("shades the next race's plate when it's postponed (user, 2026-12-15)", async () => {
+    fakeSite({
+      races: [{ date: '2026-12-26', ...RACE, state: RaceState.POSTPONED }],
+    })
+    const { container } = render(<HomePage />)
+    expect(await screen.findByText(/Postponed/)).toBeInTheDocument()
+    expect(container.querySelector('.plate--big')).toHaveClass(
+      'plate--postponed',
+    )
+  })
+
   it('says when a later race is cancelled', async () => {
     fakeSite({
       races: [

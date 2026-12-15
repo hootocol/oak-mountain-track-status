@@ -345,3 +345,12 @@
     animation: none;
   }
 }
+
+/* Wide screens: the top right of the status's own column, like a holiday's
+   drawing, not over the next race beside it (user, 2026-12-15). */
+@media (min-width: 60rem) {
+  .sky-corner,
+  .sky-corner__tap {
+    grid-area: hero;
+  }
+}

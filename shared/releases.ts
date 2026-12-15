@@ -31,6 +31,21 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.57',
+    date: '2026-12-15',
+    title: 'Tidier front page',
+    improved: [
+      {
+        what: "The front page's next race also gets the red, striped plate when it's postponed.",
+      },
+    ],
+    fixed: [
+      {
+        what: 'On a computer screen, the weather picture now sits beside Open or Closed instead of behind the next race.',
+      },
+    ],
+  },
+  {
     version: '1.9.56',
     date: '2026-12-15',
     title: 'Makeup races, clearly marked',

@@ -12,7 +12,7 @@ import {
   raceName,
   raceOff,
 } from '../../shared/races'
-import { isRaceOn, type Race } from '../../shared/track'
+import { RaceState, isRaceOn, type Race } from '../../shared/track'
 import {
   clockWindow,
   datePlate,
@@ -190,7 +190,11 @@ export function UpcomingRaces({
         <>
           <ol className="next-race__list" aria-label="Races coming up">
             <li className="next-race__first race-card">
-              <DatePlate date={next.date} big />
+              <DatePlate
+                date={next.date}
+                big
+                postponed={next.state === RaceState.POSTPONED}
+              />
               <div>
                 <h3>
                   {next.date === today ? 'Today' : formatTrackDate(next.date)}
