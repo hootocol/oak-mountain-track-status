@@ -6,6 +6,9 @@ import {
   RIDER_GEAR,
   entryPhrase,
   pointsPhrase,
+  PRACTICE_SHORT,
+  RaceWords,
+  practiceGlance,
   raceGlance,
   raceOff,
 } from '../../shared/races'
@@ -119,7 +122,11 @@ export function NoRacesYet({ races }: { races: Race[] | null }) {
   ) : null
 }
 
-/** A race after the next one: its date and name, then when racing starts and its points, or why it's off. */
+/**
+ * A race after the next one: its date and name, then practice &
+ * registration, then when racing starts and its points, each on its own line
+ * (user, 2026-12-14); or why it's off.
+ */
 function LaterRace({ race }: { race: Race }) {
   const off = raceOff(race)
   return (
@@ -131,10 +138,14 @@ function LaterRace({ race }: { race: Race }) {
       {off ? (
         <span className="next-race__times race-off">{off}</span>
       ) : (
-        <span className="next-race__times">
-          {race.clinic && <ClinicTag />}
-          {raceGlance(race)}
-        </span>
+        <>
+          <span className="next-race__times">
+            {race.clinic && <ClinicTag />}
+            <abbr title={RaceWords.PRACTICE}>{PRACTICE_SHORT}</abbr>{' '}
+            {practiceGlance(race)}
+          </span>
+          <span className="next-race__times">{raceGlance(race)}</span>
+        </>
       )}
     </li>
   )

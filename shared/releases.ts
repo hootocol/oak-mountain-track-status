@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.36',
+    date: '2026-12-14',
+    title: 'Race times, clearer',
+    improved: [
+      {
+        what: 'The races on the front page now show practice and registration (P/R) on its own line above when racing starts, so you know to arrive for P/R, not for racing.',
+        how: 'On the front page, look under Next race.',
+      },
+    ],
+  },
+  {
     version: '1.9.35',
     date: '2026-12-14',
     title: 'Sending races to USA BMX fixed',

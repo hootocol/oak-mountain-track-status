@@ -321,9 +321,19 @@ describe('coming up', () => {
     expect(races[0]).toHaveTextContent('Today')
     expect(races[0]).toHaveTextContent('9:00 amPractice & registration')
     expect(races[1]).toHaveTextContent('Sat, Jan 9')
-    // A later race reads as a race, not a practice (user, 2026-12-13).
-    expect(races[1]).toHaveTextContent('Racing at 10:00 am · Single point')
-    expect(races[1]).not.toHaveTextContent('Practice')
+    // A later race: its date, then practice & registration as P/R, then
+    // when racing starts, each on its own line (user, 2026-12-14).
+    const lines = within(races[1]).getAllByText(/./, {
+      selector: '.next-race__date, .next-race__times',
+    })
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'Sat, Jan 9',
+      'P/R 8:30 am to 10:00 am',
+      'Racing at 10:00 am · Single point',
+    ])
+    expect(
+      within(races[1]).getByTitle('Practice & registration'),
+    ).toHaveTextContent('P/R')
     // Each race's points (user, 2026-12-13).
     expect(races[0]).toHaveTextContent('Single point')
     expect(

@@ -356,10 +356,10 @@
 }
 
 .next-race__later {
+  /* The date, then practice & registration, then racing, a line each. */
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
+  flex-direction: column;
+  gap: 0.15rem;
   padding: 0.75rem 0;
   border-top: 1px solid var(--rule);
 }
@@ -375,6 +375,11 @@
 
 .next-race__times {
   color: var(--muted);
+}
+
+.next-race__times abbr {
+  text-decoration: none;
+  font-weight: 700;
 }
 
 .next-race__times .tag {

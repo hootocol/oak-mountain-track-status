@@ -11,6 +11,8 @@ import {
   RACE_POINT_CHOICES,
   RacePoints,
   pointsPhrase,
+  PRACTICE_SHORT,
+  practiceGlance,
   raceGlance,
 } from './races'
 import type { Practice, Race } from './track'
@@ -189,6 +191,11 @@ describe("a race's name and fee", () => {
     expect(raceGlance({ ...race, points: undefined as never })).toBe(
       'Racing at 10:30 am',
     )
+  })
+
+  it('gives practice & registration at a glance, as P/R (user, 2026-12-14)', () => {
+    expect(practiceGlance(race)).toBe('9:00 am to 10:30 am')
+    expect(PRACTICE_SHORT).toBe('P/R')
   })
 
   it('says what entry costs', () => {
