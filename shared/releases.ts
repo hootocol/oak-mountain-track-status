@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.60',
+    date: '2026-12-15',
+    title: 'A thermometer you can see',
+    fixed: [
+      {
+        what: 'On a cold, cloudy day the thermometer in the weather picture now shows in front of the cloud instead of disappearing into it.',
+      },
+    ],
+  },
+  {
     version: '1.9.59',
     date: '2026-12-15',
     title: 'Races that read in order',

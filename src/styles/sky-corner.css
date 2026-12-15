@@ -203,6 +203,12 @@
   animation: sky-shiver-lines 2.4s linear infinite;
 }
 
+.sky-corner__thermo-edge {
+  fill: var(--pine-deep);
+  stroke: var(--pine-deep);
+  stroke-width: 10;
+}
+
 .sky-corner__glass {
   fill: var(--on-dark-bright);
 }

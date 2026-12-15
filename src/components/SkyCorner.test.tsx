@@ -109,6 +109,22 @@ describe("the weather picture in the front page's corner (user, 2026-12-14)", ()
     expect(container.querySelector('.sky-corner__flakes')).toBeNull()
   })
 
+  it('edges the thermometer dark, so it shows in front of a cloud (user, 2026-12-15)', () => {
+    const { container } = render(
+      <SkyCorner weather={weather({ sky: Sky.CLOUDY, temperature: 30 })} />,
+    )
+    const cold = container.querySelector('[data-part="cold"]')!
+    // The edge is drawn first, under the glass and the bulb.
+    const shapes = [...cold.querySelectorAll('rect, circle')].map((shape) =>
+      shape.getAttribute('class'),
+    )
+    expect(shapes.slice(0, 2)).toEqual([
+      'sky-corner__thermo-edge',
+      'sky-corner__thermo-edge',
+    ])
+    expect(shapes).toContain('sky-corner__glass')
+  })
+
   it('snows plenty of flakes, falling one after another (user, 2026-12-15)', () => {
     const { container } = render(
       <SkyCorner weather={weather({ sky: Sky.SNOW, temperature: 30 })} />,

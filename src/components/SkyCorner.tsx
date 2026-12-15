@@ -105,10 +105,23 @@ function Edged({
   )
 }
 
-/** A thermometer standing at x, its mercury up to top (lower is colder). */
+/**
+ * A thermometer standing at x, its mercury up to top (lower is colder). A
+ * dark edge under it, as the wind has, keeps it in front of a cloud the same
+ * colour as its glass (user, 2026-12-15).
+ */
 function Thermometer({ x, top }: { x: number; top: number }) {
   return (
     <>
+      <rect
+        className="sky-corner__thermo-edge"
+        x={x - 8}
+        y="118"
+        width="16"
+        height="40"
+        rx="8"
+      />
+      <circle className="sky-corner__thermo-edge" cx={x} cy="162" r="11" />
       <rect
         className="sky-corner__glass"
         x={x - 8}
