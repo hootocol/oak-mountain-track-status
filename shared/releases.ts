@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.43',
+    date: '2026-12-15',
+    title: 'A cleaner clinic listing',
+    improved: [
+      {
+        what: "On the Race schedule, a clinic's time now reads like the other times, inside its green clinic box.",
+      },
+    ],
+  },
+  {
     version: '1.9.42',
     date: '2026-12-15',
     title: 'A shivering thermometer for cold days',
