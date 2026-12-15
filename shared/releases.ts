@@ -31,6 +31,19 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.58',
+    date: '2026-12-15',
+    title: 'Clearer no-practice nights',
+    improved: [
+      {
+        what: 'On a night with no practice, "No practice tonight" now stands out in yellow under the big Open, so nobody comes expecting practice.',
+      },
+      {
+        what: 'Share the site on Facebook and the link now shows Moto waving hello.',
+      },
+    ],
+  },
+  {
     version: '1.9.57',
     date: '2026-12-15',
     title: 'Tidier front page',

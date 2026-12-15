@@ -253,6 +253,10 @@ describe('the track status', () => {
       }),
     ).toBeInTheDocument()
     expect(region).toHaveTextContent('No practice tonight.')
+    // Set apart from the rest, so it isn't missed (user, 2026-12-15).
+    expect(within(region).getByText('No practice tonight.')).toHaveClass(
+      'hero__why--no-practice',
+    )
     expect(
       within(region).getByText('The track is still open for riding.'),
     ).toBeInTheDocument()

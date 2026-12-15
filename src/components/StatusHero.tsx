@@ -97,7 +97,7 @@ export function StatusHero({ view, status, error, now }: Props) {
       <Word>Open</Word>
       {view.kind === TrackView.NO_PRACTICE ? (
         <>
-          <p className="hero__why">
+          <p className="hero__why hero__why--no-practice">
             No practice {practiceWhen(view.practice)}.
           </p>
           <p className="hero__sub">{NO_PRACTICE_NOTE}</p>

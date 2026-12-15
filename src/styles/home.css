@@ -415,6 +415,18 @@
   display: block;
 }
 
+/* No practice stands apart from "the track is still open" under it, so
+   nobody reads the big Open and comes for practice (user, 2026-12-15). */
+.hero__why--no-practice {
+  display: inline-block;
+  padding: 0.35rem 0.9rem 0.4rem;
+  border-left: 6px solid var(--plate);
+  border-radius: 0 10px 10px 0;
+  margin-bottom: 0.5rem;
+  background: rgb(255 210 63 / 0.14);
+  color: var(--plate);
+}
+
 /* A postponed race's plate: hatched in the red of "Postponed", so it stands
    out by more than its colour (user, 2026-12-15). */
 .plate--postponed {

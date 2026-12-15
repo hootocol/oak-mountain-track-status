@@ -16,8 +16,9 @@ function meta(key: string): string | undefined {
 describe('the link preview on Facebook and elsewhere', () => {
   it('shows the preview picture, by its full address', () => {
     const image = meta('og:image')
-    // Facebook ignores a relative address.
-    expect(image).toBe(`https://${SITE_DOMAIN}/og-image.png`)
+    // Facebook ignores a relative address, and keeps a picture by its
+    // address: a new picture needs a new ?v= (Moto waving: user, 2026-12-15).
+    expect(image).toBe(`https://${SITE_DOMAIN}/og-image.png?v=2`)
     expect(Object.keys(pictures)).toEqual(['../public/og-image.png'])
     expect(meta('og:image:width')).toBe('1200')
     expect(meta('og:image:height')).toBe('630')
