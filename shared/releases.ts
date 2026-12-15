@@ -31,6 +31,21 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.47',
+    date: '2026-12-15',
+    title: "Smoother What's new",
+    improved: [
+      {
+        what: "The What's new notes now have a handle at the top: drag it down to close them.",
+      },
+    ],
+    fixed: [
+      {
+        what: "Opening What's new from the notice at the top of the page sometimes scrolled the page behind instead of the notes. The notes now scroll on their own.",
+      },
+    ],
+  },
+  {
     version: '1.9.46',
     date: '2026-12-15',
     title: 'Racing at any age, everywhere',
