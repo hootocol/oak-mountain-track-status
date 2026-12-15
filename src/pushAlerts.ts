@@ -1,4 +1,4 @@
-import type { AlertTopic } from '../shared/alerts'
+import type { AdminAlertTopic, AlertTopic } from '../shared/alerts'
 import { fromBase64Url } from '../shared/base64url'
 import { api } from './api'
 import { inHomeScreenApp } from './homeScreen'
@@ -16,11 +16,11 @@ export const AlertsMode = {
 } as const
 export type AlertsMode = (typeof AlertsMode)[keyof typeof AlertsMode]
 
-export interface AlertsState {
+export interface AlertsState<T extends string = AlertTopic> {
   mode: AlertsMode
   /** The topics this browser gets, when it's on. */
-  topics?: AlertTopic[]
-  /** Something to tell the rider. */
+  topics?: T[]
+  /** Something to tell the rider, or the admin. */
   note?: string
 }
 
@@ -61,7 +61,7 @@ function browserProblem(): AlertsMode | null {
 }
 
 /** Asks permission; null once it's given, or what to show instead. */
-async function permission(): Promise<AlertsState | null> {
+async function permission(): Promise<AlertsState<never> | null> {
   const answer = await Notification.requestPermission()
   if (answer === 'denied') return { mode: AlertsMode.BLOCKED }
   if (answer !== 'granted') {
@@ -93,8 +93,10 @@ async function subscribedBrowser(): Promise<PushSubscription> {
   )
 }
 
-/** Where this browser stands, for the panel to start from. */
-export async function alertsNow(): Promise<AlertsState> {
+/** Where this browser stands, given how to read its topics once subscribed. */
+async function standing<T extends string>(
+  topicsOf: (subscription: PushSubscription) => Promise<T[]>,
+): Promise<AlertsState<T>> {
   try {
     await api.pushKey()
   } catch {
@@ -104,11 +106,18 @@ export async function alertsNow(): Promise<AlertsState> {
   if (problem) return { mode: problem }
   const subscription = await currentSubscription()
   if (subscription) {
-    const { topics } = await api.alertTopics(subscription.endpoint)
+    const topics = await topicsOf(subscription)
     if (topics.length > 0) return { mode: AlertsMode.ON, topics }
   }
   return { mode: AlertsMode.OFF }
 }
+
+/** Where this browser stands, for the panel to start from. */
+export const alertsNow = () =>
+  standing(
+    async (subscription) =>
+      (await api.alertTopics(subscription.endpoint)).topics,
+  )
 
 /**
  * Asks the rider's permission, then subscribes this browser for `topics`.
@@ -143,31 +152,37 @@ export async function turnOffAlerts(): Promise<void> {
 }
 
 /** Where this browser stands with admin alerts (D32). */
-export async function adminAlertsNow(): Promise<AlertsState> {
-  try {
-    await api.pushKey()
-  } catch {
-    return { mode: AlertsMode.HIDDEN }
-  }
-  const problem = browserProblem()
-  if (problem) return { mode: problem }
-  const subscription = await currentSubscription()
-  if (subscription === null) return { mode: AlertsMode.OFF }
-  const { on } = await api.adminAlerts(subscription.toJSON())
-  return { mode: on ? AlertsMode.ON : AlertsMode.OFF }
-}
+export const adminAlertsNow = () =>
+  standing(
+    async (subscription) =>
+      (await api.adminAlerts(subscription.toJSON())).topics,
+  )
 
-/** Turns on admin alerts here; call it straight from the admin's tap. */
-export async function turnOnAdminAlerts(): Promise<AlertsState> {
+/**
+ * Asks the admin's permission, then gives this browser the kinds of admin
+ * alerts in `topics`; call it straight from the admin's tap.
+ */
+export async function turnOnAdminAlerts(
+  topics: AdminAlertTopic[],
+): Promise<AlertsState<AdminAlertTopic>> {
   const refused = await permission()
   if (refused) return refused
   const subscription = await subscribedBrowser()
-  const { on } = await api.adminAlerts(subscription.toJSON(), true)
-  return { mode: on ? AlertsMode.ON : AlertsMode.OFF }
+  const saved = await api.adminAlerts(subscription.toJSON(), topics)
+  return { mode: AlertsMode.ON, topics: saved.topics }
 }
 
-export async function turnOffAdminAlerts(): Promise<AlertsState> {
+/** Changes which kinds of admin alerts this browser gets. */
+export async function changeAdminAlerts(
+  topics: AdminAlertTopic[],
+): Promise<AdminAlertTopic[]> {
   const subscription = await currentSubscription()
-  if (subscription) await api.adminAlerts(subscription.toJSON(), false)
-  return { mode: AlertsMode.OFF }
+  if (subscription === null) throw new Error('No subscription')
+  return (await api.adminAlerts(subscription.toJSON(), topics)).topics
+}
+
+/** Stops admin alerts here; a rider's alerts on this phone stay. */
+export async function turnOffAdminAlerts(): Promise<void> {
+  const subscription = await currentSubscription()
+  if (subscription) await api.adminAlerts(subscription.toJSON(), [])
 }

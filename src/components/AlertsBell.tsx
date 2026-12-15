@@ -1,20 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { ALERT_TOPICS, type AlertTopic } from '../../shared/alerts'
 import { ApiError } from '../api'
-import {
-  AlertsMode,
-  alertsNow,
-  changeAlerts,
-  turnOffAlerts,
-  turnOnAlerts,
-  type AlertsState,
-} from '../pushAlerts'
+import { AlertsMode, type AlertsState } from '../pushAlerts'
+import { RIDER_ALERTS, type AlertsSource } from './alertsSources'
 import { ALERTS_FIRST_MS, ALERTS_SHOW_MS, useFloor, useTurns } from './bubbles'
 import { AlertsWords } from './alertsWords'
 import { BellIcon } from './icons'
 import { Sheet, type RevealFrom } from './Sheet'
-
-const EVERY_TOPIC = ALERT_TOPICS.map((t) => t.topic)
 
 const sameTopics = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((t) => b.includes(t))
@@ -23,12 +14,17 @@ const sameTopics = (a: readonly string[], b: readonly string[]) =>
 const INVITED: readonly AlertsMode[] = [AlertsMode.OFF, AlertsMode.INSTALL]
 
 /**
- * The bell in the site header (D28): filled when alerts are on for this
- * phone, and opening the alert controls in a pane that grows out of it.
- * Now and then a bubble invites riders who could get alerts to.
+ * The bell in the site header (D28), and the admin page's (user,
+ * 2026-12-15): filled when alerts are on for this phone, and opening the
+ * alert controls in a pane that grows out of it. On the riders' bell, now
+ * and then a bubble invites riders who could get alerts to.
  */
-export function AlertsBell() {
-  const [state, setState] = useState<AlertsState | null>(null)
+export function AlertsBell({
+  source = RIDER_ALERTS,
+}: {
+  source?: AlertsSource
+}) {
+  const [state, setState] = useState<AlertsState<string> | null>(null)
   const [revealFrom, setRevealFrom] = useState<RevealFrom | null>(null)
   // Here, not in the pane, so closing it mid-way doesn't allow a second go.
   const [busy, setBusy] = useState(false)
@@ -39,14 +35,16 @@ export function AlertsBell() {
     useTurns({
       firstMs: ALERTS_FIRST_MS,
       showMs: ALERTS_SHOW_MS,
-      paused: state === null || !INVITED.includes(state.mode),
+      paused:
+        !source.invites || state === null || !INVITED.includes(state.mode),
     }) > 0
 
   useEffect(() => {
     let live = true
     const look = () =>
-      alertsNow()
-        .catch((): AlertsState => ({ mode: AlertsMode.OFF }))
+      source
+        .now()
+        .catch((): AlertsState<string> => ({ mode: AlertsMode.OFF }))
         .then((now) => {
           if (live) setState(now)
         })
@@ -60,7 +58,7 @@ export function AlertsBell() {
       live = false
       document.removeEventListener('visibilitychange', onShow)
     }
-  }, [])
+  }, [source])
 
   // Holds the bell's place while it looks, so the menu doesn't jump.
   if (state === null) return <span className="bell bell--waiting" />
@@ -84,7 +82,7 @@ export function AlertsBell() {
           isOn
             ? 'bell bell--on'
             : // Pulsing, for a rider who could turn alerts on (user, 2026-12-13).
-              INVITED.includes(state.mode)
+              source.invites && INVITED.includes(state.mode)
               ? 'bell bell--calling'
               : 'bell'
         }
@@ -104,7 +102,7 @@ export function AlertsBell() {
       </button>
       {revealFrom && (
         <Sheet
-          heading={AlertsWords.HEADING}
+          heading={source.heading}
           revealFrom={revealFrom}
           returnFocus={button}
           onClose={() => {
@@ -114,6 +112,7 @@ export function AlertsBell() {
           }}
         >
           <AlertsControls
+            source={source}
             state={state}
             onState={setState}
             busy={busy}
@@ -127,27 +126,28 @@ export function AlertsBell() {
 
 /** What to be alerted about, and turning alerts on, changing or off. */
 function AlertsControls({
+  source,
   state,
   onState: setState,
   busy,
   onBusy: setBusy,
 }: {
-  state: AlertsState
-  onState: (state: AlertsState) => void
+  source: AlertsSource
+  state: AlertsState<string>
+  onState: (state: AlertsState<string>) => void
   busy: boolean
   onBusy: (busy: boolean) => void
 }) {
-  const [picked, setPicked] = useState<AlertTopic[]>(
-    state.topics ?? EVERY_TOPIC,
-  )
+  const everyTopic = source.topics.map((t) => t.topic)
+  const [picked, setPicked] = useState<string[]>(state.topics ?? everyTopic)
   // Follows the topics if they change from outside, such as on coming back.
   const [known, setKnown] = useState(state.topics)
   if (!sameTopics(known ?? [], state.topics ?? [])) {
     setKnown(state.topics)
-    setPicked(state.topics ?? EVERY_TOPIC)
+    setPicked(state.topics ?? everyTopic)
   }
 
-  const act = async (work: () => Promise<AlertsState>) => {
+  const act = async (work: () => Promise<AlertsState<string>>) => {
     setBusy(true)
     try {
       const next = await work()
@@ -167,12 +167,12 @@ function AlertsControls({
   // Save shows only when there's something to save.
   const canSave =
     isOn && picked.length > 0 && !sameTopics(picked, state.topics ?? [])
-  const toggle = (topic: AlertTopic) => {
+  const toggle = (topic: string) => {
     setState({ ...state, note: undefined })
     setPicked((now) =>
       now.includes(topic)
         ? now.filter((t) => t !== topic)
-        : EVERY_TOPIC.filter((t) => t === topic || now.includes(t)),
+        : everyTopic.filter((t) => t === topic || now.includes(t)),
     )
   }
 
@@ -182,7 +182,7 @@ function AlertsControls({
         <>
           <p>{AlertsWords.INSTALL}</p>
           <ol className="alerts__steps">
-            {AlertsWords.INSTALL_STEPS.map((step) => (
+            {AlertsWords.installSteps(source.app).map((step) => (
               <li key={step}>{step}</li>
             ))}
           </ol>
@@ -200,7 +200,7 @@ function AlertsControls({
           <p>{isOn ? AlertsWords.HOW_CHANGE : AlertsWords.HOW_ON}</p>
           <fieldset className="alerts__topics" disabled={busy}>
             <legend>Alert me when</legend>
-            {ALERT_TOPICS.map(({ topic, label }) => (
+            {source.topics.map(({ topic, label }) => (
               <label key={topic} className="alerts__topic">
                 <input
                   type="checkbox"
@@ -226,7 +226,7 @@ function AlertsControls({
                     onClick={() =>
                       act(async () => ({
                         mode: AlertsMode.ON,
-                        topics: await changeAlerts(picked),
+                        topics: await source.change(picked),
                         note: AlertsWords.SAVED,
                       }))
                     }
@@ -240,7 +240,7 @@ function AlertsControls({
                   disabled={busy}
                   onClick={() =>
                     act(async () => {
-                      await turnOffAlerts()
+                      await source.turnOff()
                       return { mode: AlertsMode.OFF }
                     })
                   }
@@ -253,7 +253,7 @@ function AlertsControls({
                 type="button"
                 className="button button--plate"
                 disabled={busy || picked.length === 0}
-                onClick={() => act(() => turnOnAlerts(picked))}
+                onClick={() => act(() => source.turnOn(picked))}
               >
                 Turn on alerts
               </button>

@@ -18,10 +18,29 @@ export const AlertTopic = {
 export type AlertTopic = (typeof AlertTopic)[keyof typeof AlertTopic]
 
 /**
- * Admin alerts (D32): the weather check, for signed-in admins only. Never one
- * of riders' topics, so the public routes can't pick it.
+ * Admin alerts (D32), for signed-in admins only: never riders' topics, so the
+ * public routes can't pick them. Each is ticked on its own under the admin
+ * page's bell (user, 2026-12-15); the weather check keeps the name all admin
+ * alerts had before.
  */
-export const ADMIN_ALERT_TOPIC = 'admin'
+export const AdminAlertTopic = {
+  WEATHER: 'admin',
+  FEEDBACK: 'admin-feedback',
+} as const
+export type AdminAlertTopic =
+  (typeof AdminAlertTopic)[keyof typeof AdminAlertTopic]
+
+/** The admin's topics as the bell lists them, in order. */
+export const ADMIN_ALERT_TOPICS: readonly {
+  topic: AdminAlertTopic
+  label: string
+}[] = [
+  {
+    topic: AdminAlertTopic.WEATHER,
+    label: 'The weather may change the track (6 AM, and noon for tomorrow)',
+  },
+  { topic: AdminAlertTopic.FEEDBACK, label: 'Someone sends feedback' },
+]
 
 /** The topics as riders choose them, in order. */
 export const ALERT_TOPICS: readonly { topic: AlertTopic; label: string }[] = [

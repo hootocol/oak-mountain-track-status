@@ -1,5 +1,6 @@
 import {
-  ADMIN_ALERT_TOPIC,
+  ADMIN_ALERT_TOPICS,
+  AdminAlertTopic,
   subscriptionProblem,
   pushAddress,
 } from '../shared/alerts'
@@ -143,6 +144,7 @@ export async function runTrackDays(
         ...adminAlert(
           env,
           at,
+          AdminAlertTopic.WEATHER,
           `admin-weather-${today}`,
           ALERT_TITLE[question],
           `${todays.why} ${ALERT_ASK[question]}`,
@@ -175,6 +177,7 @@ export async function runTrackDays(
         ...adminAlert(
           env,
           at,
+          AdminAlertTopic.WEATHER,
           `admin-weather-${tomorrows.date}-ahead`,
           'Tomorrow may be wet',
           tomorrows.why,
@@ -232,50 +235,93 @@ export async function answerWeather(
   return answer as WeatherAnswer
 }
 
+/** The admin's kinds, in the bell's order. */
+const ADMIN_TOPICS = ADMIN_ALERT_TOPICS.map((t) => t.topic)
+
 /**
- * Admin alerts for this phone (D32): `on` true or false turns them on or
- * off; left out, just says. Rider topics on the same phone are left alone.
- * Gives back null for a subscription that isn't a browser's.
+ * The kinds of admin alerts `topics` asks for, in the bell's order, or null
+ * if it asks for anything else. Pages from before the bell (user,
+ * 2026-12-15) send `on` instead: true is every kind, false none.
+ */
+function adminTopicsAsked(
+  input: Record<string, unknown>,
+): AdminAlertTopic[] | null | undefined {
+  const { topics, on } = input
+  if (topics === undefined) {
+    if (on === true) return ADMIN_TOPICS
+    if (on === false) return []
+    return undefined
+  }
+  if (
+    !Array.isArray(topics) ||
+    !topics.every((t) => (ADMIN_TOPICS as readonly unknown[]).includes(t))
+  )
+    return null
+  return ADMIN_TOPICS.filter((t) => topics.includes(t))
+}
+
+/**
+ * Admin alerts for this phone (D32): `topics` sets which kinds it gets (none
+ * turns them off); left out, just says. Rider topics on the same phone are
+ * left alone. Gives back null for a subscription that isn't a browser's, or
+ * a kind that isn't the admin's.
  */
 export async function adminAlerts(
   env: Env,
   now: Date,
   input: Record<string, unknown>,
-): Promise<{ on: boolean } | null> {
+): Promise<{ on: boolean; topics: AdminAlertTopic[] } | null> {
   if (subscriptionProblem({ ...input, topics: [] }) !== null) return null
-  const { keys, on } = input as {
-    keys: { p256dh: string; auth: string }
-    on?: unknown
-  }
+  const asked = adminTopicsAsked(input)
+  if (asked === null) return null
+  const { keys } = input as { keys: { p256dh: string; auth: string } }
   if (!(await isBrowserKey(keys.p256dh))) return null
   const endpoint = pushAddress(input.endpoint as string)
-  if (on === true) {
-    await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT (endpoint) DO UPDATE SET
-           p256dh = excluded.p256dh, auth = excluded.auth`,
-      ).bind(endpoint, keys.p256dh, keys.auth, now.toISOString()),
-      env.DB.prepare(
-        `INSERT INTO push_topic (topic, endpoint) VALUES (?, ?)
-         ON CONFLICT DO NOTHING`,
-      ).bind(ADMIN_ALERT_TOPIC, endpoint),
-    ])
-  } else if (on === false) {
-    await env.DB.batch([
-      env.DB.prepare(
-        'DELETE FROM push_topic WHERE topic = ? AND endpoint = ?',
-      ).bind(ADMIN_ALERT_TOPIC, endpoint),
-      forgetIfUnused(env, endpoint),
-    ])
+  if (asked !== undefined) {
+    // Only the admin's kinds: a rider's alerts on the same phone stay.
+    await env.DB.batch(setTopics(env, now, endpoint, keys, ADMIN_TOPICS, asked))
   }
-  const row = await env.DB.prepare(
-    'SELECT 1 AS yes FROM push_topic WHERE topic = ? AND endpoint = ?',
+  const { results } = await env.DB.prepare(
+    'SELECT topic FROM push_topic WHERE endpoint = ?',
   )
-    .bind(ADMIN_ALERT_TOPIC, endpoint)
-    .first()
-  return { on: row !== null }
+    .bind(endpoint)
+    .all<{ topic: string }>()
+  const has = new Set(results.map((r) => r.topic))
+  const topics = ADMIN_TOPICS.filter((t) => has.has(t))
+  return { on: topics.length > 0, topics }
+}
+
+/**
+ * Gives a browser exactly `topics` from among `scope`, its other topics left
+ * alone, so a phone's rider alerts and admin alerts stay apart (D32). With
+ * none of any kind left, the site forgets it.
+ */
+export function setTopics(
+  env: Env,
+  now: Date,
+  endpoint: string,
+  keys: { p256dh: string; auth: string },
+  scope: readonly string[],
+  topics: readonly string[],
+): D1PreparedStatement[] {
+  const dropScope = env.DB.prepare(
+    `DELETE FROM push_topic WHERE endpoint = ? AND topic IN (${scope.map(() => '?').join(', ')})`,
+  ).bind(endpoint, ...scope)
+  if (topics.length === 0) return [dropScope, forgetIfUnused(env, endpoint)]
+  return [
+    env.DB.prepare(
+      `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (endpoint) DO UPDATE SET
+         p256dh = excluded.p256dh, auth = excluded.auth`,
+    ).bind(endpoint, keys.p256dh, keys.auth, now.toISOString()),
+    dropScope,
+    ...topics.map((topic) =>
+      env.DB.prepare(
+        'INSERT INTO push_topic (topic, endpoint) VALUES (?, ?)',
+      ).bind(topic, endpoint),
+    ),
+  ]
 }
 
 /** Forgets a browser that no longer has any alerts. */

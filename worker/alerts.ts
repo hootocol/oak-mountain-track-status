@@ -1,6 +1,6 @@
 import { ADMIN_PATH } from '../shared/adminApp'
 import {
-  ADMIN_ALERT_TOPIC,
+  type AdminAlertTopic,
   AlertTopic,
   EARLIEST_REMINDER,
   raceDayAlert,
@@ -62,7 +62,7 @@ export interface AlertChange {
 }
 
 /**
- * An admin alert, opening `url` (the admin page, by default); none until
+ * An admin alert of one kind (`topic`), opening `url` (the admin page, by default); none until
  * alerts are set up. It goes on the next run, or with `waitMinutes`, that
  * many minutes on (to the minute): an alert about the same thing queued
  * while it waits goes at its time instead, and only the newest of them is
@@ -71,6 +71,7 @@ export interface AlertChange {
 export function adminAlert(
   env: Env,
   now: Date,
+  topic: AdminAlertTopic,
   tag: string,
   title: string,
   body: string,
@@ -86,7 +87,7 @@ export function adminAlert(
       env.DB.prepare(
         `INSERT INTO push_alert (tag, topic, was, message, send_after)
          VALUES (?, ?, '', ?, ?)`,
-      ).bind(tag, ADMIN_ALERT_TOPIC, message, now.toISOString()),
+      ).bind(tag, topic, message, now.toISOString()),
     ]
   const minute = Math.floor(now.getTime() / 60_000) * 60_000
   return [
@@ -98,7 +99,7 @@ export function adminAlert(
          ?4))`,
     ).bind(
       tag,
-      ADMIN_ALERT_TOPIC,
+      topic,
       message,
       new Date(minute + waitMinutes * 60_000).toISOString(),
     ),

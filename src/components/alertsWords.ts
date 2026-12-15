@@ -1,10 +1,11 @@
-import { SITE_APP } from '../../shared/adminApp'
 /** What the alerts bell and its pane say (D28). */
 export const AlertsWords = {
   BELL: 'Alerts',
   BELL_ON: 'Alerts, on',
   HI: "Don't miss updates. Get alerts!",
   HEADING: 'Get alerts',
+  /** The admin page's bell (user, 2026-12-15). */
+  ADMIN_HEADING: 'Admin alerts',
   OFF: 'Alerts are off for this phone.',
   ON: 'Alerts are on for this phone.',
   HOW_ON: 'Pick what you want alerts about, then tap Turn on alerts.',
@@ -13,10 +14,11 @@ export const AlertsWords = {
   SAVED: 'Saved.',
   INSTALL:
     'On an iPhone or iPad, alerts only work from the Home Screen (iOS 16.4 or later). Add this site to your Home Screen first:',
-  INSTALL_STEPS: [
+  /** The steps, naming the app as it shows on the Home Screen. */
+  installSteps: (app: string) => [
     "Tap the Share button, the square with an arrow pointing up. If you don't see it, tap ⋯ first.",
     "Tap Add to Home Screen (scroll down if it isn't there), then tap Add.",
-    `Open ${SITE_APP.title} from your Home Screen and tap the bell to turn on alerts.`,
+    `Open ${app} from your Home Screen and tap the bell to turn on alerts.`,
   ],
   UNSUPPORTED: "This browser can't show alerts.",
   BLOCKED:

@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { ADMIN_ALERT_TOPIC, AlertTag } from '../shared/alerts'
+import { AdminAlertTopic, AlertTag } from '../shared/alerts'
 import {
   FEEDBACK_ADMIN_PATH,
   FEEDBACK_LIMITS,
@@ -110,7 +110,8 @@ describe('feedback about the site (user, 2026-12-13)', () => {
     expect(await alerts()).toEqual([
       {
         tag: AlertTag.feedback(),
-        topic: ADMIN_ALERT_TOPIC,
+        // Its own kind, ticked on its own under the bell (user, 2026-12-15).
+        topic: AdminAlertTopic.FEEDBACK,
         send_after: '2026-12-18T18:10:00.000Z',
         message: {
           title: 'New feedback about the site',

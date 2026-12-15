@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { ADMIN_ALERT_TOPIC, AlertTopic, PushPath } from '../shared/alerts'
+import { AdminAlertTopic, AlertTopic, PushPath } from '../shared/alerts'
 import { toBase64Url } from '../shared/base64url'
 import { OutlookKind, OutlookPath, PlannedForecast } from '../shared/outlook'
 import { OpenChance } from '../shared/trackDrying'
@@ -129,7 +129,7 @@ const queued = async () =>
     await env.DB.prepare(
       'SELECT tag, topic, message, send_after FROM push_alert WHERE topic = ? ORDER BY id',
     )
-      .bind(ADMIN_ALERT_TOPIC)
+      .bind(AdminAlertTopic.WEATHER)
       .all<{
         tag: string
         topic: string
@@ -215,7 +215,7 @@ describe('the morning weather check (D32)', () => {
     await run(at('06:00'))
     const [alert] = await queued()
     expect(alert).toMatchObject({
-      topic: ADMIN_ALERT_TOPIC,
+      topic: AdminAlertTopic.WEATHER,
       tag: `admin-weather-${TODAY}`,
       send_after: at('06:00').toISOString(),
     })
@@ -382,11 +382,12 @@ describe("the admin page's weather card (D32)", () => {
 })
 
 describe('admin alerts on the operator’s phone (D32)', () => {
-  const adminAlerts = (id: string, on?: boolean) =>
+  // true and false are how pages from before the bell ask (user, 2026-12-15).
+  const adminAlerts = (id: string, on?: boolean | string[]) =>
     call('POST', '/admin/api/alerts', {
       endpoint: endpoint(id),
       keys: KEYS,
-      on,
+      ...(Array.isArray(on) ? { topics: on } : { on }),
     })
   const topics = async (id: string) =>
     (
@@ -432,22 +433,77 @@ describe('admin alerts on the operator’s phone (D32)', () => {
   })
 
   it('turns them on and off for a signed-in admin', async () => {
-    expect(await (await adminAlerts('a')).json()).toEqual({ on: false })
-    expect(await (await adminAlerts('a', true)).json()).toEqual({ on: true })
-    expect(await topics('a')).toEqual([ADMIN_ALERT_TOPIC])
-    expect(await (await adminAlerts('a')).json()).toEqual({ on: true })
-    expect(await (await adminAlerts('a', false)).json()).toEqual({ on: false })
+    const { WEATHER, FEEDBACK } = AdminAlertTopic
+    expect(await (await adminAlerts('a')).json()).toEqual({
+      on: false,
+      topics: [],
+    })
+    expect(await (await adminAlerts('a', true)).json()).toEqual({
+      on: true,
+      topics: [WEATHER, FEEDBACK],
+    })
+    expect(await topics('a')).toEqual([WEATHER, FEEDBACK])
+    expect(await (await adminAlerts('a', false)).json()).toEqual({
+      on: false,
+      topics: [],
+    })
     expect(await topics('a')).toEqual([])
+  })
+
+  it('takes each kind on its own, from the bell (user, 2026-12-15)', async () => {
+    const { WEATHER, FEEDBACK } = AdminAlertTopic
+    expect(await (await adminAlerts('a', [FEEDBACK])).json()).toEqual({
+      on: true,
+      topics: [FEEDBACK],
+    })
+    expect(await topics('a')).toEqual([FEEDBACK])
+    // In the bell's order, whatever order they came in.
+    expect(await (await adminAlerts('a', [FEEDBACK, WEATHER])).json()).toEqual({
+      on: true,
+      topics: [WEATHER, FEEDBACK],
+    })
+    // Once each, however often it's asked for.
+    expect(await (await adminAlerts('a', [WEATHER, WEATHER])).json()).toEqual({
+      on: true,
+      topics: [WEATHER],
+    })
+    expect(await (await adminAlerts('a', [])).json()).toEqual({
+      on: false,
+      topics: [],
+    })
+    expect(await subscribed('a')).toBe(false)
+  })
+
+  it("takes only the admin's own kinds, changing nothing otherwise", async () => {
+    const { WEATHER } = AdminAlertTopic
+    await adminAlerts('a', [WEATHER])
+    for (const asked of [
+      [AlertTopic.TRACK],
+      [WEATHER, AlertTopic.TRACK],
+      ['nope'],
+      'admin',
+    ]) {
+      const answer = await call('POST', '/admin/api/alerts', {
+        endpoint: endpoint('a'),
+        keys: KEYS,
+        topics: asked,
+      })
+      expect(answer.status).toBe(400)
+    }
+    expect(await topics('a')).toEqual([WEATHER])
   })
 
   it("keeps a phone's rider alerts and admin alerts apart", async () => {
     await rider('a', [AlertTopic.TRACK])
-    await adminAlerts('a', true)
+    await adminAlerts('a', [AdminAlertTopic.WEATHER])
     await rider('a', [AlertTopic.RACES])
-    expect(await topics('a')).toEqual([ADMIN_ALERT_TOPIC, AlertTopic.RACES])
+    expect(await topics('a')).toEqual([
+      AdminAlertTopic.WEATHER,
+      AlertTopic.RACES,
+    ])
     // Turning rider alerts off leaves the admin's.
     await rider('a', [])
-    expect(await topics('a')).toEqual([ADMIN_ALERT_TOPIC])
+    expect(await topics('a')).toEqual([AdminAlertTopic.WEATHER])
     await adminAlerts('a', false)
     await rider('a', [AlertTopic.TRACK])
     expect(await topics('a')).toEqual([AlertTopic.TRACK])
@@ -458,8 +514,10 @@ describe('admin alerts on the operator’s phone (D32)', () => {
   })
 
   it("never lets a rider's browser pick admin alerts", async () => {
-    const asked = await rider('b', [ADMIN_ALERT_TOPIC])
-    expect(asked.status).toBe(400)
+    for (const kind of Object.values(AdminAlertTopic)) {
+      const asked = await rider('b', [kind])
+      expect(asked.status).toBe(400)
+    }
     expect(await topics('b')).toEqual([])
   })
 

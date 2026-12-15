@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ALERT_TOPICS, AlertTopic, PushPath } from '../../shared/alerts'
+import { SITE_APP } from '../../shared/adminApp'
 import { fromBase64Url } from '../../shared/base64url'
 import { PUSH_KEY, fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, FAKE_KEYS, fakePush } from '../test/fakePush'
@@ -285,7 +286,7 @@ describe('getting alerts', () => {
     expect(pane).toHaveTextContent(AlertsWords.INSTALL)
     const steps = within(pane).getAllByRole('listitem')
     expect(steps.map((step) => step.textContent)).toEqual([
-      ...AlertsWords.INSTALL_STEPS,
+      ...AlertsWords.installSteps(SITE_APP.title),
     ])
     // Nothing to pick or turn on until then: it couldn't work.
     expect(within(pane).queryByRole('checkbox')).toBeNull()
@@ -298,7 +299,7 @@ describe('getting alerts', () => {
     render(<AlertsBell />)
     const pane = await panel()
     expect(within(pane).getAllByRole('listitem')).toHaveLength(
-      AlertsWords.INSTALL_STEPS.length,
+      AlertsWords.installSteps(SITE_APP.title).length,
     )
     expect(within(pane).queryByRole('checkbox')).toBeNull()
     expect(within(pane).queryByRole('button', { name: /alerts/i })).toBeNull()

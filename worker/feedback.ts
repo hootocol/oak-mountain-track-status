@@ -1,4 +1,4 @@
-import { AlertTag } from '../shared/alerts'
+import { AdminAlertTopic, AlertTag } from '../shared/alerts'
 import {
   FEEDBACK_KEEP_DAYS,
   FEEDBACK_PAGE,
@@ -56,6 +56,7 @@ export async function keepFeedback(
     ...adminAlert(
       env,
       now,
+      AdminAlertTopic.FEEDBACK,
       AlertTag.feedback(),
       'New feedback about the site',
       shortened(text),

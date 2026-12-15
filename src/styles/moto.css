@@ -929,13 +929,6 @@
   font-weight: 800;
 }
 
-.weather-check__alerts {
-  margin-top: 0.9rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid currentColor;
-  border-top-color: rgb(127 127 127 / 0.3);
-}
-
 /* Forecast accuracy, the admin's Forecast tab (user, 2026-12-13; D36). */
 .accuracy__table {
   width: 100%;

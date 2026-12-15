@@ -18,7 +18,11 @@ import {
   type PlannedDay,
   type PlannedForecast,
 } from '../shared/outlook'
-import { PushPath, type AlertTopic } from '../shared/alerts'
+import {
+  PushPath,
+  type AdminAlertTopic,
+  type AlertTopic,
+} from '../shared/alerts'
 import type { Closure } from '../shared/closures'
 import {
   RaceState,
@@ -133,14 +137,17 @@ export const api = {
       WEATHER_CHECK_PATH,
       send(Method.POST, { answer }),
     ),
-  /** Admin alerts for this browser: on, off, or (left out) just say. */
-  adminAlerts: (subscription: PushSubscriptionJSON, on?: boolean) =>
-    call<{ on: boolean }>(
+  /** This browser's kinds of admin alerts, set to `topics` if given. */
+  adminAlerts: (
+    subscription: PushSubscriptionJSON,
+    topics?: AdminAlertTopic[],
+  ) =>
+    call<{ topics: AdminAlertTopic[] }>(
       ADMIN_ALERTS_PATH,
       send(Method.POST, {
         endpoint: subscription.endpoint,
         keys: subscription.keys,
-        on,
+        topics,
       }),
     ),
   visits: () => call<VisitCounts>(AdminPath.VISITS),

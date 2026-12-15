@@ -64,8 +64,8 @@ export interface FakeSite {
   /** The admin page's weather check (D32). */
   weatherCheck: WeatherCard
   failWeatherCheck: boolean
-  /** Browsers getting admin alerts, by push address. */
-  adminAlerts: Set<string>
+  /** Each browser's kinds of admin alerts, by push address. */
+  adminAlerts: Map<string, string[]>
   /** Moto's questions for the admin page. */
   questionLog: QuestionLog
   /** Days of the 7-day track forecast the operator set. */
@@ -107,7 +107,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     alerts: new Map(),
     weatherCheck: { chances: [], question: null, answer: null },
     failWeatherCheck: false,
-    adminAlerts: new Set(),
+    adminAlerts: new Map(),
     questionLog: { days: [], questions: [] },
     accuracy: { days: [] },
     failAccuracy: false,
@@ -229,10 +229,14 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         case `${Method.GET} ${ACCURACY_PATH}`:
           if (site.failAccuracy) return reply({ error: 'Nothing here.' }, 500)
           return reply(site.accuracy)
-        case `${Method.POST} ${ADMIN_ALERTS_PATH}`:
-          if (body.on === true) site.adminAlerts.add(body.endpoint)
-          if (body.on === false) site.adminAlerts.delete(body.endpoint)
-          return reply({ on: site.adminAlerts.has(body.endpoint) })
+        case `${Method.POST} ${ADMIN_ALERTS_PATH}`: {
+          if (Array.isArray(body.topics)) {
+            if (body.topics.length === 0) site.adminAlerts.delete(body.endpoint)
+            else site.adminAlerts.set(body.endpoint, body.topics)
+          }
+          const topics = site.adminAlerts.get(body.endpoint) ?? []
+          return reply({ on: topics.length > 0, topics })
+        }
         case `${Method.GET} ${ApiPath.CLOSURES}`:
           return reply({ closures: site.closures })
         case `${Method.GET} ${AdminPath.VISITS}`:

@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { trackDate } from '../../shared/trackTime'
 import { useAdminApp } from '../adminApp'
 import { api, messageOf } from '../api'
+import { AlertsBell } from '../components/AlertsBell'
+import { ADMIN_ALERTS } from '../components/alertsSources'
 import {
   FlagIcon,
   FeedbackIcon,
@@ -54,9 +56,10 @@ function AdminHeader() {
           </Link>
         ))}
       </nav>
-      <Link to={Path.HOME} className="admin-header__site">
-        View site
-      </Link>
+      {/* Alerts for the admin, picked like riders' (user, 2026-12-15). */}
+      <div className="site-header__actions">
+        <AlertsBell source={ADMIN_ALERTS} />
+      </div>
     </header>
   )
 }

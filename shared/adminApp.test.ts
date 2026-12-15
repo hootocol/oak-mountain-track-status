@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import page from '../index.html?raw'
 import siteManifest from '../public/manifest.webmanifest?raw'
-import { AlertsWords } from '../src/components/alertsWords'
+import { ADMIN_ALERTS, RIDER_ALERTS } from '../src/components/alertsSources'
 import { ADMIN_APP, SITE_APP, asAdminApp, isAdminPage } from './adminApp'
 
 const count = (text: string, part: string) => text.split(part).length - 1
@@ -13,10 +13,10 @@ describe("the riders' app on a phone", () => {
     expect(page).toContain(
       `<meta name="apple-mobile-web-app-title" content="${SITE_APP.title}" />`,
     )
-    // The steps to turn on alerts name the app as the Home Screen shows it.
-    expect(AlertsWords.INSTALL_STEPS.join(' ')).toContain(
-      `Open ${SITE_APP.title} from your Home Screen`,
-    )
+    // The steps to turn on alerts name the app as the Home Screen shows it,
+    // the admin's on the admin page's bell (user, 2026-12-15).
+    expect(RIDER_ALERTS.app).toBe(SITE_APP.title)
+    expect(ADMIN_ALERTS.app).toBe(ADMIN_APP.title)
   })
 })
 

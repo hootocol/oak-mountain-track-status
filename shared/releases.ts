@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.49',
+    date: '2026-12-15',
+    title: 'An alerts bell for track staff',
+    improved: [
+      {
+        what: 'For track staff: the admin page has its own bell at the top, where you pick weather alerts, feedback alerts or both. It takes the place of the alerts button on Today and the View site link.',
+      },
+    ],
+  },
+  {
     version: '1.9.48',
     date: '2026-12-15',
     title: 'Panes that slide',

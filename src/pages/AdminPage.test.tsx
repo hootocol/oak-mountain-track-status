@@ -31,6 +31,9 @@ import { fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, fakePush } from '../test/fakePush'
 import { api } from '../api'
 import { AdminPage } from './AdminPage'
+import { AdminAlertTopic } from '../../shared/alerts'
+import { ALERTS_FIRST_MS } from '../components/bubbles'
+import { AlertsWords } from '../components/alertsWords'
 
 // 8:00 am at the track on Friday, December 11, 2026.
 const NOW = new Date('2026-12-11T14:00:00Z')
@@ -104,7 +107,7 @@ describe('the admin section', () => {
     document.head.innerHTML = ''
   })
 
-  it("has its own menu instead of the site's, and a way back to the site", async () => {
+  it("has its own menu instead of the site's, and its own bell", async () => {
     await open()
     const menu = screen.getByRole('navigation', { name: 'Admin' })
     expect(
@@ -120,10 +123,11 @@ describe('the admin section', () => {
       ['Forecast', Path.ADMIN_FORECAST],
       ['Feedback', Path.ADMIN_FEEDBACK],
     ])
-    expect(screen.getByRole('link', { name: 'View site' })).toHaveAttribute(
-      'href',
-      Path.HOME,
-    )
+    // The bell in its place, no way off to the riders' site (user, 2026-12-15).
+    expect(screen.queryByRole('link', { name: 'View site' })).toBeNull()
+    expect(
+      await screen.findByRole('button', { name: /^Alerts/ }),
+    ).toBeInTheDocument()
     expect(
       screen.queryByRole('link', { name: 'Race schedule' }),
     ).not.toBeInTheDocument()
@@ -1635,36 +1639,101 @@ describe('the weather check (D32)', () => {
     ).toBeVisible()
   })
 
-  it('turns weather alerts on and off for this phone', async () => {
+  it('leaves alerts to the bell (user, 2026-12-15)', async () => {
+    fakePush({ permission: 'granted' })
+    await open()
+    await inCard().findByText(/^From the rain/)
+    expect(inCard().queryByRole('button', { name: /alerts/i })).toBeNull()
+    expect(inCard().queryByText(/alerts are/i)).toBeNull()
+  })
+})
+
+describe("the admin page's bell (user, 2026-12-15)", () => {
+  const pane = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: /^Alerts/ }))
+    return within(screen.getByRole('dialog', { name: 'Admin alerts' }))
+  }
+  const box = (alerts: ReturnType<typeof within>, name: string) =>
+    alerts.getByRole('checkbox', { name })
+  const WEATHER =
+    'The weather may change the track (6 AM, and noon for tomorrow)'
+  const FEEDBACK = 'Someone sends feedback'
+
+  it('picks the kinds of admin alerts, like the riders’ bell', async () => {
     fakePush({ permission: 'granted' })
     const user = await open()
-    await user.click(
-      await inCard().findByRole('button', { name: 'Turn on weather alerts' }),
-    )
+    let alerts = await pane(user)
+    expect(alerts.getByText('Alerts are off for this phone.')).toBeVisible()
     expect(
-      await inCard().findByText('Weather alerts are on for this phone.'),
-    ).toBeVisible()
-    expect(site.adminAlerts.has(FAKE_ENDPOINT)).toBe(true)
-    await user.click(
-      inCard().getByRole('button', { name: 'Turn off weather alerts' }),
-    )
+      alerts
+        .getAllByRole('checkbox')
+        .map((b) => b.closest('label')!.textContent),
+    ).toEqual([WEATHER, FEEDBACK])
+    expect(box(alerts, WEATHER)).toBeChecked()
+    expect(box(alerts, FEEDBACK)).toBeChecked()
+    await user.click(box(alerts, FEEDBACK))
+    await user.click(alerts.getByRole('button', { name: 'Turn on alerts' }))
     expect(
-      await inCard().findByText('Weather alerts are off for this phone.'),
+      await alerts.findByText('Alerts are on for this phone.'),
     ).toBeVisible()
-    expect(site.adminAlerts.has(FAKE_ENDPOINT)).toBe(false)
+    expect(site.adminAlerts.get(FAKE_ENDPOINT)).toEqual([
+      AdminAlertTopic.WEATHER,
+    ])
+    expect(
+      screen.getByRole('button', { name: 'Alerts, on' }),
+    ).toBeInTheDocument()
+    // No rider's topics here: the riders' bell keeps those.
+    expect(site.alerts.get(FAKE_ENDPOINT)).toBeUndefined()
+
+    await user.click(box(alerts, FEEDBACK))
+    await user.click(alerts.getByRole('button', { name: 'Save changes' }))
+    expect(await alerts.findByText('Saved.')).toBeVisible()
+    expect(site.adminAlerts.get(FAKE_ENDPOINT)).toEqual([
+      AdminAlertTopic.WEATHER,
+      AdminAlertTopic.FEEDBACK,
+    ])
+
+    await user.click(alerts.getByRole('button', { name: 'Turn off alerts' }))
+    expect(
+      await alerts.findByText('Alerts are off for this phone.'),
+    ).toBeVisible()
+    expect(site.adminAlerts.get(FAKE_ENDPOINT) ?? []).toEqual([])
+
+    // Opened again, it starts from what this phone has.
+    await user.click(box(alerts, WEATHER))
+    await user.click(alerts.getByRole('button', { name: 'Turn on alerts' }))
+    await alerts.findByText('Alerts are on for this phone.')
+    await user.keyboard('{Escape}')
+    alerts = await pane(user)
+    expect(box(alerts, WEATHER)).not.toBeChecked()
+    expect(box(alerts, FEEDBACK)).toBeChecked()
   })
 
   it('tells an iPhone to add the admin page to the Home Screen first', async () => {
     fakePush({ userAgent: IPHONE })
-    await open()
+    const user = await open()
+    const alerts = await pane(user)
     expect(
-      await inCard().findByText(
-        'On an iPhone, weather alerts work once this admin page is on your Home Screen: tap Share, then Add to Home Screen, and open it from there.',
+      alerts.getByText(
+        `Open ${ADMIN_APP.title} from your Home Screen and tap the bell to turn on alerts.`,
       ),
     ).toBeVisible()
-    expect(
-      inCard().queryByRole('button', { name: 'Turn on weather alerts' }),
-    ).toBeNull()
+    expect(alerts.queryByRole('button', { name: 'Turn on alerts' })).toBeNull()
+  })
+
+  it("doesn't call out to the admin like the riders' bell does", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      fakePush({ permission: 'granted' })
+      await open()
+      const bell = await screen.findByRole('button', { name: /^Alerts/ })
+      expect(bell).not.toHaveClass('bell--calling')
+      // No bubble asking either, however long the page is open.
+      await vi.advanceTimersByTimeAsync(ALERTS_FIRST_MS + 1000)
+      expect(screen.queryByText(AlertsWords.HI)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

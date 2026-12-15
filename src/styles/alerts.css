@@ -35,6 +35,8 @@
 }
 
 .alerts__topic input {
+  /* Full size even beside a label that wraps (user, 2026-12-15). */
+  flex: none;
   width: 1.3rem;
   height: 1.3rem;
   margin: 0;

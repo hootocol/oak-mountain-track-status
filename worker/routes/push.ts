@@ -11,7 +11,7 @@ import { Method } from '../../shared/http'
 import { ADMIN_ALERTS_PATH } from '../../shared/weatherCheck'
 import { siteKey } from '../alerts'
 import type { Env } from '../api'
-import { adminAlerts, forgetIfUnused } from '../trackDays'
+import { adminAlerts, setTopics } from '../trackDays'
 import { isBrowserKey, publicKeyOf } from '../webPush'
 import { Problem, allow, body, guardChange, reply } from './http'
 
@@ -57,26 +57,8 @@ export async function pushRoute(
       throw new Problem(400, PushProblem.SUBSCRIPTION)
     }
     // Only riders' topics: an admin's alerts on the same phone stay (D32).
-    const riderTopics = env.DB.prepare(
-      `DELETE FROM push_topic WHERE endpoint = ? AND topic IN (${RIDER_TOPICS.map(() => '?').join(', ')})`,
-    ).bind(endpoint, ...RIDER_TOPICS)
     await env.DB.batch(
-      topics.length === 0
-        ? [riderTopics, forgetIfUnused(env, endpoint)]
-        : [
-            env.DB.prepare(
-              `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
-               VALUES (?, ?, ?, ?)
-               ON CONFLICT (endpoint) DO UPDATE SET
-                 p256dh = excluded.p256dh, auth = excluded.auth`,
-            ).bind(endpoint, keys.p256dh, keys.auth, now.toISOString()),
-            riderTopics,
-            ...topics.map((topic) =>
-              env.DB.prepare(
-                'INSERT INTO push_topic (topic, endpoint) VALUES (?, ?)',
-              ).bind(topic, endpoint),
-            ),
-          ],
+      setTopics(env, now, endpoint, keys, RIDER_TOPICS, topics),
     )
   }
   return reply({ topics: await topicsOf(env, endpoint) })
