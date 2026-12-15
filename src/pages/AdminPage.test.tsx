@@ -765,7 +765,7 @@ describe('races: changing one', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('adds a free clinic, ending when practice starts', async () => {
+  it('adds a free clinic, an hour by default, ending when practice starts', async () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
     const clinic = race.getByRole('switch', { name: 'Free clinic first' })
@@ -773,11 +773,89 @@ describe('races: changing one', () => {
     expect(clinic).toHaveAccessibleDescription(
       'Coach Donna, ends when practice starts',
     )
-    expect(race.queryByLabelText('Clinic starts')).toBeNull()
+    expect(race.queryByRole('radiogroup', { name: 'Clinic length' })).toBeNull()
     await user.click(clinic)
-    expect(race.getByLabelText('Clinic starts')).toHaveValue('08:00')
-    expect(race.getByLabelText('Clinic ends')).toHaveValue('09:00')
+    const length = within(
+      race.getByRole('radiogroup', { name: 'Clinic length' }),
+    )
+    expect(length.getByRole('radio', { name: '1 hour' })).toBeChecked()
+    expect(length.getByRole('radio', { name: '2 hours' })).not.toBeChecked()
+    expect(race.getByText('8:00 am to 9:00 am')).toBeInTheDocument()
     await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...SETUP,
+      clinic: { start: '08:00', end: '09:00' },
+    })
+  })
+
+  it('makes the clinic two hours in one tap (user, 2026-12-15)', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.click(race.getByRole('switch', { name: 'Free clinic first' }))
+    await user.click(race.getByRole('radio', { name: '2 hours' }))
+    expect(race.getByRole('radio', { name: '1 hour' })).not.toBeChecked()
+    expect(race.getByText('7:00 am to 9:00 am')).toBeInTheDocument()
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...SETUP,
+      clinic: { start: '07:00', end: '09:00' },
+    })
+  })
+
+  it('moves the clinic with practice', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.click(race.getByRole('switch', { name: 'Free clinic first' }))
+    await user.clear(race.getByLabelText('Starts'))
+    await user.type(race.getByLabelText('Starts'), '0930')
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...SETUP,
+      practiceStart: '09:30',
+      clinic: { start: '08:30', end: '09:30' },
+    })
+  })
+
+  it('opens a saved clinic on its length', async () => {
+    const user = await openRaces({
+      races: [
+        {
+          date: '2026-12-19',
+          ...RACE,
+          clinic: { start: '07:00', end: '09:00' },
+        },
+      ],
+    })
+    const race = await openRace(user, /December 19/)
+    expect(race.getByRole('radio', { name: '2 hours' })).toBeChecked()
+  })
+
+  it("keeps a clinic's own times until a length is picked", async () => {
+    const user = await openRaces({
+      races: [
+        {
+          date: '2026-12-19',
+          ...RACE,
+          clinic: { start: '07:30', end: '08:30' },
+        },
+      ],
+    })
+    const race = await openRace(user, /December 19/)
+    expect(race.getByRole('radio', { name: '1 hour' })).not.toBeChecked()
+    expect(race.getByRole('radio', { name: '2 hours' })).not.toBeChecked()
+    expect(race.getByText('7:30 am to 8:30 am')).toBeInTheDocument()
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(site.calls.at(-1)?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...SETUP,
+      clinic: { start: '07:30', end: '08:30' },
+    })
+    await openRace(user, /December 19/)
+    await user.click(screen.getByRole('radio', { name: '1 hour' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(site.calls.at(-1)?.body).toEqual({
       dates: ['2026-12-19'],
       ...SETUP,
@@ -791,25 +869,15 @@ describe('races: changing one', () => {
         {
           date: '2026-12-19',
           ...RACE,
-          clinic: { start: '07:30', end: '08:30' },
+          clinic: { start: '08:00', end: '09:00' },
         },
       ],
     })
     const race = await openRace(user, /December 19/)
-    expect(race.getByLabelText('Clinic starts')).toHaveValue('07:30')
+    expect(race.getByRole('radio', { name: '1 hour' })).toBeChecked()
     await user.click(race.getByRole('switch', { name: 'Free clinic first' }))
     await user.click(race.getByRole('button', { name: 'Save' }))
     expect(site.calls.at(-1)?.body).toEqual({ dates: ['2026-12-19'], ...SETUP })
-  })
-
-  it('needs both clinic times', async () => {
-    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
-    const race = await openRace(user, /December 19/)
-    await user.click(race.getByRole('switch', { name: 'Free clinic first' }))
-    await user.clear(race.getByLabelText('Clinic ends'))
-    await user.click(race.getByRole('button', { name: 'Save' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(RaceProblem.CLINIC_TIME)
-    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
   it('names a race, and sets the fee in one tap', async () => {

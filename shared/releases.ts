@@ -31,6 +31,19 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.44',
+    date: '2026-12-15',
+    title: 'Quicker clinic setup',
+    improved: [
+      {
+        what: 'For track staff: adding a free clinic now takes one tap for its length, 1 hour or 2 hours. It starts on 1 hour and always ends when practice starts, even if practice moves.',
+      },
+      {
+        what: 'For track staff: the admin calendar now looks like the one riders see, with each race day labelled and a green dot for a clinic.',
+      },
+    ],
+  },
+  {
     version: '1.9.43',
     date: '2026-12-15',
     title: 'A cleaner clinic listing',

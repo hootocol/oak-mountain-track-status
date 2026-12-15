@@ -14,6 +14,7 @@ import type { Race, RaceSetup } from '../../../shared/track'
 import { RaceState, raceSetup } from '../../../shared/track'
 import {
   addDays,
+  clockWindow,
   formatTrackDate,
   isTrackDate,
   saturdaysIn,
@@ -43,8 +44,28 @@ const FEES = [
 /** A race with no event name: a regular local race. */
 const LOCAL_RACE = 'Local race'
 
-/** A clinic runs this long, ending as practice starts, unless changed. */
-const CLINIC_MINUTES = 60
+/**
+ * How long a clinic runs, a tap each, ending as practice starts; an hour
+ * unless changed (user, 2026-12-15).
+ */
+const CLINIC_HOURS = [1, 2] as const
+type ClinicHours = (typeof CLINIC_HOURS)[number]
+const DEFAULT_CLINIC_HOURS: ClinicHours = 1
+
+const hoursLabel = (hours: ClinicHours) =>
+  hours === 1 ? '1 hour' : `${hours} hours`
+
+/** The clinic's length if it ends as practice starts; null for other times. */
+function clinicHoursOf(setup: RaceSetup): ClinicHours | null {
+  const { clinic, practiceStart } = setup
+  if (clinic === null) return DEFAULT_CLINIC_HOURS
+  if (clinic.end !== practiceStart) return null
+  return (
+    CLINIC_HOURS.find(
+      (hours) => shiftClock(clinic.start, hours * 60) === clinic.end,
+    ) ?? null
+  )
+}
 
 const DateProblem = {
   MISSING: 'Pick a date for the race.',
@@ -210,7 +231,6 @@ export function RacesTab({
           races={races}
           today={today}
           busy={busy}
-          markNamed
           onOpen={(race) => openSheet({ race })}
           onAdd={(date) => openSheet({ newOn: date })}
         />
@@ -356,8 +376,8 @@ function RaceSheet({
   const [start, setStart] = useState(setup.practiceStart)
   const [end, setEnd] = useState(setup.practiceEnd)
   const [hasClinic, setHasClinic] = useState(setup.clinic !== null)
-  const [clinicStart, setClinicStart] = useState(setup.clinic?.start ?? '')
-  const [clinicEnd, setClinicEnd] = useState(setup.clinic?.end ?? '')
+  // Null: a saved clinic at other times, kept until a length is picked.
+  const [clinicHours, setClinicHours] = useState(clinicHoursOf(setup))
   const [raceName, setRaceName] = useState(setup.name ?? '')
   const [fee, setFee] = useState(setup.fee === null ? '' : String(setup.fee))
   const [points, setPoints] = useState(setup.points)
@@ -366,20 +386,19 @@ function RaceSheet({
     setup.fee !== null && !FEES.some((choice) => choice.fee === setup.fee),
   )
 
-  const toggleClinic = () => {
-    if (!hasClinic && clinicStart === '' && clinicEnd === '' && start !== '') {
-      setClinicStart(shiftClock(start, -CLINIC_MINUTES))
-      setClinicEnd(start)
-    }
-    setHasClinic(!hasClinic)
-  }
+  const clinic =
+    clinicHours === null
+      ? setup.clinic
+      : start === ''
+        ? { start: '', end: '' }
+        : { start: shiftClock(start, -clinicHours * 60), end: start }
 
   // Empty name: a regular local race. Empty fee: not set. The check before
   // saving refuses a fee that isn't whole dollars.
   const changed: RaceSetup = {
     practiceStart: start,
     practiceEnd: end,
-    clinic: hasClinic ? { start: clinicStart, end: clinicEnd } : null,
+    clinic: hasClinic ? clinic : null,
     name: raceName.trim() === '' ? null : raceName.trim(),
     fee: fee.trim() === '' ? null : Number(fee.trim()),
     points,
@@ -522,7 +541,7 @@ function RaceSheet({
             aria-checked={hasClinic}
             aria-labelledby={`${id}-clinic`}
             aria-describedby={`${id}-clinic-about`}
-            onClick={toggleClinic}
+            onClick={() => setHasClinic(!hasClinic)}
           >
             <span className="switch-row__text">
               <span id={`${id}-clinic`} className="switch-row__title">
@@ -535,24 +554,28 @@ function RaceSheet({
             <span className="switch-row__track" aria-hidden="true" />
           </button>
           {hasClinic && (
-            <div className="times">
-              <label>
-                Clinic starts
-                <input
-                  type="time"
-                  value={clinicStart}
-                  onChange={(e) => setClinicStart(e.target.value)}
-                />
-              </label>
-              <label>
-                Clinic ends
-                <input
-                  type="time"
-                  value={clinicEnd}
-                  onChange={(e) => setClinicEnd(e.target.value)}
-                />
-              </label>
-            </div>
+            <fieldset role="radiogroup" className="fees">
+              <legend className="times__heading">Clinic length</legend>
+              <div className="fees__chips">
+                {CLINIC_HOURS.map((hours) => (
+                  <button
+                    key={hours}
+                    type="button"
+                    role="radio"
+                    className="fee-chip"
+                    aria-checked={clinicHours === hours}
+                    onClick={() => setClinicHours(hours)}
+                  >
+                    {hoursLabel(hours)}
+                  </button>
+                ))}
+              </div>
+              {clinic && clinic.start !== '' && (
+                <p className="race-form__hint">
+                  {clockWindow(clinic.start, clinic.end)}
+                </p>
+              )}
+            </fieldset>
           )}
         </div>
       </div>

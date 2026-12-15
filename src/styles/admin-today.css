@@ -288,10 +288,6 @@
   text-decoration: line-through;
 }
 
-.month__day--off .month__race {
-  background: var(--muted);
-}
-
 /* Postpone or cancel, in the race sheet. */
 .race-state {
   margin-top: 1.25rem;

@@ -7,21 +7,6 @@
   font-size: 1.5rem;
 }
 
-.admin-app .month__day {
-  aspect-ratio: auto;
-  height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  font-size: 0.9rem;
-}
-
-.admin-app .month__day--past {
-  color: #b7c0bc;
-}
-
 .month__day--open {
   background: var(--mist);
   cursor: pointer;
@@ -34,68 +19,6 @@
 .month__day:disabled {
   opacity: 0.5;
   cursor: default;
-}
-
-.admin-app .month__day--race {
-  font-weight: 800;
-}
-
-/* The race mark becomes a dot under the date: clay for a named race. */
-.admin-app .month__race {
-  position: static;
-  width: 6px;
-  height: 6px;
-  margin-top: 2px;
-  border-radius: 50%;
-  background: var(--ink);
-  font-size: 0;
-}
-
-.admin-app .month__day--named .month__race {
-  background: var(--clay);
-}
-
-/* The clinic's green ring, thick enough to see at a glance (user,
-   2026-12-14: "it is currently hard to see"), and the key's to match. */
-.admin-app {
-  --clinic-ring: inset 0 0 0 4px var(--open);
-}
-
-.admin-app .month__day--clinic {
-  box-shadow: var(--clinic-ring);
-}
-
-.admin-app .month__day--clinic::after {
-  display: none;
-}
-
-.admin-app .month__key {
-  flex-wrap: wrap;
-  gap: 0.4rem 1rem;
-  font-size: 0.8rem;
-}
-
-.admin-app .month__key-race::before,
-.month__key-named::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-.month__key-named::before {
-  background: var(--clay);
-}
-
-.admin-app .month__key-clinic::before {
-  width: 18px;
-  height: 15px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  box-shadow: var(--clinic-ring);
 }
 
 .coming-up__races {
