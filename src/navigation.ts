@@ -16,6 +16,10 @@ export const Path = {
 
 const NAVIGATE = 'track:navigate'
 
+// Every move between pages, Back and Forward too.
+let moves = 0
+window.addEventListener('popstate', () => moves++)
+
 function subscribe(onChange: () => void) {
   window.addEventListener('popstate', onChange)
   window.addEventListener(NAVIGATE, onChange)
@@ -32,7 +36,16 @@ export function usePath(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname)
 }
 
+/**
+ * How many times the page has moved: changes on a link to the page that's
+ * showing, with another search, where the path alone doesn't.
+ */
+export function useMoves(): number {
+  return useSyncExternalStore(subscribe, () => moves)
+}
+
 export function navigate(path: string) {
+  moves++
   window.history.pushState(null, '', path)
   window.dispatchEvent(new Event(NAVIGATE))
   window.scrollTo(0, 0)

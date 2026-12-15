@@ -68,6 +68,36 @@ describe('announcing Moto', () => {
     expect(hello()).toBeNull()
   })
 
+  it('closes when a link in it goes to another page', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          answer: 'Braden is 5th.',
+          riderPoints: {
+            path: '/rider-points?name=beebe',
+            rider: 'Braden Beebe',
+          },
+        }),
+      ),
+    )
+    render(<AskMoto />)
+    await userEvent.click(moto())
+    await userEvent.type(
+      screen.getByRole('textbox', { name: AskWords.LABEL }),
+      'Where is Braden Beebe?',
+    )
+    await userEvent.click(screen.getByRole('button', { name: AskWords.ASK }))
+    await userEvent.click(
+      await screen.findByRole('link', { name: "See Braden Beebe's points" }),
+    )
+    expect(window.location.pathname + window.location.search).toBe(
+      '/rider-points?name=beebe',
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+    window.history.replaceState(null, '', '/')
+  })
+
   it('can be hidden without opening Moto', async () => {
     const { unmount } = render(<AskMoto />)
     await userEvent.click(

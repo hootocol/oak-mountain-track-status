@@ -118,7 +118,7 @@ export function AskMoto() {
           returnFocus={button}
           onClose={() => setRevealFrom(null)}
         >
-          <AskBox />
+          <AskBox onLeave={() => setRevealFrom(null)} />
         </Sheet>
       )}
     </div>

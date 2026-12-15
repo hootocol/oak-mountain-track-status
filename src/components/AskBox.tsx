@@ -4,12 +4,14 @@ import {
   MAX_HISTORY,
   MAX_QUESTION,
   questionProblem,
+  type RiderPointsLink,
   type Turn,
 } from '../../shared/ask'
 import { askTrack, speakAnswer } from '../ask'
 import { spokenText } from '../../shared/answerText'
 import { AnswerText } from './AnswerText'
-import { AskWords, MOTO_TOPICS, someExamples } from './askWords'
+import { Link } from '../router'
+import { AskWords, MOTO_TOPICS, seeRider, someExamples } from './askWords'
 import { SpeakerIcon, StopIcon } from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
 
@@ -37,8 +39,24 @@ const READ_BUTTON: Record<Reading, string> = {
 const canSpeak = () =>
   'speechSynthesis' in globalThis && 'SpeechSynthesisUtterance' in globalThis
 
+/** A turn as shown: with the rider Moto looked up, if it did (D44). */
+type Shown = Turn & { riderPoints?: RiderPointsLink }
+
+/** The button to the rider Moto looked up, on Rider points (D44). */
+function RiderButton({ turn, onLeave }: { turn: Shown; onLeave?: () => void }) {
+  const link = turn.riderPoints
+  if (!link) return null
+  return (
+    <p className="ask__points">
+      <Link to={link.path} className="button" onFollow={onLeave}>
+        {link.rider ? seeRider(link.rider) : AskWords.SEE_RIDERS}
+      </Link>
+    </p>
+  )
+}
+
 /** Riders' questions, typed, answered by Claude as Moto (D31). */
-export function AskBox() {
+export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
   const [question, setQuestion] = useState('')
   // The box's words as they are this moment, for when an answer comes.
   const latest = useRef('')
@@ -47,8 +65,8 @@ export function AskBox() {
     setQuestion(words)
   }
   // The conversation so far; the ref has it at once, for the next question.
-  const [turns, setTurns] = useState<Turn[]>([])
-  const conversation = useRef<Turn[]>([])
+  const [turns, setTurns] = useState<Shown[]>([])
+  const conversation = useRef<Shown[]>([])
   const answer = turns.at(-1)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -85,7 +103,12 @@ export function AskBox() {
     asking.current = true
     setBusy(true)
     setProblem(null)
-    let reply = await askTrack(asked, conversation.current.slice(-MAX_HISTORY))
+    let reply = await askTrack(
+      asked,
+      conversation.current
+        .slice(-MAX_HISTORY)
+        .map(({ question, answer }) => ({ question, answer })),
+    )
     if ('error' in reply && reply.error === AskProblem.HISTORY) {
       // Too old to go on (past midnight, say): start the conversation afresh.
       conversation.current = []
@@ -100,7 +123,7 @@ export function AskBox() {
     }
     conversation.current = [
       ...conversation.current,
-      { question: asked, answer: reply.answer },
+      { question: asked, answer: reply.answer, riderPoints: reply.riderPoints },
     ]
     setTurns(conversation.current)
     // Anything typed since is the next question: it stays.
@@ -294,6 +317,7 @@ export function AskBox() {
           <div className="ask__answer">
             <p className="ask__asked">{answer.question}</p>
             <AnswerText text={answer.answer} />
+            <RiderButton turn={answer} onLeave={onLeave} />
             <button
               type="button"
               className="button button--quiet ask__read"
@@ -323,6 +347,7 @@ export function AskBox() {
           >
             <p className="ask__asked">{turn.question}</p>
             <AnswerText text={turn.answer} />
+            <RiderButton turn={turn} onLeave={onLeave} />
           </div>
         ))}
       <p className="ask__note">{AskWords.NOTE}</p>

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -13,7 +14,7 @@ import { TrackStatus } from '../shared/track'
 import { formatTrackDate } from '../shared/trackTime'
 import { App } from './App'
 import { RELEASE_SEEN_KEY, WhatsNewWords } from './components/whatsNewWords'
-import { Path } from './navigation'
+import { Path, navigate } from './navigation'
 import { MOTO_MET_KEY } from './ask'
 import { AskWords } from './components/askWords'
 import { FeedbackWords } from './components/feedbackWords'
@@ -75,6 +76,36 @@ describe('swiping between pages (user, 2026-12-14)', () => {
     await vi.waitFor(() => expect(window.location.pathname).toBe(Path.HOME))
     expect(
       await screen.findByRole('region', { name: /track status/i }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('rider points (D44)', () => {
+  it('opens a rider Moto links to, even from Rider points itself', async () => {
+    fakeSite({
+      riders: [
+        {
+          name: 'Braden Beebe',
+          from: null,
+          rankings: [
+            {
+              kind: 'nag',
+              area: '',
+              group: '10 Boys',
+              riderClass: null,
+              place: 5,
+              points: 1450,
+            },
+          ],
+        },
+      ],
+    })
+    fakePush()
+    history.pushState({}, '', Path.RIDERS)
+    render(<App />)
+    act(() => navigate(`${Path.RIDERS}?name=beebe`))
+    expect(
+      await screen.findByRole('article', { name: 'Braden Beebe' }),
     ).toBeInTheDocument()
   })
 })

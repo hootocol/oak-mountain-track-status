@@ -54,6 +54,22 @@ export interface Turn {
   answer: string
 }
 
+/**
+ * A rider Moto looked up, to open on Rider points (D44): the address of
+ * their card, and their name when one rider was found (else the riders
+ * found, to pick from).
+ */
+export interface RiderPointsLink {
+  path: string
+  rider: string | null
+}
+
+/** Moto's answer, with the rider it looked up, if it did. */
+export interface AskAnswer {
+  answer: string
+  riderPoints?: RiderPointsLink
+}
+
 /** Earlier turns a question may bring with it, so follow-ups make sense. */
 export const MAX_HISTORY = 4
 

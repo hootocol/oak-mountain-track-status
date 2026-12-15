@@ -21,6 +21,7 @@ import {
 } from '../../shared/riderPoints'
 import { formatTrackDate } from '../../shared/trackTime'
 import { api, messageOf } from '../api'
+import { useMoves } from '../navigation'
 
 const TOO_SHORT = `Type at least ${MIN_SEARCH_LETTERS} letters of the name.`
 const tooShort = (name: string) =>
@@ -40,6 +41,11 @@ interface Found {
  * and national place together, easier to read than USA BMX's own pages.
  */
 export function RiderPointsPage() {
+  // A link here from Moto, while here, looks afresh for the rider it names.
+  return <RiderPoints key={useMoves()} />
+}
+
+function RiderPoints() {
   const [start] = useState(() => new URLSearchParams(window.location.search))
   // A link's name (Moto gives them), looked for as the page opens.
   const linked = start.get(SearchQuery.NAME)?.trim() ?? ''

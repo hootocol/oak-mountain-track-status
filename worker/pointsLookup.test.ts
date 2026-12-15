@@ -32,7 +32,8 @@ async function keep(
     .run()
 }
 
-const look = (input: unknown) => lookUpPoints(env, input, TODAY)
+const look = async (input: unknown) =>
+  (await lookUpPoints(env, input, TODAY)).text
 
 beforeEach(async () => {
   env = { DB: fakeD1(), DEV_ADMIN_EMAIL: 'operator@example.com' }
@@ -77,9 +78,28 @@ describe("Moto's look at riders' points (D44)", () => {
         'Braden Beebe (from Pelham, AL; class 10 Expert):',
         '- District AL01, Boys (every age together): 3rd, 412 points',
         '- National age group (NAG) 10 Boys: 5th, 1,450 points',
-        'On this site: bmxtrackstatus.com/rider-points?name=beebe',
       ].join('\n'),
     )
+  })
+
+  it("gives the rider's card on this site, for a button under Moto's answer", async () => {
+    expect(
+      (await lookUpPoints(env, { rider: 'beebe' }, TODAY)).riderPoints,
+    ).toEqual({ path: '/rider-points?name=beebe', rider: 'Braden Beebe' })
+    await keep('2026', 'district', 'AL01', 'Girls', [
+      [78, 'BREE', 'BEEBE', 1, 500, '9 Girls Expert', null],
+    ])
+    // Two riders: the list of them, to pick from.
+    expect(
+      (await lookUpPoints(env, { rider: 'beebe' }, TODAY)).riderPoints,
+    ).toEqual({ path: '/rider-points?name=beebe', rider: null })
+    expect(
+      (await lookUpPoints(env, { rider: 'zed' }, TODAY)).riderPoints,
+    ).toBeNull()
+    expect(
+      (await lookUpPoints(env, { kind: 'nag', list: '10 Boys' }, TODAY))
+        .riderPoints,
+    ).toBeNull()
   })
 
   it('says when no rider matches', async () => {
@@ -136,9 +156,13 @@ describe("Moto's look at riders' points (D44)", () => {
     await keep('2025', 'district', 'AL01', 'Boys', [
       [77, 'BRADEN', 'BEEBE', 8, 300, '9 Expert', null],
     ])
-    expect(await look({ rider: 'beebe', season: '2025' })).toContain(
-      'bmxtrackstatus.com/rider-points?name=beebe&season=2025',
-    )
+    expect(
+      (await lookUpPoints(env, { rider: 'beebe', season: '2025' }, TODAY))
+        .riderPoints,
+    ).toEqual({
+      path: '/rider-points?name=beebe&season=2025',
+      rider: 'Braden Beebe',
+    })
   })
 
   it("names a kind's lists when the one asked for isn't there", async () => {

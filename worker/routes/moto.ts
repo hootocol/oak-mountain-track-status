@@ -7,6 +7,8 @@ import {
   SpeakProblem,
   questionProblem,
   trackFacts,
+  type AskAnswer,
+  type RiderPointsLink,
   type Turn,
 } from '../../shared/ask'
 import { closureLog, type Closure } from '../../shared/closures'
@@ -87,7 +89,7 @@ export async function motoRoute(
     guardChange(request)
     const asker = askerOf()
     if (asker === null) throw new Problem(503, AskProblem.OFF)
-    return reply({ answer: await answer(request, env, now, asker, weather) })
+    return reply(await answer(request, env, now, asker, weather))
   }
   if (path === SPEAK_PATH) {
     allow(request, Method.POST)
@@ -109,7 +111,7 @@ async function answer(
   now: Date,
   ask: Asker,
   weather: () => Promise<Weather | null>,
-): Promise<string> {
+): Promise<AskAnswer> {
   const { question, history } = await body(request)
   const problem = questionProblem(question)
   if (problem) throw new Problem(400, problem)
@@ -155,13 +157,19 @@ async function answer(
   })
   const asked = String(question).trim()
   let said: string
+  // The last rider Moto found, for a button to their card (D44).
+  let riderPoints: RiderPointsLink | null = null
   try {
     said = await ask({
       facts,
       question: asked,
       rulebook,
       history: turns,
-      lookUpPoints: (input) => lookUpPoints(env, input, today),
+      lookUpPoints: async (input) => {
+        const found = await lookUpPoints(env, input, today)
+        riderPoints = found.riderPoints ?? riderPoints
+        return found.text
+      },
     })
   } catch (error) {
     // The reason only: the question stays out of the logs.
@@ -172,7 +180,7 @@ async function answer(
   await rememberAnswer(env, today, said)
   // For the admin page; a rider's answer doesn't wait on it working.
   await keepQuestion(env, now, asked, said, asker).catch(notKept)
-  return said
+  return riderPoints ? { answer: said, riderPoints } : { answer: said }
 }
 
 /**

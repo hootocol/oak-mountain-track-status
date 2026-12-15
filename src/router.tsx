@@ -6,10 +6,13 @@ export function Link({
   to,
   className,
   children,
+  onFollow,
 }: {
   to: string
   className?: string
   children: ReactNode
+  /** Called once it has changed the page, as when a pane should close. */
+  onFollow?: () => void
 }) {
   const path = usePath()
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -23,6 +26,7 @@ export function Link({
     }
     event.preventDefault()
     navigate(to)
+    onFollow?.()
   }
   return (
     <a

@@ -1740,6 +1740,33 @@ describe('a conversation with Moto', () => {
     ).toContain('2nd Braden Beebe: 1,450 points')
   })
 
+  it('sends the rider Moto looked up, to open on Rider points (D44)', async () => {
+    await env.DB.prepare(
+      `INSERT INTO points_page (season, list, page, crawl, kind, area, grp, riders)
+       VALUES ('2026', 'nag||10 Boys', 1, 1, 'nag', '', '10 Boys', ?)`,
+    )
+      .bind(JSON.stringify([[77, 'BRADEN', 'BEEBE', 2, 1450, null, null]]))
+      .run()
+    deps.ask = async (q) => {
+      await q.lookUpPoints?.({ rider: 'beebe' })
+      // A second lookup finding nobody keeps the rider found.
+      await q.lookUpPoints?.({ rider: 'nobody' })
+      return 'Braden is second.'
+    }
+    expect(await (await ask('Where is Braden Beebe?')).json()).toEqual({
+      answer: 'Braden is second.',
+      // No read is recorded yet here, so the link names the season.
+      riderPoints: {
+        path: '/rider-points?name=beebe&season=2026',
+        rider: 'Braden Beebe',
+      },
+    })
+    deps.ask = async () => 'Saturday.'
+    expect(await (await ask('Next race?')).json()).toEqual({
+      answer: 'Saturday.',
+    })
+  })
+
   it('passes on the conversation so far, so follow-ups make sense', async () => {
     await ask('When is the next race?')
     const response = await ask('What about July?', [

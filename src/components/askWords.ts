@@ -13,6 +13,7 @@ export const AskWords = {
   TOPICS: 'Ask Moto about',
   ROUGH_DRIVING: DRIVING_REMINDER,
   ASK: 'Ask',
+  SEE_RIDERS: 'See the riders found',
   THINKING: 'Thinking…',
   READ: 'Read it to me',
   STOP_READING: 'Stop reading',
@@ -22,6 +23,9 @@ export const AskWords = {
   READ_AGAIN: "Tap Read it to me again to hear it in the phone's own voice.",
   NOTE: "Answers are written by AI from this site, the track's own answers, USA BMX's track list and schedule, and the USA BMX rulebook. They can be wrong, so check anything important with the track. Questions are kept for 30 days, without who asked, to improve Moto's answers. Don't put your name or address in a question.",
 } as const
+
+/** The button to a rider Moto looked up, on Rider points (D44). */
+export const seeRider = (rider: string) => `See ${rider}'s points`
 
 /**
  * Questions the box suggests (D31), a few at a time, to show what Moto knows.

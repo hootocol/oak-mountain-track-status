@@ -1,4 +1,4 @@
-import { SITE_DOMAIN } from '../shared/place'
+import type { RiderPointsLink } from '../shared/ask'
 import { SitePath } from '../shared/sitePages'
 import {
   FIRST_SEASON,
@@ -25,7 +25,7 @@ import { searchRiders } from './riderPoints'
 export const POINTS_TOOL = {
   name: 'look_up_points',
   description: `Looks up USA BMX points standings, copied nightly from usabmx.com: this season and past ones. Use it for any question about a rider's points, place or ranking, or who is ranked where.
-Either give rider (a name or part of one) for that rider's rankings, or give kind and list for a list's places.
+Either give rider (a name or part of one) for that rider's rankings, or give kind and list for a list's places. When a rider is found, a button to their card on this site's Rider points page shows under your answer: say they can tap it, and don't write an address.
 District and national lists each rank Boys, Girls, Cruiser or Girls Cruiser with every age together; their rows show each rider's own class.
 Gold Cup lists are per region and class: an age group and skill (10 Expert, 17-20 Intermediate) or a cruiser age group (10 Cruiser, 41-45 Cruiser).
 NAG (national age group) lists are per age group, experts only, as 10 Boys or 9 Girls: "10x NAG" is the 10 Boys list.
@@ -152,29 +152,39 @@ const notKept = (season: string, today: string) =>
   /^[0-9]{4}$/.test(season) &&
   (season < FIRST_SEASON || season > today.slice(0, 4))
 
-/** Moto's lookup, answered from the copy, as text; never throws on input. */
+/** A lookup's answer, for Claude, and the rider found to link to, if one was. */
+export interface PointsLookup {
+  text: string
+  riderPoints: RiderPointsLink | null
+}
+
+const textOnly = (text: string): PointsLookup => ({ text, riderPoints: null })
+
+/** Moto's lookup, answered from the copy; never throws on input. */
 export async function lookUpPoints(
   env: Env,
   input: unknown,
   today: string,
-): Promise<string> {
-  if (typeof input !== 'object' || input === null) return HELP
+): Promise<PointsLookup> {
+  if (typeof input !== 'object' || input === null) return textOnly(HELP)
   const asked = input as Record<string, unknown>
   const season = text(asked.season)
   const rider = text(asked.rider)
   if (rider) return riderAnswer(env, rider, season, today)
   const kind = text(asked.kind)
   const list = text(asked.list)
-  if (!KINDS.has(kind) || !list) return HELP
-  return listAnswer(env, {
-    asked: season,
-    today,
-    kind: kind as PointsKind,
-    list,
-    area: text(asked.area),
-    from: place(asked.from_place) ?? 1,
-    to: place(asked.to_place),
-  })
+  if (!KINDS.has(kind) || !list) return textOnly(HELP)
+  return textOnly(
+    await listAnswer(env, {
+      asked: season,
+      today,
+      kind: kind as PointsKind,
+      list,
+      area: text(asked.area),
+      from: place(asked.from_place) ?? 1,
+      to: place(asked.to_place),
+    }),
+  )
 }
 
 async function riderAnswer(
@@ -182,9 +192,9 @@ async function riderAnswer(
   rider: string,
   asked: string,
   today: string,
-) {
-  if (searchLetters(rider) < MIN_SEARCH_LETTERS) return TOO_SHORT
-  if (notKept(asked, today)) return NOT_KEPT
+): Promise<PointsLookup> {
+  if (searchLetters(rider) < MIN_SEARCH_LETTERS) return textOnly(TOO_SHORT)
+  if (notKept(asked, today)) return textOnly(NOT_KEPT)
   const [found, copy] = await Promise.all([
     searchRiders(env, rider, today, asked),
     copyOf(env),
@@ -193,10 +203,14 @@ async function riderAnswer(
   const coming = !copy.seasons.includes(season)
   if (found.riders.length === 0) {
     if (found.more)
-      return `Too many riders match “${rider}”: a fuller name narrows it.`
-    return coming
-      ? `No rider named “${rider}” in USA BMX's ${season} standings so far: they're still coming in to this site.`
-      : `No rider named “${rider}” in USA BMX's ${season} standings.`
+      return textOnly(
+        `Too many riders match “${rider}”: a fuller name narrows it.`,
+      )
+    return textOnly(
+      coming
+        ? `No rider named “${rider}” in USA BMX's ${season} standings so far: they're still coming in to this site.`
+        : `No rider named “${rider}” in USA BMX's ${season} standings.`,
+    )
   }
   const lines = [
     `${standingsWords(season, copy)} standings${readWords(season, copy)}. Riders named “${rider}”:`,
@@ -213,8 +227,13 @@ async function riderAnswer(
   }
   if (found.more) lines.push('More riders match; a fuller name narrows it.')
   const query = searchQuery(rider, season === found.seasons[0] ? null : season)
-  lines.push(`On this site: ${SITE_DOMAIN}${SitePath.RIDERS}?${query}`)
-  return lines.join('\n')
+  return {
+    text: lines.join('\n'),
+    riderPoints: {
+      path: `${SitePath.RIDERS}?${query}`,
+      rider: found.riders.length === 1 ? found.riders[0].name : null,
+    },
+  }
 }
 
 const rankingLine = (r: Ranking) =>

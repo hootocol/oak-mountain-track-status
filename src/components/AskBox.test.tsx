@@ -218,6 +218,56 @@ describe('asking a question', () => {
     expect(question()).toHaveValue('')
   })
 
+  it("opens the rider Moto looked up on Rider points, and doesn't send it back (D44)", async () => {
+    const fetch = fakeAnswers(
+      Response.json({
+        answer: 'Braden is 5th in 10 Boys.',
+        riderPoints: {
+          path: '/rider-points?name=beebe',
+          rider: 'Braden Beebe',
+        },
+      }),
+      Response.json({
+        answer: 'Two riders.',
+        riderPoints: { path: '/rider-points?name=bee', rider: null },
+      }),
+      answered('Saturday.'),
+    )
+    render(<AskBox />)
+    await userEvent.type(question(), 'Where is Braden Beebe?')
+    await userEvent.click(askButton())
+    expect(
+      await screen.findByRole('link', { name: "See Braden Beebe's points" }),
+    ).toHaveAttribute('href', '/rider-points?name=beebe')
+    await userEvent.type(question(), 'Who is Bee?')
+    await userEvent.click(askButton())
+    expect(
+      await screen.findByRole('link', { name: 'See the riders found' }),
+    ).toHaveAttribute('href', '/rider-points?name=bee')
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    const [, init] = fetch.mock.calls[2]
+    expect(JSON.parse(init!.body as string).history[0]).toEqual({
+      question: 'Where is Braden Beebe?',
+      answer: 'Braden is 5th in 10 Boys.',
+    })
+  })
+
+  it("won't link anywhere but Rider points", async () => {
+    fakeAnswers(
+      Response.json({
+        answer: 'Here.',
+        riderPoints: { path: 'https://example.com/', rider: 'X' },
+      }),
+    )
+    render(<AskBox />)
+    await userEvent.type(question(), 'Where is X?')
+    await userEvent.click(askButton())
+    await screen.findByText('Here.')
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
   it("says what's wrong with an empty question, and sends nothing", async () => {
     const fetch = fakeAnswers()
     render(<AskBox />)
