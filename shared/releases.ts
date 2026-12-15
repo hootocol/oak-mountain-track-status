@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.40',
+    date: '2026-12-14',
+    title: 'A night-time sky',
+    improved: [
+      {
+        what: 'After sunset, the cloud in the weather picture at the top of the front page turns darker, so a cloudy night looks like night.',
+      },
+    ],
+  },
+  {
     version: '1.9.39',
     date: '2026-12-14',
     title: 'The weather, at a glance',

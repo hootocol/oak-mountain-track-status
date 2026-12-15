@@ -79,6 +79,15 @@
   fill: #7d9289;
 }
 
+/* A darker cloud after sunset (user, 2026-12-14). */
+.sky-corner__cloud--night {
+  fill: #93a69e;
+}
+
+.sky-corner__cloud--storm.sky-corner__cloud--night {
+  fill: #5f736b;
+}
+
 .sky-corner__drops {
   stroke: #7fb6f0;
   stroke-width: 7;

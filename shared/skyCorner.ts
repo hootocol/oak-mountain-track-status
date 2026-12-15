@@ -28,6 +28,8 @@ export interface CornerPicture {
   sky: CornerSky
   /** Rain measured near the track: forecast rain alone is a plain cloud. */
   drops: boolean
+  /** After sunset, when the cloud is darker (user, 2026-12-14). */
+  night: boolean
   windy: boolean
   hot: boolean
   cold: boolean
@@ -60,6 +62,7 @@ export function cornerPicture(now: Weather['now']): CornerPicture | null {
   return {
     sky,
     drops: now.rainMeasured,
+    night: !now.isDay,
     windy: now.windMph >= WINDY_MPH,
     hot: now.temperature >= HOT_F,
     // Drops and snowflakes together would read as snow on a cold rainy day.

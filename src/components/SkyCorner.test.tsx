@@ -65,6 +65,20 @@ describe("the weather picture in the front page's corner (user, 2026-12-14)", ()
     )
   })
 
+  it('darkens the cloud after sunset (user, 2026-12-14)', () => {
+    const night = render(
+      <SkyCorner weather={weather({ sky: Sky.CLOUDY, isDay: false })} />,
+    )
+    expect(night.container.querySelector('.sky-corner__cloud')).toHaveClass(
+      'sky-corner__cloud--night',
+    )
+    night.unmount()
+    const day = render(<SkyCorner weather={weather({ sky: Sky.CLOUDY })} />)
+    expect(day.container.querySelector('.sky-corner__cloud')).not.toHaveClass(
+      'sky-corner__cloud--night',
+    )
+  })
+
   it('adds wind, heat and cold on top of the sky', () => {
     const hot = render(
       <SkyCorner weather={weather({ windMph: 15, temperature: 88 })} />,

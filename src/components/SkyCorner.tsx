@@ -104,7 +104,13 @@ export function SkyCorner({ weather }: { weather: WeatherState }) {
               transform={partly ? CLOUD_IN_FRONT : undefined}
             >
               <path
-                className={`sky-corner__cloud${sky === CornerSky.STORM ? ' sky-corner__cloud--storm' : ''}`}
+                className={[
+                  'sky-corner__cloud',
+                  sky === CornerSky.STORM && 'sky-corner__cloud--storm',
+                  picture.night && 'sky-corner__cloud--night',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 d={CLOUD}
               />
             </g>

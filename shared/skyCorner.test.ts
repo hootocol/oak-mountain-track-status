@@ -74,6 +74,13 @@ describe("the picture in the front page's corner (user, 2026-12-14)", () => {
     expect(snow.cold).toBe(true)
   })
 
+  it('knows night, for a darker cloud after sunset (user, 2026-12-14)', () => {
+    expect(cornerPicture(now({ sky: Sky.CLOUDY }))?.night).toBe(false)
+    expect(cornerPicture(now({ sky: Sky.CLOUDY, isDay: false }))?.night).toBe(
+      true,
+    )
+  })
+
   it("has no picture for weather it can't name", () => {
     expect(cornerPicture(now({ sky: null }))).toBeNull()
   })
