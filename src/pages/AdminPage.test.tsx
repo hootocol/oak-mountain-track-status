@@ -106,6 +106,12 @@ async function openRace(
   return inSheet()
 }
 
+/** Says yes when asked "Are you sure?" (user, 2026-12-15). */
+async function sayYes(user: ReturnType<typeof userEvent.setup>, yes: string) {
+  const ask = await screen.findByRole('alertdialog')
+  await user.click(within(ask).getByRole('button', { name: yes }))
+}
+
 describe('the admin section', () => {
   it('keeps the page as the admin app’s, as the Worker sends it', async () => {
     document.head.innerHTML = `<link rel="manifest" href="${ADMIN_APP.manifest}" />`
@@ -214,6 +220,7 @@ describe('switching tabs', () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
     await user.click(race.getByRole('button', { name: 'Remove from schedule' }))
+    await sayYes(user, 'Yes, remove it')
     expect(
       await screen.findByRole('button', { name: 'Undo' }),
     ).toBeInTheDocument()
@@ -1245,6 +1252,7 @@ describe('races: changing one', () => {
     const user = await openRaces({ races: [goldCup] })
     const race = await openRace(user, /Gold Cup/)
     await user.click(race.getByRole('button', { name: 'Remove from schedule' }))
+    await sayYes(user, 'Yes, remove it')
     expect(site.calls.at(-1)).toEqual({
       method: 'DELETE',
       path: '/admin/api/races/2026-12-19',
@@ -1280,6 +1288,62 @@ describe('races: changing one', () => {
   })
 })
 
+describe('races: asking before cancelling or removing (user, 2026-12-15)', () => {
+  it('asks before cancelling, and keeps the race if not', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    const cancel = race.getByRole('button', { name: 'Cancel the race' })
+    await user.click(cancel)
+    const ask = screen.getByRole('alertdialog', {
+      name: 'Cancel the race on Saturday, December 19?',
+    })
+    expect(ask).toHaveTextContent(
+      'It stays on the schedule as cancelled, and riders who get race alerts are told.',
+    )
+    // The safe answer is the one ready to tap.
+    const keep = within(ask).getByRole('button', { name: 'Keep it' })
+    expect(keep).toHaveFocus()
+    await user.click(keep)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(cancel).toHaveFocus()
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
+  it("asks before removing, saying riders aren't told", async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.click(race.getByRole('button', { name: 'Remove from schedule' }))
+    const ask = screen.getByRole('alertdialog', {
+      name: 'Remove the race on Saturday, December 19?',
+    })
+    expect(ask).toHaveTextContent(
+      "It disappears as if it was never planned, and riders aren't told. To tell them, cancel it instead.",
+    )
+    expect(site.calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(
+      within(ask).getByRole('button', { name: 'Yes, remove it' }),
+    )
+    expect(site.calls.at(-1)?.method).toBe('DELETE')
+  })
+
+  it('closes only the question on Escape, leaving the race open', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.click(race.getByRole('button', { name: 'Cancel the race' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByRole('dialog')).toBeVisible()
+    // Also when a click on its words has left nothing focused (desktop).
+    await user.click(race.getByRole('button', { name: 'Cancel the race' }))
+    ;(document.activeElement as HTMLElement).blur()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+})
+
 describe('races: postponed or cancelled', () => {
   const stateCall = (date: string) => ({
     method: 'POST',
@@ -1290,6 +1354,7 @@ describe('races: postponed or cancelled', () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
     await user.click(race.getByRole('button', { name: 'Cancel the race' }))
+    await sayYes(user, 'Yes, cancel it')
     expect(site.calls.at(-1)).toEqual({
       ...stateCall('2026-12-19'),
       body: { state: RaceState.CANCELLED },
@@ -1371,6 +1436,7 @@ describe('races: postponed or cancelled', () => {
     })
     const race = await openRace(user, /December 19/)
     await user.click(race.getByRole('button', { name: 'Cancel the race' }))
+    await sayYes(user, 'Yes, cancel it')
     expect(site.calls.at(-1)?.body).toEqual({ state: RaceState.CANCELLED })
   })
 
@@ -1410,6 +1476,7 @@ describe('races: postponed or cancelled', () => {
     })
     const race = await openRace(user, /December 19/)
     await user.click(race.getByRole('button', { name: 'Remove from schedule' }))
+    await sayYes(user, 'Yes, remove it')
     await screen.findByText('Removed the race on Saturday, December 19.')
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(

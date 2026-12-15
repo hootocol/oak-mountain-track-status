@@ -25,6 +25,7 @@ import {
   shiftClock,
 } from '../../../shared/trackTime'
 import { api } from '../../api'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { RaceMonth } from '../../components/RaceMonth'
 import { Sheet } from '../../components/Sheet'
 import { ClinicTag, DatePlate } from '../../components/UpcomingRaces'
@@ -397,6 +398,8 @@ function RaceSheet({
   // Null: a saved clinic at other times, kept until a length is picked.
   const [clinicHours, setClinicHours] = useState(clinicHoursOf(setup))
   const [eventName, setEventName] = useState(setup.name ?? '')
+  const [askingRemove, setAskingRemove] = useState(false)
+  const removeButton = useRef<HTMLButtonElement>(null)
   const [fee, setFee] = useState(setup.fee === null ? '' : String(setup.fee))
   const [points, setPoints] = useState(setup.points)
   // A fee none of the chips is: typed in.
@@ -633,15 +636,43 @@ function RaceSheet({
             type="button"
             className="button button--danger"
             disabled={busy}
-            onClick={onRemove}
+            ref={removeButton}
+            onClick={() => setAskingRemove(true)}
           >
             Remove from schedule
           </button>
+        )}
+        {onRemove && race && askingRemove && (
+          <ConfirmDialog
+            title={AskWords.remove(race.date)}
+            body={AskWords.REMOVE_WHAT}
+            yes={AskWords.YES_REMOVE}
+            no={AskWords.KEEP}
+            onYes={() => {
+              setAskingRemove(false)
+              onRemove()
+            }}
+            onNo={() => setAskingRemove(false)}
+            returnFocus={removeButton}
+          />
         )}
       </div>
     </Sheet>
   )
 }
+
+/** What's asked before a race is cancelled or removed (user, 2026-12-15). */
+const AskWords = {
+  cancel: (date: string) => `Cancel the race on ${formatTrackDate(date)}?`,
+  CANCEL_WHAT:
+    "It stays on the schedule as cancelled, and riders who get race alerts are told. A cancelled race can't be made up.",
+  YES_CANCEL: 'Yes, cancel it',
+  remove: (date: string) => `Remove the race on ${formatTrackDate(date)}?`,
+  REMOVE_WHAT:
+    "It disappears as if it was never planned, and riders aren't told. To tell them, cancel it instead.",
+  YES_REMOVE: 'Yes, remove it',
+  KEEP: 'Keep it',
+} as const
 
 /** Postpone or cancel a race, or put it back on (D27). Each takes effect at once. */
 function RaceStateControls({
@@ -660,6 +691,8 @@ function RaceStateControls({
   const [postponing, setPostponing] = useState(postponed)
   const [newDate, setNewDate] = useState(race.postponedTo ?? '')
   const off = raceOff(race)
+  const [askingCancel, setAskingCancel] = useState(false)
+  const cancelButton = useRef<HTMLButtonElement>(null)
 
   return (
     <section className="race-state" aria-labelledby={`${id}-heading`}>
@@ -709,10 +742,25 @@ function RaceStateControls({
             type="button"
             className="pill"
             disabled={busy}
-            onClick={() => onSetState(RaceState.CANCELLED)}
+            ref={cancelButton}
+            onClick={() => setAskingCancel(true)}
           >
             Cancel the race
           </button>
+        )}
+        {askingCancel && (
+          <ConfirmDialog
+            title={AskWords.cancel(race.date)}
+            body={AskWords.CANCEL_WHAT}
+            yes={AskWords.YES_CANCEL}
+            no={AskWords.KEEP}
+            onYes={() => {
+              setAskingCancel(false)
+              onSetState(RaceState.CANCELLED)
+            }}
+            onNo={() => setAskingCancel(false)}
+            returnFocus={cancelButton}
+          />
         )}
         {race.state !== RaceState.ON && (
           <button

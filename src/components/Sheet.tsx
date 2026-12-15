@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { reducedMotion } from '../reducedMotion'
+import { inertBehind } from './inertBehind'
 
 /** How far the handle must be dragged down to close the sheet. */
 export const DRAG_CLOSE_PX = 80
@@ -65,13 +66,7 @@ export function Sheet({
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
-    const behind = [...document.body.children].filter(
-      (el): el is HTMLElement =>
-        el instanceof HTMLElement &&
-        el !== sheet.current &&
-        !el.hasAttribute('inert'),
-    )
-    for (const el of behind) el.setAttribute('inert', '')
+    const putBack = inertBehind(sheet.current)
     close.current?.focus()
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCloseRef.current()
@@ -79,7 +74,7 @@ export function Sheet({
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
-      for (const el of behind) el.removeAttribute('inert')
+      putBack()
       // Read on closing on purpose: the element to fall back to as it is then.
       // Safari doesn't focus a button it taps, leaving the page's body.
       const back =

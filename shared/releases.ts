@@ -31,6 +31,21 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.65',
+    date: '2026-12-15',
+    title: 'Asking before a race is called off',
+    improved: [
+      {
+        what: 'For track staff: cancelling or removing a race now asks first, and says whether riders will be told.',
+      },
+    ],
+    fixed: [
+      {
+        what: "For track staff: on an iPhone, a race's date, start and end boxes now line up with the buttons instead of sticking out.",
+      },
+    ],
+  },
+  {
     version: '1.9.64',
     date: '2026-12-15',
     title: 'A tidier postpone box',
