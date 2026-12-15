@@ -251,13 +251,75 @@ body:has(.admin-app) {
   color: var(--muted);
 }
 
-/* The races USA BMX doesn't have yet (D41). */
-.usa-bmx__dates {
-  margin: 0.4rem 0 0;
-  padding-left: 1.2rem;
+/* The track's races against USA BMX's, both ways (D41): counts on the
+   card, each opening a pane with the races. */
+.usa-bmx__counts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
 }
 
-.usa-bmx .button {
+.usa-bmx__count {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  min-height: 2.75rem;
+}
+
+.usa-bmx__pane h3 {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.usa-bmx__pane h3:first-child {
+  margin-top: 0;
+}
+
+.usa-bmx__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usa-bmx__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.8rem;
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.usa-bmx__state {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.usa-bmx__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding-bottom: 0.5rem;
+}
+
+.usa-bmx__ask > span {
+  flex-basis: 100%;
+}
+
+.usa-bmx__pane .button {
   margin-top: 0.8rem;
   width: auto;
   padding: 0.5rem 1.1rem;

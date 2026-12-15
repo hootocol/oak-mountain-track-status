@@ -287,7 +287,7 @@ export function RacesTab({
         )}
       </section>
 
-      <UsaBmxRaces races={races} tools={tools} />
+      <UsaBmxRaces races={races} />
 
       <button
         ref={addButton}

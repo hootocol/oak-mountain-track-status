@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { RacePoints } from './races'
 import { RaceState, type Race } from './track'
-import { MOST_SENT, toSend, usaBmxClock } from './usaBmxRequests'
+import { MOST_SENT, notHere, toSend, usaBmxClock } from './usaBmxRequests'
 
 const race = (date: string, change: Partial<Race> = {}): Race => ({
   date,
@@ -61,6 +61,23 @@ describe('toSend (user, 2026-12-14)', () => {
     ])
   })
 
+  it("never sends a make-up race: USA BMX keeps the race it's for (user, 2026-12-15)", () => {
+    expect(
+      toSend(
+        [
+          race('2027-03-06', {
+            state: RaceState.POSTPONED,
+            postponedTo: '2027-03-07',
+          }),
+          race('2027-03-07'),
+          race('2027-03-13'),
+        ],
+        new Set(),
+        today,
+      ).map(({ date }) => date),
+    ).toEqual(['2027-03-13'])
+  })
+
   it('is nothing when every race is there', () => {
     expect(
       toSend([race('2027-03-06')], new Set(['2027-03-06']), today),
@@ -70,5 +87,41 @@ describe('toSend (user, 2026-12-14)', () => {
   it('sends no more than a tap can carry', () => {
     expect(MOST_SENT).toBeGreaterThanOrEqual(31)
     expect(MOST_SENT).toBeLessThanOrEqual(45)
+  })
+})
+
+describe('notHere (user, 2026-12-15)', () => {
+  const today = '2026-12-14'
+
+  it('is each date USA BMX has a race on, after today, with no race on here that day, in order', () => {
+    expect(
+      notHere(
+        [
+          race('2027-03-06'),
+          // Any points: a Gold Cup here is a race here.
+          race('2027-05-22', { points: RacePoints.TRIPLE }),
+          race('2027-06-19', { state: RaceState.CANCELLED }),
+          // Postponed: that day and its make-up are both still here, so
+          // USA BMX's race for it stays (user, 2026-12-15).
+          race('2027-06-26', {
+            state: RaceState.POSTPONED,
+            postponedTo: '2027-07-03',
+          }),
+          race('2027-07-10', { state: RaceState.POSTPONED }),
+        ],
+        new Set([
+          '2026-12-12',
+          '2026-12-14',
+          '2027-07-03',
+          '2027-07-10',
+          '2027-06-26',
+          '2027-06-19',
+          '2027-05-22',
+          '2027-04-03',
+          '2027-03-06',
+        ]),
+        today,
+      ),
+    ).toEqual(['2027-04-03', '2027-06-19'])
   })
 })

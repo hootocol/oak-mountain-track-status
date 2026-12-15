@@ -31,6 +31,10 @@ import { fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, fakePush } from '../test/fakePush'
 import { api } from '../api'
 import { AdminPage } from './AdminPage'
+import {
+  USA_BMX_CANCEL_PATH,
+  USA_BMX_RACES_PATH,
+} from '../../shared/usaBmxRequests'
 import { AdminAlertTopic } from '../../shared/alerts'
 import { ALERTS_FIRST_MS } from '../components/bubbles'
 import { AlertsWords } from '../components/alertsWords'
@@ -596,24 +600,133 @@ describe('races: the calendar and what is coming up', () => {
 })
 
 describe('races: sending them to USA BMX (user, 2026-12-14; D41)', () => {
-  it("sends the local races USA BMX doesn't have, from the Races tab", async () => {
+  const ALL_THERE =
+    "Every local race coming up is on USA BMX, and USA BMX has none that aren't here."
+  const card = () => within(screen.getByRole('region', { name: 'USA BMX' }))
+  const pane = () => within(screen.getByRole('dialog', { name: 'USA BMX' }))
+  const items = (section: string) =>
+    within(pane().getByRole('list', { name: section }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+
+  it('counts both ways on the card, and opens a pane listing them (user, 2026-12-15)', async () => {
     const user = await openRaces({
       races: [
         { date: '2026-12-19', ...RACE },
         { date: '2026-12-26', ...RACE },
+        { date: '2027-01-02', ...RACE },
         { date: '2027-01-09', ...RACE, points: RacePoints.TRIPLE },
       ],
-      usaBmx: new Set(['2026-12-19']),
+      usaBmx: new Set(['2026-12-19', '2027-01-16']),
     })
-    const card = within(screen.getByRole('region', { name: 'USA BMX' }))
     await user.click(
-      await card.findByRole('button', { name: 'Send 1 race to USA BMX' }),
+      await card().findByRole('button', {
+        name: "2 local races here aren't on USA BMX yet",
+      }),
     )
-    expect(await screen.findByText('Sent 1 race to USA BMX.')).toBeTruthy()
-    expect(site.usaBmx).toEqual(new Set(['2026-12-19', '2026-12-26']))
+    expect(items('Here, not on USA BMX')).toEqual([
+      'Saturday, December 26',
+      'Saturday, January 2',
+    ])
+    expect(items('On USA BMX, not here')).toEqual([
+      'Saturday, January 16Cancel on USA BMX',
+    ])
+    await user.click(pane().getByRole('button', { name: 'Close' }))
+    await user.click(
+      card().getByRole('button', { name: "1 race on USA BMX isn't here" }),
+    )
     expect(
-      await card.findByText('Every local race coming up is on USA BMX.'),
-    ).toBeTruthy()
+      pane().getByRole('list', { name: 'On USA BMX, not here' }),
+    ).toBeVisible()
+  })
+
+  it('sends them from the pane one at a time, each shown as it goes', async () => {
+    const user = await openRaces({
+      races: [
+        { date: '2026-12-19', ...RACE },
+        { date: '2026-12-26', ...RACE },
+      ],
+      usaBmx: new Set(),
+    })
+    await user.click(
+      await card().findByRole('button', {
+        name: "2 local races here aren't on USA BMX yet",
+      }),
+    )
+    await user.click(
+      pane().getByRole('button', { name: 'Send 2 races to USA BMX' }),
+    )
+    await waitFor(() =>
+      expect(items('Here, not on USA BMX')).toEqual([
+        'Saturday, December 19On USA BMX now',
+        'Saturday, December 26On USA BMX now',
+      ]),
+    )
+    expect(
+      site.calls
+        .filter((c) => c.path === USA_BMX_RACES_PATH)
+        .map((c) => c.body),
+    ).toEqual([{ dates: ['2026-12-19'] }, { dates: ['2026-12-26'] }])
+    expect(site.usaBmx).toEqual(new Set(['2026-12-19', '2026-12-26']))
+    expect(await card().findByText(ALL_THERE)).toBeTruthy()
+  })
+
+  it('cancels on USA BMX a race not here, once the admin says yes', async () => {
+    const user = await openRaces({
+      races: [{ date: '2026-12-19', ...RACE }],
+      usaBmx: new Set(['2026-12-19', '2027-01-16']),
+    })
+    await user.click(
+      await card().findByRole('button', {
+        name: "1 race on USA BMX isn't here",
+      }),
+    )
+    await user.click(pane().getByRole('button', { name: 'Cancel on USA BMX' }))
+    expect(
+      pane().getByText('Cancel Saturday, January 16 on USA BMX?'),
+    ).toBeVisible()
+    await user.click(pane().getByRole('button', { name: 'Keep it' }))
+    expect(site.usaBmx!.has('2027-01-16')).toBe(true)
+    await user.click(pane().getByRole('button', { name: 'Cancel on USA BMX' }))
+    await user.click(pane().getByRole('button', { name: 'Yes, cancel it' }))
+    await waitFor(() =>
+      expect(items('On USA BMX, not here')).toEqual([
+        'Saturday, January 16Cancelled on USA BMX',
+      ]),
+    )
+    expect(site.calls.at(-1)).toEqual({
+      method: 'POST',
+      path: USA_BMX_CANCEL_PATH,
+      body: { dates: ['2027-01-16'] },
+    })
+    expect(site.usaBmx).toEqual(new Set(['2026-12-19']))
+    expect(await card().findByText(ALL_THERE)).toBeTruthy()
+  })
+
+  it('says when one fails, and stops there', async () => {
+    const user = await openRaces({
+      races: [
+        { date: '2026-12-19', ...RACE },
+        { date: '2026-12-26', ...RACE },
+      ],
+      usaBmx: new Set(),
+    })
+    site.failNext.set(USA_BMX_RACES_PATH, "Couldn't reach USA BMX. Try again.")
+    await user.click(
+      await card().findByRole('button', {
+        name: "2 local races here aren't on USA BMX yet",
+      }),
+    )
+    await user.click(
+      pane().getByRole('button', { name: 'Send 2 races to USA BMX' }),
+    )
+    expect(
+      await pane().findByText("Couldn't reach USA BMX. Try again."),
+    ).toBeVisible()
+    expect(items('Here, not on USA BMX')).toEqual([
+      "Saturday, December 19Couldn't send",
+      'Saturday, December 26',
+    ])
   })
 })
 

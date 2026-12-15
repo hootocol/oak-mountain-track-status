@@ -7,21 +7,19 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RacePoints } from '../../../shared/races'
 import { RaceState, type Race } from '../../../shared/track'
 import {
-  MOST_SENT,
+  USA_BMX_CANCEL_PATH,
   USA_BMX_RACES_PATH,
   UsaBmxProblem,
   type UsaBmxRace,
 } from '../../../shared/usaBmxRequests'
-import { messageOf } from '../../api'
-import type { AdminTools } from './tools'
-import { UsaBmxRaces, UsaBmxWords } from './UsaBmxRaces'
+import { UsaBmxProgress, UsaBmxRaces, UsaBmxWords } from './UsaBmxRaces'
 
-// Sending the track's local races to USA BMX (user, 2026-12-14; PLAN D41).
+// The track's races against USA BMX's, both ways (user, 2026-12-14 and
+// 2026-12-15; PLAN D41).
 const race = (date: string): Race => ({
   date,
   practiceStart: '12:00',
@@ -41,42 +39,54 @@ const asSent = (date: string): UsaBmxRace => ({
 
 /** USA BMX, as the site's API answers for it. */
 let missing: UsaBmxRace[]
+let extra: string[]
 let problem: string | null
 let failOn: string | null
-let sent: string[][]
+let posted: { path: string; dates: string[] }[]
 let gets: number
-/** While set, the next look waits for it. */
+/** While set, the next answer waits for it. */
 let hold: Promise<void> | null
+
+const waitIfHeld = async () => {
+  const waiting = hold
+  hold = null
+  if (waiting) await waiting
+}
 
 beforeEach(() => {
   missing = [asSent('2027-03-13'), asSent('2027-03-27')]
+  extra = ['2027-04-03']
   problem = null
   failOn = null
-  sent = []
+  posted = []
   gets = 0
   hold = null
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
-    expect(path).toBe(USA_BMX_RACES_PATH)
     if (problem) return Response.json({ error: problem }, { status: 503 })
     if (init.method === 'POST') {
       const { dates } = JSON.parse(String(init.body)) as { dates: string[] }
-      sent.push(dates)
-      const waiting = hold
-      hold = null
-      if (waiting) await waiting
-      const went: string[] = []
-      for (const date of dates) {
-        if (date === failOn) return Response.json({ sent: went, failed: date })
-        went.push(date)
-        missing = missing.filter((r) => r.date !== date)
+      posted.push({ path, dates })
+      await waitIfHeld()
+      const [date] = dates
+      const cancelling = path === USA_BMX_CANCEL_PATH
+      if (date === failOn) {
+        return Response.json(
+          cancelling
+            ? { cancelled: [], failed: date }
+            : { sent: [], failed: date },
+        )
       }
-      return Response.json({ sent: went, failed: null })
+      if (cancelling) {
+        extra = extra.filter((d) => d !== date)
+        return Response.json({ cancelled: [date], failed: null })
+      }
+      missing = missing.filter((r) => r.date !== date)
+      return Response.json({ sent: [date], failed: null })
     }
+    expect(path).toBe(USA_BMX_RACES_PATH)
     gets += 1
-    const answer = { missing }
-    const waiting = hold
-    hold = null
-    if (waiting) await waiting
+    const answer = { missing, extra }
+    await waitIfHeld()
     return Response.json(answer)
   })
 })
@@ -85,150 +95,258 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** The card, with the page's message line, as the Races tab has it. */
-function Races({ races = [race('2027-03-13')] }: { races?: Race[] }) {
-  const [said, setSaid] = useState('')
-  const [busy, setBusy] = useState(false)
-  const change: AdminTools['change'] = async (work) => {
-    setBusy(true)
-    try {
-      setSaid((await work()).text)
-      return true
-    } catch (error) {
-      setSaid(messageOf(error))
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <>
-      <p role="status">{said}</p>
-      <UsaBmxRaces races={races} tools={{ busy, change }} />
-    </>
+const card = () =>
+  within(screen.getByRole('region', { name: UsaBmxWords.HEADING }))
+const pane = () =>
+  within(screen.getByRole('dialog', { name: UsaBmxWords.HEADING }))
+const openPane = async () =>
+  userEvent.click(
+    await card().findByRole('button', { name: UsaBmxWords.missing(2) }),
+  )
+const listed = (title: string) =>
+  within(pane().getByRole('list', { name: title }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+const sendAll = () =>
+  userEvent.click(pane().getByRole('button', { name: UsaBmxWords.send(2) }))
+const cancelIt = async () => {
+  await userEvent.click(
+    pane().getByRole('button', { name: UsaBmxWords.CANCEL }),
+  )
+  await userEvent.click(
+    pane().getByRole('button', { name: UsaBmxWords.YES_CANCEL }),
   )
 }
 
-const card = () => screen.getByRole('region', { name: UsaBmxWords.HEADING })
-const sendButton = () =>
-  screen.findByRole('button', { name: UsaBmxWords.send(2) })
-
-describe('sending local races to USA BMX (user, 2026-12-14)', () => {
-  it("lists the races USA BMX doesn't have yet, by date", async () => {
-    render(<Races />)
-    expect(await screen.findByText(UsaBmxWords.missing(2))).toBeTruthy()
-    const dates = within(card()).getByRole('list')
-    expect(dates.textContent).toContain('March 13')
-    expect(dates.textContent).toContain('March 27')
-  })
-
-  it('sends them all with one tap, then says every race is there', async () => {
-    render(<Races />)
-    await userEvent.click(await sendButton())
-    expect(sent).toEqual([['2027-03-13', '2027-03-27']])
-    expect(await screen.findByText(UsaBmxWords.sent(2))).toBeTruthy()
-    expect(await screen.findByText(UsaBmxWords.ALL_THERE)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull()
-  })
-
-  it('says which race failed, keeping the ones that went', async () => {
-    failOn = '2027-03-27'
-    render(<Races />)
-    await userEvent.click(await sendButton())
+describe('the card (user, 2026-12-15)', () => {
+  it('counts the races each way, each count opening the pane', async () => {
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
     expect(
-      await screen.findByText(
-        `${UsaBmxWords.sent(1)} ${UsaBmxWords.failed('2027-03-27')}`,
-      ),
-    ).toBeTruthy()
-    // What's left to send, looked at again.
-    expect(
-      await screen.findByRole('button', { name: UsaBmxWords.send(1) }),
-    ).toBeTruthy()
+      await card().findByRole('button', { name: UsaBmxWords.missing(2) }),
+    ).toHaveAttribute('aria-haspopup', 'dialog')
+    await userEvent.click(
+      card().getByRole('button', { name: UsaBmxWords.extra(1) }),
+    )
+    expect(listed(UsaBmxWords.EXTRA_TITLE)).toEqual([
+      `Saturday, April 3${UsaBmxWords.CANCEL}`,
+    ])
   })
 
-  it("says why it can't, such as the key not being set", async () => {
+  it('shows only the counts there are, and no dates', async () => {
+    extra = []
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await card().findByRole('button', { name: UsaBmxWords.missing(2) })
+    expect(card().getAllByRole('button')).toHaveLength(1)
+    expect(card().queryByRole('list')).toBeNull()
+  })
+
+  it('says so when they match', async () => {
+    missing = []
+    extra = []
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    expect(await card().findByText(UsaBmxWords.ALL_THERE)).toBeTruthy()
+  })
+
+  it("says why it can't look, such as the key not being set", async () => {
     problem = UsaBmxProblem.NOT_SET_UP
-    render(<Races />)
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
     expect(await screen.findByText(UsaBmxProblem.NOT_SET_UP)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull()
-  })
-
-  it('shows what went wrong sending, such as the wrong track', async () => {
-    render(<Races />)
-    const button = await sendButton()
-    problem = UsaBmxProblem.WRONG_TRACK
-    await userEvent.click(button)
-    expect(
-      await within(screen.getByRole('status')).findByText(
-        UsaBmxProblem.WRONG_TRACK,
-      ),
-    ).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('looks again when the schedule changes, not on every refresh', async () => {
-    const { rerender } = render(<Races />)
-    await sendButton()
+    const { rerender } = render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await card().findByRole('button', { name: UsaBmxWords.missing(2) })
     expect(gets).toBe(1)
-    rerender(<Races races={[race('2027-03-13')]} />)
+    rerender(<UsaBmxRaces races={[race('2027-03-13')]} />)
     await new Promise((done) => setTimeout(done, 20))
     expect(gets).toBe(1)
-    missing = [...missing, asSent('2027-04-03')]
-    rerender(<Races races={[race('2027-03-13'), race('2027-04-03')]} />)
+    missing = [...missing, asSent('2027-04-10')]
+    rerender(<UsaBmxRaces races={[race('2027-03-13'), race('2027-04-10')]} />)
     expect(
-      await screen.findByRole('button', { name: UsaBmxWords.send(3) }),
+      await card().findByRole('button', { name: UsaBmxWords.missing(3) }),
     ).toBeTruthy()
-  })
-
-  it('sends once on a double tap', async () => {
-    render(<Races />)
-    const button = await sendButton()
-    await userEvent.dblClick(button)
-    await screen.findByText(UsaBmxWords.sent(2))
-    expect(sent).toHaveLength(1)
   })
 
   it("doesn't let a slow, older look cover a newer one", async () => {
     let answer = () => {}
     hold = new Promise((done) => (answer = done))
-    const { rerender } = render(<Races />)
+    const { rerender } = render(<UsaBmxRaces races={[race('2027-03-13')]} />)
     // The first look waits; the schedule changes, and the second answers.
     missing = [asSent('2027-03-13')]
-    rerender(<Races races={[race('2027-03-27')]} />)
+    rerender(<UsaBmxRaces races={[race('2027-03-27')]} />)
     expect(
-      await screen.findByRole('button', { name: UsaBmxWords.send(1) }),
+      await card().findByRole('button', { name: UsaBmxWords.missing(1) }),
     ).toBeTruthy()
     answer()
     await new Promise((done) => setTimeout(done, 20))
     expect(
-      screen.queryByRole('button', { name: UsaBmxWords.send(2) }),
+      card().queryByRole('button', { name: UsaBmxWords.missing(2) }),
     ).toBeNull()
   })
+})
 
-  it('sends once on two taps while the first is on its way', async () => {
-    render(<Races />)
-    const button = await sendButton()
+describe('the pane (user, 2026-12-15)', () => {
+  it('sends the races one at a time, keeping each on the list as it goes', async () => {
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await openPane()
+    await sendAll()
+    expect(await pane().findAllByText(UsaBmxProgress.SENT)).toHaveLength(2)
+    expect(posted).toEqual([
+      { path: USA_BMX_RACES_PATH, dates: ['2027-03-13'] },
+      { path: USA_BMX_RACES_PATH, dates: ['2027-03-27'] },
+    ])
+    expect(listed(UsaBmxWords.MISSING_TITLE)).toEqual([
+      `Saturday, March 13${UsaBmxProgress.SENT}`,
+      `Saturday, March 27${UsaBmxProgress.SENT}`,
+    ])
+    // Looked at again: nothing left to send.
+    expect(await card().findByText(UsaBmxWords.extra(1))).toBeTruthy()
+    expect(pane().queryByRole('button', { name: /^Send/ })).toBeNull()
+  })
+
+  it('shows each one going before it has gone', async () => {
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await openPane()
+    let answer = () => {}
+    hold = new Promise((done) => (answer = done))
+    await sendAll()
+    expect(listed(UsaBmxWords.MISSING_TITLE)).toEqual([
+      `Saturday, March 13${UsaBmxProgress.SENDING}`,
+      'Saturday, March 27',
+    ])
+    answer()
+    await pane().findAllByText(UsaBmxProgress.SENT)
+  })
+
+  it('stops at the one that fails, saying so', async () => {
+    failOn = '2027-03-13'
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await openPane()
+    await sendAll()
+    expect(await pane().findByText(UsaBmxProgress.SEND_FAILED)).toBeTruthy()
+    expect(posted).toHaveLength(1)
+  })
+
+  it('says what went wrong, such as the wrong track, keeping the pane open', async () => {
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await openPane()
+    problem = UsaBmxProblem.WRONG_TRACK
+    await sendAll()
+    // The look after fails too: the card says so, the pane stays.
+    expect(await card().findByText(UsaBmxProblem.WRONG_TRACK)).toBeTruthy()
+    expect(
+      within(pane().getByRole('status')).getByText(UsaBmxProblem.WRONG_TRACK),
+    ).toBeTruthy()
+    expect(listed(UsaBmxWords.MISSING_TITLE)).toEqual([
+      `Saturday, March 13${UsaBmxProgress.SEND_FAILED}`,
+      'Saturday, March 27',
+    ])
+  })
+
+  it('sends each once on two taps while the first is on its way', async () => {
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await openPane()
+    const button = pane().getByRole('button', { name: UsaBmxWords.send(2) })
     let answer = () => {}
     hold = new Promise((done) => (answer = done))
     fireEvent.click(button)
     fireEvent.click(button)
     answer()
-    await screen.findByText(UsaBmxWords.sent(2))
-    expect(sent).toHaveLength(1)
+    expect(await pane().findAllByText(UsaBmxProgress.SENT)).toHaveLength(2)
+    expect(posted.map(({ dates }) => dates[0])).toEqual([
+      '2027-03-13',
+      '2027-03-27',
+    ])
   })
 
-  it('sends the most one tap can, leaving the rest for the next', async () => {
-    missing = Array.from({ length: MOST_SENT + 1 }, (_, n) =>
-      asSent(
-        `2027-${String(Math.floor(n / 28) + 3).padStart(2, '0')}-${String((n % 28) + 1).padStart(2, '0')}`,
-      ),
-    )
-    render(<Races />)
+  it('cancels on USA BMX only once asked again, and keeps it on Keep it', async () => {
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await openPane()
     await userEvent.click(
-      await screen.findByRole('button', { name: UsaBmxWords.send(MOST_SENT) }),
+      pane().getByRole('button', { name: UsaBmxWords.CANCEL }),
     )
-    expect(sent[0]).toHaveLength(MOST_SENT)
     expect(
-      await screen.findByRole('button', { name: UsaBmxWords.send(1) }),
+      pane().getByText(UsaBmxWords.confirmCancel('2027-04-03')),
     ).toBeTruthy()
+    await userEvent.click(
+      pane().getByRole('button', { name: UsaBmxWords.KEEP }),
+    )
+    expect(posted).toEqual([])
+    await cancelIt()
+    expect(await pane().findByText(UsaBmxProgress.CANCELLED)).toBeTruthy()
+    expect(posted).toEqual([
+      { path: USA_BMX_CANCEL_PATH, dates: ['2027-04-03'] },
+    ])
+    expect(listed(UsaBmxWords.EXTRA_TITLE)).toEqual([
+      `Saturday, April 3${UsaBmxProgress.CANCELLED}`,
+    ])
+  })
+
+  it("says when a cancel doesn't go", async () => {
+    failOn = '2027-04-03'
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await openPane()
+    await cancelIt()
+    expect(await pane().findByText(UsaBmxProgress.CANCEL_FAILED)).toBeTruthy()
+  })
+
+  it('moves focus to the yes, and back to the button on Keep it', async () => {
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await openPane()
+    const cancelButton = pane().getByRole('button', {
+      name: UsaBmxWords.CANCEL,
+    })
+    await userEvent.click(cancelButton)
+    expect(
+      pane().getByRole('button', { name: UsaBmxWords.YES_CANCEL }),
+    ).toHaveFocus()
+    await userEvent.click(
+      pane().getByRole('button', { name: UsaBmxWords.KEEP }),
+    )
+    expect(
+      pane().getByRole('button', { name: UsaBmxWords.CANCEL }),
+    ).toHaveFocus()
+  })
+
+  it("doesn't move focus to the yes again when the page redraws", async () => {
+    const { rerender } = render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await openPane()
+    await userEvent.click(
+      pane().getByRole('button', { name: UsaBmxWords.CANCEL }),
+    )
+    await userEvent.tab()
+    const keep = pane().getByRole('button', { name: UsaBmxWords.KEEP })
+    expect(keep).toHaveFocus()
+    // As the page does each minute: the same races, a new list.
+    rerender(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    expect(keep).toHaveFocus()
+    expect(posted).toEqual([])
+  })
+
+  it('puts focus on the card on closing, once the count tapped has gone', async () => {
+    missing = []
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await userEvent.click(
+      await card().findByRole('button', { name: UsaBmxWords.extra(1) }),
+    )
+    await cancelIt()
+    await card().findByText(UsaBmxWords.ALL_THERE)
+    await userEvent.click(pane().getByRole('button', { name: 'Close' }))
+    expect(
+      screen.getByRole('heading', { name: UsaBmxWords.HEADING }),
+    ).toHaveFocus()
+  })
+
+  it('stops sending when the pane is closed', async () => {
+    render(<UsaBmxRaces races={[race('2027-03-13')]} />)
+    await openPane()
+    let answer = () => {}
+    hold = new Promise((done) => (answer = done))
+    await sendAll()
+    await userEvent.click(pane().getByRole('button', { name: 'Close' }))
+    answer()
+    await new Promise((done) => setTimeout(done, 30))
+    expect(posted.map(({ dates }) => dates[0])).toEqual(['2027-03-13'])
   })
 })

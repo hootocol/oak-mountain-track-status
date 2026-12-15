@@ -46,9 +46,10 @@ import {
   type WeatherAnswer,
   type WeatherCard,
 } from '../shared/weatherCheck'
-
 import {
+  USA_BMX_CANCEL_PATH,
   USA_BMX_RACES_PATH,
+  type UsaBmxCancelled,
   type UsaBmxRaces,
   type UsaBmxSent,
 } from '../shared/usaBmxRequests'
@@ -130,6 +131,9 @@ export const api = {
   /** Sends the races picked to USA BMX, saying which went (D41). */
   sendUsaBmxRaces: (dates: string[]) =>
     call<UsaBmxSent>(USA_BMX_RACES_PATH, send(Method.POST, { dates })),
+  /** Cancels on USA BMX races this calendar doesn't have (user, 2026-12-15). */
+  cancelUsaBmxRaces: (dates: string[]) =>
+    call<UsaBmxCancelled>(USA_BMX_CANCEL_PATH, send(Method.POST, { dates })),
   /** The weather check (D32): today's and the coming days' chances. */
   weatherCheck: () => call<WeatherCard>(WEATHER_CHECK_PATH),
   answerWeather: (answer: WeatherAnswer) =>

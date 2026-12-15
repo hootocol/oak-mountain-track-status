@@ -1,6 +1,6 @@
 import { ContentType, Header, Method, bearer } from '../shared/http'
 import { SITE_USER_AGENT } from '../shared/place'
-import type { UsaBmxRace } from '../shared/usaBmxRequests'
+import type { UsaBmxListed, UsaBmxRace } from '../shared/usaBmxRequests'
 
 /**
  * USA BMX's track-operator admin (Directus), with the operator's own key, set
@@ -20,6 +20,18 @@ const RACES = 'bmx_races'
 const ACCOUNT_TRACKS = 'current_track,bmx_tracks_contacts.bmx_tracks_id'
 /** More of Oak Mountain's races than a few seasons hold. */
 const MOST_READ = 500
+/** A race's number, though USA BMX may give it as text; null with none. */
+const idOf = (id: unknown): number | null =>
+  typeof id === 'number' && Number.isSafeInteger(id)
+    ? id
+    : typeof id === 'string' &&
+        /^[0-9]+$/.test(id) &&
+        Number.isSafeInteger(Number(id))
+      ? Number(id)
+      : null
+
+/** A race's status once cancelled, as USA BMX's admin writes it. */
+const CANCELLED = 'CANCELLED'
 const USA_BMX_TIMEOUT_MS = 10_000
 /** `YYYY-MM-DD`, the day part of a date USA BMX gives. */
 const DAY = 'YYYY-MM-DD'
@@ -33,10 +45,15 @@ const REFUSED = new Set([401, 403])
 export interface UsaBmxAdmin {
   /** Refuses unless the key's account is set to Oak Mountain BMX. */
   checkTrack(): Promise<void>
-  /** The dates Oak Mountain has on USA BMX, `from` (`YYYY-MM-DD`) on. */
-  datesFrom(from: string): Promise<Set<string>>
+  /**
+   * The races Oak Mountain has on USA BMX, `from` (`YYYY-MM-DD`) on; one
+   * cancelled there isn't (user, 2026-12-15).
+   */
+  racesFrom(from: string): Promise<UsaBmxListed[]>
   /** Asks USA BMX for a local race, waiting for its approval. */
   addLocalRace(race: UsaBmxRace): Promise<void>
+  /** Sets a race Cancelled: a track can't delete one there. */
+  cancelRace(id: number): Promise<void>
 }
 
 export function usaBmxAdmin(
@@ -83,9 +100,9 @@ export function usaBmxAdmin(
             : null
       if (track !== OAK_MOUNTAIN_TRACK) throw new WrongTrack()
     },
-    async datesFrom(from) {
+    async racesFrom(from) {
       const query = new URLSearchParams({
-        fields: 'begins_on',
+        fields: 'id,begins_on,status',
         limit: String(MOST_READ),
         'filter[bmx_track_id][_eq]': String(OAK_MOUNTAIN_TRACK),
         'filter[begins_on][_gte]': from,
@@ -93,13 +110,27 @@ export function usaBmxAdmin(
       const { data } = await read(`/items/${RACES}?${query}`)
       if (!Array.isArray(data))
         throw new Error("USA BMX's admin sent no races list.")
-      // A day, though USA BMX may give it with a time.
-      return new Set(
-        data
-          .map((race: { begins_on?: unknown }) => race.begins_on)
-          .filter((day): day is string => typeof day === 'string')
-          .map((day) => day.slice(0, DAY.length)),
-      )
+      const listed: UsaBmxListed[] = []
+      for (const race of data as {
+        id?: unknown
+        begins_on?: unknown
+        status?: unknown
+      }[]) {
+        if (typeof race.begins_on !== 'string' || race.status === CANCELLED)
+          continue
+        // A day, though USA BMX may give it with a time.
+        listed.push({
+          id: idOf(race.id),
+          date: race.begins_on.slice(0, DAY.length),
+        })
+      }
+      return listed
+    },
+    async cancelRace(id) {
+      await ask(`/items/${RACES}/${id}`, {
+        method: Method.PATCH,
+        body: JSON.stringify({ status: CANCELLED }),
+      })
     },
     async addLocalRace({ date, registrationStart, registrationEnd }) {
       // An OK is enough: a flow with nothing to say back sends no body.

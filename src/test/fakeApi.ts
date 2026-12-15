@@ -22,8 +22,10 @@ import { trackDate } from '../../shared/trackTime'
 import type { VisitCounts } from '../../shared/visits'
 import { QUESTIONS_PATH, type QuestionLog } from '../../shared/questionLog'
 import {
+  USA_BMX_CANCEL_PATH,
   USA_BMX_RACES_PATH,
   UsaBmxProblem,
+  notHere,
   toSend,
 } from '../../shared/usaBmxRequests'
 import {
@@ -145,14 +147,17 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         })
       }
       const method = init.method ?? Method.GET
-      // Like the API: single-point races still on, after today.
+      // Like the API: single-point races still on, after today, not make-ups.
       const usaBmxMissing = (onUsaBmx: Set<string>) =>
         toSend(site.races, onUsaBmx, trackDate(new Date()))
       // Looked at again whenever the races change, so not among the calls.
       if (method === Method.GET && url.pathname === USA_BMX_RACES_PATH) {
         return site.usaBmx === null
           ? reply({ error: UsaBmxProblem.NOT_SET_UP }, 503)
-          : reply({ missing: usaBmxMissing(site.usaBmx) })
+          : reply({
+              missing: usaBmxMissing(site.usaBmx),
+              extra: notHere(site.races, site.usaBmx, trackDate(new Date())),
+            })
       }
       const body = init.body ? JSON.parse(String(init.body)) : undefined
       site.calls.push({ method, path: url.pathname, body })
@@ -223,6 +228,19 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             .filter((date) => picked.has(date))
           for (const date of sent) onUsaBmx.add(date)
           return reply({ sent, failed: null })
+        }
+        case `${Method.POST} ${USA_BMX_CANCEL_PATH}`: {
+          const onUsaBmx = site.usaBmx
+          if (onUsaBmx === null)
+            return reply({ error: UsaBmxProblem.NOT_SET_UP }, 503)
+          const extra = new Set(
+            notHere(site.races, onUsaBmx, trackDate(new Date())),
+          )
+          const cancelled = (body.dates as string[]).filter((date) =>
+            extra.has(date),
+          )
+          for (const date of cancelled) onUsaBmx.delete(date)
+          return reply({ cancelled, failed: null })
         }
         case `${Method.GET} ${QUESTIONS_PATH}`:
           return reply(site.questionLog)

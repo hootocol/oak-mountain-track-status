@@ -31,6 +31,19 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.9.54',
+    date: '2026-12-15',
+    title: 'USA BMX, both ways',
+    improved: [
+      {
+        what: "For track staff: the USA BMX card on Races now counts both ways. Tap a count to see the races, send yours one at a time and watch each go, or cancel a race on USA BMX that isn't on our calendar.",
+      },
+      {
+        what: 'For track staff: make-up races for a postponed race stay off USA BMX, and a postponed race keeps its USA BMX listing.',
+      },
+    ],
+  },
+  {
     version: '1.9.53',
     date: '2026-12-15',
     title: 'A fairer forecast check',

@@ -35,16 +35,22 @@ function usaBmx(replies: Record<string, () => Response>) {
 }
 
 describe("USA BMX's track-operator admin (user, 2026-12-14)", () => {
-  it('reads the dates Oak Mountain already has, from a day on, with the key', async () => {
+  it('reads the races Oak Mountain already has, from a day on, with the key', async () => {
     const { sent, client } = usaBmx({
       'GET /items/bmx_races': () =>
         Response.json({
-          data: [{ begins_on: '2027-03-06' }, { begins_on: '2027-03-13' }],
+          data: [
+            { id: 11, begins_on: '2027-03-06', status: 'ACTIVE' },
+            { id: 12, begins_on: '2027-03-13', status: 'ACTIVE' },
+            // Cancelled there isn't on USA BMX (user, 2026-12-15).
+            { id: 13, begins_on: '2027-03-20', status: 'CANCELLED' },
+          ],
         }),
     })
-    expect(await client.datesFrom('2026-12-15')).toEqual(
-      new Set(['2027-03-06', '2027-03-13']),
-    )
+    expect(await client.racesFrom('2026-12-15')).toEqual([
+      { id: 11, date: '2027-03-06' },
+      { id: 12, date: '2027-03-13' },
+    ])
     const [{ url, auth }] = sent
     expect(url.origin).toBe(USA_BMX_ADMIN)
     expect(auth).toBe('Bearer the-key')
@@ -52,7 +58,22 @@ describe("USA BMX's track-operator admin (user, 2026-12-14)", () => {
       String(OAK_MOUNTAIN_TRACK),
     )
     expect(url.searchParams.get('filter[begins_on][_gte]')).toBe('2026-12-15')
-    expect(url.searchParams.get('fields')).toBe('begins_on')
+    expect(url.searchParams.get('fields')).toBe('id,begins_on,status')
+  })
+
+  it('cancels a race the only way a track can: its status set to Cancelled (user, 2026-12-15)', async () => {
+    const { sent, client } = usaBmx({
+      'PATCH /items/bmx_races/12': () => Response.json({ data: { id: 12 } }),
+    })
+    await client.cancelRace(12)
+    expect(sent).toEqual([
+      {
+        method: 'PATCH',
+        url: new URL(`${USA_BMX_ADMIN}/items/bmx_races/12`),
+        auth: 'Bearer the-key',
+        body: { status: 'CANCELLED' },
+      },
+    ])
   })
 
   it('adds a local race as the Add Single Event form does, with no fees', async () => {
@@ -125,7 +146,8 @@ describe("USA BMX's track-operator admin (user, 2026-12-14)", () => {
 
   it('fails loudly when USA BMX says no', async () => {
     const { client } = usaBmx({})
-    await expect(client.datesFrom('2026-12-15')).rejects.toThrow('404')
+    await expect(client.racesFrom('2026-12-15')).rejects.toThrow('404')
+    await expect(client.cancelRace(12)).rejects.toThrow('404')
     await expect(
       client.addLocalRace({
         date: '2027-03-20',
@@ -141,15 +163,25 @@ describe("USA BMX's track-operator admin (user, 2026-12-14)", () => {
       'GET /items/bmx_races': () =>
         Response.json({
           data: [
-            { begins_on: '2027-03-06T00:00:00' },
-            { begins_on: '2027-03-13' },
-            { begins_on: null },
+            { id: 1, begins_on: '2027-03-06T00:00:00' },
+            { id: 2, begins_on: '2027-03-13' },
+            { id: 3, begins_on: null },
+            // An id given as text is still its number; one without a
+            // usable id is still on USA BMX, just not one to cancel.
+            { id: '4', begins_on: '2027-03-27' },
+            { id: 'five', begins_on: '2027-04-03' },
+            // Too big to be its number exactly.
+            { id: '9007199254740993', begins_on: '2027-04-10' },
           ],
         }),
     })
-    expect(await client.datesFrom('2026-12-15')).toEqual(
-      new Set(['2027-03-06', '2027-03-13']),
-    )
+    expect(await client.racesFrom('2026-12-15')).toEqual([
+      { id: 1, date: '2027-03-06' },
+      { id: 2, date: '2027-03-13' },
+      { id: 4, date: '2027-03-27' },
+      { id: null, date: '2027-04-03' },
+      { id: null, date: '2027-04-10' },
+    ])
   })
 
   it("says when USA BMX doesn't take the key", async () => {
@@ -165,6 +197,6 @@ describe("USA BMX's track-operator admin (user, 2026-12-14)", () => {
     const { client } = usaBmx({
       'GET /items/bmx_races': () => Response.json({ errors: [] }),
     })
-    await expect(client.datesFrom('2026-12-15')).rejects.toThrow()
+    await expect(client.racesFrom('2026-12-15')).rejects.toThrow()
   })
 })

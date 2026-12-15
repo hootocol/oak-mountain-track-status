@@ -5,6 +5,7 @@ export const Method = {
   HEAD: 'HEAD',
   POST: 'POST',
   PUT: 'PUT',
+  PATCH: 'PATCH',
   DELETE: 'DELETE',
 } as const
 export type Method = (typeof Method)[keyof typeof Method]
