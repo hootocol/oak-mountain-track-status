@@ -202,6 +202,12 @@ describe('saying hi now and then', () => {
     expect(MOTO_LINES).toContain("Ask me any rider's points and standings!")
   })
 
+  it('offers to find races near where a family is going (user, 2026-12-16)', () => {
+    expect(MOTO_LINES).toContain(
+      "Tell me where and when you're going, and I'll find races nearby!",
+    )
+  })
+
   it("invites riders to ask about another track's schedule (user, 2026-12-13)", () => {
     expect(MOTO_LINES).toContain("Ask me about another track's schedule!")
   })

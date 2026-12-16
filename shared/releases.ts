@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.10.8',
+    date: '2026-12-16',
+    title: 'Races on your trip',
+    improved: [
+      {
+        what: "Going somewhere? Moto now reminds you it can find BMX races near where you're traveling, on the dates you're there.",
+        how: "Tap Ask Moto and tell it where and when you're going.",
+      },
+    ],
+  },
+  {
     version: '1.10.7',
     date: '2026-12-16',
     title: 'Standings, twice as fast',

@@ -124,6 +124,7 @@ export const MOTO_LINES = [
   "I can find nationals within a day's drive!",
   "Ask me about another track's schedule!",
   "Ask me any rider's points and standings!",
+  "Tell me where and when you're going, and I'll find races nearby!",
   'Ask me if this weekend looks dry!',
   'Ask me how to move up a class!',
   'Ask me how a race day works!',
