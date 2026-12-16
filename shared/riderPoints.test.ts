@@ -298,10 +298,10 @@ describe('finding a rider by name', () => {
 describe("putting a rider's rankings together", () => {
   const found = (list: PointsList, ranked: Ranked) => ({ ...list, ranked })
 
-  it('links lists by profile number, and a row without one by its exact name', () => {
+  it('links lists by profile number', () => {
     const riders = groupRiders([
       found(DISTRICT, [77, 'BRADEN', 'BEEBE', 3, 412, '10 Expert', null]),
-      found(GOLD_CUP, [null, 'BRADEN', 'BEEBE', 2, 90, '10 Expert', null]),
+      found(GOLD_CUP, [77, 'BRADEN', 'BEEBE', 2, 90, '10 Expert', null]),
       found(NAG, [77, 'BRADEN', 'BEEBE', 5, 60, null, 'Pelham, AL']),
       found(NATIONAL, [77, 'BRADEN', 'BEEBE', 40, 120, '10 Expert', null]),
       found(DISTRICT, [88, 'ANA', 'RUIZ', 1, 500, '10 Girls Expert', null]),
@@ -421,7 +421,7 @@ describe("putting a rider's rankings together", () => {
     ])
   })
 
-  it("links a rider's lists by membership number, and to their profile number's by name when that's the only rider it could be", () => {
+  it("links a rider's lists by membership number, and a row with no numbers by name when their age fits (user, 2026-12-16)", () => {
     const riders = groupRiders([
       found(DISTRICT, [
         null,
@@ -443,13 +443,120 @@ describe("putting a rider's rankings together", () => {
         null,
         382755,
       ]),
-      found(NAG, [77, 'BRADEN', 'BEEBE', 5, 60, null, 'Pelham, AL']),
+      found({ ...NAG, group: '17-20 Boys' }, [
+        null,
+        'BRADEN',
+        'BEEBE',
+        5,
+        60,
+        null,
+        'Pelham, AL',
+      ]),
     ])
     expect(riders).toHaveLength(1)
     expect(riders[0].rankings.map((r) => [r.kind, r.group])).toEqual([
       [PointsKind.DISTRICT, 'Boys'],
       [PointsKind.DISTRICT, 'Cruiser'],
-      [PointsKind.NAG, '10 Boys'],
+      [PointsKind.NAG, '17-20 Boys'],
+    ])
+  })
+
+  it('never joins a row with no profile number to a rider who has one: they show it on every list (user, 2026-12-16)', () => {
+    const riders = groupRiders([
+      found(DISTRICT, [49246, 'JOHN', 'MOONEY', 6, 4245, '17-20 Expert', null]),
+      found({ ...DISTRICT, area: 'CA06' }, [
+        null,
+        'JOHN',
+        'MOONEY',
+        98,
+        71,
+        '51-55 Novice',
+        null,
+      ]),
+      found(NATIONAL, [null, 'JOHN', 'MOONEY', 300, 20, '51-55 Novice', null]),
+    ])
+    expect(riders.map((r) => r.rankings.map((x) => x.kind + x.area))).toEqual([
+      ['districtAL01'],
+      ['districtCA06', 'national'],
+    ])
+  })
+
+  it('reads ages written "& Under" and "& Over" when joining by name', () => {
+    const riders = groupRiders([
+      found(DISTRICT, [
+        null,
+        'ANA',
+        'RUIZ',
+        1,
+        50,
+        '5 & Under Novice',
+        null,
+        3,
+      ]),
+      found({ ...DISTRICT, area: 'TX01' }, [
+        null,
+        'ANA',
+        'RUIZ',
+        2,
+        40,
+        '56 & Over Cruiser',
+        null,
+        4,
+      ]),
+      found(GOLD_CUP, [null, 'ANA', 'RUIZ', 1, 90, '5 & Under Novice', null]),
+      found(NATIONAL, [null, 'ANA', 'RUIZ', 9, 30, '56 & Over Expert', null]),
+    ])
+    expect(riders.map((r) => r.rankings.map((x) => x.kind + x.area))).toEqual([
+      ['districtAL01', 'gold-cupSouth East'],
+      ['districtTX01', 'national'],
+    ])
+  })
+
+  it('joins a row with no numbers to the one rider of that name whose age fits', () => {
+    const riders = groupRiders([
+      found(DISTRICT, [
+        null,
+        'JOHN',
+        'MOONEY',
+        6,
+        4245,
+        '17-20 Expert',
+        null,
+        1,
+      ]),
+      found({ ...DISTRICT, area: 'CA06' }, [
+        null,
+        'JOHN',
+        'MOONEY',
+        98,
+        71,
+        '51-55 Novice',
+        null,
+        2,
+      ]),
+      found({ ...NAG, group: '17-20 Boys' }, [
+        null,
+        'JOHN',
+        'MOONEY',
+        4,
+        900,
+        null,
+        null,
+      ]),
+      found(GOLD_CUP, [
+        null,
+        'JOHN',
+        'MOONEY',
+        1,
+        90,
+        '5 & Under Novice',
+        null,
+      ]),
+    ])
+    expect(riders.map((r) => r.rankings.map((x) => x.kind + x.area))).toEqual([
+      ['districtAL01', 'nag'],
+      ['districtCA06'],
+      ['gold-cupSouth East'],
     ])
   })
 
@@ -462,7 +569,7 @@ describe("putting a rider's rankings together", () => {
         'LEE',
         1,
         800,
-        '40 Cruiser',
+        '10 Cruiser',
         null,
         2,
       ]),

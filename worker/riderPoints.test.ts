@@ -585,7 +585,7 @@ describe('finding a rider by name (D44)', () => {
   beforeEach(async () => {
     list(AL_BOYS, [row('BRADEN', 'BEEBE', 77, 3), row('ANA', 'RUIZ', null, 4)])
     list(AL_CRUISER, [row('BRADEN', 'BEEBE', 77, 2, '10 Cruiser')])
-    list(GOLD_CUP, [row('BRADEN', 'BEEBE', null, 1)])
+    list(GOLD_CUP, [row('BRADEN', 'BEEBE', 77, 1)])
     list(NATIONAL_BOYS, [row('BRADEN', 'BEEBE', 77, 40)])
     list({ ...AL_BOYS, season: '2025' }, [
       row('BRADEN', 'BEEBE', 77, 9, '9 Expert'),

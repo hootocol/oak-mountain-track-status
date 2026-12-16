@@ -366,38 +366,55 @@ const byCard = (a: Ranking, b: Ranking) =>
   a.area.localeCompare(b.area) ||
   a.group.localeCompare(b.group)
 
+/** An age band, as written in a class or age group: 17-20, 10, 5 & Under. */
+function ageBand(text: string | null): [number, number] | null {
+  const age = text === null ? null : ageOf(text)
+  if (age === null) return null
+  const [low, high = low] = age.split(/[- &]+/).map(Number)
+  if (age.endsWith('Under')) return [0, low]
+  if (age.endsWith('Over')) return [low, Infinity]
+  return [low, high]
+}
+
+/** A ranking's age: the rider's class, or a NAG list's age group. */
+const ageOfRanking = (kind: PointsKind, group: string, ranked: Ranked) =>
+  ageBand(ranked[5] ?? (kind === PointsKind.NAG ? group : null))
+
 /**
- * The riders found, each with all their rankings. Lists are linked by USA
- * BMX's profile number and its membership number, so two riders with one
- * name stay apart (user, 2026-12-16). A row without a number for one list
- * joins a rider by its exact name only when it can be no one else: the
- * only rider found with the name, and not one with another membership
- * number. Otherwise it stands on its own. By name, then where they race.
+ * The riders found, each with all their rankings (user, 2026-12-16). Lists
+ * are linked by USA BMX's profile number, and district lists by membership
+ * number too, so two riders with one name stay apart. A rider with a
+ * profile number shows it on every list (the 2026 standings bear this
+ * out), so a row without one never joins such a rider; it joins a rider
+ * without one by their exact name, only when that rider is the only one
+ * whose age fits. Otherwise it stands on its own. By name, then where they
+ * race.
  */
 export function groupRiders(found: readonly FoundRanking[]): RiderPoints[] {
   const riders = new Map<string, RiderPoints>()
-  /** Each rider's membership numbers, by key. */
-  const members = new Map<string, Set<number>>()
   /** The rider a membership number belongs to. */
   const memberKey = new Map<number, string>()
-  /** The riders with each exact name, by key. */
-  const named = new Map<string, Set<string>>()
+  /** Riders with no profile number, by exact name: their keys. */
+  const unnumbered = new Map<string, string[]>()
+  /** Each rider's age bands, from every ranking. */
+  const ages = new Map<string, [number, number][]>()
   const nameOf = ([, first, last]: Ranked) => `${first}\n${last}`
   const add = (key: string, { kind, area, group, ranked }: FoundRanking) => {
-    const [, first, last, place, points, riderClass, from, member] = ranked
-    const rider = riders.get(key) ?? {
-      name: riderName(first, last),
-      from: null,
-      rankings: [],
+    const [profile, first, last, place, points, riderClass, from, member] =
+      ranked
+    let rider = riders.get(key)
+    if (!rider) {
+      rider = { name: riderName(first, last), from: null, rankings: [] }
+      riders.set(key, rider)
+      if (profile === null) {
+        const name = nameOf(ranked)
+        unnumbered.set(name, [...(unnumbered.get(name) ?? []), key])
+      }
     }
     rider.from ??= from
-    riders.set(key, rider)
-    const name = nameOf(ranked)
-    named.set(name, (named.get(name) ?? new Set()).add(key))
-    if (member !== undefined) {
-      memberKey.set(member, key)
-      members.set(key, (members.get(key) ?? new Set()).add(member))
-    }
+    if (member !== undefined) memberKey.set(member, key)
+    const band = ageOfRanking(kind, group, ranked)
+    if (band) ages.set(key, [...(ages.get(key) ?? []), band])
     // A list kept twice part way through a read: the first found is newest.
     if (
       rider.rankings.some(
@@ -407,15 +424,12 @@ export function groupRiders(found: readonly FoundRanking[]): RiderPoints[] {
       return
     rider.rankings.push({ kind, area, group, riderClass, place, points })
   }
-  /** The only rider found with the name that the row could be, if one. */
-  const onlyNamed = (ranked: Ranked) => {
-    const member = ranked[7]
-    const could = [...(named.get(nameOf(ranked)) ?? [])].filter((key) => {
-      const theirs = members.get(key)
-      return member === undefined || !theirs || theirs.has(member)
-    })
-    return could.length === 1 ? could[0] : null
-  }
+  /** Whether a rider's ages all overlap a band. */
+  const ageFits = (key: string, band: [number, number] | null) =>
+    band === null ||
+    (ages.get(key) ?? []).every(
+      ([low, high]) => low <= band[1] && band[0] <= high,
+    )
   // Profile numbers first, then membership numbers, then neither.
   for (const ranking of found) {
     const [profile] = ranking.ranked
@@ -423,16 +437,19 @@ export function groupRiders(found: readonly FoundRanking[]): RiderPoints[] {
   }
   for (const ranking of found) {
     const [profile, , , , , , , member] = ranking.ranked
-    if (profile !== null || member === undefined) continue
-    add(
-      memberKey.get(member) ?? onlyNamed(ranking.ranked) ?? `m${member}`,
-      ranking,
-    )
+    if (profile === null && member !== undefined)
+      add(memberKey.get(member) ?? `m${member}`, ranking)
   }
+  let alone = 0
   for (const ranking of found) {
-    const [profile, , , , , , , member] = ranking.ranked
+    const { kind, group, ranked } = ranking
+    const [profile, , , , , , , member] = ranked
     if (profile !== null || member !== undefined) continue
-    add(onlyNamed(ranking.ranked) ?? `@${nameOf(ranking.ranked)}`, ranking)
+    const band = ageOfRanking(kind, group, ranked)
+    const could = (unnumbered.get(nameOf(ranked)) ?? []).filter((key) =>
+      ageFits(key, band),
+    )
+    add(could.length === 1 ? could[0] : `@${alone++}`, ranking)
   }
   const list = [...riders.values()]
   for (const rider of list) rider.rankings.sort(byCard)

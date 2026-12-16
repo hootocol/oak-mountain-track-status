@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.12.2',
+    date: '2026-12-16',
+    title: 'The right rider, every time',
+    fixed: [
+      {
+        what: "Rider points no longer mixes up riders who share a name: a rider's national and age group places are matched by their USA BMX number, or by name only when their age fits.",
+      },
+    ],
+  },
+  {
     version: '1.12.1',
     date: '2026-12-16',
     title: 'Every rider their own card',
