@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Ranked } from '../shared/riderPoints'
 import type { Env } from './api'
-import { lookUpPoints, POINTS_TOOL } from './pointsLookup'
+import { lookUpPoints, MOST_BY_SURNAME, POINTS_TOOL } from './pointsLookup'
 import { fakeD1 } from './testing/fakeD1'
 
 const TODAY = '2026-12-16'
@@ -100,6 +100,95 @@ describe("Moto's look at riders' points (D44)", () => {
       (await lookUpPoints(env, { kind: 'nag', list: '10 Boys' }, TODAY))
         .riderPoints,
     ).toBeNull()
+  })
+
+  // A first name misheard or misspelled ("Caleb" for Calen) still finds the
+  // rider, by the last name, and Moto can say who it found.
+  it('gives the riders with the last name asked for when the whole name matches no one', async () => {
+    const found = await lookUpPoints(env, { rider: 'Brady Beebe' }, TODAY)
+    expect(found.text).toBe(
+      [
+        "No rider named “Brady Beebe” in USA BMX's 2026 standings. Riders named “Beebe”, as read Wednesday, December 16:",
+        'Braden Beebe (from Pelham, AL; class 10 Expert):',
+        '- District AL01, Boys (every age together): 3rd, 412 points',
+        '- National age group (NAG) 10 Boys: 5th, 1,450 points',
+      ].join('\n'),
+    )
+    expect(found.riderPoints).toEqual({
+      path: '/rider-points?name=Beebe',
+      rider: 'Braden Beebe',
+    })
+    expect(await look({ rider: 'Brady Zed' })).toBe(
+      "No rider named “Brady Zed” in USA BMX's 2026 standings.",
+    )
+    expect(await look({ rider: 'Brady Beebe?' })).toContain(
+      'Riders named “Beebe”, as read',
+    )
+    // The last name itself, not one it starts.
+    await keep('2026', 'district', 'AL01', 'Cruiser', [
+      [79, 'BO', 'BEEBEE', 2, 300, '41-45 Cruiser', null],
+    ])
+    expect(await look({ rider: 'Brady Beebe' })).not.toContain('Beebee')
+    // Typed on a phone, with its curly apostrophe.
+    await keep('2026', 'district', 'AL01', 'Girls', [
+      [80, 'ANA', "O'NEIL", 1, 500, '9 Girls Expert', null],
+    ])
+    expect(await look({ rider: 'Brady O’Neil' })).toContain('Ana O')
+  })
+
+  it('names no one by the last name when many riders share it', async () => {
+    const smiths = (count: number): Ranked[] =>
+      Array.from({ length: count }, (_, n) => [
+        100 + n,
+        `RIDER${String.fromCharCode(65 + n)}`,
+        'SMITH',
+        n + 1,
+        100,
+        '10 Expert',
+        null,
+      ])
+    await keep('2026', 'district', 'AL01', 'Girls', smiths(MOST_BY_SURNAME))
+    expect(await look({ rider: 'Jo Smith' })).toContain('Riders named “Smith”')
+    await keep('2026', 'district', 'AL01', 'Cruiser', [
+      smiths(MOST_BY_SURNAME + 1).at(-1)!,
+    ])
+    expect(await look({ rider: 'Jo Smith' })).toBe(
+      "No rider named “Jo Smith” in USA BMX's 2026 standings.",
+    )
+  })
+
+  // Two John Mooneys race: Moto mustn't pick one and answer as if sure.
+  it('says to ask which rider is meant when several have the name', async () => {
+    expect(await look({ rider: 'beebe' })).not.toMatch(/which one/)
+    await keep('2026', 'district', 'AL01', 'Girls', [
+      [78, 'BREE', 'BEEBE', 1, 500, '9 Girls Expert', null],
+    ])
+    expect(await look({ rider: 'beebe' })).toMatch(
+      /2 riders have that name: unless the question says which.*ask which one/,
+    )
+  })
+
+  it('asks where from or what class, rather than list them, when many riders have the name', async () => {
+    await keep(
+      '2026',
+      'district',
+      'AL01',
+      'Girls',
+      Array.from({ length: MOST_BY_SURNAME + 1 }, (_, n): Ranked => [
+        200 + n,
+        `RIDER${String.fromCharCode(65 + n)}`,
+        'JONES',
+        n + 1,
+        100,
+        '10 Expert',
+        null,
+      ]),
+    )
+    const said = await look({ rider: 'jones' })
+    expect(said).toMatch(
+      /Many riders have that name.*ask where the rider is from or their class/,
+    )
+    expect(said).not.toMatch(/ask which one/)
   })
 
   it('says when no rider matches', async () => {
@@ -238,6 +327,12 @@ describe("Moto's look at riders' points (D44)", () => {
 describe("Moto's points tool, as described to Moto", () => {
   // Moto read "experts only, as 10 Boys or 9 Girls" as all NAG had, and
   // turned down "the 15 cruiser NAG top 10" (user, 2026-12-15).
+  it('says to name the rider it used when the name asked matched no one', () => {
+    expect(POINTS_TOOL.description).toMatch(
+      /never answer as if they were the rider asked about/,
+    )
+  })
+
   it('names every kind of NAG list, and no skill limit', () => {
     const told = [
       POINTS_TOOL.description,

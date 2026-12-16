@@ -10,8 +10,10 @@ import {
   riderName,
   searchLetters,
   searchQuery,
+  searchWords,
   type Ranked,
   type Ranking,
+  type RiderSearch,
 } from '../shared/riderPoints'
 import { formatTrackDate } from '../shared/trackTime'
 import type { Env } from './api'
@@ -30,6 +32,7 @@ District and national lists each rank Boys, Girls, Cruiser or Girls Cruiser with
 Gold Cup lists are per region and class: an age group and skill (10 Novice, 10 Intermediate, 10 Expert, 10 Girls Expert) or a cruiser age group (10 Cruiser, 41-45 Cruiser).
 NAG (national age group) lists are per age group, for boys, girls and cruisers alike, as 15 Boys, 15-16 Girls, 15 Cruiser or 15-16 Girls Cruiser: "10x NAG" is the 10 Boys list. Some girls' and older age groups span years (15-16 Girls, 17-20 Men, 41-45 Cruiser).
 If you aren't sure of a list's name, look it up anyway: when there's no such list, the answer names the lists there are. Never tell a rider a list doesn't exist without looking.
+When no rider has the name asked and the answer gives riders with the same last name, say which rider you mean ("Calen Pyper, if that's who you meant"): never answer as if they were the rider asked about.
 District lists need area: the district, like AL01 (Alabama). Gold Cup lists need area: the region (South East, South Central, North East, North Central, South West, North West).
 "Last year" is the season before this one; seasons are calendar years.`,
   input_schema: {
@@ -159,6 +162,9 @@ export interface PointsLookup {
   riderPoints: RiderPointsLink | null
 }
 
+/** Riders with the last name, at most, offered for a name that matched no one. */
+export const MOST_BY_SURNAME = 5
+
 const textOnly = (text: string): PointsLookup => ({ text, riderPoints: null })
 
 /** Moto's lookup, answered from the copy; never throws on input. */
@@ -207,15 +213,48 @@ async function riderAnswer(
       return textOnly(
         `Too many riders match “${rider}”: a fuller name narrows it.`,
       )
-    return textOnly(
-      coming
-        ? `No rider named “${rider}” in USA BMX's ${season} standings so far: they're still coming in to this site.`
-        : `No rider named “${rider}” in USA BMX's ${season} standings.`,
+    const missing = coming
+      ? `No rider named “${rider}” in USA BMX's ${season} standings so far: they're still coming in to this site.`
+      : `No rider named “${rider}” in USA BMX's ${season} standings.`
+    // A first name misheard or misspelled ("Caleb" for Calen): the riders
+    // with the last name, so Moto can say who it found.
+    // Its words as searched: a phone's curly apostrophe as USA BMX's.
+    const words = searchWords(rider)
+    const surname = words.at(-1) ?? ''
+    if (words.length < 2 || searchLetters(surname) < MIN_SEARCH_LETTERS)
+      return textOnly(missing)
+    const bySurname = await searchRiders(env, surname, today, asked)
+    // The last name itself, not names it starts (Lee, not Leeds).
+    const named = bySurname.riders.filter(
+      (each) => searchWords(each.name).at(-1) === surname,
+    )
+    // A common last name gives too many to guess between.
+    if (named.length === 0 || named.length > MOST_BY_SURNAME || bySurname.more)
+      return textOnly(missing)
+    // As USA BMX writes it: Pyper, O'Neil.
+    const shown = named[0].name.split(' ').at(-1)!
+    const read = coming ? '' : readWords(season, copy)
+    return ridersFound(
+      { ...bySurname, riders: named },
+      shown,
+      `${missing} Riders named “${shown}”${read}:`,
     )
   }
-  const lines = [
+  return ridersFound(
+    found,
+    rider,
     `${standingsWords(season, copy)} standings${readWords(season, copy)}. Riders named “${rider}”:`,
-  ]
+  )
+}
+
+/** The riders a search found, each with every ranking they hold. */
+function ridersFound(
+  found: RiderSearch,
+  name: string,
+  opening: string,
+): PointsLookup {
+  const { season } = found
+  const lines = [opening]
   for (const each of found.riders) {
     const { race, cruiser } = riderClasses(each.rankings)
     const about = [
@@ -226,8 +265,17 @@ async function riderAnswer(
     lines.push(`${each.name}${about.length ? ` (${about.join('; ')})` : ''}:`)
     for (const r of each.rankings) lines.push(`- ${rankingLine(r)}`)
   }
+  const several = found.riders.length
+  if (found.more || several > MOST_BY_SURNAME)
+    lines.push(
+      'Many riders have that name: unless the question says which, ask where the rider is from or their class, rather than list them.',
+    )
+  else if (several > 1)
+    lines.push(
+      `${several} riders have that name: unless the question says which, list them, with where each is from when it's shown, their class and district, and ask which one is meant.`,
+    )
   if (found.more) lines.push('More riders match; a fuller name narrows it.')
-  const query = searchQuery(rider, season === found.seasons[0] ? null : season)
+  const query = searchQuery(name, season === found.seasons[0] ? null : season)
   return {
     text: lines.join('\n'),
     riderPoints: {

@@ -1,13 +1,25 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react'
 import {
   AskProblem,
   MAX_HISTORY,
   MAX_QUESTION,
   questionProblem,
-  type RiderPointsLink,
-  type Turn,
 } from '../../shared/ask'
-import { askTrack, speakAnswer } from '../ask'
+import {
+  askTrack,
+  keepConversation,
+  keptConversation,
+  speakAnswer,
+  type ShownTurn,
+} from '../ask'
 import { spokenText } from '../../shared/answerText'
 import { AnswerText } from './AnswerText'
 import { Link } from '../router'
@@ -40,7 +52,7 @@ const canSpeak = () =>
   'speechSynthesis' in globalThis && 'SpeechSynthesisUtterance' in globalThis
 
 /** A turn as shown: with the rider Moto looked up, if it did (D44). */
-type Shown = Turn & { riderPoints?: RiderPointsLink }
+type Shown = ShownTurn
 
 /** The button to the rider Moto looked up, on Rider points (D44). */
 function RiderButton({ turn, onLeave }: { turn: Shown; onLeave?: () => void }) {
@@ -65,8 +77,15 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
     setQuestion(words)
   }
   // The conversation so far; the ref has it at once, for the next question.
-  const [turns, setTurns] = useState<Shown[]>([])
-  const conversation = useRef<Shown[]>([])
+  const [turns, setTurns] = useState<Shown[]>(keptConversation)
+  const conversation = useRef<Shown[]>(turns)
+  const box = useRef<HTMLTextAreaElement>(null)
+  /** The conversation, shown and kept for this visit (user, 2026-12-16). */
+  const remember = (next: Shown[]) => {
+    conversation.current = next
+    setTurns(next)
+    keepConversation(next)
+  }
   const answer = turns.at(-1)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -111,8 +130,7 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
     )
     if ('error' in reply && reply.error === AskProblem.HISTORY) {
       // Too old to go on (past midnight, say): start the conversation afresh.
-      conversation.current = []
-      setTurns([])
+      remember([])
       reply = await askTrack(asked)
     }
     asking.current = false
@@ -121,11 +139,10 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
       setProblem(reply.error)
       return null
     }
-    conversation.current = [
+    remember([
       ...conversation.current,
       { question: asked, answer: reply.answer, riderPoints: reply.riderPoints },
-    ]
-    setTurns(conversation.current)
+    ])
     // Anything typed since is the next question: it stays.
     write(latest.current.trim() === asked ? '' : latest.current)
     return reply.answer
@@ -135,6 +152,44 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
     event.preventDefault()
     void ask(question)
   }
+
+  // Enter sends, as the one-line box did; the box wraps a long question.
+  function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // Not while the keyboard is still making a word (Japanese, say).
+    if (
+      event.key !== 'Enter' ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing ||
+      // Safari's word-making Enter.
+      event.nativeEvent.keyCode === 229
+    )
+      return
+    event.preventDefault()
+    void ask(question)
+  }
+
+  /** Words into the box, ready to change, the cursor at their end. */
+  function edit(words: string) {
+    write(words)
+    const field = box.current
+    if (!field) return
+    field.focus()
+    // After React puts the words in.
+    requestAnimationFrame(() =>
+      field.setSelectionRange(words.length, words.length),
+    )
+  }
+
+  // The box grows with the question, so all of it shows to change; before
+  // it's drawn, so it never shows at the old height.
+  useLayoutEffect(() => {
+    const field = box.current
+    if (!field) return
+    field.style.height = 'auto'
+    // scrollHeight leaves out the border, which the height takes in.
+    const border = field.offsetHeight - field.clientHeight
+    field.style.height = `${field.scrollHeight + border}px`
+  }, [question])
 
   function stopReading() {
     player.current?.pause()
@@ -240,16 +295,28 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
           {AskWords.LABEL}
         </label>
         <div className="ask__field">
-          <input
+          <textarea
+            ref={box}
             id="ask-question"
-            type="text"
+            rows={1}
             enterKeyHint="send"
             autoComplete="off"
             maxLength={MAX_QUESTION}
             placeholder={AskWords.PLACEHOLDER}
             value={question}
             onChange={(event) => write(event.target.value)}
+            onKeyDown={sendOnEnter}
           />
+          {question !== '' && (
+            <button
+              type="button"
+              className="ask__clear"
+              aria-label={AskWords.CLEAR_LABEL}
+              onClick={() => edit('')}
+            >
+              {AskWords.CLEAR}
+            </button>
+          )}
         </div>
         <button
           type="submit"
@@ -316,6 +383,13 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
         {answer && (
           <div className="ask__answer">
             <p className="ask__asked">{answer.question}</p>
+            <button
+              type="button"
+              className="button button--quiet ask__change"
+              onClick={() => edit(answer.question)}
+            >
+              {AskWords.CHANGE}
+            </button>
             <AnswerText text={answer.answer} />
             <RiderButton turn={answer} onLeave={onLeave} />
             <button

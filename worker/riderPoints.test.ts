@@ -270,6 +270,22 @@ describe("reading USA BMX's standings each night (D44)", () => {
     ).toHaveLength(1)
   })
 
+  // USA BMX once answered every page with the first one, and the read kept
+  // the top 25 five times over.
+  it('keeps no page that comes back as another page', async () => {
+    list(
+      AL_BOYS,
+      Array.from({ length: 30 }, (_, n) => row(`R${n}`, 'ROW', n)),
+    )
+    pages.set(pointsPageUrl(AL_BOYS, 2), pages.get(pointsPageUrl(AL_BOYS, 1)))
+    await readAll()
+    expect(errors.some((e) => /page 1 for page 2/.test(e))).toBe(true)
+    const kept = await env.DB.prepare(
+      'SELECT count(*) AS n FROM points_page WHERE page = 2',
+    ).first<{ n: number }>()
+    expect(kept?.n).toBe(0)
+  })
+
   it("goes past a list USA BMX turns away, so one can't stop the read", async () => {
     refused.add(pointsPageUrl(GOLD_CUP, 1))
     list(AL_BOYS, [row('BRADEN', 'BEEBE', 77)])

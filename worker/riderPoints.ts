@@ -314,6 +314,11 @@ async function readPage(
   const read = parsePointsPage(answer, list)
   if (read === null)
     throw new Error("USA BMX's standings weren't the shape they were.")
+  // Another page than asked for would keep its riders twice and lose these.
+  const shown = (answer as { meta?: { current_page?: unknown } }).meta
+    ?.current_page
+  if (typeof shown === 'number' && shown !== page)
+    throw new Error(`USA BMX gave page ${shown} for page ${page}.`)
   return read
 }
 

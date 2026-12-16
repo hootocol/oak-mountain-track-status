@@ -162,7 +162,8 @@ export function pointsPageUrl(list: PointsList, page: number) {
         : list.kind === PointsKind.NAG
           ? { year, 'age-group': list.group }
           : { year, 'points-class': list.group }
-  return `${BACKEND}/${list.kind}?${new URLSearchParams({ ...query, page: String(page) })}`
+  // current-page, as USA BMX's pages ask: it answers page= with page 1.
+  return `${BACKEND}/${list.kind}?${new URLSearchParams({ ...query, 'current-page': String(page) })}`
 }
 
 /**

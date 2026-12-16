@@ -31,6 +31,31 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.10.3',
+    date: '2026-12-16',
+    title: 'Moto, easier to talk to',
+    improved: [
+      {
+        what: "Moto's question box wraps a long question over lines, so you can fix any word on a phone. Change question puts your last question back in the box, and Clear empties it.",
+        how: 'Ask Moto a question, then tap Change question under the answer.',
+      },
+      {
+        what: "Moto remembers your conversation for the rest of the day, even after you close it or open a rider's card, so a follow-up question builds on the last.",
+      },
+      {
+        what: "When two riders share a name, Moto lists them with their class and district, and where they're from when USA BMX shows it, and asks which one you mean.",
+      },
+    ],
+    fixed: [
+      {
+        what: 'Rider points and Moto now have every place on a district list, not just the top 25. The full lists load again overnight.',
+      },
+      {
+        what: "Moto answers when a rider's name is misspelled, showing riders with the same last name, instead of saying it couldn't get an answer.",
+      },
+    ],
+  },
+  {
     version: '1.10.2',
     date: '2026-12-15',
     title: 'Easier rider points',

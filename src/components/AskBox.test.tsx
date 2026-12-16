@@ -763,3 +763,83 @@ describe('hearing the answer', () => {
     ])
   })
 })
+
+// On a phone, fixing a long question in a one-line box was too fiddly, and
+// closing Moto forgot what had been asked (user, 2026-12-16).
+describe('changing a question, and following up', () => {
+  it('keeps the conversation when Moto is closed and opened again', async () => {
+    const fetch = fakeAnswers(answered('Saturday.'), answered('July 10.'))
+    const first = render(<AskBox />)
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    first.unmount()
+    render(<AskBox />)
+    expect(screen.getByText('Saturday.')).toBeInTheDocument()
+    await userEvent.type(question(), 'And July?')
+    await userEvent.click(askButton())
+    await screen.findByText('July 10.')
+    const [, init] = fetch.mock.calls[1] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).history).toEqual([
+      { question: 'Next race?', answer: 'Saturday.' },
+    ])
+  })
+
+  it("forgets another day's conversation: its answers may be stale", async () => {
+    sessionStorage.setItem(
+      'motoConversation',
+      JSON.stringify({
+        day: '2020-01-01',
+        turns: [{ question: 'Open today?', answer: 'Yes, open.' }],
+      }),
+    )
+    render(<AskBox />)
+    expect(screen.queryByText('Yes, open.')).not.toBeInTheDocument()
+  })
+
+  it("doesn't send while the keyboard is still making a word", () => {
+    const fetch = fakeAnswers(answered('Yes.'))
+    render(<AskBox />)
+    fireEvent.change(question(), { target: { value: 'Open?' } })
+    fireEvent.keyDown(question(), { key: 'Enter', isComposing: true })
+    // Safari's way of saying the same.
+    fireEvent.keyDown(question(), { key: 'Enter', keyCode: 229 })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('puts the question asked back in the box, ready to change', async () => {
+    fakeAnswers(answered('Saturday.'))
+    render(<AskBox />)
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    expect(question()).toHaveValue('')
+    await userEvent.click(screen.getByRole('button', { name: AskWords.CHANGE }))
+    expect(question()).toHaveValue('Next race?')
+    expect(question()).toHaveFocus()
+  })
+
+  it('shows a long question whole, over lines, and sends it with Enter', async () => {
+    const fetch = fakeAnswers(answered('Yes.'))
+    render(<AskBox />)
+    expect(question().tagName).toBe('TEXTAREA')
+    await userEvent.type(question(), 'Open?{Enter}')
+    await screen.findByText('Yes.')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).question).toBe('Open?')
+  })
+
+  it('empties the box in one tap, and stays in it', async () => {
+    render(<AskBox />)
+    expect(
+      screen.queryByRole('button', { name: AskWords.CLEAR_LABEL }),
+    ).not.toBeInTheDocument()
+    await userEvent.type(question(), 'A long question')
+    await userEvent.click(
+      screen.getByRole('button', { name: AskWords.CLEAR_LABEL }),
+    )
+    expect(question()).toHaveValue('')
+    expect(question()).toHaveFocus()
+  })
+})

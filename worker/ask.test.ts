@@ -243,8 +243,9 @@ describe("Moto looking up riders' points (D44)", () => {
       type: 'auto',
       disable_parallel_tool_use: true,
     })
-    const results = second.messages.at(-1)!
-      .content as Anthropic.ToolResultBlockParam[]
+    const results = (
+      second.messages.at(-1)!.content as Anthropic.ContentBlockParam[]
+    ).filter((block) => block.type === 'tool_result')
     expect(results).toHaveLength(MOST_LOOKUPS + 1)
     expect(results.at(-1)).toMatchObject({
       tool_use_id: `t${MOST_LOOKUPS}`,
@@ -298,5 +299,31 @@ describe("Moto looking up riders' points (D44)", () => {
     expect(lookUpPoints).toHaveBeenCalledTimes(MOST_LOOKUPS)
     const last = requests(create).at(-1)!
     expect(last.tool_choice).toEqual({ type: 'none' })
+  })
+
+  // Told only that it can't look anything more up, Claude sometimes said
+  // nothing at all, and the rider got an error.
+  it('tells Claude to answer now once the lookups are used up', async () => {
+    const looking = {
+      stop_reason: 'tool_use' as const,
+      content: [lookUp('t', {})],
+    }
+    const { create, asker } = claudeLooking(
+      ...Array<Partial<Anthropic.Message>>(MOST_LOOKUPS).fill(looking),
+      { content: [text('Here is what I found.')] },
+    )
+    await asker({ ...QUESTION, lookUpPoints: async () => 'Nothing.' })
+    // The last request holds the whole conversation: said once, at the end.
+    const said = requests(create)
+      .at(-1)!
+      .messages.flatMap((message) =>
+        typeof message.content === 'string' ? [] : message.content,
+      )
+      .filter((block) => block.type === 'text' && /answer/i.test(block.text))
+    expect(said).toHaveLength(1)
+    // After the lookups' answers, as the API allows.
+    expect(
+      (requests(create).at(-1)!.messages.at(-1)!.content as unknown[]).at(-1),
+    ).toEqual(said[0])
   })
 })

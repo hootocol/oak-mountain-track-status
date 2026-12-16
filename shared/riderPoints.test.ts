@@ -125,16 +125,16 @@ describe('the lists read each night', () => {
 
   it("asks for each list's page as USA BMX's own points pages do", () => {
     expect(pointsPageUrl(DISTRICT, 2)).toBe(
-      'https://www.usabmx.com/api/backend/v2/points/district?year=2026&sanction=USA&district=AL01&points-class=Boys&page=2',
+      'https://www.usabmx.com/api/backend/v2/points/district?year=2026&sanction=USA&district=AL01&points-class=Boys&current-page=2',
     )
     expect(pointsPageUrl(GOLD_CUP, 1)).toBe(
-      'https://www.usabmx.com/api/backend/v2/points/gold-cup?year=2026&region=South+East&age-group=10+Expert&page=1',
+      'https://www.usabmx.com/api/backend/v2/points/gold-cup?year=2026&region=South+East&age-group=10+Expert&current-page=1',
     )
     expect(pointsPageUrl(NAG, 1)).toBe(
-      'https://www.usabmx.com/api/backend/v2/points/nag?year=2025&age-group=10+Boys&page=1',
+      'https://www.usabmx.com/api/backend/v2/points/nag?year=2025&age-group=10+Boys&current-page=1',
     )
     expect(pointsPageUrl({ ...NATIONAL, group: 'Girls Cruiser' }, 1)).toBe(
-      'https://www.usabmx.com/api/backend/v2/points/national?year=2026&points-class=Girls+Cruiser&page=1',
+      'https://www.usabmx.com/api/backend/v2/points/national?year=2026&points-class=Girls+Cruiser&current-page=1',
     )
   })
 })

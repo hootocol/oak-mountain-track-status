@@ -190,6 +190,8 @@ site can't make them on the operator's behalf.
 - [x] User's requests of 2026-12-13, late (each to be ticked as it lands; none may be dropped):
   - [x] Moto's "Hi! I'm Moto!" bubble stays up 3 seconds longer (4 s to 7 s); the alerts bubble stays a few seconds longer than Moto's still (so 10 s)
   - [x] Moto's answers: newest at the top, and each answer with the question that was asked shown above it
+  - [x] Change a question without typing it again (user, 2026-12-16): the box wraps a long question over lines so all of it can be changed on a phone (Enter still sends), Clear empties it, and Change question under the newest answer puts that question back in the box
+  - [x] Follow-up questions remember the conversation for the rest of the visit (user, 2026-12-16): closing Moto or following a rider button no longer forgets it. Kept in the browser tab for that day only, never on the site; the last 4 turns go with each question, as before (D31)
   - [x] An example question about races within a driving distance or drive time, e.g. "Which races are within 3 hours' drive?"
   - [x] The example question, word for word: "Where should I go race nationals next year? I really want to race probably six of them. I'm leaning toward indoor nationals, but I don't wanna drive more than seven hours." Moto needs each national's rough drive time from Oak Mountain and which are indoor to answer it well
   - [x] A box in Moto's pane whose list of topics Moto can answer scrolls by slowly, for ideas: USA BMX rules, the track schedule, Gold Cup locations, races within a drive, the track forecast, and the rest
@@ -324,6 +326,9 @@ site can't make them on the operator's behalf.
   - [x] Moto finds every NAG list (user, 2026-12-15): NAG ranks boys, girls and cruisers of every skill, per age group (15 Boys, 15-16 Girls, 15 Cruiser, 15-16 Girls Cruiser); Moto had said only experts and only 10 Boys and 9 Girls, and now looks a list up before saying it isn't there (D44)
   - [x] Back to the riders found (user, 2026-12-15): picking one of several riders is a step of its own, so the phone's Back (or the "Back to the N riders found" button) goes to the list without searching again, and Forward to the rider (D44)
   - [x] The rider card's name is a plain heading, not a yellow banner (user, 2026-12-15; D44)
+  - [x] Every place on a list, not just the top 25 (2026-12-16): USA BMX answers `page=` with page 1, so district and national lists had their top 25 kept for every page; it's asked by `current-page=` now, a page that comes back as another is never kept, and 2025 is read again (D44)
+  - [x] Moto answers when a name is misspelled (user, 2026-12-16): "Caleb Pyper" found no one, and Moto, out of lookups, gave an error. Now a name that matches no one shows the riders with that last name (up to 5; Calen Pyper), Moto says which rider it used, and once its lookups are used up it's told to answer from what it has (D44)
+  - [x] Two riders, one name: Moto asks which (user, 2026-12-16): when 2 to 5 riders have the name, Moto lists them, with where each is from when USA BMX shows it, their class and district, and asks which one; with more, it asks where the rider is from or their class (D44)
   - [ ] Race history and track points (waiting, D44)
 - [x] "No practice tonight" stands out on the front page, in a yellow bar under the big Open (user, 2026-12-15)
 - [x] The link picture on Facebook shows Moto waving, clear of the rider (user, 2026-12-15; D25)

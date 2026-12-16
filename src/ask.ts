@@ -8,6 +8,7 @@ import {
   type Turn,
 } from '../shared/ask'
 import { SitePath } from '../shared/sitePages'
+import { trackDate } from '../shared/trackTime'
 
 /** Set on a rider's phone once they've opened Moto or hidden its hello. */
 export const MOTO_MET_KEY = 'moto-met'
@@ -103,4 +104,50 @@ async function post(
     // Falls through: the site couldn't be reached or read.
   }
   return { error: null }
+}
+
+/** A conversation with Moto as shown: each turn with its rider link, if any. */
+export type ShownTurn = Turn & { riderPoints?: RiderPointsLink }
+
+/** Where this visit's conversation with Moto is kept, in this tab only. */
+const CONVERSATION_KEY = 'motoConversation'
+
+/** The turns of a conversation kept, at most: the newest. */
+export const KEPT_TURNS = 10
+
+/**
+ * This visit's conversation with Moto, so closing Moto or leaving the page
+ * doesn't lose it (user, 2026-12-16): kept in the browser, never sent but
+ * as the history of the next question.
+ */
+export function keptConversation(now = new Date()): ShownTurn[] {
+  try {
+    const kept = JSON.parse(
+      sessionStorage.getItem(CONVERSATION_KEY) ?? '{}',
+    ) as { day?: unknown; turns?: unknown }
+    // Only today's: an answer about the track goes stale overnight.
+    if (kept.day !== trackDate(now) || !Array.isArray(kept.turns)) return []
+    return kept.turns.flatMap((turn: unknown) => {
+      if (typeof turn !== 'object' || turn === null) return []
+      const { question, answer, riderPoints } = turn as Record<string, unknown>
+      if (typeof question !== 'string' || typeof answer !== 'string') return []
+      const link = riderPointsOf(riderPoints)
+      return [
+        link ? { question, answer, riderPoints: link } : { question, answer },
+      ]
+    })
+  } catch {
+    return []
+  }
+}
+
+export function keepConversation(turns: ShownTurn[], now = new Date()) {
+  try {
+    sessionStorage.setItem(
+      CONVERSATION_KEY,
+      JSON.stringify({ day: trackDate(now), turns: turns.slice(-KEPT_TURNS) }),
+    )
+  } catch {
+    // Storage full or off: the conversation lasts while Moto is open.
+  }
 }

@@ -160,9 +160,14 @@ export function claudeAsker(claude: Claude): Asker {
                   },
             ),
         )
+        // Lookups used up: said in words too, or Claude may say nothing.
+        const content: Anthropic.ContentBlockParam[] =
+          lookups >= MOST_LOOKUPS
+            ? [...results, { type: 'text', text: NO_MORE_LOOKUPS }]
+            : results
         messages.push(
           { role: 'assistant', content: reply.content },
-          { role: 'user', content: results },
+          { role: 'user', content },
         )
         continue
       }
