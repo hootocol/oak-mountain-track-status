@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.10.4',
+    date: '2026-12-16',
+    title: 'Every season, sooner',
+    improved: [
+      {
+        what: 'Every past season of standings, back to 2017, is loading today instead of one a night, so Rider points and Moto will have them all by tomorrow morning.',
+      },
+    ],
+  },
+  {
     version: '1.10.3',
     date: '2026-12-16',
     title: 'Moto, easier to talk to',

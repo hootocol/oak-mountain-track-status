@@ -218,6 +218,112 @@ describe("reading USA BMX's standings each night (D44)", () => {
     expect(referencesAsked()).toEqual(['2026'])
   })
 
+  // The history loaded in a day, not a season a night (user, 2026-12-16).
+  it('reads past seasons through the day, one at a time, until every one is in', async () => {
+    list({ ...AL_BOYS, season: '2017' }, [row('ZED', 'OLDTIMER', 5)])
+    // More pages than a run reads: a season read over several runs.
+    list(
+      { ...AL_BOYS, season: '2024' },
+      Array.from({ length: 600 }, (_, n) => row('R', `M${n}`, 1000 + n, n + 1)),
+    )
+    await readAll()
+    asked = []
+    for (let hour = 6; hour < 24; hour++)
+      for (const minute of ['00', '01'])
+        await run(at(`${String(hour).padStart(2, '0')}:${minute}`)).catch(
+          (error: Error) => errors.push(error.message),
+        )
+    expect(errors).toEqual([])
+    expect(referencesAsked()).toEqual([
+      '2024',
+      '2023',
+      '2022',
+      '2021',
+      '2020',
+      '2019',
+      '2018',
+      '2017',
+    ])
+    expect(await names('oldtimer', '2026-12-16', '2017')).toEqual([
+      'Zed Oldtimer',
+    ])
+    // Every past season in: nothing more through the day.
+    asked = []
+    await run(at('14:00'))
+    expect(asked).toEqual([])
+  })
+
+  it("doesn't skip the night's read of this season when a day's read ends after midnight", async () => {
+    list(
+      { ...AL_BOYS, season: '2024' },
+      Array.from({ length: 600 }, (_, n) => row('R', `M${n}`, 1000 + n, n + 1)),
+    )
+    await readAll()
+    await run(at('23:59'))
+    await run(at('00:30', '2026-12-17'))
+    asked = []
+    await readAll('2026-12-17')
+    expect(referencesAsked()).toContain('2026')
+  })
+
+  it('tries a past season that fails through the day once a day, not all day', async () => {
+    await readAll()
+    failing = pointsPageUrl({ ...AL_BOYS, season: '2024' }, 1)
+    for (let minute = 0; minute < 20; minute++)
+      await run(at(`13:${String(minute).padStart(2, '0')}`)).catch(
+        () => undefined,
+      )
+    expect(referencesAsked()).toEqual(['2026', '2025', '2024'])
+    asked = []
+    for (let minute = 0; minute < 3; minute++)
+      await run(
+        at(`13:${String(minute).padStart(2, '0')}`, '2026-12-17'),
+      ).catch(() => undefined)
+    expect(referencesAsked()).toEqual(['2024'])
+  })
+
+  it("tries a past season whose lists won't come through the day once a day, not every minute", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await readAll()
+    refused.add(pointsReferenceUrl('2024'))
+    asked = []
+    for (let minute = 0; minute < 5; minute++)
+      await run(at(`13:${String(minute).padStart(2, '0')}`)).catch(
+        () => undefined,
+      )
+    expect(referencesAsked()).toEqual(['2024'])
+    asked = []
+    await run(at('13:00', '2026-12-17')).catch(() => undefined)
+    expect(referencesAsked()).toEqual(['2024'])
+  })
+
+  it("carries the night's read on through the day while past seasons are still to come", async () => {
+    // Three pages: more than a run reads.
+    list(
+      AL_BOYS,
+      Array.from({ length: 60 }, (_, n) => row('R', `N${n}`, n, n + 1)),
+    )
+    await readAll()
+    await run(at('05:59', '2026-12-17'))
+    asked = []
+    await run(at('06:00', '2026-12-17'))
+    expect(referencesAsked()).toEqual([])
+    // The rest of the night's read: its three Boys pages and the other lists.
+    expect(asked).toHaveLength(LISTS * 2 + 2 - PAGES_PER_RUN)
+    // Not this season alone: it waits for the night, as before.
+    for (let day = 18; day < 18 + 9; day++)
+      await readAll(`2026-12-${String(day).padStart(2, '0')}`)
+    // Longer than a run, so it's still part way at 6.
+    list(
+      AL_BOYS,
+      Array.from({ length: 600 }, (_, n) => row('R', `N${n}`, n, n + 1)),
+    )
+    await run(at('05:59', '2026-12-27'))
+    asked = []
+    await run(at('06:00', '2026-12-27'))
+    expect(asked).toEqual([])
+  })
+
   it('reads a season once more after it ends, for its final standings', async () => {
     for (let day = 16; day < 16 + 10; day++)
       await readAll(`2026-12-${String(day).padStart(2, '0')}`)

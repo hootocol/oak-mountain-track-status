@@ -7,7 +7,11 @@ import { forgetOldQuestions } from './questions'
 import { forgetOldFeedback } from './feedback'
 import { runTrackDays } from './trackDays'
 import { EVERY_MINUTE_CRON } from './schedules'
-import { POINTS_READ_CRON, runPointsReads } from './riderPoints'
+import {
+  POINTS_DAY_CRON,
+  POINTS_READ_CRON,
+  runPointsReads,
+} from './riderPoints'
 import { EVENT_READ_CRON, runEventReads } from './usaBmx'
 import { serve, type SiteEnv } from './site'
 
@@ -33,7 +37,10 @@ export default {
           ),
         ]),
       )
-    else if (controller.cron === POINTS_READ_CRON)
+    else if (
+      controller.cron === POINTS_READ_CRON ||
+      controller.cron === POINTS_DAY_CRON
+    )
       // Its own schedule: riders' points, from USA BMX's standings (D44).
       context.waitUntil(
         runPointsReads(env, { now: () => new Date() }).catch((error: unknown) =>

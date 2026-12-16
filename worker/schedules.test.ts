@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { EVERY_MINUTE_CRON } from './schedules'
-import { POINTS_READ_CRON } from './riderPoints'
+import { POINTS_DAY_CRON, POINTS_READ_CRON } from './riderPoints'
 import { EVENT_READ_CRON } from './usaBmx'
 
 describe('the scheduled runs', () => {
@@ -16,6 +16,7 @@ describe('the scheduled runs', () => {
       EVERY_MINUTE_CRON,
       EVENT_READ_CRON,
       POINTS_READ_CRON,
+      POINTS_DAY_CRON,
     ])
   })
 })

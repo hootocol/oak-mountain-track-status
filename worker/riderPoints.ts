@@ -25,11 +25,17 @@ import type { Env } from './api'
 
 /**
  * USA BMX's standings are read each night (D44), every minute from 8 to 11
- * UTC (2 or 3 to 5 or 6 AM at the track), on their own schedule: the free
+ * UTC (2 or 3 to 5 or 6 AM at the track), and through the rest of the day
+ * while past seasons are still to come, on their own schedules: the free
  * plan's limits (50 requests out, 50 database queries) are each run's own.
  * A season is about 2,300 pages; each run goes on where the last left off.
  */
 export const POINTS_READ_CRON = '* 8-11 * * *'
+/**
+ * The rest of the day's hours, for past seasons while any are still to come
+ * (user, 2026-12-16); with every one in, its runs stop at a glance.
+ */
+export const POINTS_DAY_CRON = '* 0-7,12-23 * * *'
 /** The hours at the track to read in. */
 export const READ_FROM = '02:00'
 export const READ_UNTIL = '06:00'
@@ -87,7 +93,12 @@ interface ReadRow {
   tries: number
   gave_up: string
   done_on: string | null
+  /** The season of the read's last list: a past one, for a day's read. */
+  last_season: string | null
 }
+
+/** The page of a read through: no page is next (pages count from 1). */
+const THROUGH = 0
 
 /**
  * The seasons a new read covers: this one, and the newest past one not yet
@@ -95,13 +106,19 @@ interface ReadRow {
  * one a night and are then left alone.
  */
 async function seasonsToRead(env: Env, season: string) {
+  const past = await pastSeasonToRead(env, season)
+  return past ? [season, past] : [season]
+}
+
+/** The newest past season not final yet, or null when every one is. */
+async function pastSeasonToRead(env: Env, season: string) {
   const { results } = await env.DB.prepare(
     'SELECT season FROM points_season',
   ).all<{ season: string }>()
   const final = new Set(results.map((row) => row.season))
   for (let year = Number(season) - 1; year >= Number(FIRST_SEASON); year--)
-    if (!final.has(String(year))) return [season, String(year)]
-  return [season]
+    if (!final.has(String(year))) return String(year)
+  return null
 }
 
 /**
@@ -124,13 +141,26 @@ export async function runPointsReads(
 ) {
   const at = now()
   const time = trackTimeOfDay(at)
-  if (time < READ_FROM || time >= READ_UNTIL) return
   const today = trackDate(at)
+  const night = time >= READ_FROM && time < READ_UNTIL
+  // Until every past season is in, they're read through the day too, one at
+  // a time, once this season has been (user, 2026-12-16); then nights only.
+  const past = night ? null : await pastSeasonToRead(env, today.slice(0, 4))
+  if (!night && past === null) return
   const row = await env.DB.prepare(
-    `SELECT read_on, crawl, lists, list_index, page, tries, gave_up, done_on
+    `SELECT read_on, crawl, lists, list_index, page, tries, gave_up, done_on,
+       json_extract(lists, '$[#-1].season') AS last_season
      FROM points_read WHERE id = 1`,
   ).first<ReadRow>()
-  if (row?.done_on === today) return
+  // Part way, a read goes on, whichever schedule it began on.
+  const reading = row !== null && row.page !== THROUGH
+  if (night && row?.done_on === today) return
+  if (!night) {
+    if (!row?.done_on) return
+    // A past season read today that still isn't final (a list given up
+    // on) waits for tomorrow, rather than being read all day.
+    if (!reading && row.read_on === today && row.last_season === past) return
+  }
   let asked = 0
   const ask = async (url: string) => {
     if (asked++) await wait()
@@ -151,12 +181,14 @@ export async function runPointsReads(
     tries: 0,
     gave_up: '[]',
   }
-  if (row && row.done_on !== row.read_on) {
+  if (reading) {
     lists = JSON.parse(row.lists) as PointsList[]
     readOn = row.read_on
   } else {
     lists = []
-    for (const season of await seasonsToRead(env, today.slice(0, 4))) {
+    for (const season of past
+      ? [past]
+      : await seasonsToRead(env, today.slice(0, 4))) {
       // A season whose lists don't come waits for another night, so it
       // can't stop the other: this one's aren't out on New Year's Day.
       try {
@@ -172,8 +204,19 @@ export async function runPointsReads(
         )
       }
     }
-    if (lists.length === 0)
+    if (lists.length === 0) {
+      // A day's past season whose lists won't come waits for tomorrow too,
+      // as one read today would: marked read through today, by day.
+      if (past)
+        await env.DB.prepare(
+          `UPDATE points_read SET read_on = ?, page = ${THROUGH}, by_day = 1,
+             lists = json_array(json_object('season', ?))
+           WHERE id = 1`,
+        )
+          .bind(today, past)
+          .run()
       throw new Error("USA BMX's points lists weren't read for any season.")
+    }
     ;[crawl, index, page, tries, gaveUpIn, readOn] = [
       crawl + 1,
       0,
@@ -184,13 +227,14 @@ export async function runPointsReads(
     ]
     // done_on stays the last read's day until this one is through.
     await env.DB.prepare(
-      `INSERT INTO points_read (id, read_on, crawl, lists, list_index, page)
-       VALUES (1, ?, ?, ?, 0, 1)
+      `INSERT INTO points_read (id, read_on, crawl, lists, list_index, page,
+         by_day)
+       VALUES (1, ?, ?, ?, 0, 1, ?)
        ON CONFLICT (id) DO UPDATE SET read_on = excluded.read_on,
          crawl = excluded.crawl, lists = excluded.lists, list_index = 0,
-         page = 1, tries = 0, gave_up = '[]'`,
+         page = 1, tries = 0, gave_up = '[]', by_day = excluded.by_day`,
     )
-      .bind(today, crawl, JSON.stringify(lists))
+      .bind(today, crawl, JSON.stringify(lists), past ? 1 : 0)
       .run()
   }
   for (let n = 0; n < PAGES_PER_RUN && index < lists.length; n++) {
@@ -284,10 +328,13 @@ export async function runPointsReads(
           'INSERT OR IGNORE INTO points_season (season, final_on) VALUES (?, ?)',
         ).bind(season, today),
       ),
+    // Through. done_on is the day this season was last read through, so a
+    // day's read of a past season leaves it, and the night still reads this.
     env.DB.prepare(
-      `UPDATE points_read SET read_on = ?1, done_on = ?1, seasons = (
-         SELECT json_group_array(season) FROM (
-           SELECT DISTINCT season FROM points_page ORDER BY season DESC))
+      `UPDATE points_read SET read_on = ?1, page = ${THROUGH},
+         done_on = CASE WHEN by_day THEN done_on ELSE ?1 END, seasons = (
+           SELECT json_group_array(season) FROM (
+             SELECT DISTINCT season FROM points_page ORDER BY season DESC))
        WHERE id = 1`,
     ).bind(today),
   ])
