@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Ranked } from '../shared/riderPoints'
 import type { Env } from './api'
-import { lookUpPoints } from './pointsLookup'
+import { lookUpPoints, POINTS_TOOL } from './pointsLookup'
 import { fakeD1 } from './testing/fakeD1'
 
 const TODAY = '2026-12-16'
@@ -232,5 +232,24 @@ describe("Moto's look at riders' points (D44)", () => {
     expect(await look({})).toBe(help)
     expect(await look('beebe')).toBe(help)
     expect(await look({ kind: 'state', list: 'Boys' })).toBe(help)
+  })
+})
+
+describe("Moto's points tool, as described to Moto", () => {
+  // Moto read "experts only, as 10 Boys or 9 Girls" as all NAG had, and
+  // turned down "the 15 cruiser NAG top 10" (user, 2026-12-15).
+  it('names every kind of NAG list, and no skill limit', () => {
+    const told = [
+      POINTS_TOOL.description,
+      POINTS_TOOL.input_schema.properties.list.description,
+    ].join(' ')
+    expect(told).not.toMatch(/experts? only/i)
+    for (const list of [
+      '15 Boys',
+      '15-16 Girls',
+      '15 Cruiser',
+      '15-16 Girls Cruiser',
+    ])
+      expect(POINTS_TOOL.description).toContain(list)
   })
 })

@@ -321,6 +321,7 @@ site can't make them on the operator's behalf.
   - [x] The Rider points page: find a rider by name, pick from the riders found, and see every district, Gold Cup, NAG and national ranking together, this season or a past one (D44)
   - [x] Moto answers standings questions from the same copy: a rider's rankings, or who holds a place on a list in a season (D44)
   - [x] Search with Moto and go to the Rider points page (user, 2026-12-15): when Moto finds a rider, a "See <rider>'s points" button under its answer opens their card ("See the riders found" when several match), and Moto's pane closes on the way (D44)
+  - [x] Moto finds every NAG list (user, 2026-12-15): NAG ranks boys, girls and cruisers of every skill, per age group (15 Boys, 15-16 Girls, 15 Cruiser, 15-16 Girls Cruiser); Moto had said only experts and only 10 Boys and 9 Girls, and now looks a list up before saying it isn't there (D44)
   - [ ] Race history and track points (waiting, D44)
 - [x] "No practice tonight" stands out on the front page, in a yellow bar under the big Open (user, 2026-12-15)
 - [x] The link picture on Facebook shows Moto waving, clear of the rider (user, 2026-12-15; D25)

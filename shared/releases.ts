@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.10.1',
+    date: '2026-12-15',
+    title: 'Every NAG list in Moto',
+    fixed: [
+      {
+        what: 'Moto now looks up every national age group (NAG) list, cruisers and girls included, like the 15 Cruiser top 10. Before, it said it could only find 10 Boys and 9 Girls.',
+      },
+    ],
+  },
+  {
     version: '1.10.0',
     date: '2026-12-15',
     title: 'Rider points',

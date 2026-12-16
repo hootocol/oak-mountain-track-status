@@ -27,8 +27,9 @@ export const POINTS_TOOL = {
   description: `Looks up USA BMX points standings, copied nightly from usabmx.com: this season and past ones. Use it for any question about a rider's points, place or ranking, or who is ranked where.
 Either give rider (a name or part of one) for that rider's rankings, or give kind and list for a list's places. When a rider is found, a button to their card on this site's Rider points page shows under your answer: say they can tap it, and don't write an address.
 District and national lists each rank Boys, Girls, Cruiser or Girls Cruiser with every age together; their rows show each rider's own class.
-Gold Cup lists are per region and class: an age group and skill (10 Expert, 17-20 Intermediate) or a cruiser age group (10 Cruiser, 41-45 Cruiser).
-NAG (national age group) lists are per age group, experts only, as 10 Boys or 9 Girls: "10x NAG" is the 10 Boys list.
+Gold Cup lists are per region and class: an age group and skill (10 Novice, 10 Intermediate, 10 Expert, 10 Girls Expert) or a cruiser age group (10 Cruiser, 41-45 Cruiser).
+NAG (national age group) lists are per age group, for boys, girls and cruisers alike, as 15 Boys, 15-16 Girls, 15 Cruiser or 15-16 Girls Cruiser: "10x NAG" is the 10 Boys list. Some girls' and older age groups span years (15-16 Girls, 17-20 Men, 41-45 Cruiser).
+If you aren't sure of a list's name, look it up anyway: when there's no such list, the answer names the lists there are. Never tell a rider a list doesn't exist without looking.
 District lists need area: the district, like AL01 (Alabama). Gold Cup lists need area: the region (South East, South Central, North East, North Central, South West, North West).
 "Last year" is the season before this one; seasons are calendar years.`,
   input_schema: {
@@ -47,7 +48,7 @@ District lists need area: the district, like AL01 (Alabama). Gold Cup lists need
       list: {
         type: 'string',
         description:
-          'The list: Boys, Girls, Cruiser or Girls Cruiser (district, national); 10 Expert or 10 Cruiser (Gold Cup); 10 Boys (NAG).',
+          'The list: Boys, Girls, Cruiser or Girls Cruiser (district, national); 10 Expert or 10 Cruiser (Gold Cup); 15 Boys, 15-16 Girls, 15 Cruiser or 15-16 Girls Cruiser (NAG).',
       },
       area: {
         type: 'string',
