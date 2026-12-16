@@ -14,7 +14,6 @@ export const AskWords = {
   ROUGH_DRIVING: DRIVING_REMINDER,
   ASK: 'Ask',
   CHANGE: 'Change question',
-  CLEAR: 'Clear',
   CLEAR_LABEL: 'Clear the question',
   SEE_RIDERS: 'See the riders found',
   THINKING: 'Thinking…',

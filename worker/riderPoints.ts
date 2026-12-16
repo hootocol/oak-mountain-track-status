@@ -1,3 +1,4 @@
+import { noteError } from './siteErrors'
 import { Header } from '../shared/http'
 import { SITE_USER_AGENT } from '../shared/place'
 import {
@@ -208,9 +209,10 @@ export async function runPointsReads(
         if (reference === null) throw new Error("it wasn't the shape it was")
         lists.push(...pointsLists(reference, season))
       } catch (error) {
-        console.error(
+        await noteError(
+          env,
           `USA BMX's ${season} points lists weren't read:`,
-          error instanceof Error ? error.message : 'unknown',
+          error,
         )
       }
     }

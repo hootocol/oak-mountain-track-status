@@ -295,6 +295,16 @@ export function StopIcon() {
   )
 }
 
+/** Round arrows: load again. */
+export function ReloadIcon() {
+  return (
+    <Icon>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+      <path d="M19.5 4.5v4.2h-4.2" />
+    </Icon>
+  )
+}
+
 export function CloseIcon() {
   return (
     <Icon>

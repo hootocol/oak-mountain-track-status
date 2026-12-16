@@ -81,7 +81,8 @@ export function cameFromUpdate(): boolean {
   }
 }
 
-const reloadPage = () => location.reload()
+/** Loads the page again, from the server. */
+export const reloadPage = () => location.reload()
 
 /** Looks for a new version, and reloads into it when nobody's using the page. */
 export function useAppUpdate({

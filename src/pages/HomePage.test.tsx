@@ -2,6 +2,7 @@
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CLINIC_DATES } from '../navigation'
 import { RaceState, TrackStatus } from '../../shared/track'
 import { MEMBERSHIP_NOTE, RacePoints } from '../../shared/races'
 import { PlannedForecast } from '../../shared/outlook'
@@ -496,7 +497,7 @@ describe('coming up', () => {
     )
     expect(
       within(invite).getByRole('link', { name: 'See the clinic dates' }),
-    ).toHaveAttribute('href', '/schedule')
+    ).toHaveAttribute('href', CLINIC_DATES)
   })
 
   it('says when practice usually is', async () => {

@@ -1,3 +1,4 @@
+import { noteError } from '../siteErrors'
 import { adminRoute } from '../../shared/apiPaths'
 import { ACCURACY_PATH } from '../../shared/forecastAccuracy'
 import { Method } from '../../shared/http'
@@ -12,7 +13,7 @@ import { readPlanned, setPlanned } from '../outlook'
 import { readMeasuredRain } from '../measuredRain'
 import { readMemory } from '../rainMemory'
 import { answerWeather, weatherCard } from '../trackDays'
-import { Problem, allow, body, reason, reply } from './http'
+import { Problem, allow, body, reply } from './http'
 
 /** Past this, a question goes without the weather rather than wait. */
 const WEATHER_TIMEOUT_MS = 3000
@@ -55,12 +56,12 @@ export async function forecast(
 ): Promise<Weather | null> {
   const [reply, memory, measured] = await Promise.all([
     weatherReply(),
-    readMemory(env, now).catch((error: unknown) => {
-      console.error("Remembered forecasts weren't read:", reason(error))
+    readMemory(env, now).catch(async (error: unknown) => {
+      await noteError(env, "Remembered forecasts weren't read:", error)
       return null
     }),
-    readMeasuredRain(env, now).catch((error: unknown) => {
-      console.error("Measured rain wasn't read:", reason(error))
+    readMeasuredRain(env, now).catch(async (error: unknown) => {
+      await noteError(env, "Measured rain wasn't read:", error)
       return null
     }),
   ])
@@ -78,8 +79,8 @@ export async function forecastRoute(
   allow(request, Method.GET)
   const [memory, measured] = await Promise.all([
     readMemory(env, now),
-    readMeasuredRain(env, now).catch((error: unknown) => {
-      console.error("Measured rain wasn't read:", reason(error))
+    readMeasuredRain(env, now).catch(async (error: unknown) => {
+      await noteError(env, "Measured rain wasn't read:", error)
       return null
     }),
   ])

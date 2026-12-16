@@ -22,27 +22,6 @@
   margin: -0.15rem 0 -0.15rem calc(-1.75rem * 10 / 80);
 }
 
-/* What Moto was taught, each with its Remove (user, 2026-12-16). */
-.teach-moto__list {
-  display: grid;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.teach-moto__list li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.teach-moto__list .button {
-  flex: none;
-  padding: 0.25rem 0.75rem;
-}
-
 .day-note__label,
 .review__reply label {
   font-weight: 700;
@@ -291,4 +270,173 @@
   margin: 0.5rem 0 0;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+/* A section folded to its one-line header (user, 2026-12-16), with a
+   chevron that turns when it opens. */
+.fold__summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fold__summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold__summary::after {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+
+.fold[open] > .fold__summary::after {
+  transform: rotate(-135deg);
+}
+
+.fold__body {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+}
+
+.fold__count {
+  font-weight: 400;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* The site's errors, top of every admin tab: quiet when there are none,
+   in the alert's colors when there are. */
+.site-errors {
+  margin-bottom: 0.9rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  color: var(--muted);
+  border: 1px solid var(--rule);
+}
+
+.site-errors--some {
+  color: var(--text);
+  font-weight: 700;
+  background: var(--work-tint);
+  border-color: var(--work);
+}
+
+.site-errors__list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 400;
+}
+
+.site-errors__list p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.site-errors .button {
+  justify-self: start;
+  width: auto;
+  padding: 0.4rem 1rem;
+}
+
+/* Teach Moto's lessons: a line each, when and its first words, with an X
+   to remove it; open, the words run the card's full width. */
+.teach-moto__search {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--paper);
+  padding: 0.45rem 0.7rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+
+.teach-moto__list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teach-moto__lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.25rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 0.25rem;
+}
+
+.teach-moto__lesson summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+
+.teach-moto__when {
+  flex: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.teach-moto__preview {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.teach-moto__lesson details[open] .teach-moto__preview {
+  display: none;
+}
+
+.teach-moto__words {
+  margin: 0 0 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.teach-moto__remove {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: var(--problem);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.teach-moto__remove:hover {
+  background: var(--mist);
+}
+
+.teach-moto__remove .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.teach-moto__title {
+  margin: 0;
+  font: inherit;
 }

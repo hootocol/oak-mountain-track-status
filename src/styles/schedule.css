@@ -277,3 +277,42 @@
   padding: 0.55rem 1rem;
   white-space: nowrap;
 }
+
+/* The view toggle and "Clinics only" share one row, so the filter adds no
+   height (user, 2026-12-16). */
+.race-schedule__controls {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.1rem;
+}
+
+.race-schedule__controls .toggle {
+  flex: 1;
+  margin-top: 0;
+}
+
+.clinics-only {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+  padding: 0 0.85rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--on-dark-strong);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clinics-only .icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.clinics-only[aria-pressed='true'] {
+  background: var(--plate);
+  border-color: var(--plate);
+  color: var(--ink);
+}

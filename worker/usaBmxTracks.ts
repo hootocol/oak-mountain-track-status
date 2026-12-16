@@ -1,10 +1,10 @@
+import { noteError } from './siteErrors'
 import { Header } from '../shared/http'
 import { SITE_USER_AGENT, TRACK_NAME } from '../shared/place'
 import { milesApart } from '../shared/usaBmxEvents'
 import { addDays, trackDate } from '../shared/trackTime'
 import { US_TRACKS, type UsTrack } from '../shared/usTracks'
 import type { Env } from './api'
-import { reason } from './routes/http'
 
 /**
  * USA BMX's list of US tracks, read again each week (user, 2026-12-16): the
@@ -167,7 +167,7 @@ export async function knownTracks(env: Env): Promise<readonly UsTrack[]> {
     return JSON.parse(row.tracks) as UsTrack[]
   } catch (error) {
     // An older list still answers.
-    console.error("The track list wasn't read:", reason(error))
+    await noteError(env, "The track list wasn't read:", error)
     return US_TRACKS
   }
 }

@@ -24,7 +24,7 @@ import { spokenText } from '../../shared/answerText'
 import { AnswerText } from './AnswerText'
 import { Link } from '../router'
 import { AskWords, MOTO_TOPICS, seeRider, someExamples } from './askWords'
-import { SpeakerIcon, StopIcon } from './icons'
+import { CloseIcon, SpeakerIcon, StopIcon } from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
 
 const LANGUAGE = 'en-US'
@@ -314,7 +314,7 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
               aria-label={AskWords.CLEAR_LABEL}
               onClick={() => edit('')}
             >
-              {AskWords.CLEAR}
+              <CloseIcon />
             </button>
           )}
         </div>

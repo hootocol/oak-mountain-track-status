@@ -526,7 +526,8 @@
   visibility: hidden;
 }
 
-.bell:hover {
+.bell:hover,
+.header-round:hover {
   border-color: var(--plate);
 }
 

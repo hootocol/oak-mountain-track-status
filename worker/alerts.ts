@@ -1,3 +1,4 @@
+import { noteError } from './siteErrors'
 import { ADMIN_PATH } from '../shared/adminApp'
 import {
   type AdminAlertTopic,
@@ -202,7 +203,7 @@ export async function runAlerts(
   await queueReminder(env, at)
   // A release alert that can't be queued never holds up the others.
   await queueRelease(env, at, releases).catch((error: unknown) =>
-    console.error("Release alert wasn't queued:", (error as Error).message),
+    noteError(env, "Release alert wasn't queued:", error),
   )
 
   let left = SENDS_PER_RUN

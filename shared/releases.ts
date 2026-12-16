@@ -31,6 +31,25 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.12.0',
+    date: '2026-12-16',
+    title: 'Clinic dates at a tap',
+    newThings: [
+      {
+        what: 'See the clinic dates now shows only the races with a free clinic, so a new rider finds one in a glance.',
+        how: 'On Track status, under New to BMX?, tap See the clinic dates. On Race schedule, tap Clinics only to see every race again.',
+      },
+    ],
+    improved: [
+      {
+        what: 'The button that clears your question to Moto is now a small X, out of the way of your words.',
+      },
+      {
+        what: "The track's staff now see right away when part of the site stops working, like the weather or standings reads, so it's fixed sooner.",
+      },
+    ],
+  },
+  {
     version: '1.11.1',
     date: '2026-12-16',
     title: 'Moto learns from the track',

@@ -1,3 +1,4 @@
+import { noteError } from './siteErrors'
 import { adminRoute } from '../shared/apiPaths'
 import { Method } from '../shared/http'
 import {
@@ -8,17 +9,17 @@ import {
   type MotoLesson,
   type MotoLessons,
 } from '../shared/motoLessons'
-import { trackDate } from '../shared/trackTime'
+import { trackDate, utcMinute } from '../shared/trackTime'
 import type { Env } from './api'
-import { Problem, allow, body, reason, reply } from './routes/http'
+import { Problem, allow, body, reply } from './routes/http'
 
 const LESSONS_ROUTE = adminRoute(MOTO_LESSONS_PATH)
 const LESSON_ROUTE = new RegExp(`^${LESSONS_ROUTE}/(\\d+)$`)
 
-/** Every lesson, oldest first, for the admin page. */
+/** Every lesson, newest first, for the admin page. */
 async function allLessons(env: Env): Promise<MotoLessons> {
   const { results } = await env.DB.prepare(
-    'SELECT id, lesson, added_on AS addedOn FROM moto_lesson ORDER BY id',
+    'SELECT id, lesson, added_on AS addedOn, added_at AS addedAt FROM moto_lesson ORDER BY id DESC',
   ).all<MotoLesson>()
   return { lessons: results }
 }
@@ -34,7 +35,7 @@ export async function lessonsForMoto(env: Env): Promise<string[]> {
     ).all<{ lesson: string }>()
     return results.map(({ lesson }) => lesson)
   } catch (error) {
-    console.error("Moto's lessons weren't read:", reason(error))
+    await noteError(env, "Moto's lessons weren't read:", error)
     return []
   }
 }
@@ -54,10 +55,10 @@ export async function lessonsAdmin(
     if (problem) throw new Problem(400, problem)
     // Added only while there's room, in one statement.
     const added = await env.DB.prepare(
-      `INSERT INTO moto_lesson (lesson, added_on)
-       SELECT ?, ? WHERE (SELECT COUNT(*) FROM moto_lesson) < ?`,
+      `INSERT INTO moto_lesson (lesson, added_on, added_at)
+       SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM moto_lesson) < ?`,
     )
-      .bind(String(lesson).trim(), trackDate(now), MOST_LESSONS)
+      .bind(String(lesson).trim(), trackDate(now), utcMinute(now), MOST_LESSONS)
       .run()
     if (added.meta.changes === 0) throw new Problem(409, LessonProblem.TOO_MANY)
     return reply(await allLessons(env))

@@ -1,3 +1,4 @@
+import { noteError } from '../siteErrors'
 import { adminRoute } from '../../shared/apiPaths'
 import {
   DAY_NOTE_PATH,
@@ -27,7 +28,7 @@ import { statusHappenings } from '../accuracy'
 import type { Env } from '../api'
 import { NotWaiting, type GitHub } from '../github'
 import type { Reviewer } from '../review'
-import { Problem, allow, body, reason, reply } from './http'
+import { Problem, allow, body, reply } from './http'
 
 const NOTE_ROUTE = adminRoute(DAY_NOTE_PATH)
 const REVIEW_ROUTE = adminRoute(FORECAST_REVIEW_PATH)
@@ -82,7 +83,7 @@ export async function reviewAdmin(
       return reply({ text: kept })
     } catch (error) {
       if (error instanceof Problem) throw error
-      console.error('No forecast review:', reason(error))
+      await noteError(env, 'No forecast review:', error)
       throw new Problem(502, ReviewProblem.FAILED)
     }
   }
@@ -93,7 +94,7 @@ export async function reviewAdmin(
       try {
         return reply({ changes: await github.changes() })
       } catch (error) {
-        console.error("The changes weren't read:", reason(error))
+        await noteError(env, "The changes weren't read:", error)
         throw new Problem(502, ReviewProblem.NOT_FOLLOWED)
       }
     }
@@ -104,7 +105,7 @@ export async function reviewAdmin(
     try {
       return reply(await github.file(changeIssue(turns as ReviewTurn[], today)))
     } catch (error) {
-      console.error('The change went nowhere:', reason(error))
+      await noteError(env, 'The change went nowhere:', error)
       throw new Problem(502, ReviewProblem.NOT_FILED)
     }
   }
@@ -123,7 +124,7 @@ export async function reviewAdmin(
     } catch (error) {
       if (error instanceof NotWaiting)
         throw new Problem(409, ReviewProblem.NOT_WAITING)
-      console.error("The decision didn't reach GitHub:", reason(error))
+      await noteError(env, "The decision didn't reach GitHub:", error)
       throw new Problem(502, ReviewProblem.NOT_DECIDED)
     }
   }

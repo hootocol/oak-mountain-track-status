@@ -6,6 +6,7 @@ import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import { activityAdmin } from './activity'
 import { lessonsAdmin } from '../motoLessons'
+import { errorsAdmin } from '../siteErrors'
 import { motoUse } from '../motoUse'
 import { questionLog } from '../questions'
 import { feedbackAdmin } from './feedback'
@@ -85,6 +86,7 @@ export async function admin(
     (await pushAdmin(request, env, now, route)) ??
     (await feedbackAdmin(request, env, now, route)) ??
     (await lessonsAdmin(request, env, now, route)) ??
+    (await errorsAdmin(request, env, route)) ??
     (await reviewAdmin(request, env, now, route, helpers)) ??
     (await statusAdmin(request, env, email, now, route)) ??
     (await usaBmxAdmin(request, env, now, route, helpers.usaBmx)) ??

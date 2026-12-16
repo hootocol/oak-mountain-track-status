@@ -30,7 +30,15 @@ import { OutlookKind, OutlookPath, PlannedForecast } from '../../shared/outlook'
 import { fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, fakePush } from '../test/fakePush'
 import { api } from '../api'
+import { reloadPage } from '../appUpdate'
 import { AdminPage } from './AdminPage'
+import { AdminWords } from './admin/adminWords'
+import { SiteErrorsWords } from './admin/siteErrorsWords'
+
+vi.mock('../appUpdate', async (original) => ({
+  ...(await original<typeof import('../appUpdate')>()),
+  reloadPage: vi.fn(),
+}))
 import {
   USA_BMX_CANCEL_PATH,
   USA_BMX_RACES_PATH,
@@ -113,6 +121,19 @@ async function sayYes(user: ReturnType<typeof userEvent.setup>, yes: string) {
 }
 
 describe('the admin section', () => {
+  it('reloads the page from the header (user, 2026-12-16)', async () => {
+    await open()
+    await userEvent.click(
+      screen.getByRole('button', { name: AdminWords.RELOAD }),
+    )
+    expect(reloadPage).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows the site's errors folded at the top of every tab (user, 2026-12-16)", async () => {
+    await open()
+    expect(await screen.findByText(SiteErrorsWords.NONE)).toBeInTheDocument()
+  })
+
   it('keeps the page as the admin app’s, as the Worker sends it', async () => {
     document.head.innerHTML = `<link rel="manifest" href="${ADMIN_APP.manifest}" />`
     await open()
@@ -2321,7 +2342,7 @@ describe("Moto's questions (user, 2026-12-13)", () => {
     const today = within(
       await screen.findByRole('region', { name: 'Moto today' }),
     )
-    expect(today.getByText('23 of 300 answers today')).toBeVisible()
+    expect(await today.findByText('23 of 300 answers today')).toBeVisible()
     const [first, second] = today.getAllByRole('group')
     expect(first).toHaveTextContent('Person 1')
     expect(first).toHaveTextContent('20 of 20')
@@ -2358,7 +2379,8 @@ describe("Moto's questions (user, 2026-12-13)", () => {
         ],
       },
     })
-    const person = await screen.findByRole('group')
+    // The person's own fold, not the page's others (errors, Teach Moto).
+    const person = (await screen.findByText('Person 1')).closest('details')!
     await user.click(within(person).getByText('Person 1'))
     expect(person).toHaveTextContent("Their questions weren't kept.")
     expect(person).not.toHaveTextContent('At most')

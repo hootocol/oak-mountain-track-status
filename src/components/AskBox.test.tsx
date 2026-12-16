@@ -841,9 +841,11 @@ describe('changing a question, and following up', () => {
       screen.queryByRole('button', { name: AskWords.CLEAR_LABEL }),
     ).not.toBeInTheDocument()
     await userEvent.type(question(), 'A long question')
-    await userEvent.click(
-      screen.getByRole('button', { name: AskWords.CLEAR_LABEL }),
-    )
+    const clear = screen.getByRole('button', { name: AskWords.CLEAR_LABEL })
+    // An X, not a word (user, 2026-12-16).
+    expect(clear.textContent).toBe('')
+    expect(clear.querySelector('svg')).not.toBeNull()
+    await userEvent.click(clear)
     expect(question()).toHaveValue('')
     expect(question()).toHaveFocus()
   })

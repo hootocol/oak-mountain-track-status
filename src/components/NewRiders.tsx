@@ -4,7 +4,7 @@ import {
   LOANERS,
   RIDER_GEAR,
 } from '../../shared/races'
-import { Path } from '../navigation'
+import { CLINIC_DATES } from '../navigation'
 import { Link } from '../router'
 import { BikeIcon, FlagIcon } from './icons'
 
@@ -25,7 +25,7 @@ export function NewRiders() {
         </li>
       </ul>
       <p className="new-riders__gear">{RIDER_GEAR}</p>
-      <Link to={Path.SCHEDULE} className="button button--plate">
+      <Link to={CLINIC_DATES} className="button button--plate">
         See the clinic dates
       </Link>
     </section>

@@ -11,6 +11,7 @@ import {
   PhotoIcon,
   PostIcon,
   QuestionIcon,
+  ReloadIcon,
   TodayIcon,
 } from '../components/icons'
 import { Path, usePath } from '../navigation'
@@ -24,6 +25,9 @@ import { PhotosTab } from './admin/PhotosTab'
 import { PostsTab } from './admin/PostsTab'
 import { QuestionsTab } from './admin/QuestionsTab'
 import { TeachMoto } from './admin/TeachMoto'
+import { SiteErrorsFold } from './admin/SiteErrorsFold'
+import { AdminWords } from './admin/adminWords'
+import { reloadPage } from '../appUpdate'
 import { RacesTab, type RaceSheetState } from './admin/RacesTab'
 import { TodayTab } from './admin/TodayTab'
 import { Trouble } from './admin/Trouble'
@@ -59,6 +63,15 @@ function AdminHeader() {
       </nav>
       {/* Alerts for the admin, picked like riders' (user, 2026-12-15). */}
       <div className="site-header__actions">
+        {/* Loads everything again, for news since the page opened (user, 2026-12-16). */}
+        <button
+          type="button"
+          className="header-round admin-reload"
+          aria-label={AdminWords.RELOAD}
+          onClick={reloadPage}
+        >
+          <ReloadIcon />
+        </button>
         <AlertsBell source={ADMIN_ALERTS} />
       </div>
     </header>
@@ -185,6 +198,7 @@ export function AdminPage() {
   return shell(
     <>
       <p className="muted admin__who">Signed in as {email}</p>
+      <SiteErrorsFold tools={tools} />
       {/* Pinned to the top of the screen, so a tap far down still shows. */}
       <div className="admin__messages">
         {problem && !sheet && <Trouble problem={problem} />}

@@ -16,7 +16,16 @@ import {
   isTrackDate,
   saturdaysIn,
   trackDate,
+  utcMinute,
 } from './trackTime'
+
+describe('a moment as the site keeps it', () => {
+  it('is UTC to the minute', () => {
+    expect(utcMinute(new Date('2026-12-16T18:05:59.900Z'))).toBe(
+      '2026-12-16T18:05Z',
+    )
+  })
+})
 
 describe('the date at the track (America/Chicago)', () => {
   it('is still the evening before when it is already tomorrow in UTC', () => {

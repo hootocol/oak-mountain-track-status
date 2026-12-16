@@ -203,6 +203,12 @@ const instant = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 })
 
+/** A moment as the site keeps it: UTC, to the minute (`2026-12-16T15:00Z`). */
+export const utcMinute = (at: Date) => `${at.toISOString().slice(0, 16)}Z`
+
+/** Whether a value is written as `utcMinute` writes it. */
+export const UTC_MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/
+
 /** An instant as `'Thu, Dec 3, 2026, 9:10 am'`, in track time. */
 export function formatInstant(at: string): string {
   const when = new Date(at)

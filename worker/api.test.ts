@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   ASK_PATH,
   AskProblem,
@@ -1748,6 +1748,23 @@ describe('a conversation with Moto', () => {
     expect(
       await lookUp(asked[0], POINTS_LOOKUP, { kind: 'nag', list: '10 Boys' }),
     ).toContain('2nd Braden Beebe: 1,450 points')
+  })
+
+  it('keeps a lookup that fails for the admin page’s errors (user, 2026-12-16)', async () => {
+    // Quiet, and put back even when the test fails.
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    onTestFinished(() => quiet.mockRestore())
+    ;(env.DB as ReturnType<typeof fakeD1>).exec('DROP TABLE points_page')
+    await ask('Where is Braden?')
+    await expect(
+      lookUp(asked[0], POINTS_LOOKUP, { rider: 'beebe' }),
+    ).rejects.toThrow()
+    const { results } = await env.DB.prepare(
+      'SELECT what, times FROM site_error',
+    ).all()
+    expect(results).toEqual([
+      { what: `Moto's ${POINTS_LOOKUP.tool.name} lookup failed:`, times: 1 },
+    ])
   })
 
   it('lets Moto find the tracks within a drive of any town (user, 2026-12-16)', async () => {

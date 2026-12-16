@@ -4,7 +4,7 @@ import {
   scrubPersonal,
   type QuestionLog,
 } from '../shared/questionLog'
-import { addDays, trackDate } from '../shared/trackTime'
+import { addDays, trackDate, utcMinute } from '../shared/trackTime'
 import type { Env } from './api'
 
 /** The first track date still kept. */
@@ -55,7 +55,7 @@ export async function keepQuestion(
        VALUES (?, ?, ?, ?, ?, ?)`,
     ).bind(
       // To the minute, so it can't be matched to a request in Cloudflare's logs.
-      `${now.toISOString().slice(0, 16)}Z`,
+      utcMinute(now),
       today,
       scrubPersonal(question),
       answer === null ? null : scrubPersonal(answer),

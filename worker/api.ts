@@ -3,6 +3,7 @@ import { adminRoute } from '../shared/apiPaths'
 import { CALENDAR_PATH, raceCalendarDate } from '../shared/calendarFeed'
 import type { Weather } from '../shared/weather'
 import { claudeClient, type Asker } from './ask'
+import { noteError } from './siteErrors'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import { githubIssues, type GitHub } from './github'
 import { usaBmxAdmin, type UsaBmxAdmin } from './usaBmxAdmin'
@@ -129,6 +130,13 @@ export async function handle(
   } catch (error) {
     if (error instanceof Problem)
       return reply({ error: error.message }, error.status)
+    // Kept for the admin page, then failed as before.
+    await noteError(
+      env,
+      `Something broke answering ${request.method} ${new URL(request.url).pathname}:`,
+      error,
+      now(),
+    )
     throw error
   }
 }

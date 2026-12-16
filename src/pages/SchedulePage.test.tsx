@@ -6,7 +6,9 @@ import { RaceState } from '../../shared/track'
 import { DIRECTIONS } from '../directions'
 import { fakeSite } from '../test/fakeApi'
 import { MEMBERSHIP_NOTE, RaceWords, RacePoints } from '../../shared/races'
+import { CLINIC_DATES, Path } from '../navigation'
 import { CLINIC_DAY, SchedulePage } from './SchedulePage'
+import { ScheduleWords } from './scheduleWords'
 
 // 10:00 am at the track on Saturday, December 12, 2026.
 const NOW = new Date('2026-12-12T16:00:00Z')
@@ -34,6 +36,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW)
 })
 afterEach(() => {
+  history.replaceState(null, '', '/')
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -344,6 +347,69 @@ describe('the race schedule', () => {
       'href',
       `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(feed)}`,
     )
+  })
+
+  it('shows only clinic days when opened from "See the clinic dates" (user, 2026-12-16)', async () => {
+    fakeSite({ races: RACES })
+    history.pushState(null, '', CLINIC_DATES)
+    render(<SchedulePage />)
+    const only = screen.getByRole('button', { name: ScheduleWords.CLINICS })
+    expect(only).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      await screen.findByRole('list', { name: 'Races in December 2026' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('list', { name: 'Races in January 2027' }),
+    ).toBeNull()
+    // Off again: every race, and a reload of the page shows them all too.
+    await userEvent.click(only)
+    expect(only).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      screen.getByRole('list', { name: 'Races in January 2027' }),
+    ).toBeInTheDocument()
+    expect(window.location.pathname + window.location.search).toBe(
+      Path.SCHEDULE,
+    )
+  })
+
+  it('shows every race when opened any other way, and can show clinic days only', async () => {
+    fakeSite({ races: RACES })
+    history.pushState(null, '', Path.SCHEDULE)
+    render(<SchedulePage />)
+    expect(
+      await screen.findByRole('list', { name: 'Races in January 2027' }),
+    ).toBeInTheDocument()
+    const only = screen.getByRole('button', { name: ScheduleWords.CLINICS })
+    expect(only).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(only)
+    expect(
+      screen.queryByRole('list', { name: 'Races in January 2027' }),
+    ).toBeNull()
+  })
+
+  it('shows clinic days only on the month too', async () => {
+    fakeSite({ races: RACES })
+    history.pushState(null, '', CLINIC_DATES)
+    render(<SchedulePage />)
+    await screen.findByRole('list', { name: 'Races in December 2026' })
+    const user = await showCalendar()
+    await user.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(
+      screen.queryByRole('button', { name: 'Saturday, January 9, race' }),
+    ).toBeNull()
+  })
+
+  it('says when no clinic is scheduled, with the way back to every race', async () => {
+    fakeSite({ races: [RACES[1]] })
+    history.pushState(null, '', CLINIC_DATES)
+    render(<SchedulePage />)
+    expect(await screen.findByText(ScheduleWords.NO_CLINICS)).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: ScheduleWords.CLINICS }),
+    )
+    expect(
+      screen.getByRole('list', { name: 'Races in January 2027' }),
+    ).toBeInTheDocument()
   })
 
   it('says when no races are scheduled', async () => {

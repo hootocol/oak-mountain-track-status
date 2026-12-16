@@ -14,7 +14,8 @@ import { TrackStatus } from '../shared/track'
 import { formatTrackDate } from '../shared/trackTime'
 import { App } from './App'
 import { RELEASE_SEEN_KEY, WhatsNewWords } from './components/whatsNewWords'
-import { Path, navigate } from './navigation'
+import { CLINIC_DATES, Path, navigate } from './navigation'
+import { ScheduleWords } from './pages/scheduleWords'
 import { MOTO_MET_KEY } from './ask'
 import { AskWords } from './components/askWords'
 import { FeedbackWords } from './components/feedbackWords'
@@ -77,6 +78,24 @@ describe('swiping between pages (user, 2026-12-14)', () => {
     expect(
       await screen.findByRole('region', { name: /track status/i }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('the clinic dates (user, 2026-12-16)', () => {
+  it('shows every race again when the schedule is reached by its tab', async () => {
+    fakeSite()
+    fakePush()
+    history.pushState({}, '', CLINIC_DATES)
+    render(<App />)
+    const only = screen.getByRole('button', { name: ScheduleWords.CLINICS })
+    expect(only).toHaveAttribute('aria-pressed', 'true')
+    const tabs = screen.getByRole('navigation', { name: 'Site' })
+    await userEvent.click(
+      within(tabs).getByRole('link', { name: 'Race schedule' }),
+    )
+    expect(
+      screen.getByRole('button', { name: ScheduleWords.CLINICS }),
+    ).toHaveAttribute('aria-pressed', 'false')
   })
 })
 

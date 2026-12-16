@@ -29,24 +29,31 @@
   border-radius: 12px;
 }
 
-/* Room on the right for Clear, so the words never run under it. */
+/* Room on the right for the X, so the words never run under it. */
 .ask__field textarea:not(:placeholder-shown) {
-  padding-right: 4.5rem;
+  padding-right: 3.75rem;
 }
 
+/* An X (user, 2026-12-16), still a full thumb's width to tap. */
 .ask__clear {
   position: absolute;
   top: 0.45rem;
   right: 0.45rem;
-  min-height: 2.75rem;
-  padding: 0 0.7rem;
-  font: inherit;
-  font-weight: 700;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
   color: var(--ink);
   background: var(--paper);
   border: 2px solid var(--rule);
-  border-radius: 8px;
+  border-radius: 50%;
   cursor: pointer;
+}
+
+.ask__clear svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 .ask__change {

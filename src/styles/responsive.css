@@ -297,9 +297,10 @@
     font-size: 4.5rem;
   }
 
-  .page-top .toggle {
-    max-width: 20rem;
-    margin-left: max(0px, (100% - 44rem) / 2);
+  /* The row is centered like the rest of the page top; the toggle keeps its
+     size, with "Clinics only" beside it. */
+  .race-schedule__controls .toggle {
+    flex: 0 1 20rem;
   }
 
   /* A race day's details: a dialog in the middle of a big screen. */

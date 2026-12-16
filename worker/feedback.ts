@@ -8,7 +8,7 @@ import {
 } from '../shared/feedback'
 import { scrubPersonal } from '../shared/questionLog'
 import { isSitePath } from '../shared/sitePages'
-import { addDays, trackDate } from '../shared/trackTime'
+import { addDays, trackDate, utcMinute } from '../shared/trackTime'
 import { adminAlert } from './alerts'
 import type { Env } from './api'
 
@@ -46,7 +46,7 @@ export async function keepFeedback(
        VALUES (?, ?, ?, ?, ?)`,
     ).bind(
       // To the minute only.
-      `${now.toISOString().slice(0, 16)}Z`,
+      utcMinute(now),
       trackDate(now),
       kind,
       text,

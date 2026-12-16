@@ -1,3 +1,4 @@
+import { noteError } from '../siteErrors'
 import {
   ASK_PATH,
   AskProblem,
@@ -27,15 +28,7 @@ import { keepQuestion } from '../questions'
 import { aiSpeaker, type Speaker } from '../speak'
 import { otherRaces } from '../usaBmx'
 import { countUse, type DailyUse } from './dailyUse'
-import {
-  Problem,
-  allow,
-  body,
-  guardChange,
-  hexDigest,
-  reason,
-  reply,
-} from './http'
+import { Problem, allow, body, guardChange, hexDigest, reply } from './http'
 import { races } from './schedule'
 import { changes, readTrack } from './status'
 
@@ -144,8 +137,8 @@ async function answer(
     rulebookText(env),
     readPlanned(env, today, OUTLOOK_DAYS + 1),
     // Without them, Moto still answers the rest.
-    otherRaces(env, today).catch((error: unknown) => {
-      console.error("Other tracks' races weren't read:", reason(error))
+    otherRaces(env, today).catch(async (error: unknown) => {
+      await noteError(env, "Other tracks' races weren't read:", error)
       return null
     }),
     // What the operator taught Moto; none if they can't be read.
@@ -176,7 +169,7 @@ async function answer(
       lookups: [
         {
           ...POINTS_LOOKUP,
-          run: async (input) => {
+          run: async (input: unknown) => {
             const found = await lookUpPoints(env, input, today)
             riderPoints = found.riderPoints ?? riderPoints
             return found.text
@@ -185,24 +178,36 @@ async function answer(
         {
           ...NEAR_LOOKUP,
           // The track list is read only when Moto asks, once a question.
-          run: async (input) =>
+          run: async (input: unknown) =>
             lookUpRacesNear(input, today, {
               races: raceList,
               otherRaces: others,
               tracks: await (tracks ??= knownTracks(env)),
             }),
         },
-      ],
+        // A lookup that fails is kept for the admin page; Moto answers without it.
+      ].map((lookup) => ({
+        ...lookup,
+        run: (input: unknown) =>
+          lookup.run(input).catch(async (error: unknown) => {
+            await noteError(
+              env,
+              `Moto's ${lookup.tool.name} lookup failed:`,
+              error,
+            )
+            throw error
+          }),
+      })),
     })
   } catch (error) {
     // The reason only: the question stays out of the logs.
-    console.error('No answer to a question:', reason(error))
-    await keepQuestion(env, now, asked, null, asker).catch(notKept)
+    await noteError(env, 'No answer to a question:', error)
+    await keepQuestion(env, now, asked, null, asker).catch(notKept(env))
     throw new Problem(502, AskProblem.FAILED)
   }
   await rememberAnswer(env, today, said)
   // For the admin page; a rider's answer doesn't wait on it working.
-  await keepQuestion(env, now, asked, said, asker).catch(notKept)
+  await keepQuestion(env, now, asked, said, asker).catch(notKept(env))
   return riderPoints ? { answer: said, riderPoints } : { answer: said }
 }
 
@@ -234,8 +239,8 @@ async function conversation(
 const answerHash = (text: string) => hexDigest(text.trim())
 
 /** Keeping a question for the admin page failed: the reason only, never the question. */
-const notKept = (error: unknown) =>
-  console.error("A question couldn't be kept:", reason(error))
+const notKept = (env: Env) => (error: unknown) =>
+  noteError(env, "A question couldn't be kept:", error)
 
 /** Notes an answer as Moto's, for reading aloud today and tomorrow. */
 async function rememberAnswer(env: Env, today: string, text: string) {
@@ -286,7 +291,7 @@ async function readAloud(
     })
   } catch (error) {
     // The reason only: the answer stays out of the logs.
-    console.error("Couldn't read an answer aloud:", reason(error))
+    await noteError(env, "Couldn't read an answer aloud:", error)
     throw new Problem(502, SpeakProblem.FAILED)
   }
 }

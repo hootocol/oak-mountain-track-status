@@ -1,3 +1,4 @@
+import { noteError } from './siteErrors'
 import { Header } from '../shared/http'
 import {
   MEASURED_DAYS,
@@ -12,7 +13,6 @@ import {
 import { REMEMBER_EVERY_MINUTES } from '../shared/rainMemory'
 import { SITE_USER_AGENT } from '../shared/place'
 import type { Env } from './api'
-import { reason } from './routes/http'
 
 /** A station's observations since a time, as the Weather Service sends them. */
 export type FetchStation = (
@@ -136,7 +136,7 @@ export async function rememberMeasured(
           tried(station, at),
         ]
       } catch (error) {
-        console.error(`${station}'s rain wasn't read:`, reason(error))
+        await noteError(env, `${station}'s rain wasn't read:`, error)
         return []
       }
     }),

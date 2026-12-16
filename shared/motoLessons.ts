@@ -22,6 +22,8 @@ export interface MotoLesson {
   lesson: string
   /** The track's date it was added. */
   addedOn: string
+  /** When, UTC to the minute; null for lessons taught before times were kept. */
+  addedAt: string | null
 }
 
 export interface MotoLessons {

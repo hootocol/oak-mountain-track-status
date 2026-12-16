@@ -24,6 +24,14 @@ import {
   RaceOffNote,
 } from '../components/UpcomingRaces'
 import { DIRECTIONS } from '../directions'
+import {
+  CLINIC_DATES,
+  Path,
+  ScheduleQuery,
+  replacePath,
+  useSearch,
+} from '../navigation'
+import { ScheduleWords } from './scheduleWords'
 import { useNow } from '../useNow'
 import { CantReach } from '../components/CantReach'
 import { useMonth } from '../useMonth'
@@ -31,6 +39,21 @@ import { useTrack } from '../useTrack'
 
 /** Across the top of a race with a free clinic first (D19). */
 export const CLINIC_DAY = 'Free clinic, all riders welcome'
+
+/**
+ * Clinic days only, from the address: "See the clinic dates" opens it so,
+ * and the tab or a swipe, to the bare schedule, shows every race. Read from
+ * the address rather than once, as a swipe keeps this page open beside the
+ * one shown.
+ */
+function useClinicsOnly() {
+  const on =
+    new URLSearchParams(useSearch()).get(ScheduleQuery.SHOW) ===
+    ScheduleQuery.CLINICS
+  // In place, so Back still leaves the page and a reload shows the same.
+  const toggle = () => replacePath(on ? Path.SCHEDULE : CLINIC_DATES)
+  return [on, toggle] as const
+}
 
 const View = { LIST: 'list', CALENDAR: 'calendar' } as const
 type View = (typeof View)[keyof typeof View]
@@ -159,27 +182,42 @@ export function SchedulePage() {
   const [view, setView] = useState<View>(View.LIST)
   const [open, setOpen] = useState<Race | null>(null)
   const month = useMonth(today)
-  const races = reply?.races ?? null
+  const [clinicsOnly, toggleClinics] = useClinicsOnly()
+  const all = reply?.races ?? null
+  const races =
+    all && clinicsOnly ? all.filter((race) => race.clinic !== null) : all
 
   return (
     <div className="race-schedule">
       <div className="page-top">
         <h1>Race schedule</h1>
         <p>Practice & registration first, racing right after.</p>
-        <div className="toggle" role="group" aria-label="Show the races as">
+        {/* Beside the view toggle, so it adds no height (user, 2026-12-16). */}
+        <div className="race-schedule__controls">
+          <div className="toggle" role="group" aria-label="Show the races as">
+            <button
+              type="button"
+              aria-pressed={view === View.LIST}
+              onClick={() => setView(View.LIST)}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === View.CALENDAR}
+              onClick={() => setView(View.CALENDAR)}
+            >
+              Calendar
+            </button>
+          </div>
           <button
             type="button"
-            aria-pressed={view === View.LIST}
-            onClick={() => setView(View.LIST)}
+            className="clinics-only"
+            aria-pressed={clinicsOnly}
+            onClick={toggleClinics}
           >
-            List
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === View.CALENDAR}
-            onClick={() => setView(View.CALENDAR)}
-          >
-            Calendar
+            <BikeIcon />
+            {ScheduleWords.CLINICS}
           </button>
         </div>
       </div>
@@ -190,7 +228,11 @@ export function SchedulePage() {
           now={now}
           onRetry={retry}
         />
-        {!(error && races === null) && <NoRacesYet races={races} />}
+        {clinicsOnly && races !== null && races.length === 0 ? (
+          <p className="muted">{ScheduleWords.NO_CLINICS}</p>
+        ) : (
+          !(error && races === null) && <NoRacesYet races={races} />
+        )}
         {races &&
           races.length > 0 &&
           (view === View.LIST ? (

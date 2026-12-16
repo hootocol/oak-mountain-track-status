@@ -1,3 +1,4 @@
+import { noteError } from './siteErrors'
 import {
   REMEMBER_EVERY_MINUTES,
   REMEMBER_HOURS,
@@ -51,16 +52,18 @@ export async function readMemory(
   )
     .bind(minutesBefore(now, REMEMBER_HOURS * 60))
     .all<{ run: string }>()
-  return mostOf(
-    results.flatMap(({ run }) => {
-      // One run that can't be read is skipped, not the rest with it.
-      let read: RememberedRun | null = null
-      try {
-        read = readRemembered(JSON.parse(run))
-      } catch {
-        console.error("A remembered forecast run couldn't be read")
-      }
-      return read ? [read] : []
-    }),
-  )
+  let unread: unknown = null
+  const runs = results.flatMap(({ run }) => {
+    // One run that can't be read is skipped, not the rest with it.
+    let read: RememberedRun | null = null
+    try {
+      read = readRemembered(JSON.parse(run))
+    } catch (error) {
+      unread = error
+    }
+    return read ? [read] : []
+  })
+  if (unread !== null)
+    await noteError(env, "A remembered forecast run couldn't be read:", unread)
+  return mostOf(runs)
 }

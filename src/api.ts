@@ -35,6 +35,11 @@ import {
 } from '../shared/track'
 import type { VisitCounts } from '../shared/visits'
 import {
+  SITE_ERRORS_PATH,
+  clearPath,
+  type SiteErrors,
+} from '../shared/siteErrors'
+import {
   MOTO_LESSONS_PATH,
   lessonPath,
   type MotoLessons,
@@ -177,6 +182,11 @@ export const api = {
     call<MotoLessons>(MOTO_LESSONS_PATH, send(Method.POST, { lesson })),
   forgetLesson: (id: number) =>
     call<MotoLessons>(lessonPath(id), send(Method.DELETE)),
+  /** The site's errors, newest first (user, 2026-12-16). */
+  siteErrors: () => call<SiteErrors>(SITE_ERRORS_PATH),
+  /** Clears those last seen at or before the newest shown. */
+  clearSiteErrors: (through: string) =>
+    call<SiteErrors>(clearPath(through), send(Method.DELETE)),
   /** Feedback about the site, from a rider (user, 2026-12-13). */
   sendFeedback: (message: string, kind: FeedbackKind | null, page: string) =>
     call<{ sent: true }>(

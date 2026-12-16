@@ -14,6 +14,12 @@ export const Path = {
   ADMIN_FEEDBACK: FEEDBACK_PAGE,
 } as const
 
+/** The schedule's search for clinic days only (user, 2026-12-16). */
+export const ScheduleQuery = { SHOW: 'show', CLINICS: 'clinics' } as const
+
+/** "See the clinic dates": the schedule, showing clinic days only. */
+export const CLINIC_DATES = `${Path.SCHEDULE}?${ScheduleQuery.SHOW}=${ScheduleQuery.CLINICS}`
+
 const NAVIGATE = 'track:navigate'
 
 // Every move between pages, Back and Forward too.
@@ -42,6 +48,20 @@ export function usePath(): string {
  */
 export function useMoves(): number {
   return useSyncExternalStore(subscribe, () => moves)
+}
+
+/** The address's search (`?show=clinics`), kept up as it changes. */
+export function useSearch(): string {
+  return useSyncExternalStore(subscribe, () => window.location.search)
+}
+
+/**
+ * Changes the address in place, as when a page's own control changes what
+ * it shows: no new page in Back's history, and no scroll to the top.
+ */
+export function replacePath(path: string) {
+  window.history.replaceState(window.history.state, '', path)
+  window.dispatchEvent(new Event(NAVIGATE))
 }
 
 export function navigate(path: string) {

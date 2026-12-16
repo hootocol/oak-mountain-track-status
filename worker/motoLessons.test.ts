@@ -36,16 +36,22 @@ const errorOf = async (response: Response) =>
   ((await response.json()) as { error: string }).error
 
 describe('teaching Moto on the admin page (user, 2026-12-16)', () => {
-  it('keeps a lesson, trimmed and dated, oldest first', async () => {
+  it('keeps a lesson, trimmed, with when it was added, newest first', async () => {
     await teach('  Oak Mountain is about 3 hours from Nashville. ')
     const response = await teach('Say "gate" not "start gate".')
     expect(await lessons(response)).toEqual([
       {
+        id: 2,
+        lesson: 'Say "gate" not "start gate".',
+        addedOn: '2026-12-16',
+        addedAt: '2026-12-16T18:00Z',
+      },
+      {
         id: 1,
         lesson: 'Oak Mountain is about 3 hours from Nashville.',
         addedOn: '2026-12-16',
+        addedAt: '2026-12-16T18:00Z',
       },
-      { id: 2, lesson: 'Say "gate" not "start gate".', addedOn: '2026-12-16' },
     ])
     expect(await lessons(await call(MOTO_LESSONS_PATH))).toHaveLength(2)
   })

@@ -84,8 +84,10 @@
   font-weight: 700;
 }
 
-/* The alerts bell (D28): top right of the header, filled once alerts are on. */
-.bell {
+/* The alerts bell (D28): top right of the header, filled once alerts are on.
+   The admin's reload button beside it is the same round button. */
+.bell,
+.header-round {
   position: relative;
   display: grid;
   place-items: center;
