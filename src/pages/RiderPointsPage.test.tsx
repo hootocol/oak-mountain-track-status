@@ -100,11 +100,91 @@ describe('rider points (D44)', () => {
     // Where a screen reader or keyboard goes on: the rider picked.
     expect(screen.getByRole('heading', { name: 'Brady Bell' })).toHaveFocus()
     expect(screen.queryByRole('table', { name: 'Gold Cup' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'All riders found' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Back to the 2 riders found' }),
+    )
     expect(
-      screen.getByRole('list', { name: 'Riders found' }),
+      await screen.findByRole('list', { name: 'Riders found' }),
     ).toBeInTheDocument()
     expect(screen.getByText('2 riders match. Pick one.')).toHaveFocus()
+  })
+
+  it("goes back to the riders found with the phone's Back, without asking again (user, 2026-12-15)", async () => {
+    const site = fakeSite({ riders: [BRADEN, BRADY] })
+    const user = await find('bra')
+    const list = await screen.findByRole('list', { name: 'Riders found' })
+    await user.click(within(list).getAllByRole('button')[1])
+    expect(
+      screen.getByRole('article', { name: 'Brady Bell' }),
+    ).toBeInTheDocument()
+    const asked = site.calls.length
+    window.history.back()
+    expect(
+      await screen.findByRole('list', { name: 'Riders found' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(screen.getByText('2 riders match. Pick one.')).toHaveFocus()
+    // Forward opens the rider again.
+    window.history.forward()
+    expect(
+      await screen.findByRole('article', { name: 'Brady Bell' }),
+    ).toBeInTheDocument()
+    expect(site.calls.length).toBe(asked)
+  })
+
+  it("leaves another page's history entry alone when a search answers after leaving", async () => {
+    const site = fakeSite({ riders: [BRADEN, BRADY] })
+    let answer = () => {}
+    site.holdRiders = new Promise((done) => (answer = done))
+    await find('bra')
+    // Gone elsewhere before the answer came.
+    window.history.pushState(null, '', '/elsewhere?x=1')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    answer()
+    await new Promise((done) => setTimeout(done, 50))
+    expect(window.location.search).toBe('?x=1')
+    expect(window.history.state).toBeNull()
+  })
+
+  it('asks afresh after a reload, which keeps the history entry', async () => {
+    const site = fakeSite({ riders: [BRADEN] })
+    // As a reload finds it: an entry kept by the visit before.
+    const stale = { name: 'Old Rider', from: null, rankings: [] }
+    window.history.replaceState(
+      {
+        riderPoints: {
+          found: { name: 'beebe', search: { riders: [stale] } },
+          picked: null,
+          visit: 'the visit before',
+        },
+      },
+      '',
+      '/rider-points?name=beebe',
+    )
+    render(<RiderPointsPage />)
+    expect(
+      await screen.findByRole('article', { name: 'Braden Beebe' }),
+    ).toBeInTheDocument()
+    expect(site.calls.some((call) => call.path.endsWith('/riders'))).toBe(true)
+  })
+
+  it('goes back to the riders found from the button, as Back does', async () => {
+    fakeSite({ riders: [BRADEN, BRADY] })
+    const user = await find('bra')
+    const list = await screen.findByRole('list', { name: 'Riders found' })
+    await user.click(within(list).getAllByRole('button')[0])
+    const before = window.history.length
+    await user.click(
+      screen.getByRole('button', { name: 'Back to the 2 riders found' }),
+    )
+    expect(
+      await screen.findByRole('list', { name: 'Riders found' }),
+    ).toBeInTheDocument()
+    // The rider's step is undone, not one more added on top.
+    expect(window.history.length).toBe(before)
+    expect(window.history.state).toMatchObject({
+      riderPoints: { picked: null },
+    })
   })
 
   it('looks in a past season', async () => {

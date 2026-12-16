@@ -76,6 +76,8 @@ export interface FakeSite {
   holdTrack: Promise<void> | null
   /** While set, alert subscription replies wait for it. */
   holdSubscription: Promise<void> | null
+  /** While set, rider searches wait for it. */
+  holdRiders: Promise<void> | null
   /** The site's public key for alerts; null when alerts aren't set up. */
   pushKey: string | null
   /** Each subscribed browser's alert topics, by its push address. */
@@ -128,6 +130,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     stillHere: 0,
     holdTrack: null,
     holdSubscription: null,
+    holdRiders: null,
     pushKey: PUSH_KEY,
     alerts: new Map(),
     weatherCheck: { chances: [], question: null, answer: null },
@@ -286,6 +289,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           const name = url.searchParams.get('name') ?? ''
           const season = url.searchParams.get('season')
           site.riderSearches.push({ name, season })
+          if (site.holdRiders) await site.holdRiders
           const words = searchWords(name)
           const riders =
             searchLetters(name) < MIN_SEARCH_LETTERS

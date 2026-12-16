@@ -95,21 +95,19 @@
   margin-bottom: 0.75rem;
 }
 
-/* The card: the rider's name on a number plate, then each kind's places. */
+/* The card: the rider's name as its heading, then each kind's places. */
 .rider-card {
   margin-top: 0.5rem;
 }
 
 .rider-card__name {
   margin: 0;
-  padding: 0.6rem 1rem 0.5rem;
+  padding-bottom: 0.4rem;
   font-family: var(--display);
   font-size: 2rem;
   line-height: 1.1;
   color: var(--ink);
-  background: var(--plate);
-  border: 3px solid var(--ink);
-  border-radius: var(--radius);
+  border-bottom: 2px solid var(--rule);
 }
 
 .rider-card__facts {

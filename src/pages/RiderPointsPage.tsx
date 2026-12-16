@@ -37,6 +37,45 @@ interface Found {
 }
 
 /**
+ * What's showing, kept with the page's history entry: picking a rider is a
+ * step of its own, so Back (the phone's or the page's) goes to the riders
+ * found, and Forward to the rider, without asking the site again.
+ */
+interface Shown {
+  found: Found
+  /** The rider picked from the riders found, by place in them. */
+  picked: number | null
+  /** This visit's: a reload, which keeps history entries, asks afresh. */
+  visit: string
+}
+
+const SHOWN = 'riderPoints'
+const VISIT = Math.random().toString(36).slice(2)
+
+/** What this history entry showed, if it was this page's. */
+function shownOf(state: unknown): Shown | null {
+  const shown = (state as Record<string, unknown> | null)?.[SHOWN] as
+    Shown | undefined
+  return shown?.visit === VISIT && Array.isArray(shown.found?.search?.riders)
+    ? shown
+    : null
+}
+
+/** Keeps what's showing with the page's history entry, adding one or not. */
+function keepShown(
+  shown: Omit<Shown, 'visit'>,
+  url: string | URL,
+  step: boolean,
+) {
+  const state = {
+    ...(window.history.state as object | null),
+    [SHOWN]: { ...shown, visit: VISIT },
+  }
+  if (step) window.history.pushState(state, '', url)
+  else window.history.replaceState(state, '', url)
+}
+
+/**
  * Any rider's rankings, found by name (D44): every district, Gold Cup, NAG
  * and national place together, easier to read than USA BMX's own pages.
  */
@@ -47,14 +86,20 @@ export function RiderPointsPage() {
 
 function RiderPoints() {
   const [start] = useState(() => new URLSearchParams(window.location.search))
+  // Back or Forward to a search already shown: shown again as it was.
+  const [kept] = useState(() => shownOf(window.history.state))
   // A link's name (Moto gives them), looked for as the page opens.
   const linked = start.get(SearchQuery.NAME)?.trim() ?? ''
-  const [name, setName] = useState(linked)
+  const [name, setName] = useState(kept?.found.name ?? linked)
   // A season picked, kept for the next name; none is the newest.
   const [season, setSeason] = useState(start.get(SearchQuery.SEASON))
-  const [found, setFound] = useState<Found | null>(null)
-  const [picked, setPicked] = useState<RiderPoints | null>(null)
-  const [busy, setBusy] = useState(linked !== '' && !tooShort(linked))
+  const [found, setFound] = useState<Found | null>(kept?.found ?? null)
+  const [picked, setPicked] = useState<RiderPoints | null>(
+    kept?.picked == null
+      ? null
+      : (kept.found.search.riders[kept.picked] ?? null),
+  )
+  const [busy, setBusy] = useState(!kept && linked !== '' && !tooShort(linked))
   const [error, setError] = useState(tooShort(linked) ? TOO_SHORT : null)
   // Only the newest search's answer shows.
   const latest = useRef(0)
@@ -68,11 +113,12 @@ function RiderPoints() {
       .then(
         (reply) => {
           if (!newest()) return
-          setFound({ name: trimmed, search: reply })
+          const found = { name: trimmed, search: reply }
+          setFound(found)
           setPicked(null)
           const url = new URL(window.location.href)
           url.search = searchQuery(trimmed, season).toString()
-          window.history.replaceState(window.history.state, '', url)
+          keepShown({ found, picked: null }, url, false)
         },
         (e: unknown) => {
           if (newest()) setError(messageOf(e))
@@ -93,6 +139,11 @@ function RiderPoints() {
 
   useEffect(() => {
     if (busy) look(linked, season)
+    // Gone (Back, Forward or a link): a search still out answers nothing,
+    // since the history entry it would write to is another's now.
+    return () => {
+      latest.current++
+    }
     // Once, for a link that names a rider.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -157,7 +208,18 @@ function RiderPoints() {
         </p>
       )}
       {found && !busy && (
-        <Results found={found} picked={picked} onPick={setPicked} />
+        <Results
+          found={found}
+          picked={picked}
+          onPick={(rider) => {
+            setPicked(rider)
+            keepShown(
+              { found, picked: found.search.riders.indexOf(rider) },
+              window.location.href,
+              true,
+            )
+          }}
+        />
       )}
     </div>
   )
@@ -170,7 +232,7 @@ function Results({
 }: {
   found: Found
   picked: RiderPoints | null
-  onPick: (rider: RiderPoints | null) => void
+  onPick: (rider: RiderPoints) => void
 }) {
   const { riders, more } = search
   if (riders.length === 0)
@@ -195,10 +257,11 @@ function Results({
         {riders.length > 1 && (
           <button
             type="button"
-            className="button button--quiet rider-points__back"
-            onClick={() => onPick(null)}
+            className="button rider-points__back"
+            // The rider's own step undone, as the phone's Back does.
+            onClick={() => window.history.back()}
           >
-            All riders found
+            Back to the {riders.length} riders found
           </button>
         )}
         <RiderCard rider={shown} search={search} />

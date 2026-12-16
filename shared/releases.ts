@@ -31,6 +31,19 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.10.2',
+    date: '2026-12-15',
+    title: 'Easier rider points',
+    improved: [
+      {
+        what: "On Rider points, after picking a rider from several with the same name, your phone's Back button now goes back to the list, and so does the Back to the riders found button above the card.",
+      },
+      {
+        what: "A rider's card on Rider points is calmer: the name is a plain heading instead of a big yellow banner.",
+      },
+    ],
+  },
+  {
     version: '1.10.1',
     date: '2026-12-15',
     title: 'Every NAG list in Moto',
