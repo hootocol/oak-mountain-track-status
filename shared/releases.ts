@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.12.1',
+    date: '2026-12-16',
+    title: 'Every rider their own card',
+    fixed: [
+      {
+        what: 'Two riders with the same name, like a John Mooney in Alabama and one in California, now get their own cards on Rider points instead of sharing one.',
+      },
+    ],
+  },
+  {
     version: '1.12.0',
     date: '2026-12-16',
     title: 'Clinic dates at a tap',

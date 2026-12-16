@@ -165,6 +165,27 @@ describe('reading a page of standings', () => {
     })
   })
 
+  it('keeps the membership number district lists give, which tells riders apart (user, 2026-12-16)', () => {
+    expect(
+      parsePointsPage(
+        {
+          data: [
+            row('JOHN', 'MOONEY', null, {
+              age_group: '51-55 Novice',
+              bmxMemberId: 555,
+            }),
+            row('ANA', 'RUIZ', 88, { bmxMemberId: 'not a number' }),
+          ],
+          meta: { last_page: 1 },
+        },
+        DISTRICT,
+      )?.ranked,
+    ).toEqual([
+      [null, 'JOHN', 'MOONEY', 1, 412, '51-55 Novice', null, 555],
+      [88, 'ANA', 'RUIZ', 1, 412, null, null],
+    ])
+  })
+
   it("takes a Gold Cup rider's class from the list, which rows don't repeat", () => {
     expect(
       parsePointsPage(
@@ -369,6 +390,85 @@ describe("putting a rider's rankings together", () => {
       ['CA03'],
       ['South East'],
     ])
+  })
+
+  it('keeps two riders with one name apart by membership number, though one has no profile number (user, 2026-12-16)', () => {
+    const riders = groupRiders([
+      found(DISTRICT, [
+        49246,
+        'JOHN',
+        'MOONEY',
+        6,
+        4245,
+        '17-20 Expert',
+        null,
+        391790,
+      ]),
+      found({ ...DISTRICT, area: 'CA06' }, [
+        null,
+        'JOHN',
+        'MOONEY',
+        98,
+        71,
+        '51-55 Novice',
+        null,
+        555,
+      ]),
+    ])
+    expect(riders.map((r) => r.rankings.map((x) => x.area))).toEqual([
+      ['AL01'],
+      ['CA06'],
+    ])
+  })
+
+  it("links a rider's lists by membership number, and to their profile number's by name when that's the only rider it could be", () => {
+    const riders = groupRiders([
+      found(DISTRICT, [
+        null,
+        'BRADEN',
+        'BEEBE',
+        1,
+        6277,
+        '17-20 Expert',
+        null,
+        382755,
+      ]),
+      found({ ...DISTRICT, group: 'Cruiser' }, [
+        null,
+        'BRADEN',
+        'BEEBE',
+        9,
+        659,
+        '17-20 Cruiser',
+        null,
+        382755,
+      ]),
+      found(NAG, [77, 'BRADEN', 'BEEBE', 5, 60, null, 'Pelham, AL']),
+    ])
+    expect(riders).toHaveLength(1)
+    expect(riders[0].rankings.map((r) => [r.kind, r.group])).toEqual([
+      [PointsKind.DISTRICT, 'Boys'],
+      [PointsKind.DISTRICT, 'Cruiser'],
+      [PointsKind.NAG, '10 Boys'],
+    ])
+  })
+
+  it('leaves a row with no numbers on its own when two riders have the name', () => {
+    const riders = groupRiders([
+      found(DISTRICT, [null, 'SAM', 'LEE', 3, 412, '10 Expert', null, 1]),
+      found({ ...DISTRICT, area: 'CA03' }, [
+        null,
+        'SAM',
+        'LEE',
+        1,
+        800,
+        '40 Cruiser',
+        null,
+        2,
+      ]),
+      found(GOLD_CUP, [null, 'SAM', 'LEE', 2, 90, '10 Expert', null]),
+    ])
+    expect(riders).toHaveLength(3)
   })
 
   it('puts district first, then Gold Cup, NAG and national, class before cruiser', () => {

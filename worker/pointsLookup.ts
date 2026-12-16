@@ -351,8 +351,14 @@ async function listAnswer(
   const seen = new Set<string>()
   const ranked = results
     .flatMap((row) => JSON.parse(row.riders) as Ranked[])
-    .filter(([profile, first, last]) => {
-      const key = profile === null ? `${first}\n${last}` : `#${profile}`
+    .filter(([profile, first, last, , , , , member]) => {
+      // By number where there is one: two riders can share a name.
+      const key =
+        profile !== null
+          ? `#${profile}`
+          : member !== undefined
+            ? `m${member}`
+            : `${first}\n${last}`
       if (seen.has(key)) return false
       seen.add(key)
       return true

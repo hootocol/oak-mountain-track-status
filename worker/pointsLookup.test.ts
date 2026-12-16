@@ -241,6 +241,21 @@ describe("Moto's look at riders' points (D44)", () => {
     )
   })
 
+  it('lists two riders with one name and no profile number, told apart by membership number (user, 2026-12-16)', async () => {
+    await keep('2026', 'district', 'CA06', 'Boys', [
+      [null, 'JOHN', 'MOONEY', 1, 80, '51-55 Novice', null, 555],
+      [null, 'JOHN', 'MOONEY', 2, 71, '9 Novice', null, 556],
+    ])
+    expect(
+      await look({ kind: 'district', list: 'Boys', area: 'CA06' }),
+    ).toContain(
+      [
+        '1st John Mooney (51-55 Novice): 80 points',
+        '2nd John Mooney (9 Novice): 71 points',
+      ].join('\n'),
+    )
+  })
+
   it('links a past season by its year', async () => {
     await keep('2025', 'district', 'AL01', 'Boys', [
       [77, 'BRADEN', 'BEEBE', 8, 300, '9 Expert', null],

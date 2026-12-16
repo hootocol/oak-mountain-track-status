@@ -170,8 +170,12 @@ export function pointsPageUrl(list: PointsList, page: number) {
  * A rider's place on a list, as kept (short, as there are tens of
  * thousands): profile number (null where USA BMX shows none), first and
  * last name as USA BMX writes them, place, points, the rider's own class
- * (10 Expert, 21-30 Cruiser; null where the list doesn't say), and where
- * they're from ("Pelham, AL"), which only NAG lists show.
+ * (10 Expert, 21-30 Cruiser; null where the list doesn't say), where
+ * they're from ("Pelham, AL"), which only NAG lists show, and the rider's
+ * USA BMX membership number, which only district lists show, and only
+ * there when they do (pages read before it was kept have none). The
+ * membership number is never shown: it only tells riders apart (user,
+ * 2026-12-16).
  */
 export type Ranked = [
   profile: number | null,
@@ -181,6 +185,7 @@ export type Ranked = [
   points: number,
   riderClass: string | null,
   from: string | null,
+  member?: number,
 ]
 
 export interface PointsPage {
@@ -191,6 +196,7 @@ export interface PointsPage {
 
 interface PointsRow {
   place?: unknown
+  bmxMemberId?: unknown
   points?: unknown
   age_group?: unknown
   rider?: {
@@ -255,7 +261,7 @@ export function parsePointsPage(
       continue
     // No points: USA BMX shows why instead (an expired membership).
     if (typeof row.points !== 'number') continue
-    ranked.push([
+    const found: Ranked = [
       typeof rider.profile_id === 'number' ? rider.profile_id : null,
       rider.first_name,
       rider.last_name,
@@ -263,7 +269,9 @@ export function parsePointsPage(
       row.points,
       riderClassOn(list, row),
       fromOf(rider),
-    ])
+    ]
+    if (typeof row.bmxMemberId === 'number') found.push(row.bmxMemberId)
+    ranked.push(found)
   }
   return { lastPage, ranked }
 }
@@ -359,22 +367,37 @@ const byCard = (a: Ranking, b: Ranking) =>
   a.group.localeCompare(b.group)
 
 /**
- * The riders found, each with all their rankings: linked by USA BMX's
- * profile number, and a row without one by its exact name, when only one
- * rider with a number has it (otherwise it stands on its own). By name,
- * then where they race.
+ * The riders found, each with all their rankings. Lists are linked by USA
+ * BMX's profile number and its membership number, so two riders with one
+ * name stay apart (user, 2026-12-16). A row without a number for one list
+ * joins a rider by its exact name only when it can be no one else: the
+ * only rider found with the name, and not one with another membership
+ * number. Otherwise it stands on its own. By name, then where they race.
  */
 export function groupRiders(found: readonly FoundRanking[]): RiderPoints[] {
   const riders = new Map<string, RiderPoints>()
-  const numbered = new Map<string, Set<string>>()
+  /** Each rider's membership numbers, by key. */
+  const members = new Map<string, Set<number>>()
+  /** The rider a membership number belongs to. */
+  const memberKey = new Map<number, string>()
+  /** The riders with each exact name, by key. */
+  const named = new Map<string, Set<string>>()
+  const nameOf = ([, first, last]: Ranked) => `${first}\n${last}`
   const add = (key: string, { kind, area, group, ranked }: FoundRanking) => {
-    const [, first, last, place, points, riderClass, from] = ranked
+    const [, first, last, place, points, riderClass, from, member] = ranked
     const rider = riders.get(key) ?? {
       name: riderName(first, last),
       from: null,
       rankings: [],
     }
     rider.from ??= from
+    riders.set(key, rider)
+    const name = nameOf(ranked)
+    named.set(name, (named.get(name) ?? new Set()).add(key))
+    if (member !== undefined) {
+      memberKey.set(member, key)
+      members.set(key, (members.get(key) ?? new Set()).add(member))
+    }
     // A list kept twice part way through a read: the first found is newest.
     if (
       rider.rankings.some(
@@ -383,22 +406,33 @@ export function groupRiders(found: readonly FoundRanking[]): RiderPoints[] {
     )
       return
     rider.rankings.push({ kind, area, group, riderClass, place, points })
-    riders.set(key, rider)
   }
-  const nameOf = ([, first, last]: Ranked) => `${first}\n${last}`
+  /** The only rider found with the name that the row could be, if one. */
+  const onlyNamed = (ranked: Ranked) => {
+    const member = ranked[7]
+    const could = [...(named.get(nameOf(ranked)) ?? [])].filter((key) => {
+      const theirs = members.get(key)
+      return member === undefined || !theirs || theirs.has(member)
+    })
+    return could.length === 1 ? could[0] : null
+  }
+  // Profile numbers first, then membership numbers, then neither.
   for (const ranking of found) {
     const [profile] = ranking.ranked
-    if (profile === null) continue
-    const key = `#${profile}`
-    add(key, ranking)
-    const name = nameOf(ranking.ranked)
-    numbered.set(name, (numbered.get(name) ?? new Set()).add(key))
+    if (profile !== null) add(`#${profile}`, ranking)
   }
   for (const ranking of found) {
-    if (ranking.ranked[0] !== null) continue
-    const name = nameOf(ranking.ranked)
-    const keys = [...(numbered.get(name) ?? [])]
-    add(keys.length === 1 ? keys[0] : `@${name}`, ranking)
+    const [profile, , , , , , , member] = ranking.ranked
+    if (profile !== null || member === undefined) continue
+    add(
+      memberKey.get(member) ?? onlyNamed(ranking.ranked) ?? `m${member}`,
+      ranking,
+    )
+  }
+  for (const ranking of found) {
+    const [profile, , , , , , , member] = ranking.ranked
+    if (profile !== null || member !== undefined) continue
+    add(onlyNamed(ranking.ranked) ?? `@${nameOf(ranking.ranked)}`, ranking)
   }
   const list = [...riders.values()]
   for (const rider of list) rider.rankings.sort(byCard)
