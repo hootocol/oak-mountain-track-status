@@ -17,6 +17,7 @@ import {
 } from '../shared/riderPoints'
 import { formatTrackDate } from '../shared/trackTime'
 import type { Env } from './api'
+import type { Lookup } from './ask'
 import { searchRiders } from './riderPoints'
 
 /**
@@ -70,6 +71,13 @@ District lists need area: the district, like AL01 (Alabama). Gold Cup lists need
     },
     additionalProperties: false,
   },
+}
+
+/** The points lookup, as Moto is offered it; its run is the route's. */
+export const POINTS_LOOKUP: Omit<Lookup, 'run'> = {
+  tool: POINTS_TOOL,
+  tag: 'standings',
+  failed: "The standings couldn't be read just now.",
 }
 
 /** Places a list answer gives at most. */

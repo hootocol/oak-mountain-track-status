@@ -25,8 +25,18 @@ import {
   type Deps,
   type Env,
 } from './api'
-import type { Question } from './ask'
+import type { Lookup, Question } from './ask'
+import { POINTS_LOOKUP } from './pointsLookup'
+import { NEAR_LOOKUP } from './racesNearLookup'
 import { fakeD1, migration } from './testing/fakeD1'
+
+/** Runs the lookup Moto was offered by that name, as Claude would. */
+const lookUp = (
+  question: Question,
+  { tool }: Omit<Lookup, 'run'>,
+  input: unknown,
+) =>
+  question.lookups?.find((lookup) => lookup.tool.name === tool.name)?.run(input)
 
 const SITE = 'http://localhost:5173'
 // Noon at the track on Friday, December 18, 2026.
@@ -1736,8 +1746,40 @@ describe('a conversation with Moto', () => {
       .run()
     await ask('Who is second in 10x NAG?')
     expect(
-      await asked[0].lookUpPoints?.({ kind: 'nag', list: '10 Boys' }),
+      await lookUp(asked[0], POINTS_LOOKUP, { kind: 'nag', list: '10 Boys' }),
     ).toContain('2nd Braden Beebe: 1,450 points')
+  })
+
+  it('lets Moto find the tracks within a drive of any town (user, 2026-12-16)', async () => {
+    await ask('Where can I race within 5 hours of Nashville?')
+    const found = await lookUp(asked[0], NEAR_LOOKUP, {
+      place: 'Nashville, TN',
+      latitude: 36.1627,
+      longitude: -86.7816,
+      hours: 5,
+    })
+    expect(found).toContain('- Oak Mountain BMX, Pelham, AL')
+    expect(found).toContain('- Derby City BMX, Louisville, KY')
+  })
+
+  it('finds them on USA BMX’s track list as last read, a new track too', async () => {
+    await env.DB.prepare(
+      `INSERT INTO bmx_track_list (id, read_on, tried_on, tracks)
+       VALUES (1, '2026-12-13', '2026-12-13', ?)`,
+    )
+      .bind(
+        JSON.stringify([['TN', 'Nashville', 'Brand New BMX', 36.17, -86.79]]),
+      )
+      .run()
+    await ask('Where can I race near Nashville?')
+    const found = await lookUp(asked[0], NEAR_LOOKUP, {
+      place: 'Nashville, TN',
+      latitude: 36.1627,
+      longitude: -86.7816,
+      hours: 5,
+    })
+    expect(found).toContain('- Brand New BMX, Nashville, TN')
+    expect(found).not.toContain('Derby City BMX')
   })
 
   it('sends the rider Moto looked up, to open on Rider points (D44)', async () => {
@@ -1748,9 +1790,9 @@ describe('a conversation with Moto', () => {
       .bind(JSON.stringify([[77, 'BRADEN', 'BEEBE', 2, 1450, null, null]]))
       .run()
     deps.ask = async (q) => {
-      await q.lookUpPoints?.({ rider: 'beebe' })
+      await lookUp(q, POINTS_LOOKUP, { rider: 'beebe' })
       // A second lookup finding nobody keeps the rider found.
-      await q.lookUpPoints?.({ rider: 'nobody' })
+      await lookUp(q, POINTS_LOOKUP, { rider: 'nobody' })
       return 'Braden is second.'
     }
     expect(await (await ask('Where is Braden Beebe?')).json()).toEqual({

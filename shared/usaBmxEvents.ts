@@ -188,7 +188,7 @@ export function sameTrack(a: string, b: string): boolean {
   return x !== '' && x === y
 }
 
-interface Spot {
+export interface Spot {
   latitude: number
   longitude: number
 }

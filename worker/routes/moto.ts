@@ -19,7 +19,9 @@ import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import { claudeAsker, claudeClient, type Asker } from '../ask'
 import { readPlanned } from '../outlook'
-import { lookUpPoints } from '../pointsLookup'
+import { POINTS_LOOKUP, lookUpPoints } from '../pointsLookup'
+import { NEAR_LOOKUP, lookUpRacesNear } from '../racesNearLookup'
+import { knownTracks } from '../usaBmxTracks'
 import { keepQuestion } from '../questions'
 import { aiSpeaker, type Speaker } from '../speak'
 import { otherRaces } from '../usaBmx'
@@ -159,17 +161,33 @@ async function answer(
   let said: string
   // The last rider Moto found, for a button to their card (D44).
   let riderPoints: RiderPointsLink | null = null
+  let tracks: ReturnType<typeof knownTracks> | undefined
   try {
     said = await ask({
       facts,
       question: asked,
       rulebook,
       history: turns,
-      lookUpPoints: async (input) => {
-        const found = await lookUpPoints(env, input, today)
-        riderPoints = found.riderPoints ?? riderPoints
-        return found.text
-      },
+      lookups: [
+        {
+          ...POINTS_LOOKUP,
+          run: async (input) => {
+            const found = await lookUpPoints(env, input, today)
+            riderPoints = found.riderPoints ?? riderPoints
+            return found.text
+          },
+        },
+        {
+          ...NEAR_LOOKUP,
+          // The track list is read only when Moto asks, once a question.
+          run: async (input) =>
+            lookUpRacesNear(input, today, {
+              races: raceList,
+              otherRaces: others,
+              tracks: await (tracks ??= knownTracks(env)),
+            }),
+        },
+      ],
     })
   } catch (error) {
     // The reason only: the question stays out of the logs.

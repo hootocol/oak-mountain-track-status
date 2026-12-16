@@ -31,6 +31,30 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.11.0',
+    date: '2026-12-16',
+    title: 'Races within your drive',
+    newThings: [
+      {
+        what: 'Ask Moto where you can race within a drive of any town, and it lists every track in range, nearest first, with its races on your dates and the nationals nearby.',
+        how: 'Tap Ask Moto and ask, say, "Where can I race within 4 hours of Nashville in March?"',
+      },
+    ],
+    improved: [
+      {
+        what: "Moto's drive times are now worked out from where each track is, not guessed (they're still rough), and its list of tracks stays current as tracks open, close or move.",
+      },
+    ],
+    fixed: [
+      {
+        what: 'Moto no longer left nearby tracks, like Oak Mountain and Derby City, out of trips from Nashville.',
+      },
+      {
+        what: 'Moto no longer promises to remember things between chats, and it stands by an answer that was right when told it was wrong.',
+      },
+    ],
+  },
+  {
     version: '1.10.8',
     date: '2026-12-16',
     title: 'Races on your trip',

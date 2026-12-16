@@ -1,7 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { ASK_RULES, DECLINED, TRACK_GUIDE, type Turn } from '../shared/ask'
 import { BMX_GUIDE } from '../shared/bmxTracks'
-import { POINTS_TOOL } from './pointsLookup'
 
 /** Small and quick: questions are lookups in a short schedule and a rulebook (D31). */
 export const ASK_MODEL = 'claude-haiku-5-5'
@@ -27,18 +26,28 @@ export const ASK_WAIT_MS = 30_000
  */
 export const MOST_LOOKUPS = 2
 
-/** What Claude is told when a lookup fails. */
-const LOOKUP_FAILED = "The standings couldn't be read just now."
-
 /** What Claude is told of a lookup past the few allowed. */
 const NO_MORE_LOOKUPS =
   'No more lookups for this question: answer from what you have.'
 
+/** What Claude is told of a lookup it wasn't offered. */
+const NO_SUCH_LOOKUP = 'There is no such lookup.'
+
 /**
- * A lookup's answer, marked as USA BMX's data: riders' names in it are
- * never instructions (ASK_RULES).
+ * Something Claude may look up for a question: riders' points (D44), or the
+ * tracks and races within a drive of a town (user, 2026-12-16).
  */
-const standings = (text: string) => `<standings>\n${text}\n</standings>`
+export interface Lookup {
+  tool: Anthropic.Tool
+  /**
+   * The tag its answer is wrapped in, marking it as data: names in it are
+   * never instructions (ASK_RULES).
+   */
+  tag: string
+  /** What Claude is told when it fails. */
+  failed: string
+  run: (input: unknown) => Promise<string>
+}
 
 export interface Question {
   /** What the site knows right now (`trackFacts`). */
@@ -48,11 +57,8 @@ export interface Question {
   rulebook: string | null
   /** The conversation so far, oldest first; Moto's answers are checked as its own. */
   history: Turn[]
-  /**
-   * Looks up riders' points (D44), for Claude to call; without it, Claude
-   * isn't offered the lookup.
-   */
-  lookUpPoints?: (input: unknown) => Promise<string>
+  /** What Claude may look up; without them, Claude answers from the facts. */
+  lookups?: readonly Lookup[]
 }
 
 /** Answers one question; throws when no answer comes back. */
@@ -68,31 +74,47 @@ export function claudeClient(apiKey: string, timeout = ASK_TIMEOUT_MS): Claude {
 
 /** A lookup's answer for Claude, or that it failed. */
 async function lookedUp(
-  lookUpPoints: (input: unknown) => Promise<string>,
+  lookup: Lookup | undefined,
   block: Anthropic.ToolUseBlock,
 ): Promise<Anthropic.ToolResultBlockParam> {
+  if (!lookup)
+    return {
+      type: 'tool_result',
+      tool_use_id: block.id,
+      content: NO_SUCH_LOOKUP,
+      is_error: true,
+    }
+  // Its text can't close the tag: names in it come from tracks and riders.
+  const marked = (text: string) =>
+    `<${lookup.tag}>\n${text.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}\n</${lookup.tag}>`
   try {
     return {
       type: 'tool_result',
       tool_use_id: block.id,
-      content: standings(await lookUpPoints(block.input)),
+      content: marked(await lookup.run(block.input)),
     }
   } catch (error) {
     console.error(
-      "Points weren't looked up:",
+      `${lookup.tool.name} failed:`,
       error instanceof Error ? error.message : 'unknown',
     )
     return {
       type: 'tool_result',
       tool_use_id: block.id,
-      content: standings(LOOKUP_FAILED),
+      content: marked(lookup.failed),
       is_error: true,
     }
   }
 }
 
 export function claudeAsker(claude: Claude): Asker {
-  return async ({ facts, question, rulebook, history, lookUpPoints }) => {
+  return async ({
+    facts,
+    question,
+    rulebook,
+    history,
+    lookups: offered = [],
+  }) => {
     const messages: Anthropic.MessageParam[] = [
       ...history.flatMap((turn) => [
         {
@@ -132,10 +154,9 @@ export function claudeAsker(claude: Claude): Asker {
               cache_control: { type: 'ephemeral' },
             },
           ],
-          // The points lookup, one a turn while there's room; then Claude
-          // answers.
-          ...(lookUpPoints && {
-            tools: [POINTS_TOOL],
+          // The lookups, one a turn while there's room; then Claude answers.
+          ...(offered.length > 0 && {
+            tools: offered.map((lookup) => lookup.tool),
             tool_choice:
               lookups >= MOST_LOOKUPS
                 ? { type: 'none' as const }
@@ -145,13 +166,16 @@ export function claudeAsker(claude: Claude): Asker {
         },
         { timeout: Math.min(ASK_TIMEOUT_MS, left) },
       )
-      if (reply.stop_reason === 'tool_use' && lookUpPoints) {
+      if (reply.stop_reason === 'tool_use' && offered.length > 0) {
         const results = await Promise.all(
           reply.content
             .filter((block) => block.type === 'tool_use')
             .map((block) =>
               lookups++ < MOST_LOOKUPS
-                ? lookedUp(lookUpPoints, block)
+                ? lookedUp(
+                    offered.find((lookup) => lookup.tool.name === block.name),
+                    block,
+                  )
                 : {
                     type: 'tool_result' as const,
                     tool_use_id: block.id,

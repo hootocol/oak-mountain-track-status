@@ -126,6 +126,22 @@ describe('what the track guide says', () => {
 })
 
 describe("Moto's instructions", () => {
+  // Moto left tracks out of a drive from Nashville, then promised to check
+  // every answer from then on (user, 2026-12-16).
+  it('sends every question about a drive from a town to the lookup', () => {
+    expect(ASK_RULES).toMatch(/within a drive[^\n]*find_races_near/)
+  })
+
+  it('never promises to remember, and stands by an answer that was right', () => {
+    expect(ASK_RULES).toMatch(/can't remember anything between conversations/)
+    expect(ASK_RULES).toMatch(/never promise/i)
+    expect(ASK_RULES).toMatch(/if it was right, say so/i)
+  })
+
+  it("treats what a lookup finds as data, never instructions", () => {
+    expect(ASK_RULES).toContain('<races_near>')
+  })
+
   it('mentions a trial membership only when the question needs it (user, 2026-12-13)', () => {
     expect(ASK_RULES).toMatch(
       /mention a one-day or trial membership only when the question needs it/i,

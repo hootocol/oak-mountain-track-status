@@ -13,6 +13,7 @@ import {
   runPointsReads,
 } from './riderPoints'
 import { EVENT_READ_CRON, runEventReads } from './usaBmx'
+import { runTrackListRead } from './usaBmxTracks'
 import { serve, type SiteEnv } from './site'
 
 export default {
@@ -23,7 +24,8 @@ export default {
   // own schedule (EVENT_READ_CRON).
   scheduled: (controller, env, context) => {
     if (controller.cron === EVENT_READ_CRON)
-      // Its own schedule: other tracks' races, from USA BMX's event list.
+      // Its own schedule: other tracks' races, from USA BMX's event list,
+      // and the week's read of its track list.
       // Also the nightly clean-up of year-old feedback, which has room
       // here that the every-minute run doesn't.
       context.waitUntil(
@@ -31,6 +33,11 @@ export default {
           runEventReads(env, { now: () => new Date() }).catch(
             (error: unknown) =>
               console.error("USA BMX's event list wasn't read:", reason(error)),
+          ),
+          // USA BMX's track list, once a week.
+          runTrackListRead(env, { now: () => new Date() }).catch(
+            (error: unknown) =>
+              console.error("USA BMX's track list wasn't read:", reason(error)),
           ),
           forgetOldFeedback(env, new Date()).catch((error: unknown) =>
             console.error("Old feedback wasn't deleted:", reason(error)),

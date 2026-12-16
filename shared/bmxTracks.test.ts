@@ -73,8 +73,11 @@ describe('the guide to other tracks and the nationals', () => {
       'Derby City Nationals',
     ])
     expect(BMX_GUIDE).toContain('drive times are rough')
-    // From the rider's own town, when they name one (user, 2026-12-13).
+    // From the rider's own town, when they name one (user, 2026-12-13),
+    // measured by the site, never guessed (user, 2026-12-16).
     expect(BMX_GUIDE).toContain("When a rider names the town they'd start from")
+    expect(BMX_GUIDE).toContain('find_races_near')
+    expect(BMX_GUIDE).not.toMatch(/from what you know/)
   })
 
   it('says when it was looked up, so answers say to check the track', () => {
