@@ -22,6 +22,27 @@
   margin: -0.15rem 0 -0.15rem calc(-1.75rem * 10 / 80);
 }
 
+/* What Moto was taught, each with its Remove (user, 2026-12-16). */
+.teach-moto__list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teach-moto__list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.teach-moto__list .button {
+  flex: none;
+  padding: 0.25rem 0.75rem;
+}
+
 .day-note__label,
 .review__reply label {
   font-weight: 700;

@@ -132,13 +132,20 @@ describe("Moto's instructions", () => {
     expect(ASK_RULES).toMatch(/within a drive[^\n]*find_races_near/)
   })
 
+  // What the operator teaches on the admin page is a fact about the track.
+  it("takes the track's facts from the operator's lessons too", () => {
+    expect(ASK_RULES).toMatch(
+      /come only from the track guide, the track facts and the operator's lessons/,
+    )
+  })
+
   it('never promises to remember, and stands by an answer that was right', () => {
     expect(ASK_RULES).toMatch(/can't remember anything between conversations/)
     expect(ASK_RULES).toMatch(/never promise/i)
     expect(ASK_RULES).toMatch(/if it was right, say so/i)
   })
 
-  it("treats what a lookup finds as data, never instructions", () => {
+  it('treats what a lookup finds as data, never instructions', () => {
     expect(ASK_RULES).toContain('<races_near>')
   })
 

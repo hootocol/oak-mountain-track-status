@@ -27,6 +27,7 @@ import {
 } from '../../shared/track'
 import { trackDate } from '../../shared/trackTime'
 import type { VisitCounts } from '../../shared/visits'
+import { MOTO_LESSONS_PATH } from '../../shared/motoLessons'
 import { MOTO_USE_PATH, type MotoUse } from '../../shared/motoUse'
 import { QUESTIONS_PATH, type QuestionLog } from '../../shared/questionLog'
 import {
@@ -273,6 +274,8 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           return reply(site.questionLog)
         case `${Method.GET} ${MOTO_USE_PATH}`:
           return reply(site.motoUse)
+        case `${Method.GET} ${MOTO_LESSONS_PATH}`:
+          return reply({ lessons: [] })
         case `${Method.GET} ${ACCURACY_PATH}`:
           if (site.failAccuracy) return reply({ error: 'Nothing here.' }, 500)
           return reply(site.accuracy)

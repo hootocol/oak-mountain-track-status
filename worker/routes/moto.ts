@@ -22,6 +22,7 @@ import { readPlanned } from '../outlook'
 import { POINTS_LOOKUP, lookUpPoints } from '../pointsLookup'
 import { NEAR_LOOKUP, lookUpRacesNear } from '../racesNearLookup'
 import { knownTracks } from '../usaBmxTracks'
+import { lessonsForMoto } from '../motoLessons'
 import { keepQuestion } from '../questions'
 import { aiSpeaker, type Speaker } from '../speak'
 import { otherRaces } from '../usaBmx'
@@ -134,6 +135,7 @@ async function answer(
     rulebook,
     planned,
     others,
+    lessons,
   ] = await Promise.all([
     readTrack(env, today),
     races(env, addDays(today, -ASK_DAYS_BACK)),
@@ -146,6 +148,8 @@ async function answer(
       console.error("Other tracks' races weren't read:", reason(error))
       return null
     }),
+    // What the operator taught Moto; none if they can't be read.
+    lessonsForMoto(env),
   ])
   const facts = trackFacts({
     now,
@@ -168,6 +172,7 @@ async function answer(
       question: asked,
       rulebook,
       history: turns,
+      lessons,
       lookups: [
         {
           ...POINTS_LOOKUP,

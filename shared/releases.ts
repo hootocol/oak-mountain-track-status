@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.11.1',
+    date: '2026-12-16',
+    title: 'Moto learns from the track',
+    improved: [
+      {
+        what: 'When Moto gets something wrong, the track can now teach it the right answer once, and Moto uses it in every answer after.',
+        how: 'For track staff: on the admin page, open Questions and use Teach Moto.',
+      },
+    ],
+  },
+  {
     version: '1.11.0',
     date: '2026-12-16',
     title: 'Races within your drive',

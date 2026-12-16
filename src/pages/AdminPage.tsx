@@ -23,6 +23,7 @@ import { ForecastTab } from './admin/ForecastTab'
 import { PhotosTab } from './admin/PhotosTab'
 import { PostsTab } from './admin/PostsTab'
 import { QuestionsTab } from './admin/QuestionsTab'
+import { TeachMoto } from './admin/TeachMoto'
 import { RacesTab, type RaceSheetState } from './admin/RacesTab'
 import { TodayTab } from './admin/TodayTab'
 import { Trouble } from './admin/Trouble'
@@ -169,7 +170,10 @@ export function AdminPage() {
     ) : tabPath === Path.ADMIN_PHOTOS ? (
       <PhotosTab />
     ) : tabPath === Path.ADMIN_QUESTIONS ? (
-      <QuestionsTab today={tools.today} />
+      <>
+        <TeachMoto tools={tools} />
+        <QuestionsTab today={tools.today} />
+      </>
     ) : tabPath === Path.ADMIN_FEEDBACK ? (
       <FeedbackTab />
     ) : tabPath === Path.ADMIN_FORECAST ? (

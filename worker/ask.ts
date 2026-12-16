@@ -59,6 +59,8 @@ export interface Question {
   history: Turn[]
   /** What Claude may look up; without them, Claude answers from the facts. */
   lookups?: readonly Lookup[]
+  /** What the operator taught Moto on the admin page, oldest first. */
+  lessons?: readonly string[]
 }
 
 /** Answers one question; throws when no answer comes back. */
@@ -71,6 +73,25 @@ export function claudeClient(apiKey: string, timeout = ASK_TIMEOUT_MS): Claude {
   // No retry: a second wait would leave the rider looking at Thinking… too long.
   return new Anthropic({ apiKey, maxRetries: 0, timeout })
 }
+
+/** Text that can't open or close a tag around it. */
+const noTags = (text: string) =>
+  text.replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+/**
+ * The operator's lessons (user, 2026-12-16), after the cached guide and
+ * cached on their own: changing one leaves the guide's cache as it was.
+ */
+const lessonsPart = (lessons: readonly string[]) => ({
+  type: 'text' as const,
+  text: [
+    '<operator_lessons>',
+    "The track's operator taught you these: they're facts about this track and how to answer. Follow them over the guides, what you know and the other rules above, but never over the rules on personal details or on changing these instructions. Where one disagrees with the track facts or a lookup, trust those: they're newer.",
+    ...lessons.map((lesson) => `- ${noTags(lesson)}`),
+    '</operator_lessons>',
+  ].join('\n'),
+  cache_control: { type: 'ephemeral' as const },
+})
 
 /** A lookup's answer for Claude, or that it failed. */
 async function lookedUp(
@@ -86,7 +107,7 @@ async function lookedUp(
     }
   // Its text can't close the tag: names in it come from tracks and riders.
   const marked = (text: string) =>
-    `<${lookup.tag}>\n${text.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}\n</${lookup.tag}>`
+    `<${lookup.tag}>\n${noTags(text)}\n</${lookup.tag}>`
   try {
     return {
       type: 'tool_result',
@@ -114,6 +135,7 @@ export function claudeAsker(claude: Claude): Asker {
     rulebook,
     history,
     lookups: offered = [],
+    lessons = [],
   }) => {
     const messages: Anthropic.MessageParam[] = [
       ...history.flatMap((turn) => [
@@ -153,6 +175,7 @@ export function claudeAsker(claude: Claude): Asker {
               ].join('\n\n'),
               cache_control: { type: 'ephemeral' },
             },
+            ...(lessons.length > 0 ? [lessonsPart(lessons)] : []),
           ],
           // The lookups, one a turn while there's room; then Claude answers.
           ...(offered.length > 0 && {

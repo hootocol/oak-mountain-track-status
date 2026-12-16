@@ -1762,6 +1762,19 @@ describe('a conversation with Moto', () => {
     expect(found).toContain('- Derby City BMX, Louisville, KY')
   })
 
+  it("gives Moto the operator's lessons with every question (user, 2026-12-16)", async () => {
+    await env.DB.prepare(
+      `INSERT INTO moto_lesson (lesson, added_on) VALUES
+         ('Oak Mountain is 3 hours from Nashville.', '2026-12-16'),
+         ('Say gate, not start gate.', '2026-12-16')`,
+    ).run()
+    await ask('How far is Nashville?')
+    expect(asked[0].lessons).toEqual([
+      'Oak Mountain is 3 hours from Nashville.',
+      'Say gate, not start gate.',
+    ])
+  })
+
   it('finds them on USA BMX’s track list as last read, a new track too', async () => {
     await env.DB.prepare(
       `INSERT INTO bmx_track_list (id, read_on, tried_on, tracks)

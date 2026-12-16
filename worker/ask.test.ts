@@ -75,6 +75,37 @@ describe('asking Claude', () => {
     expect(request.messages[2].content).toContain('What about July?')
   })
 
+  it("sends the operator's lessons after the cached part, cached on their own (user, 2026-12-16)", async () => {
+    const { create, asker } = fakeClaude({ content: [text('3 hours.')] })
+    await asker({
+      ...QUESTION,
+      lessons: ['Oak Mountain is 3 hours from Nashville.', 'Say <b>gate</b>.'],
+    })
+    const [request] = create.mock.calls[0] as unknown as [
+      Anthropic.MessageCreateParams,
+    ]
+    const [guide, lessons] = request.system as Anthropic.TextBlockParam[]
+    expect(guide.text).toContain(ASK_RULES)
+    expect(guide.text).not.toContain('3 hours from Nashville')
+    expect(lessons.cache_control).toEqual({ type: 'ephemeral' })
+    expect(lessons.text).toMatch(/^<operator_lessons>/)
+    expect(lessons.text).toContain('- Oak Mountain is 3 hours from Nashville.')
+    // A lesson can't close its own tag.
+    expect(lessons.text).toContain('- Say &lt;b&gt;gate&lt;/b&gt;.')
+    expect(lessons.text).toMatch(
+      /never over the rules on personal details or on changing these instructions/,
+    )
+  })
+
+  it('sends no lessons part when there are none', async () => {
+    const { create, asker } = fakeClaude({ content: [text('Saturday.')] })
+    await asker({ ...QUESTION, lessons: [] })
+    const [request] = create.mock.calls[0] as unknown as [
+      Anthropic.MessageCreateParams,
+    ]
+    expect(request.system).toHaveLength(1)
+  })
+
   it('says the rulebook is missing when it is', async () => {
     const { create, asker } = fakeClaude({ content: [text('Not sure.')] })
     await asker({ ...QUESTION, rulebook: null })

@@ -34,6 +34,11 @@ import {
   type TrackStatus,
 } from '../shared/track'
 import type { VisitCounts } from '../shared/visits'
+import {
+  MOTO_LESSONS_PATH,
+  lessonPath,
+  type MotoLessons,
+} from '../shared/motoLessons'
 import { MOTO_USE_PATH, type MotoUse } from '../shared/motoUse'
 import { QUESTIONS_PATH, type QuestionLog } from '../shared/questionLog'
 import {
@@ -166,6 +171,12 @@ export const api = {
   /** Moto's questions, the last 30 days (user, 2026-12-13). */
   questions: () => call<QuestionLog>(QUESTIONS_PATH),
   motoUse: () => call<MotoUse>(MOTO_USE_PATH),
+  /** What the operator taught Moto (user, 2026-12-16). */
+  motoLessons: () => call<MotoLessons>(MOTO_LESSONS_PATH),
+  teachMoto: (lesson: string) =>
+    call<MotoLessons>(MOTO_LESSONS_PATH, send(Method.POST, { lesson })),
+  forgetLesson: (id: number) =>
+    call<MotoLessons>(lessonPath(id), send(Method.DELETE)),
   /** Feedback about the site, from a rider (user, 2026-12-13). */
   sendFeedback: (message: string, kind: FeedbackKind | null, page: string) =>
     call<{ sent: true }>(
