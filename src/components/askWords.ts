@@ -62,6 +62,7 @@ export const BMX_EXAMPLES = [
   "Which BMX races are within 3 hours' drive?",
   'Which indoor nationals are within a 7-hour drive?',
   'What BMX tracks are in Georgia?',
+  'Who leads the Alabama district standings?',
 ] as const
 
 export const EXAMPLES = [...TRACK_EXAMPLES, ...BMX_EXAMPLES] as const
@@ -83,6 +84,7 @@ export const MOTO_TOPICS = [
   'Gold Cup locations',
   'Races within a drive',
   'Other BMX tracks',
+  'Rider points and standings',
   'Directions to the track',
 ] as const
 
@@ -121,6 +123,7 @@ export const MOTO_LINES = [
   'Ask me how to start racing, at any age!',
   "I can find nationals within a day's drive!",
   "Ask me about another track's schedule!",
+  "Ask me any rider's points and standings!",
   'Ask me if this weekend looks dry!',
   'Ask me how to move up a class!',
   'Ask me how a race day works!',

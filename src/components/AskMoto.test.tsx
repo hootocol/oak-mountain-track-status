@@ -180,6 +180,10 @@ describe('saying hi now and then', () => {
     )
   })
 
+  it('invites riders to ask about points and standings (user, 2026-12-16)', () => {
+    expect(MOTO_LINES).toContain("Ask me any rider's points and standings!")
+  })
+
   it("invites riders to ask about another track's schedule (user, 2026-12-13)", () => {
     expect(MOTO_LINES).toContain("Ask me about another track's schedule!")
   })

@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.10.5',
+    date: '2026-12-16',
+    title: 'Ask Moto about standings',
+    improved: [
+      {
+        what: "Moto now reminds you it can look up any rider's points and standings, and suggests a standings question to try.",
+        how: 'Tap Ask Moto and try "Who leads the Alabama district standings?"',
+      },
+    ],
+  },
+  {
     version: '1.10.4',
     date: '2026-12-16',
     title: 'Every season, sooner',

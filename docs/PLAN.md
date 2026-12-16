@@ -328,6 +328,7 @@ site can't make them on the operator's behalf.
   - [x] The rider card's name is a plain heading, not a yellow banner (user, 2026-12-15; D44)
   - [x] Every place on a list, not just the top 25 (2026-12-16): USA BMX answers `page=` with page 1, so district and national lists had their top 25 kept for every page; it's asked by `current-page=` now, a page that comes back as another is never kept, and 2025 is read again (D44)
   - [x] Moto answers when a name is misspelled (user, 2026-12-16): "Caleb Pyper" found no one, and Moto, out of lookups, gave an error. Now a name that matches no one shows the riders with that last name (up to 5; Calen Pyper), Moto says which rider it used, and once its lookups are used up it's told to answer from what it has (D44)
+  - [x] Moto invites riders to ask about points and standings (user, 2026-12-16): a bubble line ("Ask me any rider's points and standings!"), "Rider points and standings" among the topics, and the example "Who leads the Alabama district standings?" (D44)
   - [x] Every past season in one go (user, 2026-12-16): while any past season back to 2017 isn't in, past seasons are read through the day as well as at night, one at a time, once this season has been read; then nights only (D44)
   - [x] Two riders, one name: Moto asks which (user, 2026-12-16): when 2 to 5 riders have the name, Moto lists them, with where each is from when USA BMX shows it, their class and district, and asks which one; with more, it asks where the rider is from or their class (D44)
   - [ ] Race history and track points (waiting, D44)

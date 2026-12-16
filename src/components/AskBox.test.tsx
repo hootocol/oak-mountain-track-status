@@ -71,6 +71,7 @@ describe('the topics Moto knows', () => {
       'The track schedule',
       'Gold Cup locations',
       'Races within a drive',
+      'Rider points and standings',
     ])
       expect(shown).toContain(topic)
   })
@@ -158,6 +159,10 @@ describe('example questions', () => {
     expect(BMX_EXAMPLES).toContain(
       'When and where is the next Southeast Gold Cup race?',
     )
+  })
+
+  it('suggests asking about points and standings (user, 2026-12-16)', () => {
+    expect(BMX_EXAMPLES).toContain('Who leads the Alabama district standings?')
   })
 
   it('keeps every example short enough for a button (user, 2026-12-13)', () => {
