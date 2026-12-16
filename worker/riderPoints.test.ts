@@ -12,6 +12,7 @@ import {
   MOST_FOUND,
   MOST_TRIES,
   PAGES_PER_RUN,
+  PAUSE_MS,
   RUN_MS,
   fetchPoints as fetchFromUsaBmx,
   runPointsReads,
@@ -101,6 +102,9 @@ let refused: Set<string>
 /** What runs threw. */
 let errors: string[]
 
+/** Pages a run here: a season of these lists takes more than one run. */
+const RUN_PAGES = 20
+
 /** A list's riders, 25 a page as USA BMX gives them. */
 function list(of: PointsList, riders: ReturnType<typeof row>[]) {
   const last = Math.ceil(riders.length / 25)
@@ -129,6 +133,7 @@ const run = (when: Date) =>
     now: () => when,
     fetchPoints,
     wait: async () => void waits++,
+    pagesPerRun: RUN_PAGES,
   })
 
 /** Runs every minute from 2 AM until the reads stop. */
@@ -185,9 +190,30 @@ describe("reading USA BMX's standings each night (D44)", () => {
     expect(waits).toBe(asked.length - 1)
   })
 
+  it('asks twice a second, 40 pages a run, within what a run may ask (user, 2026-12-16)', () => {
+    expect(PAUSE_MS).toBe(500)
+    expect(PAGES_PER_RUN).toBe(40)
+    // The free plan's 50 requests a run: two seasons' lists, then the pages.
+    expect(2 + PAGES_PER_RUN).toBeLessThanOrEqual(50)
+    expect(PAGES_PER_RUN * PAUSE_MS).toBeLessThan(RUN_MS)
+  })
+
+  it('reads 40 pages a run on the site, when no other number is given', async () => {
+    list(
+      AL_BOYS,
+      Array.from({ length: 2000 }, (_, n) => row('R', `M${n}`, n, n + 1)),
+    )
+    await runPointsReads(env, {
+      now: () => at('02:00'),
+      fetchPoints,
+      wait: async () => void waits++,
+    })
+    expect(asked).toHaveLength(2 + PAGES_PER_RUN)
+  })
+
   it('reads a few pages a run, going on where the last left off', async () => {
     await run(at('02:00'))
-    expect(asked).toHaveLength(2 + PAGES_PER_RUN)
+    expect(asked).toHaveLength(2 + RUN_PAGES)
     await run(at('02:01'))
     expect(asked).toHaveLength(2 + 2 * LISTS)
     expect(new Set(asked).size).toBe(asked.length)
@@ -309,7 +335,7 @@ describe("reading USA BMX's standings each night (D44)", () => {
     await run(at('06:00', '2026-12-17'))
     expect(referencesAsked()).toEqual([])
     // The rest of the night's read: its three Boys pages and the other lists.
-    expect(asked).toHaveLength(LISTS * 2 + 2 - PAGES_PER_RUN)
+    expect(asked).toHaveLength(LISTS * 2 + 2 - RUN_PAGES)
     // Not this season alone: it waits for the night, as before.
     for (let day = 18; day < 18 + 9; day++)
       await readAll(`2026-12-${String(day).padStart(2, '0')}`)
@@ -345,7 +371,7 @@ describe("reading USA BMX's standings each night (D44)", () => {
     asked = []
     await run(at('02:00', '2026-12-17'))
     expect(referencesAsked()).toEqual([])
-    expect(asked).toHaveLength(LISTS * 2 + 2 - PAGES_PER_RUN)
+    expect(asked).toHaveLength(LISTS * 2 + 2 - RUN_PAGES)
   })
 
   it("starts the next night's read after one that finished a night late", async () => {

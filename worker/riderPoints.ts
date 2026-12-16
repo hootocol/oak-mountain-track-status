@@ -39,14 +39,17 @@ export const POINTS_DAY_CRON = '* 0-7,12-23 * * *'
 /** The hours at the track to read in. */
 export const READ_FROM = '02:00'
 export const READ_UNTIL = '06:00'
-/** Pages a run: a request and a query each, a page a second. */
-export const PAGES_PER_RUN = 20
+/**
+ * Pages a run: a request and a query each, two a second (user, 2026-12-16),
+ * under the 50 requests a run may make on the free plan.
+ */
+export const PAGES_PER_RUN = 40
 /** A list's pages, at most: past this the list is giving nonsense. */
 const MOST_PAGES = 200
 /** A page that hasn't come by now isn't coming. */
 const PAGE_TIMEOUT_MS = 10_000
-/** Between requests, so USA BMX isn't hurried. */
-const PAUSE_MS = 1000
+/** Between requests, so USA BMX isn't hurried: two a second at most. */
+export const PAUSE_MS = 500
 /** Tries at a page before the read goes on without it (its last copy kept). */
 export const MOST_TRIES = 3
 /** A run stops by now, so the next minute's doesn't start on top of it. */
@@ -137,7 +140,14 @@ export async function runPointsReads(
     now,
     fetchPoints: fetchPage = fetchPoints,
     wait = pause,
-  }: { now: () => Date; fetchPoints?: FetchPoints; wait?: () => Promise<void> },
+    pagesPerRun = PAGES_PER_RUN,
+  }: {
+    now: () => Date
+    fetchPoints?: FetchPoints
+    wait?: () => Promise<void>
+    /** For tests whose seasons are smaller than a run. */
+    pagesPerRun?: number
+  },
 ) {
   const at = now()
   const time = trackTimeOfDay(at)
@@ -237,7 +247,7 @@ export async function runPointsReads(
       .bind(today, crawl, JSON.stringify(lists), past ? 1 : 0)
       .run()
   }
-  for (let n = 0; n < PAGES_PER_RUN && index < lists.length; n++) {
+  for (let n = 0; n < pagesPerRun && index < lists.length; n++) {
     if (now().getTime() - at.getTime() > RUN_MS) return
     const list = lists[index]
     let read: PointsPage
