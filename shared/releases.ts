@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.12.3',
+    date: '2026-12-16',
+    title: 'A simpler note when the signal drops',
+    improved: [
+      {
+        what: "When the site can't refresh, the note above the forecast now offers just Try again, without a Call button.",
+      },
+    ],
+  },
+  {
     version: '1.12.2',
     date: '2026-12-16',
     title: 'The right rider, every time',

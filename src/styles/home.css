@@ -124,8 +124,7 @@
   margin-top: 0.65rem;
 }
 
-.cant-reach__again,
-.cant-reach__call {
+.cant-reach__again {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
@@ -133,11 +132,7 @@
   border-radius: 999px;
   font: inherit;
   font-weight: 700;
-  text-decoration: none;
   cursor: pointer;
-}
-
-.cant-reach__again {
   border: 0;
   background: var(--plate);
   color: var(--pine-deep);
@@ -146,11 +141,6 @@
 .cant-reach__again:disabled {
   opacity: 0.7;
   cursor: default;
-}
-
-.cant-reach__call {
-  border: 1.5px solid currentColor;
-  color: inherit;
 }
 
 .page .cant-reach {

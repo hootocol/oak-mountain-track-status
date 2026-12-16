@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { CONTACT } from '../../shared/contact'
 import { formatUpdated } from '../../shared/trackTime'
 
 const CantReachWords = {
@@ -8,14 +7,12 @@ const CantReachWords = {
   STILL: 'Tried again, but still no luck.',
   AGAIN: 'Try again',
   CHECKING: 'Checking…',
-  CALL: (phone: string) => `Call ${phone}`,
 } as const
 
 /**
  * When a rider's phone can't reach the site (weak signal at the park; user,
  * 2026-12-13): what's wrong, how old any status shown is, and what to do
- * about it: try again, or call the track, which often works when data
- * doesn't.
+ * about it: try again. No Call button (user, 2026-12-16).
  */
 export function CantReach({
   error,
@@ -57,9 +54,6 @@ export function CantReach({
         >
           {checking ? CantReachWords.CHECKING : CantReachWords.AGAIN}
         </button>
-        <a className="cant-reach__call" href={CONTACT.phoneLink}>
-          {CantReachWords.CALL(CONTACT.phone)}
-        </a>
       </div>
     </div>
   )

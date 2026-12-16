@@ -6,7 +6,6 @@ import { CLINIC_DATES } from '../navigation'
 import { RaceState, TrackStatus } from '../../shared/track'
 import { MEMBERSHIP_NOTE, RacePoints } from '../../shared/races'
 import { PlannedForecast } from '../../shared/outlook'
-import { CONTACT } from '../../shared/contact'
 import { CornerSky } from '../../shared/skyCorner'
 import { Holiday } from '../../shared/holidays'
 import { SkyWords } from '../components/skyWords'
@@ -273,9 +272,8 @@ describe('the track status', () => {
     render(<HomePage />)
     await statusSays("Can't load the track status right now")
     expect(screen.getByText('Down for a moment.')).toBeVisible()
-    expect(
-      actions().getByRole('link', { name: `Call ${CONTACT.phone}` }),
-    ).toHaveAttribute('href', CONTACT.phoneLink)
+    // Try again only: no Call button (user, 2026-12-16).
+    expect(actions().queryByRole('link')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await statusSays('Open')
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
@@ -294,7 +292,7 @@ describe('a phone on weak signal (user, 2026-12-13)', () => {
     },
   }
 
-  it('says how old the status shown is, and offers to try again or call', async () => {
+  it('says how old the status shown is, and offers to try again', async () => {
     localStorage.setItem(LAST_TRACK_KEY, JSON.stringify(SEEN))
     const site = fakeSite({
       status: { status: TrackStatus.CLOSED_WET, changedAt: NOW.toISOString() },
@@ -307,9 +305,8 @@ describe('a phone on weak signal (user, 2026-12-13)', () => {
       ),
     ).toBeVisible()
     await statusSays('Open')
-    expect(
-      actions().getByRole('link', { name: `Call ${CONTACT.phone}` }),
-    ).toBeVisible()
+    expect(actions().getByRole('button', { name: 'Try again' })).toBeVisible()
+    expect(actions().queryByRole('link')).toBeNull()
     // Signal back: the status as it is now, and the note gone.
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await statusSays('Closed')
