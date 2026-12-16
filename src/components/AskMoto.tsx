@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { hasMetMoto, meetMoto } from '../ask'
 import { AskBox } from './AskBox'
 import { AskWords, MOTO_LINES } from './askWords'
@@ -12,6 +12,7 @@ import {
 import { CloseIcon } from './icons'
 import { MotoBot } from './MotoBot'
 import { Sheet, type RevealFrom } from './Sheet'
+import { snugWidth } from './snugWidth'
 import { useAlive, useMove } from './useAlive'
 
 /**
@@ -49,6 +50,27 @@ export function AskMoto() {
     showMs: HI_SHOW_MS,
     paused: isNew || isOpen,
   })
+  const line =
+    saying === 0
+      ? null
+      : saying === 1
+        ? AskWords.HI
+        : order[(saying - 2) % order.length]
+  // As wide as its words, not as wide as it may be (user, 2026-12-16); again
+  // once the display font is in, if it wasn't yet.
+  const bubble = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(() => {
+    if (!bubble.current) return
+    const shown = bubble.current
+    snugWidth(shown)
+    let gone = false
+    document.fonts?.ready.then(() => {
+      if (!gone) snugWidth(shown)
+    })
+    return () => {
+      gone = true
+    }
+  }, [line])
 
   const met = () => {
     setJustMet(true)
@@ -82,11 +104,11 @@ export function AskMoto() {
         >
           <MotoBot />
         </button>
-        {saying > 0 && (
+        {line !== null && (
           // Only a greeting: taps go through it to the page, and screen
           // readers have the Moto button.
-          <p className="moto-hi" aria-hidden="true">
-            {saying === 1 ? AskWords.HI : order[(saying - 2) % order.length]}
+          <p className="moto-hi" aria-hidden="true" ref={bubble}>
+            {line}
           </p>
         )}
         {isNew && (

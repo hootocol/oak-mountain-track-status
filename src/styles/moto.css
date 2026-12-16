@@ -422,7 +422,8 @@
   font-size: 1.05rem;
   font-style: italic;
   font-weight: 800;
-  /* Its longer lines wrap, beside Moto on any phone. */
+  /* Its longer lines wrap, beside Moto on any phone; then it is narrowed to
+     its widest line (snugWidth.ts). */
   width: max-content;
   max-width: min(13rem, calc(100vw - var(--moto) - 2rem));
   line-height: 1.15;

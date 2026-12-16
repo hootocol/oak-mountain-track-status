@@ -154,6 +154,24 @@ describe('saying hi now and then', () => {
     expect(new Set(lines)).toEqual(new Set(MOTO_LINES))
   })
 
+  it('fits its bubble to the words it says (user, 2026-12-16)', () => {
+    vi.useFakeTimers()
+    met()
+    // jsdom lays nothing out: the words are given a width to measure.
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ width: 120 }) as DOMRect,
+    })
+    try {
+      render(<AskMoto />)
+      wait(HI_FIRST_MS)
+      const bubble = document.querySelector<HTMLElement>('.moto-hi')!
+      expect(bubble.style.width).toMatch(/^\d+px$/)
+    } finally {
+      delete (Range.prototype as Partial<Range>).getBoundingClientRect
+    }
+  })
+
   it("doesn't bring up Barry Nobles in its bubbles (user, 2026-12-13)", () => {
     expect(MOTO_LINES.filter((line) => /barry|nobles/i.test(line))).toEqual([])
   })

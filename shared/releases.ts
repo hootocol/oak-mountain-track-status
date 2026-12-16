@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.10.6',
+    date: '2026-12-16',
+    title: 'A tidier Moto bubble',
+    fixed: [
+      {
+        what: "Moto's speech bubble now fits its words, without a gap beside them when a line wraps.",
+      },
+    ],
+  },
+  {
     version: '1.10.5',
     date: '2026-12-16',
     title: 'Ask Moto about standings',
