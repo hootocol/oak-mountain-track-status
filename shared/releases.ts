@@ -38,6 +38,24 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.14.7',
+    date: '2026-12-17',
+    title: 'Clearer motos, cleaner screens',
+    fixed: [
+      {
+        what: 'Moto now explains combined classes the right way round: younger riders are moved up to race with older ones, and a rider 16 or under is never moved down.',
+      },
+      {
+        what: 'On an iPhone, the page no longer shows through the keyboard while you ask Moto a question.',
+      },
+    ],
+    improved: [
+      {
+        what: "For the track staff: the list of site problems now sits on the admin's Today tab only, not at the top of every tab.",
+      },
+    ],
+  },
+  {
     version: '1.14.6',
     date: '2026-12-17',
     title: 'Distances from your start',
