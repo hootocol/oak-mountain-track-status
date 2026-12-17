@@ -72,6 +72,8 @@ describe('the weather at the track', () => {
     // 2026-12-14: "It needs to read sunshine and wind").
     expect(url.searchParams.get('daily')).toContain('sunshine_duration')
     expect(url.searchParams.get('daily')).toContain('wind_speed_10m_max')
+    // And each day's top gusts, for Moto's wind forecast (user, 2026-12-17).
+    expect(url.searchParams.get('daily')).toContain('wind_gusts_10m_max')
     // Three models, so one running dry doesn't hide rain (user, 2026-12-13).
     expect(url.searchParams.get('models')).toBe(WEATHER_MODELS.join(','))
     // Each hour's chance, for a day's chance from 7 PM to 7 PM (user, 2026-12-13).
@@ -180,6 +182,9 @@ describe('the weather at the track', () => {
       high: 56,
       low: 42,
       rainChance: 70,
+      // Not in this reply.
+      windMph: null,
+      gustMph: null,
     })
   })
 
@@ -489,6 +494,45 @@ describe('the weather at the track', () => {
       expect(days[2]).toMatchObject({ sunHours: 8.8, windMph: 18 })
       // Only the main model goes that far.
       expect(days[6]).toMatchObject({ sunHours: 0, windMph: 8 })
+    })
+
+    // A wind forecast Moto can give (user, 2026-12-17).
+    it("gives the days ahead the models' averaged top wind and gusts, rounded", () => {
+      const asked = models() as any
+      asked.daily.wind_speed_10m_max_best_match = [9, 12.4, 20, 5, 5, 5, 8]
+      asked.daily.wind_speed_10m_max_ecmwf_ifs025 = [11, 14, 16, 5, 5, 5, null]
+      asked.daily.wind_speed_10m_max_icon_seamless = [
+        10,
+        13,
+        18.6,
+        5,
+        5,
+        null,
+        null,
+      ]
+      asked.daily.wind_gusts_10m_max_best_match = [20, 25, 31, 9, 9, 9, 15]
+      asked.daily.wind_gusts_10m_max_ecmwf_ifs025 = [22, 27, 33, 9, 9, 9, null]
+      asked.daily.wind_gusts_10m_max_icon_seamless = [
+        21,
+        26,
+        32.5,
+        9,
+        9,
+        null,
+        null,
+      ]
+      const days = readWeather(asked)!.days
+      expect(days[0]).toMatchObject({
+        date: '2026-12-19',
+        windMph: 13,
+        gustMph: 26,
+      })
+      // 20, 16 and 18.6 mph: 18. 31, 33 and 32.5 mph: 32.
+      expect(days[1]).toMatchObject({
+        date: '2026-12-20',
+        windMph: 18,
+        gustMph: 32,
+      })
     })
 
     it("shows the averaged chance in the days ahead, and the main model's sky and warmth", () => {

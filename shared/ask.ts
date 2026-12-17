@@ -354,7 +354,9 @@ function weatherLines(weather: Weather | null): string[] {
     ...days.map(
       (day) =>
         `- ${withYear(day.date)}: ${day.label}, high ${day.high}°F, low ${day.low}°F` +
-        (day.rainChance === null ? '' : `, ${day.rainChance}% chance of rain`),
+        (day.rainChance === null ? '' : `, ${day.rainChance}% chance of rain`) +
+        (day.windMph === null ? '' : `, wind up to ${day.windMph} mph`) +
+        (day.gustMph === null ? '' : `, gusts up to ${day.gustMph} mph`),
     ),
   ]
 }

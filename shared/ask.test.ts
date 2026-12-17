@@ -688,6 +688,18 @@ describe('the facts sent with a question', () => {
             high: 58,
             low: 41,
             rainChance: 70,
+            windMph: 12,
+            gustMph: 25,
+          },
+          {
+            date: '2026-12-20',
+            label: 'Sunny',
+            sky: Sky.CLEAR,
+            high: 60,
+            low: 40,
+            rainChance: null,
+            windMph: null,
+            gustMph: null,
           },
         ],
       },
@@ -695,7 +707,11 @@ describe('the facts sent with a question', () => {
     expect(text).toContain('Now: 54°F, Light rain, wind 8 mph')
     expect(text).toContain('Rain in the last 24 hours: 0.35 in')
     expect(text).toContain(
-      'Saturday, December 19, 2026: Showers, high 58°F, low 41°F, 70% chance of rain',
+      'Saturday, December 19, 2026: Showers, high 58°F, low 41°F, 70% chance of rain, wind up to 12 mph, gusts up to 25 mph',
+    )
+    // A wind forecast Moto can give (user, 2026-12-17), left out when unknown.
+    expect(text).toContain(
+      'Sunday, December 20, 2026: Sunny, high 60°F, low 40°F\n',
     )
   })
 
