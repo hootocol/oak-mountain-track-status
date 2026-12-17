@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom'
 import { reducedMotion } from '../reducedMotion'
 import { fitToView } from './fitToView'
+import { lockPage } from './lockPage'
 import { inertBehind } from './inertBehind'
 
 /** How far the handle must be dragged down to close the sheet. */
@@ -72,6 +73,7 @@ export function Sheet({
     const opener = document.activeElement as HTMLElement | null
     const putBack = inertBehind(sheet.current)
     const unfit = sheet.current ? fitToView(sheet.current) : () => {}
+    const unlock = lockPage()
     // Without scrolling: a pane may open already scrolled to its end.
     close.current?.focus({ preventScroll: true })
     const onKey = (event: KeyboardEvent) => {
@@ -81,6 +83,7 @@ export function Sheet({
     return () => {
       document.removeEventListener('keydown', onKey)
       unfit()
+      unlock()
       putBack()
       // Read on closing on purpose: the element to fall back to as it is then.
       // Safari doesn't focus a button it taps, leaving the page's body.

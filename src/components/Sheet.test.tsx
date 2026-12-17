@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LOCKED_CLASS } from './lockPage'
 import { DRAG_CLOSE_PX, Sheet } from './Sheet'
 
 const open = (y: number) =>
@@ -148,5 +149,14 @@ describe('a sheet with the keyboard up', () => {
     fakeView({ height: 300, offsetTop: 100, scale: 2.5 })
     open(800)
     expect(placed()).toEqual({ top: '', height: '' })
+  })
+
+  // The page showed through an iPhone's see-through keyboard (user,
+  // 2026-12-17): it's held still while a pane is open.
+  it('holds the page still while open, and lets it go on closing', () => {
+    const shown = open(800)
+    expect(document.documentElement).toHaveClass(LOCKED_CLASS)
+    shown.unmount()
+    expect(document.documentElement).not.toHaveClass(LOCKED_CLASS)
   })
 })

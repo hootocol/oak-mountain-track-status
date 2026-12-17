@@ -1130,22 +1130,6 @@
   .sheet--reveal.sheet--rise {
     animation: none;
   }
-
-  /* The pane's paper, carried on down past the bottom of what's in view.
-     A pane stops at the top of an iPhone's keyboard (fitToView), but the
-     keyboard is see-through glass, and the page showed through it (user,
-     2026-12-17). With no keyboard it's below the screen, out of sight. */
-  .sheet--bottom::after {
-    content: '';
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    width: min(100%, 32rem);
-    height: 100vh;
-    transform: translateX(-50%);
-    background: var(--paper);
-    pointer-events: none;
-  }
 }
 
 /* Wider, Moto's pane floats just above Moto, still spreading in a circle. */
