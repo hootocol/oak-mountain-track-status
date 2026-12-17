@@ -170,6 +170,13 @@ describe('example questions', () => {
     expect(BMX_EXAMPLES).toContain('Who leads the Alabama district standings?')
   })
 
+  it('suggests asking why you were put in a moto, not about jumping the gate (user, 2026-12-17)', () => {
+    expect(BMX_EXAMPLES).toContain('Why did I get put in this moto?')
+    expect(BMX_EXAMPLES).not.toContain(
+      'What happens if a rider jumps the gate?',
+    )
+  })
+
   it('keeps every example short enough for a button (user, 2026-12-13)', () => {
     for (const example of [...TRACK_EXAMPLES, ...BMX_EXAMPLES]) {
       expect(example.length).toBeLessThanOrEqual(60)
