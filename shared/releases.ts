@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.14.1',
+    date: '2026-12-17',
+    title: 'Whole alerts',
+    fixed: [
+      {
+        what: 'Tap an alert and the site now shows the whole message at the top of the page, even when your phone cut it short. Before, the rest of a long alert was lost once you tapped it.',
+      },
+    ],
+  },
+  {
     version: '1.14.0',
     date: '2026-12-17',
     title: 'Talk with Moto like a text conversation',

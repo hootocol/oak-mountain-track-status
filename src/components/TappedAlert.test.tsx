@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { act, render, screen } from '@testing-library/react'
+import { StrictMode } from 'react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ALERT_WORDS_CACHE, alertWordsKey } from '../tappedAlert'
+import { TappedAlert } from './TappedAlert'
+import { TappedAlertWords } from './tappedAlertWords'
+
+const LONG = {
+  title: "Something's new on the site",
+  body: "Ask Moto now reads like a text conversation: your questions on the right, Moto's answers on the left, and follow-ups flow on below, so it's easy to see what you already asked. Open the site to see what else is new.",
+}
+
+/** The words the service worker kept for tapped alerts, by key. */
+let kept: Map<string, string>
+/** The page's way to hear from the service worker. */
+let hear: ((event: { data: unknown }) => void) | null
+
+beforeEach(() => {
+  kept = new Map()
+  hear = null
+  vi.stubGlobal('caches', {
+    open: vi.fn(async (name: string) => {
+      expect(name).toBe(ALERT_WORDS_CACHE)
+      return {
+        match: async (key: string) =>
+          kept.has(key) ? new Response(kept.get(key)) : undefined,
+        delete: async (key: string) => kept.delete(key),
+      }
+    }),
+  })
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: {
+      addEventListener: (type: string, listener: typeof hear) => {
+        if (type === 'message') hear = listener
+      },
+      removeEventListener: () => {},
+    },
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  history.replaceState(null, '', '/')
+})
+
+const keep = (id: string, words: object) =>
+  kept.set(alertWordsKey(id), JSON.stringify(words))
+
+describe('a tapped alert, whole (user, 2026-12-17)', () => {
+  it('shows the whole alert a tap opened, and takes its name out of the address', async () => {
+    keep('k1', LONG)
+    history.replaceState(null, '', '/schedule#alert=k1')
+    render(<TappedAlert />)
+    const shown = await screen.findByRole('region', {
+      name: TappedAlertWords.LABEL,
+    })
+    expect(shown).toHaveTextContent(LONG.title)
+    expect(shown).toHaveTextContent(LONG.body)
+    expect(location.pathname).toBe('/schedule')
+    expect(location.hash).toBe('')
+  })
+
+  it("shows it when its effects run twice, as React's StrictMode does", async () => {
+    keep('k1', LONG)
+    history.replaceState(null, '', '/#alert=k1')
+    render(
+      <StrictMode>
+        <TappedAlert />
+      </StrictMode>,
+    )
+    expect(await screen.findByText(LONG.body)).toBeInTheDocument()
+  })
+
+  it('goes when dismissed', async () => {
+    keep('k1', LONG)
+    history.replaceState(null, '', '/#alert=k1')
+    render(<TappedAlert />)
+    await screen.findByText(LONG.body)
+    await userEvent.click(
+      screen.getByRole('button', { name: TappedAlertWords.DISMISS }),
+    )
+    expect(screen.queryByText(LONG.body)).not.toBeInTheDocument()
+  })
+
+  it('shows an alert tapped while the site is already open', async () => {
+    keep('k2', { title: 'The track is closed', body: "It's wet." })
+    render(<TappedAlert />)
+    await act(async () => hear?.({ data: { type: 'alert', id: 'k2' } }))
+    expect(await screen.findByText("It's wet.")).toBeInTheDocument()
+  })
+
+  it('shows nothing for a name no tap kept, so a made-up link puts no words on the site', async () => {
+    history.replaceState(null, '', '/#alert=made-up')
+    render(<TappedAlert />)
+    await act(async () => {})
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  })
+
+  it('shows nothing, and breaks nothing, where the browser keeps no caches', async () => {
+    vi.stubGlobal('caches', undefined)
+    history.replaceState(null, '', '/#alert=k1')
+    render(<TappedAlert />)
+    await act(async () => {})
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  })
+})

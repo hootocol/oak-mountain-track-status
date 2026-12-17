@@ -3,6 +3,7 @@ import { trackDate } from '../../shared/trackTime'
 import { useAdminApp } from '../adminApp'
 import { api, messageOf } from '../api'
 import { AlertsBell } from '../components/AlertsBell'
+import { TappedAlert } from '../components/TappedAlert'
 import { ADMIN_ALERTS } from '../components/alertsSources'
 import {
   FlagIcon,
@@ -119,7 +120,10 @@ export function AdminPage() {
   const shell = (body: ReactNode) => (
     <div className="admin-app">
       <AdminHeader />
-      <main className="admin">{body}</main>
+      <main className="admin">
+        <TappedAlert />
+        {body}
+      </main>
     </div>
   )
 

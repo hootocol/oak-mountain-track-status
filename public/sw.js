@@ -1,5 +1,16 @@
 // Shows the site's alerts (D28), and opens the page an alert is about when
-// it's tapped. It caches nothing: the site works as it always has.
+// it's tapped. It caches none of the site: the site works as it always has.
+// It keeps only the words of the alert last tapped, for the page it opens
+// to show whole (src/tappedAlert.ts): a phone cuts a long alert short.
+
+/** Where the tapped alert's words are kept: as ALERT_WORDS_CACHE and alertWordsKey in src/tappedAlert.ts. */
+const ALERT_WORDS_CACHE = 'alert-words'
+const alertWordsKey = (id) => `/alert-words/${id}`
+
+// Caching none of the site, a new version can take over at once.
+self.addEventListener('install', () => {
+  self.skipWaiting()
+})
 
 /** What to show for a message that can't be read: something, always. */
 const FALLBACK = {
@@ -27,6 +38,31 @@ self.addEventListener('push', (event) => {
   )
 })
 
+/**
+ * Keeps the tapped alert's words, in place of the last one's, under a new
+ * name: the name, or null when there are none to keep or they can't be kept.
+ */
+async function keepWords(notification) {
+  if (!notification.title && !notification.body) return null
+  try {
+    const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    const cache = await self.caches.open(ALERT_WORDS_CACHE)
+    for (const old of await cache.keys()) await cache.delete(old)
+    await cache.put(
+      alertWordsKey(id),
+      new Response(
+        JSON.stringify({
+          title: notification.title || '',
+          body: notification.body || '',
+        }),
+      ),
+    )
+    return id
+  } catch {
+    return null
+  }
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const asked = new URL(
@@ -39,11 +75,17 @@ self.addEventListener('notificationclick', (event) => {
       ? asked.href
       : new URL('/', self.location.origin).href
   event.waitUntil(
-    self.clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((windows) => {
-        const open = windows.find((w) => w.url === url)
-        return open ? open.focus() : self.clients.openWindow(url)
-      }),
+    keepWords(event.notification).then((id) =>
+      self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then((windows) => {
+          const open = windows.find((w) => w.url.split('#')[0] === url)
+          if (open) {
+            if (id && open.postMessage) open.postMessage({ type: 'alert', id })
+            return open.focus()
+          }
+          return self.clients.openWindow(id ? `${url}#alert=${id}` : url)
+        }),
+    ),
   )
 })

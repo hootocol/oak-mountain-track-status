@@ -396,3 +396,76 @@
 .release__kind li + li {
   margin-top: 0.3rem;
 }
+
+/* The alert a rider tapped, whole (user, 2026-12-17): a phone cuts a long
+   one short. At the top of the page it opened, until dismissed. */
+/* On the dark band under the header, as the notice of something new is. */
+.tapped-alert-spot {
+  padding: 0.5rem 0.75rem;
+  background: var(--pine-deep);
+}
+
+.tapped-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0.85rem 0.5rem 0.85rem 0.85rem;
+  border-left: 5px solid var(--plate);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--text);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+
+.tapped-alert__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--plate);
+  color: var(--pine-deep);
+}
+
+.tapped-alert__icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.tapped-alert__words {
+  flex: 1;
+  min-width: 0;
+}
+
+.tapped-alert__title {
+  margin: 0.1rem 0 0.2rem;
+  font-weight: 800;
+}
+
+.tapped-alert__body {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tapped-alert__dismiss {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.4rem 0 -0.4rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tapped-alert__dismiss svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}

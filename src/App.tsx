@@ -3,6 +3,7 @@ import { VersionPlate } from './components/VersionPlate'
 import { HolidaySky } from './components/HolidayScene'
 import { useAppUpdate } from './appUpdate'
 import { AlertsBell } from './components/AlertsBell'
+import { TappedAlert } from './components/TappedAlert'
 import { FeedbackButton } from './components/Feedback'
 import { AskMoto } from './components/AskMoto'
 import { WhatsNew } from './components/WhatsNew'
@@ -95,6 +96,7 @@ function RiderSite({ path }: { path: string }) {
           </header>
           <HolidaySky path={path} />
           <main>
+            <TappedAlert />
             {whatsNew.notice}
             <SwipePages
               tabs={PAGE_PATHS}
