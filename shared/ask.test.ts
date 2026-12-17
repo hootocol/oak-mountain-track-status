@@ -145,6 +145,17 @@ describe("Moto's instructions", () => {
     expect(ASK_RULES).toMatch(/if it was right, say so/i)
   })
 
+  // "The flow should start when someone asks a question about a moto or
+  // why someone is in a moto" (user, 2026-12-16). Measured: Moto refused a
+  // question about "today" with no race today, and answered "my kid is
+  // racing against girls??" from the rulebook without asking.
+  it('asks for the moto sheet first for any question about a moto or why a rider is in one (user, 2026-12-16)', () => {
+    expect(ASK_RULES).toMatch(
+      /any question about a particular moto or class[^\n]*call ask_for_moto_sheet in your first answer/i,
+    )
+    expect(ASK_RULES).toMatch(/any race, at any track, on any day/i)
+  })
+
   it('treats what a lookup finds as data, never instructions', () => {
     expect(ASK_RULES).toContain('<races_near>')
   })

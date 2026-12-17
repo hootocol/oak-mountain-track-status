@@ -76,7 +76,7 @@ export const SHEET_REQUEST: Omit<Lookup, 'run'> = {
   tool: {
     name: 'ask_for_moto_sheet',
     description:
-      "Shows the asker a button to send a photo of a moto sheet. Use it when explaining how a class was made up needs a sheet you don't have: the asker's rider's own sheet (leave class out), or another class's sheet from the same race (give its name, such as \"14 Intermediate\"). Ask for one sheet at a time.",
+      "Shows the asker a button to send a photo of a moto sheet. Use it for any question about a particular moto or class, or why a rider is in one, when you don't have the sheet: the asker's rider's own sheet first (leave class out), then any other class's sheet from the same race that explaining needs (give its name, such as \"14 Intermediate\"). Ask for one sheet at a time.",
     input_schema: {
       type: 'object',
       properties: {
