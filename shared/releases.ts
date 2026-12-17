@@ -38,6 +38,27 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.15.0',
+    date: '2026-12-17',
+    title: 'Wind in the forecast',
+    newThings: [
+      {
+        what: 'Moto can now tell you how windy the next five days will be at the track, including the gusts that push riders around on the jumps.',
+        how: 'Tap Ask Moto and ask, say, "How windy will it be on Saturday?"',
+      },
+    ],
+    improved: [
+      {
+        what: 'Ask Moto about tire pressure and it gives the range riders really run: 65 to 90 PSI, within the limits printed on your tire.',
+      },
+    ],
+    fixed: [
+      {
+        what: "On an iPhone, the page no longer shows through the keyboard while you ask Moto a question, and Moto's buttons at the top stay in view while you type.",
+      },
+    ],
+  },
+  {
     version: '1.14.9',
     date: '2026-12-17',
     title: 'Simpler buttons',
