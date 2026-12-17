@@ -129,9 +129,17 @@ describe('the admin section', () => {
     expect(reloadPage).toHaveBeenCalledTimes(1)
   })
 
-  it("shows the site's errors folded at the top of every tab (user, 2026-12-16)", async () => {
+  // On Today alone, not at the top of every tab (user, 2026-12-17).
+  it("shows the site's errors folded on Today (user, 2026-12-16)", async () => {
     await open()
     expect(await screen.findByText(SiteErrorsWords.NONE)).toBeInTheDocument()
+  })
+
+  it("leaves the site's errors off the other tabs (user, 2026-12-17)", async () => {
+    await open({}, Path.ADMIN_RACES)
+    await screen.findByRole('heading', { name: 'Races' })
+    expect(screen.queryByText(SiteErrorsWords.NONE)).not.toBeInTheDocument()
+    expect(screen.queryByText(SiteErrorsWords.LOADING)).not.toBeInTheDocument()
   })
 
   it('keeps the page as the admin app’s, as the Worker sends it', async () => {

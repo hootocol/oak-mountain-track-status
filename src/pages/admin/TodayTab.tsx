@@ -22,6 +22,7 @@ import { DatePlate } from '../../components/UpcomingRaces'
 import { Path } from '../../navigation'
 import { Link } from '../../router'
 import { nextRaceWhen, raceLine } from './raceLine'
+import { SiteErrorsFold } from './SiteErrorsFold'
 import type { AdminTools } from './tools'
 import { VisitorsCard } from './VisitorsCard'
 import { ActivityChart } from './ActivityChart'
@@ -149,6 +150,8 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
   return (
     <>
       <h1 className="sr-only">Today</h1>
+      {/* Here alone, not over every tab (user, 2026-12-17). */}
+      <SiteErrorsFold tools={tools} />
       <section
         className={`now now--${status ?? 'unset'}`}
         aria-labelledby="track-status"

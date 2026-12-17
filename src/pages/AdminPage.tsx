@@ -26,7 +26,6 @@ import { PhotosTab } from './admin/PhotosTab'
 import { PostsTab } from './admin/PostsTab'
 import { QuestionsTab } from './admin/QuestionsTab'
 import { TeachMoto } from './admin/TeachMoto'
-import { SiteErrorsFold } from './admin/SiteErrorsFold'
 import { AdminWords } from './admin/adminWords'
 import { reloadPage } from '../appUpdate'
 import { RacesTab, type RaceSheetState } from './admin/RacesTab'
@@ -202,7 +201,6 @@ export function AdminPage() {
   return shell(
     <>
       <p className="muted admin__who">Signed in as {email}</p>
-      <SiteErrorsFold tools={tools} />
       {/* Pinned to the top of the screen, so a tap far down still shows. */}
       <div className="admin__messages">
         {problem && !sheet && <Trouble problem={problem} />}
