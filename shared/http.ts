@@ -24,7 +24,6 @@ export const Header = {
 export const ContentType = {
   JSON: 'application/json',
   HTML: 'text/html',
-  MP3: 'audio/mpeg',
   CALENDAR: 'text/calendar; charset=utf-8',
   BYTES: 'application/octet-stream',
 } as const

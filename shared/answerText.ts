@@ -15,21 +15,6 @@ export function answerParts(text: string): (string | string[])[] {
   return parts
 }
 
-const ENDED = /[.!?:;]$/
-
-/**
- * An answer as it's said aloud: a list's items as sentences, no dashes, and
- * the reminder that drive times are rough said once, at the end.
- */
-export function spokenText(text: string): string {
-  const said = answerParts(withoutDrivingReminder(text))
-    .flat()
-    .map((line) => line.replace(/,$/, ''))
-    .map((line) => (ENDED.test(line) ? line : `${line}.`))
-    .join(' ')
-  return mentionsDriving(text) ? `${said} ${DRIVING_REMINDER}` : said
-}
-
 /**
  * Words that put a distance or drive time in an answer, "4 hours from
  * Pelham" too, but not "2 hours from now".

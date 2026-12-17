@@ -76,6 +76,13 @@ describe('what the track guide says', () => {
     )
   })
 
+  // Read it to me is gone (user, 2026-12-17), so answers aren't shaped for it.
+  it("doesn't tell Moto its answers may be read aloud", () => {
+    expect(ASK_RULES).not.toContain('read aloud')
+    // Riders still often speak their questions, with the keyboard's microphone.
+    expect(ASK_RULES).toContain('They often speak the question into a phone')
+  })
+
   // Moto must never tell a rider the gear isn't needed just to ride (user,
   // 2026-12-17): recommended every ride, required at sanctioned events.
   it('always encourages long sleeves, long pants and closed-toed shoes', () => {

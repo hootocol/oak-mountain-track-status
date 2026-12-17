@@ -3,7 +3,6 @@ import {
   DRIVING_REMINDER,
   answerParts,
   mentionsDriving,
-  spokenText,
   withoutDrivingReminder,
 } from './answerText'
 
@@ -74,13 +73,6 @@ describe("an answer's lists (user, 2026-12-13)", () => {
 
   it('has nothing to show for nothing', () => {
     expect(answerParts('')).toEqual([])
-    expect(spokenText('')).toBe('')
-  })
-
-  it('says items as sentences, without trailing commas', () => {
-    expect(spokenText('Two:\n- Cajun,\n- Carolina')).toBe(
-      'Two: Cajun. Carolina.',
-    )
   })
 })
 
@@ -111,17 +103,5 @@ describe("Moto's own reminder that drive times are rough (user, 2026-12-13)", ()
       'Two:\n- Cajun\n- Carolina',
     ])
       expect(withoutDrivingReminder(text), text).toBe(text)
-  })
-
-  it('is said once, at the end, when an answer is read aloud', () => {
-    expect(
-      spokenText(
-        'Fountain City is about 70 miles.\nDrive times and distances are rough estimates; double-check them with a map app before you go.',
-      ),
-    ).toBe(`Fountain City is about 70 miles. ${DRIVING_REMINDER}`)
-    expect(spokenText('Fountain City is about 70 miles.')).toBe(
-      `Fountain City is about 70 miles. ${DRIVING_REMINDER}`,
-    )
-    expect(spokenText('Saturday.')).toBe('Saturday.')
   })
 })

@@ -3,9 +3,6 @@ import {
   ASK_PATH,
   AskProblem,
   MAX_HISTORY,
-  MAX_SPEAK,
-  SPEAK_PATH,
-  SpeakProblem,
   questionProblem,
   trackFacts,
   type AskAnswer,
@@ -27,7 +24,7 @@ import {
   type SheetWanted,
 } from '../../shared/motoSheets'
 import { closureLog, type Closure } from '../../shared/closures'
-import { ContentType, Header, Method, NO_STORE } from '../../shared/http'
+import { Header, Method } from '../../shared/http'
 import { OUTLOOK_DAYS } from '../../shared/outlook'
 import { addDays, trackDate } from '../../shared/trackTime'
 import type { Weather } from '../../shared/weather'
@@ -47,7 +44,6 @@ import { NEAR_LOOKUP, lookUpRacesNear } from '../racesNearLookup'
 import { knownTracks } from '../usaBmxTracks'
 import { lessonsForMoto } from '../motoLessons'
 import { keepQuestion } from '../questions'
-import { aiSpeaker, type Speaker } from '../speak'
 import { otherRaces } from '../usaBmx'
 import { countUse, type DailyUse } from './dailyUse'
 import {
@@ -65,9 +61,6 @@ import { changes, readTrack } from './status'
 /** Questions a day (D31), each visitor's and the whole site's, to keep the bill small. */
 export const ASK_LIMITS = { visitor: 20, site: 300 } as const
 
-/** Answers read aloud a day (D31): about a cent each past Cloudflare's free allowance. */
-export const SPEAK_LIMITS = { visitor: 20, site: 150 } as const
-
 const QUESTIONS: DailyUse = {
   table: 'ask_count',
   date: 'ask_date',
@@ -77,27 +70,17 @@ const QUESTIONS: DailyUse = {
   siteLimit: AskProblem.SITE_LIMIT,
 }
 
-const READS: DailyUse = {
-  table: 'read_count',
-  date: 'read_date',
-  count: 'reads',
-  limits: SPEAK_LIMITS,
-  visitorLimit: SpeakProblem.LIMIT,
-  siteLimit: SpeakProblem.LIMIT,
-}
-
 /** Questions can be about races this far back, such as "when was the last race?". */
 const ASK_DAYS_BACK = 365
 
 /** What Moto can do on this Worker: the test's, or the real services. */
 export interface MotoServices {
   ask?: Asker
-  speak?: Speaker
   /** Reads photos of moto sheets (user, 2026-12-16). */
   readSheet?: SheetReader
 }
 
-/** Moto's routes (D31): asking and reading aloud; null for other paths. */
+/** Moto's routes (D31): asking, and moto sheets; null for other paths. */
 export async function motoRoute(
   request: Request,
   env: Env,
@@ -111,7 +94,6 @@ export async function motoRoute(
     (env.ANTHROPIC_API_KEY
       ? claudeAsker(claudeClient(env.ANTHROPIC_API_KEY))
       : null)
-  const speakerOf = () => services.speak ?? (env.AI ? aiSpeaker(env.AI) : null)
   if (path === ASK_PATH) {
     allow(request, Method.POST)
     guardChange(request)
@@ -131,13 +113,6 @@ export async function motoRoute(
     if (asker === null || reader === null)
       throw new Problem(503, AskProblem.OFF)
     return reply(await sheetAnswer(request, env, now, asker, reader, weather))
-  }
-  if (path === SPEAK_PATH) {
-    allow(request, Method.POST)
-    guardChange(request)
-    const speaker = speakerOf()
-    if (speaker === null) throw new Problem(503, SpeakProblem.OFF)
-    return await readAloud(request, env, now, speaker)
   }
   return null
 }
@@ -496,7 +471,7 @@ const answerHash = (text: string) => hexDigest(text.trim())
 const notKept = (env: Env) => (error: unknown) =>
   noteError(env, "A question couldn't be kept:", error)
 
-/** Notes an answer as Moto's, for reading aloud today and tomorrow. */
+/** Notes an answer as Moto's, so what's sent back with a follow-up can be checked. */
 async function rememberAnswer(env: Env, today: string, text: string) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM answer_given WHERE answer_date < ?').bind(
@@ -516,38 +491,6 @@ async function isMotosAnswer(env: Env, today: string, text: string) {
     .bind(addDays(today, -1), await answerHash(text))
     .first()
   return found !== null
-}
-
-/** An answer read aloud in Moto's voice (D31): MP3, as it's made. */
-async function readAloud(
-  request: Request,
-  env: Env,
-  now: Date,
-  speak: Speaker,
-): Promise<Response> {
-  const { text } = await body(request)
-  const words = typeof text === 'string' ? text.trim() : ''
-  if (words === '' || words.length > MAX_SPEAK) {
-    throw new Problem(400, SpeakProblem.TEXT)
-  }
-  const today = trackDate(now)
-  if (!(await isMotosAnswer(env, today, words))) {
-    throw new Problem(403, SpeakProblem.UNKNOWN)
-  }
-  // Counted before the voice is made, so a read that fails still counts.
-  await countUse(READS, request, env, today)
-  try {
-    return new Response(await speak(words), {
-      headers: {
-        [Header.CONTENT_TYPE]: ContentType.MP3,
-        [Header.CACHE_CONTROL]: NO_STORE,
-      },
-    })
-  } catch (error) {
-    // The reason only: the answer stays out of the logs.
-    await noteError(env, "Couldn't read an answer aloud:", error)
-    throw new Problem(502, SpeakProblem.FAILED)
-  }
 }
 
 /**

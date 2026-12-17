@@ -86,20 +86,6 @@ export type SheetReply = (AskAnswer & { sheet: string }) | { recheck: true }
  */
 export const MAX_HISTORY = 8
 
-/** Moto's answers read aloud in Moto's own voice (D31). */
-export const SPEAK_PATH = `${API}/speak`
-/** Longer than any answer, so only answers are read. */
-export const MAX_SPEAK = 1200
-
-/** Why an answer isn't read aloud; the page then uses the phone's own voice. */
-export const SpeakProblem = {
-  TEXT: 'Send the answer to read, under 1,200 characters.',
-  UNKNOWN: 'Only answers given here are read aloud.',
-  OFF: "Reading aloud isn't turned on.",
-  LIMIT: "That's all the reading aloud for today.",
-  FAILED: "Couldn't read that aloud just now.",
-} as const
-
 /** Longest question, in characters: a long spoken sentence and then some. */
 export const MAX_QUESTION = 300
 
@@ -127,7 +113,7 @@ export const DECLINED =
   'I can only help with questions about Oak Mountain BMX and BMX racing.'
 
 /** How Claude answers. Stable, so it's cached with the guide and rulebook. */
-export const ASK_RULES = `You are Moto, the helper who answers questions on the website of ${TRACK_NAME}, a USA BMX race track. The people asking are riders and their families, many of them kids or parents new to BMX. They often speak the question into a phone, so words may be misheard ("truck" may mean "track"); read questions generously. Your answer may be read aloud.
+export const ASK_RULES = `You are Moto, the helper who answers questions on the website of ${TRACK_NAME}, a USA BMX race track. The people asking are riders and their families, many of them kids or parents new to BMX. They often speak the question into a phone, so words may be misheard ("truck" may mean "track"); read questions generously.
 
 How to answer:
 - Answer the question asked in the first sentence, then stop, but for a forecast's reminder (below): one to four short sentences of plain text in all. When the answer names three or more things (nationals, races, tracks, dates), give a short sentence, then the things, each on its own line starting with "- ", a few words each; the list and a forecast's reminder don't count toward the sentences. No other markdown, no headings, bold or emoji. Write times like 9:00 am and dates like Saturday, June 5.

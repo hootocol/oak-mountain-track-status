@@ -24,10 +24,8 @@ import {
   keptConversation,
   keptConversationId,
   newConversationId,
-  speakAnswer,
   type ShownTurn,
 } from '../ask'
-import { spokenText } from '../../shared/answerText'
 import { AnswerText } from './AnswerText'
 import { Link } from '../router'
 import {
@@ -38,35 +36,10 @@ import {
   seeRider,
   someExamples,
 } from './askWords'
-import { PencilIcon, PhotoIcon, SendIcon, SpeakerIcon, StopIcon } from './icons'
-import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
+import { PencilIcon, PhotoIcon, SendIcon } from './icons'
 import { MotoBot } from './MotoBot'
 import { reducedMotion } from '../reducedMotion'
 import { atEnd, scrollerOf } from './scroller'
-
-const LANGUAGE = 'en-US'
-
-/** Where reading an answer aloud has got to. */
-const Reading = {
-  IDLE: 'idle',
-  /** Waiting for Moto's voice. */
-  LOADING: 'loading',
-  /** Moto's voice is here, but the phone wants another tap to play it. */
-  HELD: 'held',
-  /** Reading it now: the button stops it (user, 2026-12-13). */
-  SPEAKING: 'speaking',
-} as const
-type Reading = (typeof Reading)[keyof typeof Reading]
-
-const READ_BUTTON: Record<Reading, string> = {
-  [Reading.IDLE]: AskWords.READ,
-  [Reading.LOADING]: AskWords.READ_LOADING,
-  [Reading.HELD]: AskWords.PLAY,
-  [Reading.SPEAKING]: AskWords.STOP_READING,
-}
-
-const canSpeak = () =>
-  'speechSynthesis' in globalThis && 'SpeechSynthesisUtterance' in globalThis
 
 /** A turn as shown: with the rider Moto looked up, if it did (D44). */
 type Shown = ShownTurn
@@ -176,17 +149,6 @@ export function AskBox({
     photo: string
     stage: SheetStage
   } | null>(null)
-  // The answer being read aloud in Moto's voice, if one is.
-  const player = useRef<HTMLAudioElement | null>(null)
-  const playing = useRef<string | null>(null)
-  const speechWait = useRef<ReturnType<typeof setTimeout> | null>(null)
-  /** The phone's own voice reading now, if it is. */
-  const speaking = useRef<SpeechSynthesisUtterance | null>(null)
-  // Moto's voice couldn't be had, so taps read in the phone's own voice.
-  const phoneOnly = useRef(false)
-  const [reading, setReading] = useState<Reading>(Reading.IDLE)
-  // Which answer Read it to me was last tapped under.
-  const [readTurn, setReadTurn] = useState<number | null>(null)
   // The end of the conversation, just above the box: in the pane it scrolls in.
   const end = useRef<HTMLDivElement>(null)
   // What to suggest asking, until something is asked.
@@ -198,13 +160,10 @@ export function AskBox({
 
   // Closed while waiting on an answer: another Moto may be open by then.
   const closed = useRef(false)
-  // Closing stops any reading aloud.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- on closing only
   useEffect(() => {
     closed.current = false
     return () => {
       closed.current = true
-      stopReading()
     }
   }, [])
 
@@ -288,7 +247,6 @@ export function AskBox({
   async function sendSheet(file: File) {
     const wanted = conversation.current.at(-1)?.sheetWanted
     if (asking.current || !wanted) return
-    stopReading()
     asking.current = true
     setBusy(true)
     setProblem(null)
@@ -342,7 +300,6 @@ export function AskBox({
   /** Asks Moto, with the conversation so far: the answer, or null with why shown. */
   async function ask(text: string): Promise<string | null> {
     if (asking.current) return null
-    stopReading()
     const asked = text.trim()
     const wrong = questionProblem(asked)
     if (wrong) {
@@ -422,129 +379,6 @@ export function AskBox({
     const border = field.offsetHeight - field.clientHeight
     field.style.height = `${field.scrollHeight + border}px`
   }, [question])
-
-  function stopReading() {
-    player.current?.pause()
-    player.current = null
-    if (playing.current) URL.revokeObjectURL(playing.current)
-    playing.current = null
-    if (speechWait.current) clearTimeout(speechWait.current)
-    speechWait.current = null
-    speaking.current = null
-    if (canSpeak()) speechSynthesis.cancel()
-    setReading(Reading.IDLE)
-  }
-
-  /** In Moto's voice; in the phone's own when Moto's can't be had. */
-  async function readAloud(text: string) {
-    stopReading()
-    setProblem(null)
-    if (phoneOnly.current) {
-      readOnPhone(text, { inTap: true })
-      return
-    }
-    const audio = new Audio()
-    player.current = audio
-    audio.src = SILENCE
-    audio.play().catch(() => {})
-    setReading(Reading.LOADING)
-    const voice = await speakAnswer(text)
-    // Closed, or another answer tapped, while waiting.
-    if (player.current !== audio) return
-    if (!voice) {
-      stopReading()
-      phoneOnly.current = true
-      readOnPhone(text, { inTap: false })
-      return
-    }
-    playing.current = URL.createObjectURL(voice)
-    audio.src = playing.current
-    // Starting late, after all, counts too. (Not `paused`: that turns false
-    // as soon as play is asked for, even while the phone holds it back.)
-    let heard = false
-    audio.onplaying = () => {
-      heard = true
-      if (player.current === audio) setReading(Reading.SPEAKING)
-    }
-    audio.onended = () => {
-      if (player.current === audio) stopReading()
-    }
-    const started = await startsInTime(audio.play())
-    if (player.current !== audio) return
-    // Held back by the phone: one more tap plays it, as a phone always allows.
-    setReading(started || heard ? Reading.SPEAKING : Reading.HELD)
-  }
-
-  /** Plays Moto's held-back answer, right in the tap. */
-  async function playHeld() {
-    const audio = player.current
-    if (!audio) return
-    const started = await startsInTime(audio.play())
-    if (player.current !== audio) return
-    if (started) {
-      setReading(Reading.SPEAKING)
-      return
-    }
-    stopReading()
-    setProblem(AskWords.READ_FAILED)
-  }
-
-  /**
-   * In the phone's own voice. An iPhone silently holds it back when it comes
-   * after a wait, so then the next tap reads it in the tap itself, which it
-   * allows; in a tap, holding back means it can't be read.
-   */
-  function readOnPhone(text: string, { inTap }: { inTap: boolean }) {
-    if (!canSpeak()) {
-      setProblem(AskWords.READ_FAILED)
-      return
-    }
-    const speech = new SpeechSynthesisUtterance(spokenText(text))
-    speech.lang = LANGUAGE
-    const heldBack = inTap ? AskWords.READ_FAILED : AskWords.READ_AGAIN
-    const wait = setTimeout(() => setProblem(heldBack), START_WAIT_MS)
-    speechWait.current = wait
-    speech.onstart = () => {
-      clearTimeout(wait)
-      // Started late after all: no tap needed.
-      setProblem((shown) => (shown === heldBack ? null : shown))
-      if (speaking.current === speech) setReading(Reading.SPEAKING)
-    }
-    // Finished, or stopped: but not when a newer reading has taken its place.
-    speech.onend = () => {
-      if (speaking.current !== speech) return
-      speaking.current = null
-      setReading(Reading.IDLE)
-    }
-    speaking.current = speech
-    speechSynthesis.speak(speech)
-  }
-
-  /**
-   * Read it to me, under each answer: the one being read says how far. A
-   * function, not a component made anew each render, which would replace the
-   * button at every keystroke, losing its focus (review, 2026-12-17).
-   */
-  function readButton(turn: Shown, at: number) {
-    const mine = readTurn === at
-    const now = mine ? reading : Reading.IDLE
-    return (
-      <button
-        type="button"
-        className="button button--quiet ask__read"
-        disabled={now === Reading.LOADING}
-        onClick={() => {
-          if (now === Reading.SPEAKING) return stopReading()
-          if (now === Reading.HELD) return void playHeld()
-          setReadTurn(at)
-          void readAloud(turn.answer)
-        }}
-      >
-        {now === Reading.SPEAKING ? <StopIcon /> : <SpeakerIcon />}{' '}
-        {READ_BUTTON[now]}
-      </button>
-    )
-  }
 
   const empty = turns.length === 0 && pending === null && !busy
 
@@ -650,7 +484,6 @@ export function AskBox({
                       onNoClass={(said) => void ask(said)}
                     />
                   )}
-                  {readButton(turn, i)}
                 </div>
               </li>
             </Fragment>

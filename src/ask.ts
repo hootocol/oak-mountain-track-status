@@ -2,7 +2,6 @@ import { ContentType, Header, Method } from '../shared/http'
 import {
   ASK_PATH,
   AskProblem,
-  SPEAK_PATH,
   type AskAnswer,
   type RiderPointsLink,
   type Turn,
@@ -32,24 +31,6 @@ export function meetMoto(): void {
     // No storage (a private window): the hello comes back next visit.
   }
   window.dispatchEvent(new Event(MOTO_MET_EVENT))
-}
-
-/** How long to wait for Moto's voice before using the phone's own. */
-export const SPEAK_TIMEOUT_MS = 15_000
-
-/** An answer read aloud in Moto's voice (D31), or null when it can't be. */
-export async function speakAnswer(text: string): Promise<Blob | null> {
-  try {
-    const response = await fetch(SPEAK_PATH, {
-      method: Method.POST,
-      headers: { [Header.CONTENT_TYPE]: ContentType.JSON },
-      body: JSON.stringify({ text }),
-      signal: AbortSignal.timeout(SPEAK_TIMEOUT_MS),
-    })
-    return response.ok ? await response.blob() : null
-  } catch {
-    return null
-  }
 }
 
 export type AskReply = AskAnswer | { error: string }

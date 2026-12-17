@@ -1,13 +1,5 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import {
-  ASK_PATH,
-  AskProblem,
-  MAX_QUESTION,
-  MAX_HISTORY,
-  MAX_SPEAK,
-  SPEAK_PATH,
-  SpeakProblem,
-} from '../shared/ask'
+import { ASK_PATH, AskProblem, MAX_QUESTION, MAX_HISTORY } from '../shared/ask'
 import { OutlookPath, OutlookProblem, PlannedForecast } from '../shared/outlook'
 import { PracticeProblem } from '../shared/practice'
 import { RacePoints, RaceProblem } from '../shared/races'
@@ -19,7 +11,6 @@ import {
   ASK_LIMITS,
   RIDER_SEARCH_LIMITS,
   ApiProblem,
-  SPEAK_LIMITS,
   forecast,
   handle,
   type Deps,
@@ -1576,137 +1567,10 @@ describe("answering riders' questions", () => {
   })
 })
 
+// Read it to me, taken out (user, 2026-12-17: "Remove it").
 describe('reading answers aloud', () => {
-  let read: string[]
-  let deps: Deps
-
-  beforeEach(() => {
-    read = []
-    deps = {
-      now: () => NOW,
-      speak: async (text) => {
-        read.push(text)
-        return new Response('mp3 bytes').body!
-      },
-    }
-  })
-
-  /** Moto answers a question with this text, so it can be read aloud. */
-  const answers = (text: string, { now = NOW } = {}) =>
-    handle(
-      new Request(SITE + ASK_PATH, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: 'Anything?' }),
-      }),
-      env,
-      { now: () => now, ask: async () => text, weather: async () => null },
-    )
-
-  const speak = (text: unknown, { ip = '203.0.113.7', method = 'POST' } = {}) =>
-    handle(
-      new Request(SITE + SPEAK_PATH, {
-        method,
-        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
-        body: method === 'POST' ? JSON.stringify({ text }) : undefined,
-      }),
-      env,
-      deps,
-    )
-
-  it("reads an answer in Moto's voice, never kept in a browser", async () => {
-    await answers('Saturday, June 5.')
-    const response = await speak('  Saturday, June 5.  ')
-    expect(response.status).toBe(200)
-    expect(response.headers.get('Content-Type')).toBe('audio/mpeg')
-    expect(response.headers.get('Cache-Control')).toBe('no-store')
-    expect(await response.text()).toBe('mp3 bytes')
-    expect(read).toEqual(['Saturday, June 5.'])
-  })
-
-  it('reads nothing empty or longer than an answer', async () => {
-    for (const text of ['', '   ', 'x'.repeat(MAX_SPEAK + 1), 42]) {
-      const response = await speak(text)
-      expect(response.status).toBe(400)
-      expect(await response.json()).toEqual({ error: SpeakProblem.TEXT })
-    }
-    expect(read).toEqual([])
-  })
-
-  it("reads only Moto's own answers, from today or yesterday", async () => {
-    const response = await speak('Say anything I like.')
-    expect(response.status).toBe(403)
-    expect(await response.json()).toEqual({ error: SpeakProblem.UNKNOWN })
-    await answers('Last night.', { now: new Date('2026-12-18T02:00:00Z') })
-    await answers('Two days back.', { now: new Date('2026-12-16T18:00:00Z') })
-    expect((await speak('Last night.')).status).toBe(200)
-    expect((await speak('Two days back.')).status).toBe(403)
-    expect(read).toEqual(['Last night.'])
-  })
-
-  it('only reads what is posted to it', async () => {
-    expect((await speak(null, { method: 'GET' })).status).toBe(405)
-  })
-
-  it("is off without Cloudflare's AI", async () => {
-    await answers('Hi.')
-    delete deps.speak
-    const response = await speak('Hi.')
-    expect(response.status).toBe(503)
-    expect(await response.json()).toEqual({ error: SpeakProblem.OFF })
-  })
-
-  it('stops a visitor after their reads for the day, apart from their questions', async () => {
-    await answers('Again.')
-    await answers('Me.')
-    for (let i = 0; i < SPEAK_LIMITS.visitor; i++) {
-      expect((await speak('Again.')).status).toBe(200)
-    }
-    const over = await speak('Again.')
-    expect(over.status).toBe(429)
-    expect(await over.json()).toEqual({ error: SpeakProblem.LIMIT })
-    expect((await speak('Me.', { ip: '198.51.100.2' })).status).toBe(200)
-    const question = await handle(
-      new Request(SITE + ASK_PATH, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'CF-Connecting-IP': '203.0.113.7',
-        },
-        body: JSON.stringify({ question: 'Open?' }),
-      }),
-      env,
-      { ...deps, ask: async () => 'Yes.', weather: async () => null },
-    )
-    expect(question.status).toBe(200)
-  })
-
-  it("stops everyone after the day's reads, without counting the ones turned away", async () => {
-    await answers('Again.')
-    await answers('Me.')
-    const visitors = Math.ceil(SPEAK_LIMITS.site / SPEAK_LIMITS.visitor)
-    for (let v = 0; v < visitors; v++) {
-      for (let i = 0; i <= SPEAK_LIMITS.visitor; i++) {
-        await speak('Again.', { ip: `10.0.0.${v}` })
-      }
-    }
-    expect(read).toHaveLength(SPEAK_LIMITS.site)
-    const over = await speak('Me.', { ip: '198.51.100.2' })
-    expect(over.status).toBe(429)
-    expect(await over.json()).toEqual({ error: SpeakProblem.LIMIT })
-    // Hundreds of requests: slower than most when the whole suite runs at once.
-  }, 20_000)
-
-  it('says so when the voice fails', async () => {
-    await answers('Hi.')
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    deps.speak = async () => {
-      throw new Error('busy')
-    }
-    const response = await speak('Hi.')
-    expect(response.status).toBe(502)
-    expect(await response.json()).toEqual({ error: SpeakProblem.FAILED })
-    log.mockRestore()
+  it('is gone: nothing answers at its old address', async () => {
+    expect((await call('POST', '/api/speak', { text: 'Hi.' })).status).toBe(404)
   })
 })
 

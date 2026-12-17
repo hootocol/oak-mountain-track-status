@@ -9,7 +9,6 @@ import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import { githubIssues, type GitHub } from './github'
 import { usaBmxAdmin, type UsaBmxAdmin } from './usaBmxAdmin'
 import { REVIEW_TIMEOUT_MS, claudeReviewer, type Reviewer } from './review'
-import type { AiRunner, Speaker } from './speak'
 import { admin } from './routes/admin'
 import { feedbackRoute } from './routes/feedback'
 import { forecast, forecastRoute } from './routes/forecast'
@@ -28,7 +27,7 @@ import { visitRoute } from './routes/visits'
 
 export { ApiProblem } from './routes/http'
 export { forecast, weatherReply } from './routes/forecast'
-export { ASK_LIMITS, SPEAK_LIMITS } from './routes/moto'
+export { ASK_LIMITS } from './routes/moto'
 export { RIDER_SEARCH_LIMITS } from './routes/riders'
 export { readTrack } from './routes/status'
 
@@ -38,8 +37,6 @@ export interface Env extends AuthEnv {
   VAPID_KEY?: string
   /** For rider questions (D31), set as a secret; questions are off without it. */
   ANTHROPIC_API_KEY?: string
-  /** Cloudflare's Workers AI, for Moto's voice (D31). */
-  AI?: AiRunner
   /**
    * A GitHub token that may only read and write the repo's issues, set as a
    * secret, for sending agreed forecast changes; off without it (D40).
@@ -63,8 +60,6 @@ export interface Deps {
   readSheet?: SheetReader
   /** The weather at the track; Open-Meteo's, by default. */
   weather?: () => Promise<Weather | null>
-  /** Reads answers aloud; Moto's voice on Workers AI, when it's bound. */
-  speak?: Speaker
   /** Suggests changes to the forecast's rules; Claude, when the key is set. */
   review?: Reviewer
   /** Files and follows agreed forecast changes; GitHub's, when the token is set. */
@@ -82,7 +77,6 @@ export async function handle(
     ask,
     readSheet,
     weather = () => forecast(env, now()),
-    speak,
     review,
     github,
     usaBmx,
@@ -128,7 +122,7 @@ export async function handle(
         env,
         pathname,
         at,
-        { ask, speak, readSheet },
+        { ask, readSheet },
         weather,
       )) ??
       (await feedbackRoute(request, env, pathname, at)) ??

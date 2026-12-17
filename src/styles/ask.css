@@ -381,23 +381,9 @@
   font-weight: 700;
 }
 
-.ask__read {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin-top: 0.4rem;
-  padding: 0.3rem 0.8rem;
-  font-size: 0.95rem;
-}
-
 /* The way to the rider Moto looked up (D44). */
 .ask__points {
   margin: 0.5rem 0 0;
-}
-
-.ask__read .icon {
-  width: 1.25rem;
-  height: 1.25rem;
 }
 
 /* Questions to try (D31), as a rider might say them. */
