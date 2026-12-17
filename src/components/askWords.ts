@@ -70,7 +70,7 @@ export const BMX_EXAMPLES = [
   'How does a BMX moto work?',
   'How does a rider move up from novice?',
   'Can I race a cruiser too?',
-  'Why did I get put in this moto?',
+  'Why was I put in that moto?',
   'When are the BMX nationals?',
   'Which nationals are closest to Alabama?',
   "When is Oak Mountain's Gold Cup qualifier?",

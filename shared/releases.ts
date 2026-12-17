@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.13.7',
+    date: '2026-12-17',
+    title: 'A clearer question to try',
+    improved: [
+      {
+        what: 'The new Ask Moto suggestion now reads "Why was I put in that moto?" Moto asks for a photo of your moto sheet and explains how your class was built.',
+        how: 'Open Ask Moto and tap the suggestion when it shows, or type it in.',
+      },
+    ],
+  },
+  {
     version: '1.13.6',
     date: '2026-12-17',
     title: 'A new question to try',

@@ -171,7 +171,7 @@ describe('example questions', () => {
   })
 
   it('suggests asking why you were put in a moto, not about jumping the gate (user, 2026-12-17)', () => {
-    expect(BMX_EXAMPLES).toContain('Why did I get put in this moto?')
+    expect(BMX_EXAMPLES).toContain('Why was I put in that moto?')
     expect(BMX_EXAMPLES).not.toContain(
       'What happens if a rider jumps the gate?',
     )
