@@ -88,7 +88,10 @@ export function QuestionsTab({ today }: { today: string }) {
                         {QuestionsWords.NO_ANSWER}
                       </p>
                     ) : (
-                      <AnswerText text={asked.answer} />
+                      <AnswerText
+                        text={asked.answer}
+                        question={asked.question}
+                      />
                     )}
                   </article>
                 ))}

@@ -372,6 +372,31 @@ describe('asking a question', () => {
   })
 })
 
+// An answer to "Which indoor nationals are within a 7-hour drive?" said only
+// "about 5.5 hours" and showed no note (user, 2026-12-17).
+describe('the drive note, for a question about driving', () => {
+  it('shows under the answer even when the answer has no drive words', async () => {
+    fakeAnswers(answered('The Cajun Nationals, about 5.5 hours.'))
+    render(<AskBox />)
+    await userEvent.type(
+      question(),
+      'Which indoor nationals are within a 7-hour drive?',
+    )
+    await userEvent.click(askButton())
+    await screen.findByText('The Cajun Nationals, about 5.5 hours.')
+    expect(screen.getByRole('note')).toHaveTextContent(AskWords.ROUGH_DRIVING)
+  })
+
+  it("doesn't show for a question and answer that aren't about driving", async () => {
+    fakeAnswers(answered('Motos take about 2 hours.'))
+    render(<AskBox />)
+    await userEvent.type(question(), 'How long is a race day?')
+    await userEvent.click(askButton())
+    await screen.findByText('Motos take about 2 hours.')
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+})
+
 describe('hearing the answer', () => {
   /** The phone's own voice; an iPhone may hold it back after a wait. */
   function fakePhoneVoice({ starts = true } = {}) {

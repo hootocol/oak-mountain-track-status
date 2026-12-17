@@ -38,10 +38,10 @@ describe('answers about drive times and distances (user, 2026-12-13)', () => {
 describe('where drive times and distances are from', () => {
   it('says under the answer they are from Oak Mountain BMX, unless a start was named, and how to name one', () => {
     expect(DRIVING_REMINDER).toMatch(
-      /^Drive times and distances are from Oak Mountain BMX unless you said where you're starting\./,
+      /^Drive times and distances are from Oak Mountain BMX, unless you told Moto where you're starting\./,
     )
     expect(DRIVING_REMINDER).toContain(
-      'To start somewhere else, name it in your question.',
+      'Leaving from somewhere else? Add your town to your question.',
     )
     // Still says they're rough.
     expect(DRIVING_REMINDER).toMatch(/rough estimates/)

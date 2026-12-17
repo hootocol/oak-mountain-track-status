@@ -640,7 +640,7 @@ export function AskBox({
                 <div className="ask__said">
                   <span className="sr-only">{AskWords.MOTO_SAID}</span>
                   <div className="ask__bubble">
-                    <AnswerText text={turn.answer} />
+                    <AnswerText text={turn.answer} question={turn.question} />
                   </div>
                   <RiderButton turn={turn} onLeave={onLeave} />
                   {last && !busy && !sheetsFull && (

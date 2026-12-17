@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { WHATS_NEW_PARAM } from '../../shared/releases'
 import { alertIdIn, tappedAlertWords, type AlertWords } from '../tappedAlert'
 import { BellIcon, CloseIcon } from './icons'
 import { TappedAlertWords } from './tappedAlertWords'
@@ -9,8 +10,13 @@ import { TappedAlertWords } from './tappedAlertWords'
  */
 export function TappedAlert() {
   const [words, setWords] = useState<AlertWords | null>(null)
-  // Read once, as the page opens: the address loses it straight after.
-  const [opened] = useState(() => alertIdIn(location.hash))
+  // Read once, as the page opens: the address loses it straight after. A
+  // release alert opens the release notes, which show all of it.
+  const [opened] = useState(() =>
+    new URLSearchParams(location.search).has(WHATS_NEW_PARAM)
+      ? null
+      : alertIdIn(location.hash),
+  )
 
   useEffect(() => {
     let gone = false
@@ -20,15 +26,13 @@ export function TappedAlert() {
       })
     // Opened by the tap: the name comes in the address, then leaves it, so
     // a link shared from here doesn't carry it.
-    if (opened) {
-      if (location.hash)
-        history.replaceState(
-          history.state,
-          '',
-          location.pathname + location.search,
-        )
-      show(opened)
-    }
+    if (alertIdIn(location.hash))
+      history.replaceState(
+        history.state,
+        '',
+        location.pathname + location.search,
+      )
+    if (opened) show(opened)
     // Already open when the alert was tapped.
     const heard = (event: MessageEvent) => {
       const { type, id } = (event.data ?? {}) as Record<string, unknown>

@@ -7,9 +7,18 @@ import { AskWords } from './askWords'
 
 /**
  * An answer's text, its lines of "- " items as a bulleted list, and a plain
- * warning under any drive time or distance (user, 2026-12-13).
+ * warning under any drive time or distance (user, 2026-12-13), or any answer
+ * to a question about driving: a list may say only "about 5.5 hours" (user,
+ * 2026-12-17).
  */
-export function AnswerText({ text }: { text: string }) {
+export function AnswerText({
+  text,
+  question,
+}: {
+  text: string
+  /** The question it answers. */
+  question?: string
+}) {
   return (
     <>
       {answerParts(withoutDrivingReminder(text)).map((part, i) =>
@@ -25,7 +34,8 @@ export function AnswerText({ text }: { text: string }) {
           </p>
         ),
       )}
-      {mentionsDriving(text) && (
+      {(mentionsDriving(text) ||
+        (question !== undefined && mentionsDriving(question))) && (
         <p role="note" className="ask__rough">
           {AskWords.ROUGH_DRIVING}
         </p>

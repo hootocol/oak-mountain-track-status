@@ -2,7 +2,7 @@ import { API } from './adminApp'
 import { fromBase64Url } from './base64url'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import { MakeupWords, isMakeup, raceDayLines, raceName } from './races'
-import type { Release } from './releases'
+import { WHATS_NEW_URL, type Release } from './releases'
 import { RaceState, TrackStatus, type Practice, type Race } from './track'
 import { clockWindow, formatTrackDate, shiftClock } from './trackTime'
 
@@ -110,8 +110,8 @@ export function releaseAlert(release: Release): Alert {
   const said = sentence(first?.what ?? release.title)
   return {
     title: "Something's new on the site",
-    body: more.length ? `${said} Open the site to see what else is new.` : said,
-    url: '/',
+    body: more.length ? `${said} Tap to see everything that's new.` : said,
+    url: WHATS_NEW_URL,
     tag: AlertTag.release(),
   }
 }

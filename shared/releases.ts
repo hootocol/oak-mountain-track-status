@@ -29,6 +29,13 @@ export interface Change {
   how?: string
 }
 
+/**
+ * The site with the release notes open: where a release alert takes a rider
+ * who taps it, to see the whole release (user, 2026-12-17).
+ */
+export const WHATS_NEW_PARAM = 'whats-new'
+export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
+
 export const RELEASES: readonly Release[] = [
   {
     version: '1.14.4',

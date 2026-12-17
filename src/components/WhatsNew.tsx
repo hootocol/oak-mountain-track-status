@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MOTO_MET_EVENT, hasMetMoto } from '../ask'
-import { RELEASES, isNewerVersion, type Release } from '../../shared/releases'
+import {
+  RELEASES,
+  WHATS_NEW_PARAM,
+  isNewerVersion,
+  type Release,
+} from '../../shared/releases'
 import { formatTrackDate } from '../../shared/trackTime'
 import { SparkleIcon } from './icons'
 import { Sheet } from './Sheet'
@@ -34,6 +39,10 @@ function markSeen() {
     // No storage (a private window): nothing to remember it in.
   }
 }
+
+/** Whether a release alert opened the site, to show its notes. */
+const openedByAlert = () =>
+  new URLSearchParams(location.search).has(WHATS_NEW_PARAM)
 
 function ReleaseNotes({ release }: { release: Release }) {
   return (
@@ -91,9 +100,25 @@ export function WhatsNew({
   const [unseen, setUnseen] = useState(isUnseen)
   // Not while Moto's hello is up: it would sit over the notice.
   const [metMoto, setMetMoto] = useState(hasMetMoto)
-  const [isOpen, setOpen] = useState(false)
+  // Open at once when a release alert opened the site (user, 2026-12-17).
+  const [isOpen, setOpen] = useState(openedByAlert)
   // Where focus goes back to when the notice that opened the notes is gone.
   const spot = useRef<HTMLDivElement>(null)
+
+  // Seen, and out of the address, so a reload or a shared link doesn't open
+  // the notes again.
+  useEffect(() => {
+    if (!openedByAlert()) return
+    markSeen()
+    const search = new URLSearchParams(location.search)
+    search.delete(WHATS_NEW_PARAM)
+    const rest = search.toString()
+    history.replaceState(
+      history.state,
+      '',
+      `${location.pathname}${rest && `?${rest}`}${location.hash}`,
+    )
+  }, [])
 
   useEffect(() => {
     const met = () => setMetMoto(true)

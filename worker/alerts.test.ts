@@ -1,3 +1,4 @@
+import { WHATS_NEW_URL } from '../shared/releases'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RacePoints } from '../shared/races'
 import {
@@ -409,8 +410,14 @@ describe('sending alerts', () => {
       ],
     })
     expect(alert.body).toBe(
-      'See what every race is worth. Open the site to see what else is new.',
+      "See what every race is worth. Tap to see everything that's new.",
     )
+  })
+
+  // Tapped, it opens the site with the release notes showing, whole (user,
+  // 2026-12-17).
+  it('opens the release notes when tapped', () => {
+    expect(releaseAlert(NEWER).url).toBe(WHATS_NEW_URL)
   })
 
   it('ticks "Something new" for phones that had alerts on before it (user, 2026-12-13)', async () => {
@@ -427,10 +434,6 @@ describe('sending alerts', () => {
       AlertTopic.RACES,
       AlertTopic.WHATS_NEW,
     ])
-  })
-
-  it('opens the site', () => {
-    expect(releaseAlert(NEWER).url).toBe('/')
   })
 
   it('reminds riders on race day at 7:30 am for a 9 am practice, once', async () => {

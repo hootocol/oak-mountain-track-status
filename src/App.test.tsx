@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RELEASES } from '../shared/releases'
+import { RELEASES, WHATS_NEW_URL } from '../shared/releases'
 import { TrackStatus } from '../shared/track'
 import { formatTrackDate } from '../shared/trackTime'
 import { App } from './App'
@@ -296,6 +296,18 @@ describe("what's new (user, 2026-12-13)", () => {
     // Opening it counts as seen.
     await userEvent.click(within(pane).getByRole('button', { name: 'Close' }))
     expect(notice()).toBeNull()
+  })
+
+  it('shows the release notes at once when a release alert opens the site (user, 2026-12-17)', () => {
+    localStorage.setItem(RELEASE_SEEN_KEY, newest.version)
+    history.pushState({}, '', WHATS_NEW_URL)
+    start()
+    expect(
+      screen.getByRole('dialog', { name: WhatsNewWords.HEADING }),
+    ).toBeVisible()
+    // Out of the address, so sharing or reloading the page doesn't open them.
+    expect(location.search).toBe('')
+    expect(location.pathname).toBe(Path.HOME)
   })
 
   it('can always be opened from the footer', async () => {

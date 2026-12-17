@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import { StrictMode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { WHATS_NEW_URL } from '../../shared/releases'
 import { ALERT_WORDS_CACHE, alertWordsKey } from '../tappedAlert'
 import { TappedAlert } from './TappedAlert'
 import { TappedAlertWords } from './tappedAlertWords'
@@ -72,6 +73,15 @@ describe('a tapped alert, whole (user, 2026-12-17)', () => {
       </StrictMode>,
     )
     expect(await screen.findByText(LONG.body)).toBeInTheDocument()
+  })
+
+  it('leaves a release alert to the release notes it opens, which show all of it', async () => {
+    keep('k1', LONG)
+    history.replaceState(null, '', `${WHATS_NEW_URL}#alert=k1`)
+    render(<TappedAlert />)
+    await act(async () => {})
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    expect(location.hash).toBe('')
   })
 
   it('goes when dismissed', async () => {
