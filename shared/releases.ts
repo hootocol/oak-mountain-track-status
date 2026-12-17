@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.14.6',
+    date: '2026-12-17',
+    title: 'Distances from your start',
+    improved: [
+      {
+        what: "Ask Moto about drive times or distances and its answer starts with where they're from: the town you named, like Houston, TX, or else Oak Mountain BMX.",
+      },
+    ],
+  },
+  {
     version: '1.14.5',
     date: '2026-12-17',
     title: 'The whole story',
