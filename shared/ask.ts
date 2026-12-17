@@ -79,8 +79,12 @@ export interface AskAnswer {
  */
 export type SheetReply = (AskAnswer & { sheet: string }) | { recheck: true }
 
-/** Earlier turns a question may bring with it, so follow-ups make sense. */
-export const MAX_HISTORY = 4
+/**
+ * Earlier turns a question may bring with it, so follow-ups make sense: 8,
+ * from 4, once the conversation showed whole like a text thread (user,
+ * 2026-12-17), so Moto doesn't forget what's still on the screen.
+ */
+export const MAX_HISTORY = 8
 
 /** Moto's answers read aloud in Moto's own voice (D31). */
 export const SPEAK_PATH = `${API}/speak`

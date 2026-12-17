@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { hasMetMoto, meetMoto } from '../ask'
+import { hasMetMoto, keepConversation, meetMoto } from '../ask'
 import { AskBox } from './AskBox'
 import { AskWords, MOTO_LINES } from './askWords'
 import {
@@ -9,7 +9,7 @@ import {
   useFloor,
   useTurns,
 } from './bubbles'
-import { CloseIcon } from './icons'
+import { CloseIcon, ComposeIcon } from './icons'
 import { MotoBot } from './MotoBot'
 import { Sheet, type RevealFrom } from './Sheet'
 import { snugWidth } from './snugWidth'
@@ -40,6 +40,19 @@ export function AskMoto() {
   // Hi soon after the page opens, but a good while after Moto was just used.
   const [justMet, setJustMet] = useState(false)
   const isOpen = revealFrom !== null
+  // Whether New conversation is offered, and how many times it's been tapped:
+  // each a fresh question box, with fresh examples (user, 2026-12-17).
+  const [canRestart, setCanRestart] = useState(false)
+  const [round, setRound] = useState(0)
+  // Just started anew: the box is ready to type in (not on a later opening).
+  const [fresh, setFresh] = useState(false)
+  const restart = () => {
+    keepConversation([])
+    setRound((done) => done + 1)
+    setFresh(true)
+    // The empty conversation starts from the top of the pane.
+    void document.querySelector('.sheet__panel')?.scrollTo?.({ top: 0 })
+  }
   const turn = useAlive()
   const move = useMove()
   // The hello and the open pane keep the header's other bubbles quiet.
@@ -81,6 +94,7 @@ export function AskMoto() {
   const open = () => {
     met()
     const moto = button.current!.getBoundingClientRect()
+    setFresh(false)
     setRevealFrom({
       x: moto.left + moto.width / 2,
       y: moto.top + moto.height / 2,
@@ -137,10 +151,27 @@ export function AskMoto() {
             </span>
           }
           revealFrom={revealFrom}
+          action={
+            canRestart && (
+              <button
+                type="button"
+                className="sheet__action"
+                aria-label={AskWords.NEW_CONVERSATION}
+                onClick={restart}
+              >
+                <ComposeIcon />
+              </button>
+            )
+          }
           returnFocus={button}
           onClose={() => setRevealFrom(null)}
         >
-          <AskBox onLeave={() => setRevealFrom(null)} />
+          <AskBox
+            key={round}
+            fresh={fresh}
+            onConversation={setCanRestart}
+            onLeave={() => setRevealFrom(null)}
+          />
         </Sheet>
       )}
     </div>

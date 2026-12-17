@@ -83,3 +83,23 @@ describe("a sheet's handle (user, 2026-12-14)", () => {
     expect(handle()).toBeNull()
   })
 })
+
+describe("a sheet's own action", () => {
+  it('sits beside Close, before it', () => {
+    render(
+      <Sheet
+        heading="Ask Moto"
+        action={<button type="button">New</button>}
+        onClose={() => {}}
+      >
+        <p>Hi</p>
+      </Sheet>,
+    )
+    const action = screen.getByRole('button', { name: 'New' })
+    const close = screen.getByRole('button', { name: 'Close' })
+    expect(action.closest('.sheet__head')).toBe(close.closest('.sheet__head'))
+    expect(
+      action.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+})

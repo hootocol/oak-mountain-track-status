@@ -162,13 +162,24 @@ export type ShownTurn = Turn & {
   sheetWanted?: SheetWanted
   /** The moto sheet sent with this turn, as read: sent with later questions. */
   sheet?: string
+  /** A small copy of that sheet's photo, shown in the conversation; never sent. */
+  thumb?: string
 }
 
 /** Where this visit's conversation with Moto is kept, in this tab only. */
 const CONVERSATION_KEY = 'motoConversation'
 
 /** The turns of a conversation kept, at most: the newest. */
-export const KEPT_TURNS = 10
+export const KEPT_TURNS = 20
+
+/**
+ * A conversation left this long starts afresh the next time Moto opens
+ * (user, 2026-12-17): by then it's another question, not a follow-up.
+ */
+export const CONVERSATION_IDLE_MS = 2 * 60 * 60 * 1000
+
+/** Only a small JPEG made here is shown as a sheet's photo. */
+const THUMB_START = 'data:image/jpeg;base64,'
 
 /**
  * This visit's conversation with Moto, so closing Moto or leaving the page
@@ -179,12 +190,18 @@ export function keptConversation(now = new Date()): ShownTurn[] {
   try {
     const kept = JSON.parse(
       sessionStorage.getItem(CONVERSATION_KEY) ?? '{}',
-    ) as { day?: unknown; turns?: unknown }
-    // Only today's: an answer about the track goes stale overnight.
+    ) as { day?: unknown; at?: unknown; turns?: unknown }
+    // Only today's: an answer about the track goes stale overnight. And only
+    // one still going: left 2 hours, it starts afresh.
     if (kept.day !== trackDate(now) || !Array.isArray(kept.turns)) return []
+    if (
+      typeof kept.at !== 'number' ||
+      now.getTime() - kept.at > CONVERSATION_IDLE_MS
+    )
+      return []
     return kept.turns.flatMap((turn: unknown) => {
       if (typeof turn !== 'object' || turn === null) return []
-      const { question, answer, riderPoints, sheetWanted, sheet } =
+      const { question, answer, riderPoints, sheetWanted, sheet, thumb } =
         turn as Record<string, unknown>
       if (typeof question !== 'string' || typeof answer !== 'string') return []
       const link = riderPointsOf(riderPoints)
@@ -196,6 +213,8 @@ export function keptConversation(now = new Date()): ShownTurn[] {
           ...(link && { riderPoints: link }),
           ...(wanted && { sheetWanted: wanted }),
           ...(typeof sheet === 'string' && { sheet }),
+          ...(typeof thumb === 'string' &&
+            thumb.startsWith(THUMB_START) && { thumb }),
         },
       ]
     })
@@ -204,11 +223,37 @@ export function keptConversation(now = new Date()): ShownTurn[] {
   }
 }
 
-export function keepConversation(turns: ShownTurn[], now = new Date()) {
+/** A new conversation's name, so an answer meant for another isn't added to it. */
+export const newConversationId = (): string =>
+  globalThis.crypto?.randomUUID?.() ?? String(Math.random())
+
+/** The name of the conversation kept, if there is one. */
+export function keptConversationId(): string | null {
+  try {
+    const { id } = JSON.parse(
+      sessionStorage.getItem(CONVERSATION_KEY) ?? '{}',
+    ) as { id?: unknown }
+    return typeof id === 'string' ? id : null
+  } catch {
+    return null
+  }
+}
+
+/** Keeps the conversation; without its name, as a new one (New conversation). */
+export function keepConversation(
+  turns: ShownTurn[],
+  now = new Date(),
+  id = newConversationId(),
+) {
   try {
     sessionStorage.setItem(
       CONVERSATION_KEY,
-      JSON.stringify({ day: trackDate(now), turns: turns.slice(-KEPT_TURNS) }),
+      JSON.stringify({
+        id,
+        day: trackDate(now),
+        at: now.getTime(),
+        turns: turns.slice(-KEPT_TURNS),
+      }),
     )
   } catch {
     // Storage full or off: the conversation lasts while Moto is open.

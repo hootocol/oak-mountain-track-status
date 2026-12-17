@@ -31,6 +31,35 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.14.0',
+    date: '2026-12-17',
+    title: 'Talk with Moto like a text conversation',
+    newThings: [
+      {
+        what: "Ask Moto now reads like a text conversation: your questions on the right, Moto's answers on the left, and follow-ups flow on below, so it's easy to see what you already asked.",
+        how: 'Tap Moto in the corner, ask a question, then ask a follow-up in the box at the bottom.',
+      },
+      {
+        what: 'Start fresh any time with New conversation, so Moto forgets the last topic and takes your next question on its own.',
+        how: 'In Ask Moto, tap the pencil button beside Close.',
+      },
+    ],
+    improved: [
+      {
+        what: 'Moto remembers more of a conversation: your last 8 questions and answers instead of 4, so long follow-ups stay on track.',
+      },
+      {
+        what: 'Your question shows the moment you send it, with dots while Moto writes, and Read it to me is under every answer.',
+      },
+      {
+        what: 'A moto sheet you send shows in the conversation as a photo.',
+      },
+      {
+        what: 'A conversation left for 2 hours starts fresh the next time you open Ask Moto.',
+      },
+    ],
+  },
+  {
     version: '1.13.7',
     date: '2026-12-17',
     title: 'A clearer question to try',

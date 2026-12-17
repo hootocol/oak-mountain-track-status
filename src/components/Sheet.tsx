@@ -34,6 +34,7 @@ export function Sheet({
   heading,
   subheading,
   badge,
+  action,
   returnFocus,
   revealFrom,
   onClose,
@@ -43,6 +44,8 @@ export function Sheet({
   subheading?: string
   /** Shown beside the heading, such as a race's date plate. */
   badge?: ReactNode
+  /** A button of the pane's own, beside Close, such as New conversation. */
+  action?: ReactNode
   /** Where the focus goes on closing if what opened it is gone or unfocused. */
   returnFocus?: RefObject<HTMLElement | null>
   revealFrom?: RevealFrom
@@ -67,7 +70,8 @@ export function Sheet({
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     const putBack = inertBehind(sheet.current)
-    close.current?.focus()
+    // Without scrolling: a pane may open already scrolled to its end.
+    close.current?.focus({ preventScroll: true })
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCloseRef.current()
     }
@@ -167,6 +171,7 @@ export function Sheet({
               </p>
             )}
           </div>
+          {action}
           <button
             ref={close}
             type="button"

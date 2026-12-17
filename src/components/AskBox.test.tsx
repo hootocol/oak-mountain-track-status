@@ -12,13 +12,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ASK_PATH,
   AskProblem,
+  MAX_HISTORY,
   SPEAK_PATH,
   SpeakProblem,
   questionProblem,
 } from '../../shared/ask'
 import { MAX_SHEETS, SHEET_PATH, SheetProblem } from '../../shared/motoSheets'
-import { shrinkPhoto } from '../sheetPhoto'
-import { keepConversation, keptConversation } from '../ask'
+import { shrinkPhoto, thumbnailOf } from '../sheetPhoto'
+import {
+  CONVERSATION_IDLE_MS,
+  keepConversation,
+  keptConversation,
+} from '../ask'
 import { AskBox } from './AskBox'
 import {
   AskWords,
@@ -29,7 +34,7 @@ import {
   TRACK_EXAMPLES,
 } from './askWords'
 
-vi.mock('../sheetPhoto', () => ({ shrinkPhoto: vi.fn() }))
+vi.mock('../sheetPhoto', () => ({ shrinkPhoto: vi.fn(), thumbnailOf: vi.fn() }))
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -324,10 +329,10 @@ describe('asking a question', () => {
     render(<AskBox />)
     await userEvent.type(question(), 'Open?')
     await userEvent.click(askButton())
-    await userEvent.type(question(), ' And tomorrow?')
+    await userEvent.type(question(), 'And tomorrow?')
     await act(async () => finish(answered('Yes.')))
     await screen.findByText('Yes.')
-    expect(question()).toHaveValue('Open? And tomorrow?')
+    expect(question()).toHaveValue('And tomorrow?')
   })
 
   it('says it is thinking until the answer comes', async () => {
@@ -339,9 +344,9 @@ describe('asking a question', () => {
     render(<AskBox />)
     await userEvent.type(question(), 'Open?')
     await userEvent.click(askButton())
-    expect(
-      screen.getByRole('button', { name: AskWords.THINKING }),
-    ).toBeDisabled()
+    // Said in the conversation, as Moto's dots; Ask waits (user, 2026-12-17).
+    expect(screen.getByRole('status')).toHaveTextContent(AskWords.THINKING)
+    expect(askButton()).toBeDisabled()
     await act(async () => finish(answered('Yes.')))
     expect(await screen.findByText('Yes.')).toBeInTheDocument()
   })
@@ -663,42 +668,6 @@ describe('hearing the answer', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('shows the newest answer first, each under the question asked', async () => {
-    fakeAnswers(answered('Saturday.'), answered('July 10.'), answered('$10.'))
-    render(<AskBox />)
-    for (const [asked, said] of [
-      ['Next race?', 'Saturday.'],
-      ['And July?', 'July 10.'],
-      ['What does it cost?', '$10.'],
-    ]) {
-      await userEvent.type(question(), asked)
-      await userEvent.click(askButton())
-      await screen.findByText(said)
-    }
-    const inOrder = [
-      'What does it cost?',
-      '$10.',
-      'And July?',
-      'July 10.',
-      'Next race?',
-      'Saturday.',
-    ].map((text) => screen.getByText(text))
-    inOrder
-      .slice(1)
-      .forEach((later, i) =>
-        expect(
-          inOrder[i].compareDocumentPosition(later) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy(),
-      )
-    // Read it to me goes with the newest, at the top.
-    const read = screen.getByRole('button', { name: /Read it to me/ })
-    expect(
-      read.compareDocumentPosition(screen.getByText('And July?')) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-  })
-
   it('shows a list in an answer as a bulleted list (user, 2026-12-13)', async () => {
     fakeAnswers(
       answered(
@@ -709,7 +678,10 @@ describe('hearing the answer', () => {
     render(<AskBox />)
     await userEvent.type(question(), 'Nationals near me?')
     await userEvent.click(askButton())
-    const list = await screen.findByRole('list')
+    // The bulleted list inside the answer, not the conversation's own list.
+    const list = (await screen.findByText('Cajun Nationals, West Monroe'))
+      .parentElement!
+    expect(list).toHaveClass('ask__list')
     expect(
       within(list)
         .getAllByRole('listitem')
@@ -721,9 +693,11 @@ describe('hearing the answer', () => {
     await userEvent.type(question(), 'Thanks')
     await userEvent.click(askButton())
     await screen.findByText('Thanks!')
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(
-      ['Cajun Nationals, West Monroe', 'Music City Nationals'],
-    )
+    expect(
+      [...document.querySelectorAll('.ask__list li')].map(
+        (li) => li.textContent,
+      ),
+    ).toEqual(['Cajun Nationals, West Monroe', 'Music City Nationals'])
   })
 
   it('marks an answer with drive times as rough, plainly, now and later (user, 2026-12-13)', async () => {
@@ -746,7 +720,7 @@ describe('hearing the answer', () => {
     expect(
       screen
         .getByText("Bradley BMX is about 1.5 hours' drive.")
-        .closest('.ask__answer')
+        .closest('.ask__msg')
         ?.contains(notes[0]),
     ).toBe(true)
   })
@@ -778,6 +752,227 @@ describe('hearing the answer', () => {
     expect(JSON.parse(init.body as string).history).toEqual([
       { question: 'Next race?', answer: 'Saturday.' },
     ])
+  })
+})
+
+// Like a text conversation (user, 2026-12-17): every question had looked like
+// the start of a new conversation.
+describe('a conversation, like texting (user, 2026-12-17)', () => {
+  const said = (text: string) =>
+    screen.getByText(text).closest<HTMLElement>('.ask__msg')!
+  const before = (first: Element, second: Element) =>
+    expect(
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+  it('shows it oldest first, your questions on one side, Moto on the other, the box last', async () => {
+    fakeAnswers(answered('Saturday.'), answered('July 10.'))
+    render(<AskBox />)
+    for (const [asked, answer] of [
+      ['Next race?', 'Saturday.'],
+      ['And July?', 'July 10.'],
+    ]) {
+      await userEvent.type(question(), asked)
+      await userEvent.click(askButton())
+      await screen.findByText(answer)
+    }
+    const inOrder = ['Next race?', 'Saturday.', 'And July?', 'July 10.'].map(
+      said,
+    )
+    inOrder.slice(1).forEach((later, i) => before(inOrder[i], later))
+    expect(said('Next race?')).toHaveClass('ask__msg--you')
+    expect(said('Saturday.')).toHaveClass('ask__msg--moto')
+    expect(within(said('Next race?')).getByText('You said:')).toHaveClass(
+      'sr-only',
+    )
+    expect(within(said('Saturday.')).getByText('Moto said:')).toHaveClass(
+      'sr-only',
+    )
+    before(said('July 10.'), question())
+  })
+
+  it('shows the question at once, with Moto thinking, and empties the box', async () => {
+    let finish: (reply: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((done) => (finish = done))),
+    )
+    render(<AskBox />)
+    await userEvent.type(question(), 'Open?')
+    await userEvent.click(askButton())
+    expect(said('Open?')).toHaveClass('ask__msg--you')
+    expect(question()).toHaveValue('')
+    expect(screen.getByRole('status')).toHaveTextContent(AskWords.THINKING)
+    await act(async () => finish(answered('Yes.')))
+    await screen.findByText('Yes.')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Open?')).toHaveLength(1)
+  })
+
+  it('puts the question back in the box when no answer comes', async () => {
+    fakeAnswers(refused(AskProblem.VISITOR_LIMIT, 429))
+    render(<AskBox />)
+    await userEvent.type(question(), 'Again?')
+    await userEvent.click(askButton())
+    await screen.findByRole('alert')
+    expect(question()).toHaveValue('Again?')
+    expect(screen.queryByText('Again?', { selector: 'p' })).toBeNull()
+  })
+
+  it('offers Read it to me under every answer, and reads the one tapped', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:moto')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const fetch = fakeAnswers(
+      answered('Saturday.'),
+      answered('July 10.'),
+      new Response('mp3', { headers: { 'Content-Type': 'audio/mpeg' } }),
+    )
+    render(<AskBox />)
+    for (const [asked, answer] of [
+      ['Next race?', 'Saturday.'],
+      ['And July?', 'July 10.'],
+    ]) {
+      await userEvent.type(question(), asked)
+      await userEvent.click(askButton())
+      await screen.findByText(answer)
+    }
+    expect(screen.getAllByRole('button', { name: AskWords.READ })).toHaveLength(
+      2,
+    )
+    await userEvent.click(
+      within(said('Saturday.')).getByRole('button', { name: AskWords.READ }),
+    )
+    const [path, sent] = fetch.mock.calls[2] as unknown as [string, RequestInit]
+    expect(path).toBe(SPEAK_PATH)
+    expect(JSON.parse(sent.body as string)).toEqual({ text: 'Saturday.' })
+    await waitFor(() =>
+      expect(
+        within(said('Saturday.')).getByRole('button', {
+          name: AskWords.STOP_READING,
+        }),
+      ).toBeInTheDocument(),
+    )
+    expect(
+      within(said('July 10.')).getByRole('button', { name: AskWords.READ }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps each Read it to me button as you type, so focus and screen readers stay put (review, 2026-12-17)', async () => {
+    fakeAnswers(answered('Saturday.'))
+    render(<AskBox />)
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    const read = await screen.findByRole('button', { name: AskWords.READ })
+    await userEvent.type(question(), 'And')
+    expect(read).toBeInTheDocument()
+  })
+
+  it("doesn't let an answer still coming land in a conversation started anew (review, 2026-12-17)", async () => {
+    let finish: (reply: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((done) => (finish = done))),
+    )
+    const first = render(<AskBox />)
+    await userEvent.type(question(), 'Open?')
+    await userEvent.click(askButton())
+    first.unmount()
+    // New conversation, as Moto's pane does it.
+    keepConversation([])
+    await act(async () => finish(answered('Yes.')))
+    expect(keptConversation()).toEqual([])
+  })
+
+  it('offers Change question for your last question only', async () => {
+    fakeAnswers(answered('Saturday.'), answered('July 10.'))
+    render(<AskBox />)
+    for (const [asked, answer] of [
+      ['Next race?', 'Saturday.'],
+      ['And July?', 'July 10.'],
+    ]) {
+      await userEvent.type(question(), asked)
+      await userEvent.click(askButton())
+      await screen.findByText(answer)
+    }
+    const change = screen.getAllByRole('button', { name: AskWords.CHANGE })
+    expect(change).toHaveLength(1)
+    before(said('And July?'), change[0])
+    before(change[0], said('July 10.'))
+  })
+
+  it('sends Moto the last 8 turns, so it remembers more of a long one', async () => {
+    expect(MAX_HISTORY).toBe(8)
+    keepConversation(
+      Array.from({ length: 10 }, (_, i) => ({
+        question: `Question ${i}?`,
+        answer: `Answer ${i}.`,
+      })),
+    )
+    const fetch = fakeAnswers(answered('Saturday.'))
+    render(<AskBox />)
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    const { history } = JSON.parse(init.body as string)
+    expect(history).toHaveLength(8)
+    expect(history[0].question).toBe('Question 2?')
+  })
+
+  it('starts fresh when the conversation has sat for 2 hours', () => {
+    const asked = new Date('2026-12-17T14:00:00Z')
+    keepConversation([{ question: 'Open?', answer: 'Yes, open.' }], asked)
+    const soon = new Date(asked.getTime() + CONVERSATION_IDLE_MS - 60_000)
+    expect(keptConversation(soon)).toHaveLength(1)
+    const later = new Date(asked.getTime() + CONVERSATION_IDLE_MS + 60_000)
+    expect(keptConversation(later)).toEqual([])
+  })
+
+  it('says whether a new conversation can start: once there is one, not while Moto answers', async () => {
+    let finish: (reply: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((done) => (finish = done))),
+    )
+    const onConversation = vi.fn()
+    render(<AskBox onConversation={onConversation} />)
+    expect(onConversation).toHaveBeenLastCalledWith(false)
+    await userEvent.type(question(), 'Open?')
+    await userEvent.click(askButton())
+    expect(onConversation).toHaveBeenLastCalledWith(false)
+    await act(async () => finish(answered('Yes.')))
+    await screen.findByText('Yes.')
+    expect(onConversation).toHaveBeenLastCalledWith(true)
+  })
+
+  it('brings the newest question into view, in a browser whose scrolling answers with a promise', async () => {
+    // Chrome's scrollIntoView now returns a promise; handing it back to React
+    // as an effect's clean-up crashed Moto's pane (2026-12-17).
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+      return Promise.resolve() as unknown as void
+    }
+    try {
+      keepConversation([{ question: 'Open?', answer: 'Yes, open.' }])
+      fakeAnswers(answered('Saturday.'))
+      const { unmount } = render(<AskBox />)
+      expect(scrolled.at(-1)).toBe(said('Open?'))
+      await userEvent.type(question(), 'Next race?')
+      await userEvent.click(askButton())
+      await screen.findByText('Saturday.')
+      expect(scrolled.at(-1)).toBe(said('Next race?'))
+      expect(() => unmount()).not.toThrow()
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it('is ready to type in when it starts afresh', () => {
+    render(<AskBox fresh />)
+    expect(question()).toHaveFocus()
   })
 })
 
@@ -868,6 +1063,7 @@ describe('moto sheets, when Moto asks for one (user, 2026-12-16)', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:sheet')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     vi.mocked(shrinkPhoto).mockResolvedValue('BASE64')
+    vi.mocked(thumbnailOf).mockResolvedValue('data:image/jpeg;base64,SMALL')
   })
 
   const wants = (answer: string, name: string | null) =>
@@ -918,6 +1114,23 @@ describe('moto sheets, when Moto asks for one (user, 2026-12-16)', () => {
     expect(
       screen.queryByRole('button', { name: /There was no/ }),
     ).not.toBeInTheDocument()
+  })
+
+  it('keeps what you were typing when you tap that there was no such class (review, 2026-12-17)', async () => {
+    fakeAnswers(
+      wants('Send the 9 Novice sheet.', '9 Novice'),
+      answered('Then the 9 Novices moved up.'),
+    )
+    render(<AskBox />)
+    await askWhy()
+    await userEvent.type(question(), 'Also, my draft')
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'There was no 9 Novice class',
+      }),
+    )
+    await screen.findByText('Then the 9 Novices moved up.')
+    expect(question()).toHaveValue('Also, my draft')
   })
 
   it('says when there was no such class, as the next question', async () => {
@@ -1091,6 +1304,46 @@ describe('moto sheets, when Moto asks for one (user, 2026-12-16)', () => {
       'Saturday.',
       'I see it.',
     ])
+  })
+
+  it('shows the photo you sent in the conversation, after Moto is closed too (user, 2026-12-17)', async () => {
+    fakeAnswers(
+      wants('Send his sheet.', null),
+      Response.json({ answer: 'I see it.', sheet: 'Race at track 1830' }),
+    )
+    const first = render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      photo(),
+    )
+    await screen.findByText('I see it.')
+    const sent = () =>
+      within(
+        screen
+          .getByText("Here's the moto sheet.")
+          .closest<HTMLElement>('.ask__msg')!,
+      ).getByRole('img', { name: AskWords.SHEET_PHOTO })
+    expect(sent()).toHaveAttribute('src', 'data:image/jpeg;base64,SMALL')
+    first.unmount()
+    render(<AskBox />)
+    expect(sent()).toHaveAttribute('src', 'data:image/jpeg;base64,SMALL')
+  })
+
+  it("sends the sheet even when its small copy can't be made", async () => {
+    vi.mocked(thumbnailOf).mockRejectedValue(new Error('No canvas.'))
+    fakeAnswers(
+      wants('Send his sheet.', null),
+      Response.json({ answer: 'I see it.', sheet: 'Race at track 1830' }),
+    )
+    render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      photo(),
+    )
+    expect(await screen.findByText('I see it.')).toBeVisible()
+    expect(screen.getByText("Here's the moto sheet.")).toBeVisible()
   })
 
   it('keeps the sheets with the conversation, for after Moto is closed', async () => {

@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -14,13 +15,15 @@ import {
   questionProblem,
 } from '../../shared/ask'
 import { MAX_SHEETS, SheetStage, sentSheet } from '../../shared/motoSheets'
-import { shrinkPhoto } from '../sheetPhoto'
+import { shrinkPhoto, thumbnailOf } from '../sheetPhoto'
 import { SheetReading } from './SheetReading'
 import {
   askSheet,
   askTrack,
   keepConversation,
   keptConversation,
+  keptConversationId,
+  newConversationId,
   speakAnswer,
   type ShownTurn,
 } from '../ask'
@@ -37,6 +40,8 @@ import {
 } from './askWords'
 import { CloseIcon, PhotoIcon, SpeakerIcon, StopIcon } from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
+import { MotoBot } from './MotoBot'
+import { reducedMotion } from '../reducedMotion'
 
 const LANGUAGE = 'en-US'
 
@@ -123,8 +128,22 @@ function SheetButtons({
   )
 }
 
-/** Riders' questions, typed, answered by Claude as Moto (D31). */
-export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
+/**
+ * Riders' questions, typed, answered by Claude as Moto (D31), shown as a
+ * conversation like a text thread (user, 2026-12-17): oldest first, your
+ * questions on the right, Moto's answers on the left, the box at the bottom.
+ */
+export function AskBox({
+  onLeave,
+  onConversation,
+  fresh = false,
+}: {
+  onLeave?: () => void
+  /** Whether a new conversation may start now: there's one, and no answer is on its way. */
+  onConversation?: (started: boolean) => void
+  /** Started afresh by New conversation: the box is ready to type in. */
+  fresh?: boolean
+} = {}) {
   const [question, setQuestion] = useState('')
   // The box's words as they are this moment, for when an answer comes.
   const latest = useRef('')
@@ -135,19 +154,22 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
   // The conversation so far; the ref has it at once, for the next question.
   const [turns, setTurns] = useState<Shown[]>(keptConversation)
   const conversation = useRef<Shown[]>(turns)
+  // Its name: an answer that comes after Moto was closed joins only this one.
+  const conversationId = useRef(keptConversationId() ?? newConversationId())
   const box = useRef<HTMLTextAreaElement>(null)
   /** The conversation, shown and kept for this visit (user, 2026-12-16). */
   const remember = (next: Shown[]) => {
     conversation.current = next
     setTurns(next)
-    keepConversation(next)
+    keepConversation(next, new Date(), conversationId.current)
   }
-  const answer = turns.at(-1)
   // No more photos than a conversation may carry (review, 2026-12-16).
   const sheetsFull =
     turns.filter((turn) => turn.sheet !== undefined).length >= MAX_SHEETS
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // The question on its way, shown at once as a text is (user, 2026-12-17).
+  const [pending, setPending] = useState<string | null>(null)
   // A moto sheet's photo being read, and how far (user, 2026-12-16).
   const [sheetRead, setSheetRead] = useState<{
     photo: string
@@ -162,6 +184,11 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
   // Moto's voice couldn't be had, so taps read in the phone's own voice.
   const phoneOnly = useRef(false)
   const [reading, setReading] = useState<Reading>(Reading.IDLE)
+  // Which answer Read it to me was last tapped under.
+  const [readTurn, setReadTurn] = useState<number | null>(null)
+  // The newest question, to bring into view with its answer; the form, for the end.
+  const newest = useRef<HTMLLIElement>(null)
+  const form = useRef<HTMLFormElement>(null)
   // What to suggest asking, until something is asked.
   const [examples] = useState(someExamples)
   const tryId = useId()
@@ -181,15 +208,52 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
     }
   }, [])
 
+  const started = turns.length > 0 && !busy
+  useEffect(() => {
+    onConversation?.(started)
+  }, [onConversation, started])
+
+  // Started afresh: ready to type the next question in. (`fresh` is set when
+  // the box opens: New conversation opens a new one.)
+  useEffect(() => {
+    // From the top, with the examples; the box is in view at the bottom.
+    if (fresh) box.current?.focus({ preventScroll: true })
+  }, [fresh])
+
+  // Returns nothing: Chrome's scrollIntoView returns a promise, which an
+  // effect mustn't hand back to React as its clean-up (2026-12-17).
+  const scrollTo = (
+    shown: Element | null,
+    block: ScrollLogicalPosition,
+    glide = true,
+  ) => {
+    void shown?.scrollIntoView?.({
+      block,
+      behavior: glide && !reducedMotion() ? 'smooth' : 'auto',
+    })
+  }
+  // A new answer: its question at the top, so the answer reads from its
+  // start. On opening, there at once, without gliding through the rest.
+  const opened = useRef(false)
+  useLayoutEffect(() => {
+    scrollTo(newest.current, 'start', opened.current)
+    opened.current = true
+  }, [turns.length])
+  // A question sent, or a sheet being read: the end of the conversation.
+  useEffect(() => {
+    if (pending !== null || sheetRead) scrollTo(form.current, 'end')
+  }, [pending, sheetRead])
+
   /**
    * Adds an answer to the conversation: to the one kept, when Moto was closed
    * and maybe opened again while waiting, so nothing asked since is lost.
    */
-  const addTurn = (turn: Shown) =>
-    remember([
-      ...(closed.current ? keptConversation() : conversation.current),
-      turn,
-    ])
+  const addTurn = (turn: Shown) => {
+    if (!closed.current) return remember([...conversation.current, turn])
+    // Not into one started anew since, with New conversation (review, 2026-12-17).
+    if (keptConversationId() !== conversationId.current) return
+    remember([...keptConversation(), turn])
+  }
 
   /** The last few turns, as the next question brings them. */
   const historyNow = () =>
@@ -230,6 +294,8 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
       done(AskWords.SHEET_UNREAD)
       return
     }
+    // Shown in the conversation; the sheet goes without it if it can't be made.
+    const thumb = await thumbnailOf(file).catch(() => null)
     const sent = {
       photo,
       sheet: wanted.name,
@@ -255,6 +321,7 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
       riderPoints: reply.riderPoints,
       sheetWanted: reply.sheetWanted,
       sheet: reply.sheet,
+      ...(typeof thumb === 'string' && { thumb }),
     })
   }
 
@@ -271,6 +338,10 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
     asking.current = true
     setBusy(true)
     setProblem(null)
+    setPending(asked)
+    // Empties the box of the question sent, not of a draft beside a tapped
+    // button's (review, 2026-12-17).
+    if (latest.current.trim() === asked) write('')
     let reply = await askTrack(asked, historyNow(), sheetsSoFar())
     if ('error' in reply && reply.error === AskProblem.HISTORY) {
       // Too old to go on (past midnight, say): start the conversation afresh.
@@ -279,8 +350,11 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
     }
     asking.current = false
     setBusy(false)
+    setPending(null)
     if (!('answer' in reply)) {
       setProblem(reply.error)
+      // Back in the box to try again, unless the next one is being typed.
+      if (latest.current.trim() === '') write(asked)
       return null
     }
     addTurn({
@@ -289,8 +363,6 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
       riderPoints: reply.riderPoints,
       sheetWanted: reply.sheetWanted,
     })
-    // Anything typed since is the next question: it stays.
-    write(latest.current.trim() === asked ? '' : latest.current)
     return reply.answer
   }
 
@@ -434,9 +506,173 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
     speechSynthesis.speak(speech)
   }
 
+  /**
+   * Read it to me, under each answer: the one being read says how far. A
+   * function, not a component made anew each render, which would replace the
+   * button at every keystroke, losing its focus (review, 2026-12-17).
+   */
+  function readButton(turn: Shown, at: number) {
+    const mine = readTurn === at
+    const now = mine ? reading : Reading.IDLE
+    return (
+      <button
+        type="button"
+        className="button button--quiet ask__read"
+        disabled={now === Reading.LOADING}
+        onClick={() => {
+          if (now === Reading.SPEAKING) return stopReading()
+          if (now === Reading.HELD) return void playHeld()
+          setReadTurn(at)
+          void readAloud(turn.answer)
+        }}
+      >
+        {now === Reading.SPEAKING ? <StopIcon /> : <SpeakerIcon />}{' '}
+        {READ_BUTTON[now]}
+      </button>
+    )
+  }
+
+  const empty = turns.length === 0 && pending === null && !busy
+
   return (
     <div className="ask">
-      <form className="ask__form" onSubmit={submit}>
+      <p className="ask__note">{AskWords.NOTE}</p>
+      {empty && (
+        <div className="ask__topics">
+          <p className="ask__try-label" id={topicsId}>
+            {AskWords.TOPICS}
+          </p>
+          {/* Two copies end to end, so the strip scrolls round without a gap. */}
+          <div className="ask__topics-window">
+            <div className="ask__topics-strip">
+              {[false, true].map((copy) => (
+                <ul
+                  key={String(copy)}
+                  className="ask__topics-list"
+                  aria-labelledby={copy ? undefined : topicsId}
+                  aria-hidden={copy || undefined}
+                >
+                  {MOTO_TOPICS.map((topic) => (
+                    <li key={topic}>{topic}</li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {empty && (
+        <div className="ask__try">
+          <p className="ask__try-label" id={tryId}>
+            {AskWords.TRY}
+          </p>
+          <ul className="ask__examples" aria-labelledby={tryId}>
+            {examples.map((example) => (
+              <li key={example}>
+                <button
+                  type="button"
+                  className="ask__example"
+                  onClick={() => {
+                    write(example)
+                    void ask(example)
+                  }}
+                >
+                  {example}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {/* New messages are read out by screen readers as they arrive. */}
+      <ol
+        className="ask__thread"
+        aria-label={AskWords.THREAD}
+        aria-live="polite"
+      >
+        {turns.map((turn, i) => {
+          const last = i === turns.length - 1
+          return (
+            <Fragment key={i}>
+              <li
+                className="ask__msg ask__msg--you"
+                ref={last ? newest : undefined}
+              >
+                <span className="sr-only">{AskWords.YOU_SAID}</span>
+                {turn.thumb && (
+                  <img
+                    className="ask__photo"
+                    src={turn.thumb}
+                    alt={AskWords.SHEET_PHOTO}
+                  />
+                )}
+                <p className="ask__bubble">{turn.question}</p>
+                {last && !turn.sheet && !busy && (
+                  <button
+                    type="button"
+                    className="button button--quiet ask__change"
+                    onClick={() => edit(turn.question)}
+                  >
+                    {AskWords.CHANGE}
+                  </button>
+                )}
+              </li>
+              <li className="ask__msg ask__msg--moto">
+                <span className="ask__face" aria-hidden="true">
+                  <MotoBot />
+                </span>
+                <div className="ask__said">
+                  <span className="sr-only">{AskWords.MOTO_SAID}</span>
+                  <div className="ask__bubble">
+                    <AnswerText text={turn.answer} />
+                  </div>
+                  <RiderButton turn={turn} onLeave={onLeave} />
+                  {last && !busy && !sheetsFull && (
+                    <SheetButtons
+                      turn={turn}
+                      onPhoto={(photo) => void sendSheet(photo)}
+                      onNoClass={(said) => void ask(said)}
+                    />
+                  )}
+                  {readButton(turn, i)}
+                </div>
+              </li>
+            </Fragment>
+          )
+        })}
+        {pending !== null && (
+          <li className="ask__msg ask__msg--you">
+            <span className="sr-only">{AskWords.YOU_SAID}</span>
+            <p className="ask__bubble">{pending}</p>
+          </li>
+        )}
+        {sheetRead && (
+          <li className="ask__msg ask__msg--you ask__msg--sheet">
+            <SheetReading photo={sheetRead.photo} stage={sheetRead.stage} />
+          </li>
+        )}
+        {busy && !sheetRead && (
+          <li className="ask__msg ask__msg--moto">
+            <span className="ask__face" aria-hidden="true">
+              <MotoBot />
+            </span>
+            <p className="ask__bubble ask__thinking" role="status">
+              <span className="ask__dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <span className="sr-only">{AskWords.THINKING}</span>
+            </p>
+          </li>
+        )}
+      </ol>
+      {problem && (
+        <p className="ask__problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <form ref={form} className="ask__form" onSubmit={submit}>
         <label className="sr-only" htmlFor="ask-question">
           {AskWords.LABEL}
         </label>
@@ -469,118 +705,9 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
           className="button button--plate ask__send"
           disabled={busy}
         >
-          {busy ? AskWords.THINKING : AskWords.ASK}
+          {AskWords.ASK}
         </button>
       </form>
-      {problem && (
-        <p className="ask__problem" role="alert">
-          {problem}
-        </p>
-      )}
-      {turns.length === 0 && !busy && (
-        <div className="ask__topics">
-          <p className="ask__try-label" id={topicsId}>
-            {AskWords.TOPICS}
-          </p>
-          {/* Two copies end to end, so the strip scrolls round without a gap. */}
-          <div className="ask__topics-window">
-            <div className="ask__topics-strip">
-              {[false, true].map((copy) => (
-                <ul
-                  key={String(copy)}
-                  className="ask__topics-list"
-                  aria-labelledby={copy ? undefined : topicsId}
-                  aria-hidden={copy || undefined}
-                >
-                  {MOTO_TOPICS.map((topic) => (
-                    <li key={topic}>{topic}</li>
-                  ))}
-                </ul>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-      {turns.length === 0 && !busy && (
-        <div className="ask__try">
-          <p className="ask__try-label" id={tryId}>
-            {AskWords.TRY}
-          </p>
-          <ul className="ask__examples" aria-labelledby={tryId}>
-            {examples.map((example) => (
-              <li key={example}>
-                <button
-                  type="button"
-                  className="ask__example"
-                  onClick={() => {
-                    write(example)
-                    void ask(example)
-                  }}
-                >
-                  {example}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {sheetRead && (
-        <SheetReading photo={sheetRead.photo} stage={sheetRead.stage} />
-      )}
-      {/* The answer is read out by screen readers as it arrives. */}
-      <div aria-live="polite">
-        {answer && (
-          <div className="ask__answer">
-            <p className="ask__asked">{answer.question}</p>
-            <button
-              type="button"
-              className="button button--quiet ask__change"
-              onClick={() => edit(answer.question)}
-            >
-              {AskWords.CHANGE}
-            </button>
-            <AnswerText text={answer.answer} />
-            <RiderButton turn={answer} onLeave={onLeave} />
-            {!busy && !sheetsFull && (
-              <SheetButtons
-                turn={answer}
-                onPhoto={(photo) => void sendSheet(photo)}
-                onNoClass={(said) => void ask(said)}
-              />
-            )}
-            <button
-              type="button"
-              className="button button--quiet ask__read"
-              disabled={reading === Reading.LOADING}
-              onClick={() =>
-                reading === Reading.SPEAKING
-                  ? stopReading()
-                  : reading === Reading.HELD
-                    ? void playHeld()
-                    : void readAloud(answer.answer)
-              }
-            >
-              {reading === Reading.SPEAKING ? <StopIcon /> : <SpeakerIcon />}{' '}
-              {READ_BUTTON[reading]}
-            </button>
-          </div>
-        )}
-      </div>
-      {/* Earlier in the conversation, newest first, under the newest. */}
-      {turns
-        .slice(0, -1)
-        .reverse()
-        .map((turn, i) => (
-          <div
-            className="ask__answer ask__answer--earlier"
-            key={turns.length - 2 - i}
-          >
-            <p className="ask__asked">{turn.question}</p>
-            <AnswerText text={turn.answer} />
-            <RiderButton turn={turn} onLeave={onLeave} />
-          </div>
-        ))}
-      <p className="ask__note">{AskWords.NOTE}</p>
     </div>
   )
 }

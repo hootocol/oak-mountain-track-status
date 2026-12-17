@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MOTO_MET_KEY } from '../ask'
@@ -20,6 +20,8 @@ import {
 
 afterEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
@@ -375,5 +377,70 @@ describe('looking alive (user, 2026-12-13)', () => {
     act(() => vi.advanceTimersByTime(MOVE_AFTER_MS.MAX * 3))
     expect(move()).toBeUndefined()
     vi.unstubAllGlobals()
+  })
+})
+
+// Start over, as a text app's compose button does (user, 2026-12-17).
+describe('a new conversation', () => {
+  const pane = () => screen.getByRole('dialog', { name: AskWords.HEADING })
+  const newOne = () =>
+    within(pane()).queryByRole('button', { name: AskWords.NEW_CONVERSATION })
+  const box = () => screen.getByRole('textbox', { name: AskWords.LABEL })
+
+  async function askNextRace() {
+    await userEvent.type(box(), 'Next race?')
+    await userEvent.click(screen.getByRole('button', { name: AskWords.ASK }))
+    await screen.findByText('Saturday.')
+  }
+
+  it('is offered beside Close once there is a conversation, and starts over', async () => {
+    const fetch = vi.fn(async () => Response.json({ answer: 'Saturday.' }))
+    vi.stubGlobal('fetch', fetch)
+    render(<AskMoto />)
+    await userEvent.click(moto())
+    expect(newOne()).toBeNull()
+    await askNextRace()
+    // An icon, like the X that clears the box.
+    expect(newOne()!.textContent).toBe('')
+    expect(newOne()!.querySelector('svg')).not.toBeNull()
+    await userEvent.click(newOne()!)
+    expect(screen.queryByText('Saturday.')).not.toBeInTheDocument()
+    expect(screen.getByRole('list', { name: AskWords.TRY })).toBeInTheDocument()
+    expect(box()).toHaveFocus()
+    expect(newOne()).toBeNull()
+    // Moto starts afresh too: nothing earlier goes with the next question.
+    await askNextRace()
+    const [, init] = fetch.mock.calls[1] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).history).toEqual([])
+  })
+
+  it('stays gone once Moto is closed and opened again', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ answer: 'Saturday.' })),
+    )
+    render(<AskMoto />)
+    await userEvent.click(moto())
+    await askNextRace()
+    await userEvent.click(newOne()!)
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await userEvent.click(moto())
+    expect(screen.queryByText('Saturday.')).not.toBeInTheDocument()
+  })
+
+  it("isn't offered while Moto is answering", async () => {
+    let finish: (reply: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((done) => (finish = done))),
+    )
+    render(<AskMoto />)
+    await userEvent.click(moto())
+    await userEvent.type(box(), 'Next race?')
+    await userEvent.click(screen.getByRole('button', { name: AskWords.ASK }))
+    expect(newOne()).toBeNull()
+    await act(async () => finish(Response.json({ answer: 'Saturday.' })))
+    await screen.findByText('Saturday.')
+    expect(newOne()).not.toBeNull()
   })
 })

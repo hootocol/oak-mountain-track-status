@@ -8,10 +8,27 @@ const QUALITY = 0.85
 
 /** The photo as a JPEG, in base64, upright as it was taken. */
 export async function shrinkPhoto(file: Blob): Promise<string> {
+  return jpegOf(file, PHOTO_EDGE, QUALITY)
+}
+
+/**
+ * A small copy of the sheet's photo, shown in the conversation like a photo
+ * in a text (user, 2026-12-17), and kept with it for the visit.
+ */
+export const THUMB_EDGE = 360
+const THUMB_QUALITY = 0.7
+
+/** The small copy, ready to show as an image's address. */
+export async function thumbnailOf(file: Blob): Promise<string> {
+  return `data:image/jpeg;base64,${await jpegOf(file, THUMB_EDGE, THUMB_QUALITY)}`
+}
+
+/** The photo as a JPEG, its long edge at most `edge`, in base64. */
+async function jpegOf(file: Blob, edge: number, quality: number) {
   const bitmap = await createImageBitmap(file, {
     imageOrientation: 'from-image',
   })
-  const scale = Math.min(1, PHOTO_EDGE / Math.max(bitmap.width, bitmap.height))
+  const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bitmap.width * scale)
   canvas.height = Math.round(bitmap.height * scale)
@@ -20,7 +37,7 @@ export async function shrinkPhoto(file: Blob): Promise<string> {
   drawing.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   const jpeg = await new Promise<Blob | null>((done) =>
-    canvas.toBlob(done, 'image/jpeg', QUALITY),
+    canvas.toBlob(done, 'image/jpeg', quality),
   )
   if (!jpeg) throw new Error('No JPEG.')
   const url = await new Promise<string>((done, fail) => {

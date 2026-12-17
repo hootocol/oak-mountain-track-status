@@ -1,11 +1,87 @@
-/* Rider questions (D31): typed or said in Moto's pane, answered under the box. */
+/* Rider questions (D31), as a conversation like a text thread (user,
+   2026-12-17): oldest first, your questions on the right, Moto's answers on
+   the left, and the box pinned to the bottom of the pane. */
 .ask {
-  margin-top: 0.75rem;
+  margin-top: 0.25rem;
 }
 
 .ask__form {
+  position: sticky;
+  /* Down over the pane's own bottom padding, so nothing shows below it. */
+  bottom: calc(-1.5rem - env(safe-area-inset-bottom));
+  z-index: 1;
   display: grid;
-  gap: 0.6rem;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.5rem;
+  margin: 1rem -1.25rem calc(-1.5rem - env(safe-area-inset-bottom));
+  padding: 0.75rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+}
+
+/* The pane's handle and heading stay in view over a long conversation, so
+   it can still be dragged down, closed or started anew (review, 2026-12-17):
+   the handle at the very top, the heading just under it. Moto's pane always
+   rises from the bottom, so it always has the handle. */
+.sheet__panel:has(.ask) .sheet__handle {
+  position: sticky;
+  top: -1.25rem;
+  z-index: 2;
+  box-sizing: border-box;
+  height: 2.25rem;
+  margin: -1.25rem -1.25rem 0;
+  background: var(--paper);
+}
+
+.sheet__panel:has(.ask) .sheet__head {
+  position: sticky;
+  top: 1rem;
+  z-index: 1;
+  margin: 0 -1.25rem 0.5rem;
+  padding: 0.25rem 1.25rem 0.5rem;
+  background: var(--paper);
+}
+
+/* New conversation, as a text app's compose button, beside Close. */
+.sheet__action {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 2px solid var(--rule);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.sheet__action svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.sheet__head:has(.sheet__action) {
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* Kept in view, so kept small: the heading on two lines, not five. */
+.sheet__panel:has(.ask) .sheet__head h2 {
+  font-size: 1.5rem;
+  line-height: 1.05;
+}
+
+.sheet__panel:has(.ask) .sheet__head .moto-badge {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.sheet__head:has(.sheet__action) .sheet__title {
+  flex: 1;
+  min-width: 0;
 }
 
 .ask__field {
@@ -56,12 +132,8 @@
   height: 1.25rem;
 }
 
-.ask__change {
-  margin: 0 0 0.6rem;
-}
-
 .ask__send {
-  width: 100%;
+  min-height: 3.25rem;
   font-size: 1.1rem;
 }
 
@@ -71,6 +143,7 @@
   font-weight: 700;
 }
 
+/* A question and answer as a card: the admin's Questions and Feedback tabs. */
 .ask__answer {
   margin-top: 1rem;
   padding: 1rem 1.1rem;
@@ -85,16 +158,166 @@
   color: var(--text);
 }
 
+.ask__thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask__msg {
+  /* A new question scrolls up under the pane's handle and heading, not behind them. */
+  scroll-margin-top: 7.5rem;
+}
+
+.ask__bubble {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 18px;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+/* Yours: on the right, in pine. */
+.ask__msg--you {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: flex-end;
+  max-width: 85%;
+}
+
+.ask__msg--you .ask__bubble {
+  border-bottom-right-radius: 4px;
+  background: var(--pine);
+  color: var(--on-dark-bright);
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+
+/* A moto sheet you sent, like a photo in a text. */
+.ask__photo {
+  display: block;
+  width: 9.5rem;
+  max-height: 12rem;
+  margin-bottom: 0.3rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  object-fit: cover;
+  object-position: top;
+}
+
+.ask__msg--sheet {
+  width: 85%;
+}
+
+.ask__msg--sheet .sheet-reading {
+  margin-top: 0;
+}
+
+.ask__change {
+  margin-top: 0.35rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.95rem;
+}
+
+/* Moto's: on the left, beside its face. */
+.ask__msg--moto {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 94%;
+}
+
+.ask__face {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-top: 0.1rem;
+  padding: 0.15rem;
+  border-radius: 50%;
+  background: var(--mist);
+}
+
+.ask__face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Still beside every answer: only the Moto in the corner moves. */
+.ask__face * {
+  animation: none !important;
+}
+
+.ask__said {
+  min-width: 0;
+}
+
+.ask__msg--moto .ask__bubble {
+  border-bottom-left-radius: 4px;
+  background: var(--mist);
+  color: var(--text);
+}
+
+/* Moto writing: three dots, as in a text. */
+.ask__thinking {
+  display: flex;
+  align-items: center;
+  min-height: 2.6rem;
+}
+
+.ask__dots {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.ask__dots span {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: ask-dot 1.2s ease-in-out infinite;
+}
+
+.ask__dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.ask__dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes ask-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask__dots span {
+    animation: none;
+  }
+}
+
 .ask__text {
   margin: 0;
-  font-size: 1.1rem;
   color: var(--text);
 }
 
 .ask__list {
   margin: 0.4rem 0 0.4rem 1.25rem;
   padding: 0;
-  font-size: 1.1rem;
   color: var(--text);
 }
 
@@ -121,13 +344,14 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  margin-top: 0.8rem;
-  padding: 0.5rem 0.9rem;
+  margin-top: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.95rem;
 }
 
 /* The way to the rider Moto looked up (D44). */
 .ask__points {
-  margin: 0.8rem 0 0;
+  margin: 0.5rem 0 0;
 }
 
 .ask__read .icon {
@@ -243,20 +467,10 @@
   box-shadow: inset 0 0 0 1px var(--plate);
 }
 
-/* Earlier in the conversation: there, but quieter than the latest answer. */
-.ask__answer--earlier {
-  border-left-color: var(--muted);
-  opacity: 0.8;
-}
-
-.ask__answer--earlier .ask__text,
-.ask__answer--earlier .ask__list {
-  font-size: 1rem;
-}
-
+/* At the top, as a text app's notice above a conversation. */
 .ask__note {
-  margin: 1rem 0 0;
-  font-size: 0.85rem;
+  margin: 0 0 1rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -428,4 +642,14 @@
   .sheet-reading__bar {
     display: none;
   }
+}
+
+/* The buttons under a message fit their words, as small as a text's: not a
+   pane's full-width buttons. */
+.sheet .ask__msg .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: auto;
+  margin-top: 0.4rem;
 }
