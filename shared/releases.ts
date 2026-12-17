@@ -31,6 +31,19 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.13.3',
+    date: '2026-12-17',
+    title: 'Moto explains bigger move-ups',
+    fixed: [
+      {
+        what: "Moto now explains how a rider ends up more than one age group up, like a 13 Expert racing 15 Experts, instead of saying the rulebook doesn't cover it.",
+      },
+      {
+        what: 'When Moto asks for another moto sheet, it now gives its whole explanation first, instead of only asking for the sheet.',
+      },
+    ],
+  },
+  {
     version: '1.13.2',
     date: '2026-12-17',
     title: 'Moto reads any moto sheet',

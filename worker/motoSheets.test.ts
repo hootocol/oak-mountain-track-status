@@ -13,6 +13,7 @@ import type { Question } from './ask'
 import {
   CAREFUL_MODEL,
   READ_MODEL,
+  SHEET_ASKED,
   SHEET_REQUEST,
   claudeReader,
   sheetName,
@@ -145,6 +146,18 @@ describe('Moto asks for the moto sheet a question needs (user, 2026-12-16)', () 
   it('offers no photo button with an answer that asks for no sheet', async () => {
     const reply = await json(await post(ASK_PATH, { question: 'Next race?' }))
     expect(reply).toEqual({ answer: 'Answer 1.' })
+  })
+
+  // Told to "say which sheet you need and why, in a sentence", Moto made the
+  // whole answer the request and dropped the explanation a confused parent
+  // asked for (user, 2026-12-17).
+  it('has Moto answer first and ask for the sheet at the end', () => {
+    expect(SHEET_ASKED).toMatch(/answer the question first/i)
+    expect(SHEET_ASKED).toMatch(/at the end/i)
+    expect(SHEET_ASKED).not.toMatch(/in your answer, say which sheet/i)
+    // Only the text after the lookups is shown: Moto had written the path
+    // before asking, then sent only "the path above" (user, 2026-12-17).
+    expect(SHEET_ASKED).toMatch(/sees only what you write from here on/i)
   })
 
   it("takes a class's name only as a short line of words", () => {

@@ -94,4 +94,4 @@ export const SHEET_REQUEST: Omit<Lookup, 'run'> = {
 
 /** What Moto is told once the button is up. */
 export const SHEET_ASKED =
-  'The page now shows a button to send that sheet. In your answer, say which sheet you need and why, in a sentence, and to take the photo straight on with the whole class in it.'
+  'The page now shows a button to send that sheet. The asker sees only what you write from here on, nothing you wrote before asking for the sheet: write the whole answer now. Answer the question first, as fully as your rules ask (what you see, what you have worked out, the whole path when the asker is confused); then, at the end, say which sheet you need and why, in a sentence, and to take the photo straight on with the whole class in it.'

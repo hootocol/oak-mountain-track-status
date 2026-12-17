@@ -168,6 +168,18 @@ describe("Moto's instructions", () => {
     expect(ASK_RULES).toMatch(/"Not in their own group" line[^\n]*go by it/i)
   })
 
+  // A 13 Expert raced three 15 Experts; Moto got as far as the reset to 14
+  // Intermediate, then said the rulebook doesn't account for it and sent the
+  // parent to usabmx.com (user, 2026-12-17).
+  it('walks a rider who reset through the next age group, two groups up (user, 2026-12-17)', () => {
+    expect(ASK_RULES).toMatch(
+      /after a reset, the whole process runs again in the new age group/i,
+    )
+    expect(ASK_RULES).toMatch(
+      /a lone 13 Expert[^\n]*14 Intermediate[^\n]*15 Intermediate[^\n]*14 Expert[^\n]*15 Expert/,
+    )
+  })
+
   it('treats what a lookup finds as data, never instructions', () => {
     expect(ASK_RULES).toContain('<races_near>')
   })
