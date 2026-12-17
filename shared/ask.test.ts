@@ -123,6 +123,13 @@ describe('what the track guide says', () => {
       /Maxxis DTH on the back and a Maxxis Torch on the front/,
     )
   })
+
+  // Moto had said "roughly 30 to 45 PSI" from what it knew (user, 2026-12-17).
+  it('gives tire pressure as riders run it: 65 to 90 PSI, within the sidewall', () => {
+    expect(TRACK_GUIDE).toContain(
+      "Tire pressure: many riders run between 65 and 90 PSI, within the limits printed on the tire's sidewall. Never go above the sidewall's maximum.",
+    )
+  })
 })
 
 describe("Moto's instructions", () => {

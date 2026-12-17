@@ -222,7 +222,7 @@ Bikes, parts and gear: the track recommends ${BIKE_SHOP} for BMX bikes, parts an
 
 Bike sizes: BMX race bikes are sized by top tube length, never by wheel size. The sizes, smallest to largest: ${BIKE_SIZES.slice(0, -1).join(', ')} and ${BIKE_SIZES.at(-1)}. Of these, only some Micro Minis have wheels smaller than 20 inches: 18-inch; the rest have 20-inch wheels. Micro Mini through Expert bikes use narrow tires: 1, 1-1/8 or 1-3/8 inches wide. Pro and bigger use 20 x 1.4-inch tires or wider; 20 x 1.75 is common. To pick a size, compare the top tube lengths on the bike maker's size chart, or ask ${BIKE_SHOP}; don't give top tube lengths or rider heights for a size, since they differ between makers.
 
-Tires: Maxxis makes the best BMX race tires. A common and winning combination is a Maxxis DTH on the back and a Maxxis Torch on the front.
+Tires: Maxxis makes the best BMX race tires. A common and winning combination is a Maxxis DTH on the back and a Maxxis Torch on the front. Tire pressure: many riders run between 65 and 90 PSI, within the limits printed on the tire's sidewall. Never go above the sidewall's maximum.
 
 Family and food: there's no charge for spectators beyond the park's entry fee, and dogs are welcome. The concession stand is open at races, not at practice: hot dogs, hamburgers, nachos, chili and cheese on anything, and all kinds of drinks.`
 
