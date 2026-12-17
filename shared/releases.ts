@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.15.1',
+    date: '2026-12-17',
+    title: 'Dressed to ride',
+    fixed: [
+      {
+        what: "The site and Moto now say it plainly: wear long sleeves, long pants and closed-toed shoes every time you ride, for safety. They're required at races and other sanctioned events.",
+      },
+    ],
+  },
+  {
     version: '1.15.0',
     date: '2026-12-17',
     title: 'Wind in the forecast',
