@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.14.8',
+    date: '2026-12-17',
+    title: 'A clean screen for Moto',
+    fixed: [
+      {
+        what: 'On an iPhone, the page behind Moto no longer shows through the keyboard while you type, and stays put while Moto is open.',
+      },
+    ],
+  },
+  {
     version: '1.14.7',
     date: '2026-12-17',
     title: 'Clearer motos, cleaner screens',
