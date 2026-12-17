@@ -485,12 +485,13 @@ describe('coming up', () => {
     expect(invite).toHaveTextContent(
       'Free loaner bikes and helmets at practice, races and clinics',
     )
+    // Encouraged every ride, required at races (user, 2026-12-17).
     expect(invite).toHaveTextContent(
-      'Long sleeves, long pants and closed-toed shoes are required to ride.',
+      "Wear long sleeves, long pants and closed-toed shoes every time you ride, for safety. They're required at races and other sanctioned events.",
     )
     // Practice says so too: it's every rider, not only new ones.
     expect(screen.getByRole('region', { name: 'Practice' })).toHaveTextContent(
-      'Long sleeves, long pants and closed-toed shoes are required to ride.',
+      "Wear long sleeves, long pants and closed-toed shoes every time you ride, for safety. They're required at races and other sanctioned events.",
     )
     expect(
       within(invite).getByRole('link', { name: 'See the clinic dates' }),

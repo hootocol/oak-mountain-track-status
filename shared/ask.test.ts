@@ -76,6 +76,17 @@ describe('what the track guide says', () => {
     )
   })
 
+  // Moto must never tell a rider the gear isn't needed just to ride (user,
+  // 2026-12-17): recommended every ride, required at sanctioned events.
+  it('always encourages long sleeves, long pants and closed-toed shoes', () => {
+    expect(RIDER_GEAR).toBe(
+      "Wear long sleeves, long pants and closed-toed shoes every time you ride, for safety. They're required at races and other sanctioned events.",
+    )
+    expect(ASK_RULES).toContain(
+      "- Long sleeves, long pants and closed-toed shoes: always encourage them for safety, every time anyone rides, and say they're required at races and other sanctioned events. Never say they aren't required, or are only for races, to just ride or practice.",
+    )
+  })
+
   it('says what to wear, the first race note, the way in and who to call', () => {
     expect(TRACK_GUIDE).toContain(RIDER_GEAR)
     expect(TRACK_GUIDE).toContain(MEMBERSHIP_NOTE)

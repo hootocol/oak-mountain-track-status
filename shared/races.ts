@@ -10,9 +10,13 @@ import {
 /** Who runs the free clinics (D19). */
 export const CLINIC_COACH = 'Coach Donna'
 
-/** What every rider has to wear to ride, new or not (D29). */
+/**
+ * What every rider should wear, new or not (D29): encouraged every ride,
+ * required at races and other sanctioned events, and never said to be
+ * optional for just riding (user, 2026-12-17).
+ */
 export const RIDER_GEAR =
-  'Long sleeves, long pants and closed-toed shoes are required to ride.'
+  "Wear long sleeves, long pants and closed-toed shoes every time you ride, for safety. They're required at races and other sanctioned events."
 
 /**
  * Where the loaner bikes and helmets are, free: the track's events, not
