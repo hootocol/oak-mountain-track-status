@@ -38,17 +38,11 @@ import {
   seeRider,
   someExamples,
 } from './askWords'
-import {
-  CloseIcon,
-  PencilIcon,
-  PhotoIcon,
-  SendIcon,
-  SpeakerIcon,
-  StopIcon,
-} from './icons'
+import { PencilIcon, PhotoIcon, SendIcon, SpeakerIcon, StopIcon } from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
 import { MotoBot } from './MotoBot'
 import { reducedMotion } from '../reducedMotion'
+import { atEnd, scrollerOf } from './scroller'
 
 const LANGUAGE = 'en-US'
 
@@ -193,7 +187,7 @@ export function AskBox({
   const [reading, setReading] = useState<Reading>(Reading.IDLE)
   // Which answer Read it to me was last tapped under.
   const [readTurn, setReadTurn] = useState<number | null>(null)
-  // The end of the conversation, just above the box.
+  // The end of the conversation, just above the box: in the pane it scrolls in.
   const end = useRef<HTMLDivElement>(null)
   // What to suggest asking, until something is asked.
   const [examples] = useState(someExamples)
@@ -228,26 +222,41 @@ export function AskBox({
 
   // Returns nothing: Chrome's scrollIntoView returns a promise, which an
   // effect mustn't hand back to React as its clean-up (2026-12-17).
-  const scrollTo = (
-    shown: Element | null,
-    block: ScrollLogicalPosition,
-    glide = true,
-  ) => {
-    void shown?.scrollIntoView?.({
-      block,
-      behavior: glide && !reducedMotion() ? 'smooth' : 'auto',
-    })
-  }
-  // Anything added, yours or Moto's: the newest message just above the box,
-  // as in a text app (user, 2026-12-17). On opening, there at once, without
-  // gliding through the rest.
+  // Anything added, yours or Moto's: the pane scrolled to its end, so the
+  // newest message sits just above the box, as in a text app (user,
+  // 2026-12-17). The pane itself, not the page: scrolling an element into
+  // view moves every box around it, and an iPhone may scroll the page behind.
+  // On opening, there at once, without gliding through the rest.
   const opened = useRef(false)
   const said = turns.length > 0 || pending !== null || busy
   useLayoutEffect(() => {
     if (!said) return
-    scrollTo(end.current, 'end', opened.current)
+    const pane = scrollerOf(end.current)
+    void pane?.scrollTo?.({
+      top: pane.scrollHeight,
+      behavior: opened.current && !reducedMotion() ? 'smooth' : 'auto',
+    })
     opened.current = true
   }, [said, turns.length, pending, busy, sheetRead, problem])
+  // At the end it stays, as the pane shrinks for a phone's keyboard or grows
+  // again; scrolled back up to read, it's left there.
+  useEffect(() => {
+    const pane = scrollerOf(end.current)
+    if (!pane || typeof ResizeObserver === 'undefined') return
+    let wasAtEnd = atEnd(pane)
+    const noted = () => {
+      wasAtEnd = atEnd(pane)
+    }
+    const watch = new ResizeObserver(() => {
+      if (wasAtEnd) pane.scrollTop = pane.scrollHeight
+    })
+    pane.addEventListener('scroll', noted, { passive: true })
+    watch.observe(pane)
+    return () => {
+      pane.removeEventListener('scroll', noted)
+      watch.disconnect()
+    }
+  }, [])
 
   /**
    * Adds an answer to the conversation: to the one kept, when Moto was closed
@@ -700,29 +709,17 @@ export function AskBox({
             onChange={(event) => write(event.target.value)}
             onKeyDown={sendOnEnter}
           />
-          {question !== '' && (
-            <div className="ask__tools">
-              <button
-                type="button"
-                className="ask__clear"
-                aria-label={AskWords.CLEAR_LABEL}
-                onClick={() => edit('')}
-              >
-                <CloseIcon />
-              </button>
-              {/* Only once there's something to send, as in a text app
-                  (user, 2026-12-17). */}
-              {question.trim() !== '' && (
-                <button
-                  type="submit"
-                  className="ask__send"
-                  aria-label={AskWords.ASK}
-                  disabled={busy}
-                >
-                  <SendIcon />
-                </button>
-              )}
-            </div>
+          {/* Only once there's something to send, and no X to empty the
+              box, as in a text app (user, 2026-12-17). */}
+          {question.trim() !== '' && (
+            <button
+              type="submit"
+              className="ask__send"
+              aria-label={AskWords.ASK}
+              disabled={busy}
+            >
+              <SendIcon />
+            </button>
           )}
         </div>
       </form>

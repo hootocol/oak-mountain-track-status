@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DRAG_CLOSE_PX, Sheet } from './Sheet'
 
 const open = (y: number) =>
@@ -101,5 +101,52 @@ describe("a sheet's own action", () => {
     expect(
       action.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+  })
+})
+
+// An iPhone's keyboard shrinks what's in view and scrolls it, past the
+// bottom of a sheet set to the whole screen, so the page behind showed
+// between the pane and the keyboard (user, 2026-12-17).
+describe('a sheet with the keyboard up', () => {
+  /** What's in view: the screen less the keyboard, and where it's scrolled to. */
+  function fakeView(view: {
+    height: number
+    offsetTop: number
+    scale: number
+  }) {
+    const shown = Object.assign(new EventTarget(), view)
+    vi.stubGlobal('visualViewport', shown)
+    return shown
+  }
+  const placed = () => {
+    const style = (sheet() as HTMLElement).style
+    return {
+      top: style.getPropertyValue('--view-top'),
+      height: style.getPropertyValue('--view-height'),
+    }
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('covers just what is in view, and follows it as the keyboard comes and goes', () => {
+    const shown = fakeView({ height: 844, offsetTop: 0, scale: 1 })
+    open(800)
+    expect(placed()).toEqual({ top: '0px', height: '844px' })
+    Object.assign(shown, { height: 420, offsetTop: 250 })
+    act(() => {
+      shown.dispatchEvent(new Event('resize'))
+    })
+    expect(placed()).toEqual({ top: '250px', height: '420px' })
+    Object.assign(shown, { offsetTop: 300 })
+    act(() => {
+      shown.dispatchEvent(new Event('scroll'))
+    })
+    expect(placed()).toEqual({ top: '300px', height: '420px' })
+  })
+
+  it('stays the whole screen while zoomed in, so it never shrinks to the zoomed part', () => {
+    fakeView({ height: 300, offsetTop: 100, scale: 2.5 })
+    open(800)
+    expect(placed()).toEqual({ top: '', height: '' })
   })
 })

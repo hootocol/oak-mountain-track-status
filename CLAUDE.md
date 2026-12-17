@@ -22,6 +22,12 @@ and tick checklist items as they land.
 
 ## Releases
 
+**Ask the user before every release** (user, 2026-12-17): when work is ready,
+ask whether to release it now or wait for more work to combine into one
+release. Commit and push as usual, but don't add the release entry, bump the
+version or run `npm run deploy` until the user says to release. This applies to
+every session working in this repo.
+
 Every deploy is a release with notes riders read (user, 2026-12-13; PLAN D34):
 
 - Add it at the top of `RELEASES` in `shared/releases.ts` and set the same version in

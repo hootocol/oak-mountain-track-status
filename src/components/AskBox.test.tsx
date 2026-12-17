@@ -971,44 +971,114 @@ describe('a conversation, like texting (user, 2026-12-17)', () => {
     expect(onConversation).toHaveBeenLastCalledWith(true)
   })
 
-  it('keeps the newest message just above the box, in a browser whose scrolling answers with a promise', async () => {
-    // Chrome's scrollIntoView now returns a promise; handing it back to React
-    // as an effect's clean-up crashed Moto's pane (2026-12-17).
-    const scrolled: Element[] = []
-    Element.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this)
-      return Promise.resolve() as unknown as void
+  describe('the newest message, just above the box (user, 2026-12-17)', () => {
+    /** The pane the conversation scrolls in, as Moto's is, with a made-up size. */
+    let pane: HTMLElement
+    let scrolls: {
+      in: Element
+      top: number
+      behavior?: ScrollBehavior
+    }[]
+    /** How the pane was scrolled, in order. */
+    const moved = () => scrolls.filter((scroll) => scroll.in === pane)
+    /** The pane's size changing, as when a phone's keyboard comes up. */
+    let resized: () => void
+    beforeEach(() => {
+      scrolls = []
+      resized = () => {}
+      // Chrome's scrolling now answers with a promise; handing one back to
+      // React as an effect's clean-up crashed Moto's pane (2026-12-17).
+      Element.prototype.scrollTo = function (
+        this: Element,
+        to?: ScrollToOptions | number,
+      ) {
+        if (typeof to === 'object')
+          scrolls.push({ in: this, top: to.top!, behavior: to.behavior })
+        return Promise.resolve() as unknown as void
+      } as Element['scrollTo']
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(seen: () => void) {
+            resized = seen
+          }
+          observe() {}
+          disconnect() {}
+        },
+      )
+    })
+    afterEach(() => {
+      delete (Element.prototype as Partial<Element>).scrollTo
+    })
+    const inPane = () => {
+      const shown = render(
+        <div style={{ overflowY: 'auto' }} data-testid="pane">
+          <AskBox />
+        </div>,
+      )
+      pane = screen.getByTestId('pane')
+      return shown
     }
-    try {
+    /** Where the pane is scrolled to, of how tall its content is. */
+    const sized = (scrollTop: number, scrollHeight = 2000) => {
+      Object.defineProperty(pane, 'scrollHeight', {
+        configurable: true,
+        value: scrollHeight,
+      })
+      Object.defineProperty(pane, 'clientHeight', {
+        configurable: true,
+        value: 500,
+      })
+      pane.scrollTop = scrollTop
+    }
+
+    it('scrolls the pane to its end on opening and as each message comes', async () => {
       keepConversation([{ question: 'Open?', answer: 'Yes, open.' }])
       let finish: (reply: Response) => void = () => {}
       vi.stubGlobal(
         'fetch',
         vi.fn(() => new Promise<Response>((done) => (finish = done))),
       )
-      const { unmount } = render(<AskBox />)
-      // The end of the conversation, which the box sits right under
-      // (user, 2026-12-17).
-      const end = scrolled.at(-1)!
-      expect(end.nextElementSibling?.tagName).toBe('FORM')
-      expect(end.compareDocumentPosition(said('Yes, open.'))).toBe(
-        Node.DOCUMENT_POSITION_PRECEDING,
-      )
-      const before = scrolled.length
+      const { unmount } = inPane()
+      // On opening, there at once.
+      expect(moved()).toHaveLength(1)
+      expect(moved()[0].behavior).toBe('auto')
+      sized(1500)
       await userEvent.type(question(), 'Next race?')
       await userEvent.click(askButton())
-      // Your question, and Moto's dots, brought into view as they come.
-      expect(scrolled.length).toBeGreaterThan(before)
-      const asked = scrolled.length
+      // Your question, and Moto's dots, as they come.
+      expect(moved().at(-1)?.top).toBe(2000)
+      const asked = moved().length
+      sized(1500, 2600)
       await act(async () => finish(answered('Saturday.')))
       await screen.findByText('Saturday.')
       // And the answer.
-      expect(scrolled.length).toBeGreaterThan(asked)
-      expect(scrolled.every((shown) => shown === end)).toBe(true)
+      expect(moved().length).toBeGreaterThan(asked)
+      expect(moved().at(-1)?.top).toBe(2600)
+      // Only ever the pane, never the page around it.
+      expect(scrolls.every((scroll) => scroll.in === pane)).toBe(true)
       expect(() => unmount()).not.toThrow()
-    } finally {
-      delete (Element.prototype as Partial<Element>).scrollIntoView
-    }
+    })
+
+    it('stays at the end as the keyboard comes up and the pane shrinks', () => {
+      keepConversation([{ question: 'Open?', answer: 'Yes, open.' }])
+      inPane()
+      sized(1500)
+      fireEvent.scroll(pane)
+      // The keyboard: the pane is shorter, still scrolled where it was.
+      Object.defineProperty(pane, 'clientHeight', { value: 250 })
+      act(() => resized())
+      expect(pane.scrollTop).toBe(2000)
+    })
+
+    it('leaves the pane where a rider scrolled back up to read', () => {
+      keepConversation([{ question: 'Open?', answer: 'Yes, open.' }])
+      inPane()
+      sized(300)
+      fireEvent.scroll(pane)
+      act(() => resized())
+      expect(pane.scrollTop).toBe(300)
+    })
   })
 
   it('is ready to type in when it starts afresh', () => {
@@ -1083,19 +1153,13 @@ describe('changing a question, and following up', () => {
     expect(JSON.parse(init.body as string).question).toBe('Open?')
   })
 
-  it('empties the box in one tap, and stays in it', async () => {
+  it('has no X in the box, as a text app has none (user, 2026-12-17)', async () => {
     render(<AskBox />)
-    expect(
-      screen.queryByRole('button', { name: AskWords.CLEAR_LABEL }),
-    ).not.toBeInTheDocument()
     await userEvent.type(question(), 'A long question')
-    const clear = screen.getByRole('button', { name: AskWords.CLEAR_LABEL })
-    // An X, not a word (user, 2026-12-16).
-    expect(clear.textContent).toBe('')
-    expect(clear.querySelector('svg')).not.toBeNull()
-    await userEvent.click(clear)
-    expect(question()).toHaveValue('')
-    expect(question()).toHaveFocus()
+    const field = question().closest('.ask__field')!
+    expect(within(field as HTMLElement).getAllByRole('button')).toEqual([
+      askButton(),
+    ])
   })
 })
 

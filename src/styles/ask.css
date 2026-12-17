@@ -102,25 +102,17 @@
   border-radius: 12px;
 }
 
-/* Room on the right for the X and the arrow, so the words never run under
-   them. */
+/* Room on the right for the arrow, so the words never run under it. */
 .ask__field textarea:not(:placeholder-shown) {
-  padding-right: 5.75rem;
+  padding-right: 3.4rem;
 }
 
 /* Inside the box, at its bottom right, as a text app's send (user,
-   2026-12-17): the X (user, 2026-12-16), then the arrow. */
-.ask__tools {
+   2026-12-17): a full thumb's width to tap, drawn smaller. */
+.ask__send {
   position: absolute;
   right: 0.3rem;
   bottom: 0.3rem;
-  display: flex;
-  align-items: center;
-}
-
-/* Each a full thumb's width to tap, drawn smaller. */
-.ask__clear,
-.ask__send {
   display: grid;
   place-items: center;
   width: 2.65rem;
@@ -129,15 +121,6 @@
   border: 0;
   background: none;
   cursor: pointer;
-}
-
-.ask__clear {
-  color: var(--muted);
-}
-
-.ask__clear svg {
-  width: 1.15rem;
-  height: 1.15rem;
 }
 
 .ask__send svg {
@@ -185,11 +168,6 @@
   to {
     transform: translateX(186%);
   }
-}
-
-/* The end of the conversation: scrolled to just above the box. */
-.ask__end {
-  scroll-margin-bottom: calc(14rem + env(safe-area-inset-bottom));
 }
 
 .ask__problem {

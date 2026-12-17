@@ -19,7 +19,6 @@ export const AskWords = {
   THREAD: 'Your conversation with Moto',
   YOU_SAID: 'You said:',
   MOTO_SAID: 'Moto said:',
-  CLEAR_LABEL: 'Clear the question',
   SEE_RIDERS: 'See the riders found',
   THINKING: 'Thinking…',
   READ: 'Read it to me',

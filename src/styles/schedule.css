@@ -161,7 +161,11 @@
 /* A race day's details: a sheet from the bottom on a phone. */
 .sheet {
   position: fixed;
-  inset: 0;
+  /* Just what's in view, above an iPhone's keyboard (fitToView). */
+  top: var(--view-top, 0);
+  right: 0;
+  left: 0;
+  height: var(--view-height, 100%);
   z-index: 10;
   display: flex;
   align-items: flex-end;
@@ -178,7 +182,8 @@
   position: relative;
   width: 100%;
   max-width: 32rem;
-  max-height: 90vh;
+  /* Of the sheet, so it shrinks with what's in view as a keyboard comes up. */
+  max-height: 90%;
   overflow: auto;
   /* Scrolling past either end stays in the pane, never the page behind. */
   overscroll-behavior: contain;
