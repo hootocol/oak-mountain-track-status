@@ -13,7 +13,11 @@ import {
   MAX_QUESTION,
   questionProblem,
 } from '../../shared/ask'
+import { MAX_SHEETS, SheetStage, sentSheet } from '../../shared/motoSheets'
+import { shrinkPhoto } from '../sheetPhoto'
+import { SheetReading } from './SheetReading'
 import {
+  askSheet,
   askTrack,
   keepConversation,
   keptConversation,
@@ -23,8 +27,15 @@ import {
 import { spokenText } from '../../shared/answerText'
 import { AnswerText } from './AnswerText'
 import { Link } from '../router'
-import { AskWords, MOTO_TOPICS, seeRider, someExamples } from './askWords'
-import { CloseIcon, SpeakerIcon, StopIcon } from './icons'
+import {
+  AskWords,
+  MOTO_TOPICS,
+  addSheet,
+  noClass,
+  seeRider,
+  someExamples,
+} from './askWords'
+import { CloseIcon, PhotoIcon, SpeakerIcon, StopIcon } from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
 
 const LANGUAGE = 'en-US'
@@ -67,6 +78,51 @@ function RiderButton({ turn, onLeave }: { turn: Shown; onLeave?: () => void }) {
   )
 }
 
+/**
+ * The photo button for the moto sheet Moto asked for, and a way to say that
+ * class didn't run (user, 2026-12-16). Only under an answer that asked.
+ */
+function SheetButtons({
+  turn,
+  onPhoto,
+  onNoClass,
+}: {
+  turn: Shown
+  onPhoto: (photo: File) => void
+  onNoClass: (said: string) => void
+}) {
+  const wanted = turn.sheetWanted
+  if (!wanted) return null
+  return (
+    <div className="ask__sheet">
+      <label className="button button--plate ask__sheet-add">
+        <PhotoIcon /> {addSheet(wanted.name)}
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(event) => {
+            const photo = event.target.files?.[0]
+            // So the same photo can be chosen again after a problem.
+            event.target.value = ''
+            if (photo) onPhoto(photo)
+          }}
+        />
+      </label>
+      {wanted.name && (
+        <button
+          type="button"
+          className="button button--quiet"
+          onClick={() => onNoClass(noClass(wanted.name!))}
+        >
+          {noClass(wanted.name)}
+        </button>
+      )}
+      <p className="ask__sheet-tip">{AskWords.SHEET_TIP}</p>
+    </div>
+  )
+}
+
 /** Riders' questions, typed, answered by Claude as Moto (D31). */
 export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
   const [question, setQuestion] = useState('')
@@ -87,8 +143,16 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
     keepConversation(next)
   }
   const answer = turns.at(-1)
+  // No more photos than a conversation may carry (review, 2026-12-16).
+  const sheetsFull =
+    turns.filter((turn) => turn.sheet !== undefined).length >= MAX_SHEETS
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // A moto sheet's photo being read, and how far (user, 2026-12-16).
+  const [sheetRead, setSheetRead] = useState<{
+    photo: string
+    stage: SheetStage
+  } | null>(null)
   // The answer being read aloud in Moto's voice, if one is.
   const player = useRef<HTMLAudioElement | null>(null)
   const playing = useRef<string | null>(null)
@@ -105,9 +169,94 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
   // Set at once, unlike `busy`, so a second ask in the same moment is turned away.
   const asking = useRef(false)
 
+  // Closed while waiting on an answer: another Moto may be open by then.
+  const closed = useRef(false)
   // Closing stops any reading aloud.
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- on closing only
-  useEffect(() => () => stopReading(), [])
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+      stopReading()
+    }
+  }, [])
+
+  /**
+   * Adds an answer to the conversation: to the one kept, when Moto was closed
+   * and maybe opened again while waiting, so nothing asked since is lost.
+   */
+  const addTurn = (turn: Shown) =>
+    remember([
+      ...(closed.current ? keptConversation() : conversation.current),
+      turn,
+    ])
+
+  /** The last few turns, as the next question brings them. */
+  const historyNow = () =>
+    conversation.current
+      .slice(-MAX_HISTORY)
+      .map(({ question, answer }) => ({ question, answer }))
+
+  /** The moto sheets sent in this conversation, as read, for Moto to go on from. */
+  const sheetsSoFar = () =>
+    conversation.current
+      .flatMap((turn) => (turn.sheet ? [turn.sheet] : []))
+      .slice(-MAX_SHEETS)
+
+  /**
+   * Sends a photo of the sheet Moto asked for (user, 2026-12-16), showing it
+   * being read; read again with care when the first reading is in doubt.
+   */
+  async function sendSheet(file: File) {
+    const wanted = conversation.current.at(-1)?.sheetWanted
+    if (asking.current || !wanted) return
+    stopReading()
+    asking.current = true
+    setBusy(true)
+    setProblem(null)
+    const shown = URL.createObjectURL(file)
+    setSheetRead({ photo: shown, stage: SheetStage.READING })
+    const done = (why: string | null) => {
+      URL.revokeObjectURL(shown)
+      setSheetRead(null)
+      asking.current = false
+      setBusy(false)
+      setProblem(why)
+    }
+    let photo: string
+    try {
+      photo = await shrinkPhoto(file)
+    } catch {
+      done(AskWords.SHEET_UNREAD)
+      return
+    }
+    const sent = {
+      photo,
+      sheet: wanted.name,
+      history: historyNow(),
+      sheets: sheetsSoFar(),
+    }
+    let reply = await askSheet(sent)
+    if ('recheck' in reply) {
+      setSheetRead({ photo: shown, stage: SheetStage.CHECKING })
+      reply = await askSheet({ ...sent, careful: true })
+    }
+    if (!('answer' in reply)) {
+      const why = 'error' in reply ? reply.error : AskProblem.FAILED
+      // Too old to go on: the photo needs the question that asked for it.
+      if (why === AskProblem.HISTORY) remember([])
+      done(why)
+      return
+    }
+    done(null)
+    addTurn({
+      question: sentSheet(wanted.name),
+      answer: reply.answer,
+      riderPoints: reply.riderPoints,
+      sheetWanted: reply.sheetWanted,
+      sheet: reply.sheet,
+    })
+  }
 
   /** Asks Moto, with the conversation so far: the answer, or null with why shown. */
   async function ask(text: string): Promise<string | null> {
@@ -122,12 +271,7 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
     asking.current = true
     setBusy(true)
     setProblem(null)
-    let reply = await askTrack(
-      asked,
-      conversation.current
-        .slice(-MAX_HISTORY)
-        .map(({ question, answer }) => ({ question, answer })),
-    )
+    let reply = await askTrack(asked, historyNow(), sheetsSoFar())
     if ('error' in reply && reply.error === AskProblem.HISTORY) {
       // Too old to go on (past midnight, say): start the conversation afresh.
       remember([])
@@ -139,10 +283,12 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
       setProblem(reply.error)
       return null
     }
-    remember([
-      ...conversation.current,
-      { question: asked, answer: reply.answer, riderPoints: reply.riderPoints },
-    ])
+    addTurn({
+      question: asked,
+      answer: reply.answer,
+      riderPoints: reply.riderPoints,
+      sheetWanted: reply.sheetWanted,
+    })
     // Anything typed since is the next question: it stays.
     write(latest.current.trim() === asked ? '' : latest.current)
     return reply.answer
@@ -378,6 +524,9 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
           </ul>
         </div>
       )}
+      {sheetRead && (
+        <SheetReading photo={sheetRead.photo} stage={sheetRead.stage} />
+      )}
       {/* The answer is read out by screen readers as it arrives. */}
       <div aria-live="polite">
         {answer && (
@@ -392,6 +541,13 @@ export function AskBox({ onLeave }: { onLeave?: () => void } = {}) {
             </button>
             <AnswerText text={answer.answer} />
             <RiderButton turn={answer} onLeave={onLeave} />
+            {!busy && !sheetsFull && (
+              <SheetButtons
+                turn={answer}
+                onPhoto={(photo) => void sendSheet(photo)}
+                onNoClass={(said) => void ask(said)}
+              />
+            )}
             <button
               type="button"
               className="button button--quiet ask__read"

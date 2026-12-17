@@ -1,4 +1,5 @@
 import { DRIVING_REMINDER } from '../../shared/answerText'
+import { CHECKING_SECONDS, READING_SECONDS } from '../../shared/motoSheets'
 /** What the question box says (D31). */
 export const AskWords = {
   BUTTON: 'Ask Moto',
@@ -23,8 +24,25 @@ export const AskWords = {
   PLAY: "Play Moto's answer",
   READ_FAILED: "Couldn't read it aloud just now.",
   READ_AGAIN: "Tap Read it to me again to hear it in the phone's own voice.",
+  SHEET_READING: `Moto is reading the sheet. This can take up to ${READING_SECONDS} seconds.`,
+  SHEET_CHECKING: `Checking it again. This takes about ${CHECKING_SECONDS} more seconds.`,
+  SHEET_STILL: 'Still reading…',
+  SHEET_PHOTO: 'The moto sheet you sent',
+  SHEET_TIP: 'Take it straight on, with the whole class in the photo.',
+  SHEET_UNREAD: "Couldn't open that photo. Try taking it again.",
   NOTE: "Answers are written by AI from this site, the track's own answers, USA BMX's track list and schedule, and the USA BMX rulebook. They can be wrong, so check anything important with the track. Questions are kept for 30 days, without who asked, to improve Moto's answers. Don't put your name or address in a question.",
 } as const
+
+/** The photo button, for the sheet Moto asked for (user, 2026-12-16). */
+export const addSheet = (name: string | null) =>
+  name ? `Add the ${name} sheet` : 'Add the moto sheet'
+
+/** Telling Moto the class it asked for didn't run that day: a clue too. */
+export const noClass = (name: string) => `There was no ${name} class`
+
+/** How long the sheet has been reading. */
+export const secondsSoFar = (seconds: number) =>
+  seconds === 1 ? '1 second' : `${seconds} seconds`
 
 /** The button to a rider Moto looked up, on Rider points (D44). */
 export const seeRider = (rider: string) => `See ${rider}'s points`

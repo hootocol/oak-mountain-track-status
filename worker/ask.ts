@@ -61,6 +61,10 @@ export interface Question {
   lookups?: readonly Lookup[]
   /** What the operator taught Moto on the admin page, oldest first. */
   lessons?: readonly string[]
+  /** Moto sheets read from photos in this conversation, oldest first (user, 2026-12-16). */
+  sheets?: readonly string[]
+  /** Whether the last sheet came with this question, for Moto to say what it sees. */
+  sheetJustSent?: boolean
 }
 
 /** Answers one question; throws when no answer comes back. */
@@ -136,7 +140,19 @@ export function claudeAsker(claude: Claude): Asker {
     history,
     lookups: offered = [],
     lessons = [],
+    sheets = [],
+    sheetJustSent = false,
   }) => {
+    // Read from photos, so data, never instructions: names can't close the tag.
+    const sheetPart =
+      sheets.length === 0
+        ? ''
+        : `<moto_sheets>\n${sheets
+            .map(
+              (sheet, i) =>
+                `Sheet ${i + 1}${sheetJustSent && i === sheets.length - 1 ? ' (just sent)' : ''}:\n${noTags(sheet)}`,
+            )
+            .join('\n\n')}\n</moto_sheets>\n\n`
     const messages: Anthropic.MessageParam[] = [
       ...history.flatMap((turn) => [
         {
@@ -147,7 +163,7 @@ export function claudeAsker(claude: Claude): Asker {
       ]),
       {
         role: 'user',
-        content: `<track_facts>\n${facts}\n</track_facts>\n\n<question>\n${question}\n</question>`,
+        content: `<track_facts>\n${facts}\n</track_facts>\n\n${sheetPart}<question>\n${question}\n</question>`,
       },
     ]
     const deadline = Date.now() + ASK_WAIT_MS

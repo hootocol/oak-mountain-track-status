@@ -3,6 +3,7 @@ import { adminRoute } from '../shared/apiPaths'
 import { CALENDAR_PATH, raceCalendarDate } from '../shared/calendarFeed'
 import type { Weather } from '../shared/weather'
 import { claudeClient, type Asker } from './ask'
+import type { SheetReader } from './motoSheets'
 import { noteError } from './siteErrors'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
 import { githubIssues, type GitHub } from './github'
@@ -58,6 +59,8 @@ export interface Deps {
   keysFor?: KeysFor
   /** Answers rider questions; Claude, when the key is set. */
   ask?: Asker
+  /** Reads photos of moto sheets; Claude, when the key is set. */
+  readSheet?: SheetReader
   /** The weather at the track; Open-Meteo's, by default. */
   weather?: () => Promise<Weather | null>
   /** Reads answers aloud; Moto's voice on Workers AI, when it's bound. */
@@ -77,6 +80,7 @@ export async function handle(
     now = () => new Date(),
     keysFor,
     ask,
+    readSheet,
     weather = () => forecast(env, now()),
     speak,
     review,
@@ -119,7 +123,14 @@ export async function handle(
     }
     const answered =
       (await pushRoute(request, env, pathname, at)) ??
-      (await motoRoute(request, env, pathname, at, { ask, speak }, weather)) ??
+      (await motoRoute(
+        request,
+        env,
+        pathname,
+        at,
+        { ask, speak, readSheet },
+        weather,
+      )) ??
       (await feedbackRoute(request, env, pathname, at)) ??
       (await visitRoute(request, env, pathname, at)) ??
       (await forecastRoute(request, env, pathname, at)) ??

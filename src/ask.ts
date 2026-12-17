@@ -7,6 +7,7 @@ import {
   type RiderPointsLink,
   type Turn,
 } from '../shared/ask'
+import { SHEET_PATH, type SheetWanted } from '../shared/motoSheets'
 import { SitePath } from '../shared/sitePages'
 import { trackDate } from '../shared/trackTime'
 
@@ -70,13 +71,58 @@ function riderPointsOf(value: unknown): RiderPointsLink | null {
 export async function askTrack(
   question: string,
   history: Turn[] = [],
+  sheets: string[] = [],
 ): Promise<AskReply> {
-  const reply = await post(ASK_PATH, { question, history }, 'answer')
+  // Sheets only once there are some: most questions have none.
+  const sent =
+    sheets.length > 0 ? { question, history, sheets } : { question, history }
+  const reply = await post(ASK_PATH, sent, 'answer')
   if (!('value' in reply)) return { error: reply.error ?? AskProblem.FAILED }
-  const riderPoints = riderPointsOf(reply.all.riderPoints)
-  return riderPoints
-    ? { answer: reply.value, riderPoints }
-    : { answer: reply.value }
+  return answerOf(reply.value, reply.all)
+}
+
+/** An answer with what came with it: the rider looked up, the sheet asked for. */
+function answerOf(answer: string, all: Record<string, unknown>): AskAnswer {
+  const riderPoints = riderPointsOf(all.riderPoints)
+  const sheetWanted = sheetWantedOf(all.sheetWanted)
+  return {
+    answer,
+    ...(riderPoints && { riderPoints }),
+    ...(sheetWanted && { sheetWanted }),
+  }
+}
+
+/** The sheet Moto asked for, if it's one. */
+function sheetWantedOf(value: unknown): SheetWanted | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { name } = value as Record<string, unknown>
+  return typeof name === 'string' || name === null ? { name } : null
+}
+
+/** A photo of a moto sheet Moto asked for (user, 2026-12-16), and the conversation so far. */
+export interface SheetSent {
+  photo: string
+  sheet: string | null
+  history: Turn[]
+  sheets: string[]
+  /** Read again with care, after a reading in doubt. */
+  careful?: boolean
+}
+
+export type SheetAnswer =
+  (AskAnswer & { sheet: string }) | { recheck: true } | { error: string }
+
+/** Moto's answer to a sheet's photo, or that it's reading it again, or why not. */
+export async function askSheet(sent: SheetSent): Promise<SheetAnswer> {
+  const reply = await post(SHEET_PATH, sent, 'answer')
+  if ('value' in reply) {
+    const { sheet } = reply.all
+    if (typeof sheet === 'string')
+      return { ...answerOf(reply.value, reply.all), sheet }
+    return { error: AskProblem.FAILED }
+  }
+  if (reply.recheck) return { recheck: true }
+  return { error: reply.error ?? AskProblem.FAILED }
 }
 
 /** Posts to the site and reads back one text field, or the site's reason why not. */
@@ -85,7 +131,8 @@ async function post(
   sent: unknown,
   field: string,
 ): Promise<
-  { value: string; all: Record<string, unknown> } | { error: string | null }
+  | { value: string; all: Record<string, unknown> }
+  | { error: string | null; recheck?: boolean }
 > {
   try {
     const response = await fetch(path, {
@@ -99,6 +146,8 @@ async function post(
       const { [field]: value, error } = all
       if (response.ok && typeof value === 'string') return { value, all }
       if (typeof error === 'string') return { error }
+      if (response.ok && all.recheck === true)
+        return { error: null, recheck: true }
     }
   } catch {
     // Falls through: the site couldn't be reached or read.
@@ -107,7 +156,13 @@ async function post(
 }
 
 /** A conversation with Moto as shown: each turn with its rider link, if any. */
-export type ShownTurn = Turn & { riderPoints?: RiderPointsLink }
+export type ShownTurn = Turn & {
+  riderPoints?: RiderPointsLink
+  /** The moto sheet Moto asked for a photo of (user, 2026-12-16). */
+  sheetWanted?: SheetWanted
+  /** The moto sheet sent with this turn, as read: sent with later questions. */
+  sheet?: string
+}
 
 /** Where this visit's conversation with Moto is kept, in this tab only. */
 const CONVERSATION_KEY = 'motoConversation'
@@ -129,11 +184,19 @@ export function keptConversation(now = new Date()): ShownTurn[] {
     if (kept.day !== trackDate(now) || !Array.isArray(kept.turns)) return []
     return kept.turns.flatMap((turn: unknown) => {
       if (typeof turn !== 'object' || turn === null) return []
-      const { question, answer, riderPoints } = turn as Record<string, unknown>
+      const { question, answer, riderPoints, sheetWanted, sheet } =
+        turn as Record<string, unknown>
       if (typeof question !== 'string' || typeof answer !== 'string') return []
       const link = riderPointsOf(riderPoints)
+      const wanted = sheetWantedOf(sheetWanted)
       return [
-        link ? { question, answer, riderPoints: link } : { question, answer },
+        {
+          question,
+          answer,
+          ...(link && { riderPoints: link }),
+          ...(wanted && { sheetWanted: wanted }),
+          ...(typeof sheet === 'string' && { sheet }),
+        },
       ]
     })
   } catch {

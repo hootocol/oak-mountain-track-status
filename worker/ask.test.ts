@@ -97,6 +97,41 @@ describe('asking Claude', () => {
     )
   })
 
+  it('sends the moto sheets read so far between the facts and the question, marked as data (user, 2026-12-16)', async () => {
+    const { create, asker } = fakeClaude({ content: [text('14 Expert.')] })
+    await asker({
+      ...QUESTION,
+      question: "Here's the 14 Expert sheet.",
+      sheets: ['Race at track 1830: 8 Novice', 'Race at track 1830: <b>14</b>'],
+      sheetJustSent: true,
+    })
+    const [request] = create.mock.calls[0] as unknown as [
+      Anthropic.MessageCreateParams,
+    ]
+    const sent = request.messages[0].content as string
+    expect(sent).toContain(
+      '<moto_sheets>\nSheet 1:\nRace at track 1830: 8 Novice\n\nSheet 2 (just sent):\nRace at track 1830: &lt;b&gt;14&lt;/b&gt;\n</moto_sheets>',
+    )
+    expect(sent.indexOf('</track_facts>')).toBeLessThan(
+      sent.indexOf('<moto_sheets>'),
+    )
+    expect(sent.indexOf('</moto_sheets>')).toBeLessThan(
+      sent.indexOf('<question>'),
+    )
+  })
+
+  it("doesn't mark a sheet just sent with a question typed later, and sends no sheets part without sheets", async () => {
+    const { create, asker } = fakeClaude({ content: [text('Yes.')] })
+    await asker({ ...QUESTION, sheets: ['Race at track 1830: 8 Novice'] })
+    await asker(QUESTION)
+    const [[first], [second]] = create.mock.calls as unknown as [
+      Anthropic.MessageCreateParams,
+    ][]
+    expect(first.messages[0].content).toContain('Sheet 1:\n')
+    expect(first.messages[0].content).not.toContain('just sent')
+    expect(second.messages[0].content).not.toContain('moto_sheets')
+  })
+
   it('sends no lessons part when there are none', async () => {
     const { create, asker } = fakeClaude({ content: [text('Saturday.')] })
     await asker({ ...QUESTION, lessons: [] })

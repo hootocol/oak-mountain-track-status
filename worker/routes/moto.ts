@@ -10,8 +10,22 @@ import {
   trackFacts,
   type AskAnswer,
   type RiderPointsLink,
+  type SheetReply,
   type Turn,
 } from '../../shared/ask'
+import {
+  MAX_PHOTO,
+  MAX_SHEETS,
+  MAX_SHEET_TEXT,
+  SHEET_PATH,
+  SheetProblem,
+  describeSheet,
+  raceOfSheet,
+  sentSheet,
+  sheetDoubts,
+  type SheetClass,
+  type SheetWanted,
+} from '../../shared/motoSheets'
 import { closureLog, type Closure } from '../../shared/closures'
 import { ContentType, Header, Method, NO_STORE } from '../../shared/http'
 import { OUTLOOK_DAYS } from '../../shared/outlook'
@@ -19,6 +33,14 @@ import { addDays, trackDate } from '../../shared/trackTime'
 import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import { claudeAsker, claudeClient, type Asker } from '../ask'
+import {
+  READ_TIMEOUT_MS,
+  SHEET_ASKED,
+  SHEET_REQUEST,
+  claudeReader,
+  sheetName,
+  type SheetReader,
+} from '../motoSheets'
 import { readPlanned } from '../outlook'
 import { POINTS_LOOKUP, lookUpPoints } from '../pointsLookup'
 import { NEAR_LOOKUP, lookUpRacesNear } from '../racesNearLookup'
@@ -28,7 +50,15 @@ import { keepQuestion } from '../questions'
 import { aiSpeaker, type Speaker } from '../speak'
 import { otherRaces } from '../usaBmx'
 import { countUse, type DailyUse } from './dailyUse'
-import { Problem, allow, body, guardChange, hexDigest, reply } from './http'
+import {
+  MAX_BODY,
+  Problem,
+  allow,
+  body,
+  guardChange,
+  hexDigest,
+  reply,
+} from './http'
 import { races } from './schedule'
 import { changes, readTrack } from './status'
 
@@ -63,6 +93,8 @@ const ASK_DAYS_BACK = 365
 export interface MotoServices {
   ask?: Asker
   speak?: Speaker
+  /** Reads photos of moto sheets (user, 2026-12-16). */
+  readSheet?: SheetReader
 }
 
 /** Moto's routes (D31): asking and reading aloud; null for other paths. */
@@ -87,6 +119,19 @@ export async function motoRoute(
     if (asker === null) throw new Problem(503, AskProblem.OFF)
     return reply(await answer(request, env, now, asker, weather))
   }
+  if (path === SHEET_PATH) {
+    allow(request, Method.POST)
+    guardChange(request)
+    const asker = askerOf()
+    const reader =
+      services.readSheet ??
+      (env.ANTHROPIC_API_KEY
+        ? claudeReader(claudeClient(env.ANTHROPIC_API_KEY, READ_TIMEOUT_MS))
+        : null)
+    if (asker === null || reader === null)
+      throw new Problem(503, AskProblem.OFF)
+    return reply(await sheetAnswer(request, env, now, asker, reader, weather))
+  }
   if (path === SPEAK_PATH) {
     allow(request, Method.POST)
     guardChange(request)
@@ -108,12 +153,43 @@ async function answer(
   ask: Asker,
   weather: () => Promise<Weather | null>,
 ): Promise<AskAnswer> {
-  const { question, history } = await body(request)
+  const { question, history, sheets } = await body(request, WITH_SHEETS)
   const problem = questionProblem(question)
   if (problem) throw new Problem(400, problem)
   const today = trackDate(now)
   const turns = await conversation(env, today, history)
-  const visitor = await countUse(QUESTIONS, request, env, today)
+  const carried = sheetsOf(sheets)
+  if (carried.length > MAX_SHEETS) throw new Problem(400, AskProblem.HISTORY)
+  await checkSheets(env, today, carried)
+  return answered(request, env, now, ask, weather, {
+    asked: String(question).trim(),
+    turns,
+    sheets: carried,
+    sheetJustSent: false,
+  })
+}
+
+/** A question, checked and ready: what Moto is asked. */
+interface Asking {
+  asked: string
+  turns: Turn[]
+  sheets: string[]
+  sheetJustSent: boolean
+  /** Who asked, when already counted toward the day's limits: a photo is, before it's read. */
+  visitor?: string
+}
+
+/** Moto's answer to a question, counted toward the day's limits and kept for the admin page. */
+async function answered(
+  request: Request,
+  env: Env,
+  now: Date,
+  ask: Asker,
+  weather: () => Promise<Weather | null>,
+  { asked, turns, sheets, sheetJustSent, visitor: counted }: Asking,
+): Promise<AskAnswer> {
+  const today = trackDate(now)
+  const visitor = counted ?? (await countUse(QUESTIONS, request, env, today))
   // Every browser on the site adds its Origin; a careless script doesn't.
   const asker = {
     visitor,
@@ -154,11 +230,12 @@ async function answer(
     planned,
     otherRaces: others,
   })
-  const asked = String(question).trim()
   let said: string
   // The last rider Moto found, for a button to their card (D44).
   let riderPoints: RiderPointsLink | null = null
   let tracks: ReturnType<typeof knownTracks> | undefined
+  // The moto sheet Moto asked for a photo of, if it did (user, 2026-12-16).
+  let sheetWanted: SheetWanted | null = null
   try {
     said = await ask({
       facts,
@@ -166,7 +243,16 @@ async function answer(
       rulebook,
       history: turns,
       lessons,
+      sheets,
+      sheetJustSent,
       lookups: [
+        {
+          ...SHEET_REQUEST,
+          run: async (input: unknown) => {
+            sheetWanted = { name: sheetName(input) }
+            return SHEET_ASKED
+          },
+        },
         {
           ...POINTS_LOOKUP,
           run: async (input: unknown) => {
@@ -206,9 +292,168 @@ async function answer(
     throw new Problem(502, AskProblem.FAILED)
   }
   await rememberAnswer(env, today, said)
+  // Set by the lookups as Moto went: the checker can't see that.
+  const link = riderPoints as RiderPointsLink | null
+  const wanted = sheetWanted as SheetWanted | null
+  // So a photo is taken only of the sheet Moto asked for.
+  if (wanted) await rememberAnswer(env, today, sheetAsked(wanted, said))
   // For the admin page; a rider's answer doesn't wait on it working.
   await keepQuestion(env, now, asked, said, asker).catch(notKept(env))
-  return riderPoints ? { answer: said, riderPoints } : { answer: said }
+  return {
+    answer: said,
+    ...(link && { riderPoints: link }),
+    ...(wanted && { sheetWanted: wanted }),
+  }
+}
+
+/** What's remembered of an answer that asked for a sheet, to check a photo against. */
+const sheetAsked = ({ name }: SheetWanted, answer: string) =>
+  `sheet\n${name ?? ''}\n${answer.trim()}`
+
+/** What's remembered of a photo read in doubt, so only it is read again with care. */
+const inDoubt = (photoCode: string) => `careful\n${photoCode}`
+
+/** A question's body, with room for every sheet a conversation may carry. */
+const WITH_SHEETS = MAX_BODY + MAX_SHEETS * MAX_SHEET_TEXT
+
+/** What's remembered of a sheet read here, so only those are carried on. */
+const sheetKept = (text: string) => `read\n${text}`
+
+/**
+ * Sheets are carried only as read here, like the answers before them, so
+ * nobody can hand Moto words of their own as a sheet (review, 2026-12-16).
+ */
+async function checkSheets(env: Env, today: string, sheets: string[]) {
+  const known = await Promise.all(
+    sheets.map((sheet) => isMotosAnswer(env, today, sheetKept(sheet))),
+  )
+  if (!known.every(Boolean)) throw new Problem(400, AskProblem.HISTORY)
+}
+
+/** The sheets a conversation carries; any that aren't text, too long, are a problem. */
+function sheetsOf(sheets: unknown): string[] {
+  if (sheets === undefined) return []
+  if (
+    !Array.isArray(sheets) ||
+    !sheets.every(
+      (sheet) => typeof sheet === 'string' && sheet.length <= MAX_SHEET_TEXT,
+    )
+  )
+    throw new Problem(400, AskProblem.HISTORY)
+  return sheets as string[]
+}
+
+/**
+ * A photo of the moto sheet Moto asked for (user, 2026-12-16): read with
+ * Haiku, checked, read again with Sonnet when in doubt, then answered.
+ */
+async function sheetAnswer(
+  request: Request,
+  env: Env,
+  now: Date,
+  ask: Asker,
+  read: SheetReader,
+  weather: () => Promise<Weather | null>,
+): Promise<SheetReply> {
+  const { photo, sheet, history, sheets, careful } = await body(
+    request,
+    MAX_PHOTO + WITH_SHEETS,
+  )
+  if (typeof photo !== 'string' || photo === '' || photo.length > MAX_PHOTO)
+    throw new Problem(400, SheetProblem.PHOTO)
+  const name = typeof sheet === 'string' ? sheetName({ class: sheet }) : null
+  const today = trackDate(now)
+  const turns = await conversation(env, today, history)
+  const last = turns.at(-1)
+  if (
+    !last ||
+    !(await isMotosAnswer(env, today, sheetAsked({ name }, last.answer)))
+  )
+    throw new Problem(400, SheetProblem.NOT_ASKED)
+  const carried = sheetsOf(sheets)
+  if (carried.length >= MAX_SHEETS)
+    throw new Problem(400, SheetProblem.TOO_MANY)
+  await checkSheets(env, today, carried)
+  const photoCode = await hexDigest(photo)
+  const withCare = careful === true
+  if (withCare && !(await isMotosAnswer(env, today, inDoubt(photoCode))))
+    throw new Problem(400, SheetProblem.NOT_ASKED)
+  // Each reading counts as a question, so photos can't run up the bill.
+  const visitor = await countUse(QUESTIONS, request, env, today)
+  let classes: SheetClass[]
+  try {
+    classes = await read(photo, withCare)
+  } catch (error) {
+    await noteError(env, "A moto sheet couldn't be read:", error)
+    throw new Problem(502, SheetProblem.UNREAD)
+  }
+  // A class cut off at its top has no name: its rows can't be trusted.
+  const whole = classes.filter((found) => found.class?.trim())
+  if (whole.length === 0) throw new Problem(422, SheetProblem.UNREAD)
+  const doubts = whole.map(sheetDoubts)
+  if (!withCare && doubts.some((found) => found.length > 0)) {
+    await rememberAnswer(env, today, inDoubt(photoCode))
+    return { recheck: true }
+  }
+  const text = sheetText(whole, doubts, {
+    cutOff: whole.length < classes.length,
+    name,
+    earlier: carried,
+  })
+  await rememberAnswer(env, today, sheetKept(text))
+  const answer = await answered(request, env, now, ask, weather, {
+    asked: sentSheet(name),
+    turns,
+    sheets: [...carried, text],
+    sheetJustSent: true,
+    visitor,
+  })
+  return { ...answer, sheet: text }
+}
+
+/** One wrong-looking row may be a rider near a state line; more is a misread. */
+const MOST_DOUBTS = 1
+
+/** A sheet as Moto is given it: the notes that come first, then the classes. */
+function sheetText(
+  classes: SheetClass[],
+  doubts: string[][],
+  {
+    cutOff,
+    name,
+    earlier,
+  }: { cutOff: boolean; name: string | null; earlier: string[] },
+): string {
+  const notes: string[] = []
+  if (cutOff)
+    notes.push(
+      'Part of another class is in the photo, cut off at its top; it was left out.',
+    )
+  if (
+    name !== null &&
+    !classes.some(
+      (found) => found.class?.trim().toLowerCase() === name.toLowerCase(),
+    )
+  )
+    notes.push(`The ${name} class isn't in this photo.`)
+  classes.forEach((found, i) => {
+    if (doubts[i].length > MOST_DOUBTS)
+      notes.push(
+        `Unsure reading of ${found.class?.trim()}: ${doubts[i].join(' ')}`,
+      )
+    else if (doubts[i].length > 0)
+      notes.push(`One row may be misread: ${doubts[i][0]}`)
+  })
+  const before = earlier.map(raceOfSheet).find((race) => race !== null)
+  const described = describeSheet(classes)
+  const race = raceOfSheet(described)
+  if (before && race && race !== before)
+    notes.push(
+      `This sheet is from another race (${race}) than the sheets before (${before}).`,
+    )
+  return [...notes.map((note) => `Note: ${note}`), described]
+    .join('\n')
+    .slice(0, MAX_SHEET_TEXT)
 }
 
 /**

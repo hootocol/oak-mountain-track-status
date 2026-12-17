@@ -300,3 +300,132 @@
 .new-riders .button {
   display: block;
 }
+
+/* The photo button for the moto sheet Moto asked for (user, 2026-12-16). */
+.ask__sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.ask__sheet-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.ask__sheet-add:focus-within {
+  outline: 3px solid var(--pine);
+  outline-offset: 2px;
+}
+
+.ask__sheet-add .icon {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.ask__sheet-tip {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* A sheet's photo being read: shown working, honest about how long. */
+.sheet-reading {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border-left: 5px solid var(--plate);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.sheet-reading__photo {
+  position: relative;
+  overflow: hidden;
+  max-width: 16rem;
+  border-radius: 8px;
+  background: var(--mist);
+}
+
+.sheet-reading__photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* A tall sheet shows its top, the class's header, so the wait stays in view. */
+  max-height: 11rem;
+  object-fit: cover;
+  object-position: top;
+}
+
+.sheet-reading__scan {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 18%;
+  background: linear-gradient(
+    to bottom,
+    rgb(255 210 63 / 0%),
+    rgb(255 210 63 / 55%) 85%,
+    var(--plate)
+  );
+  animation: sheet-scan 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes sheet-scan {
+  from {
+    transform: translateY(-100%);
+  }
+
+  to {
+    transform: translateY(460%);
+  }
+}
+
+.sheet-reading__said {
+  margin: 0.75rem 0 0.5rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.sheet-reading__bar {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--rule);
+}
+
+.sheet-reading__bar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pine);
+  transform-origin: left;
+  animation: sheet-fill linear forwards;
+}
+
+@keyframes sheet-fill {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.sheet-reading__seconds {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* Without motion: no line passing, no bar; the seconds count instead. */
+@media (prefers-reduced-motion: reduce) {
+  .sheet-reading__scan,
+  .sheet-reading__bar {
+    display: none;
+  }
+}

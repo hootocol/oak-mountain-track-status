@@ -16,6 +16,9 @@ import {
   SpeakProblem,
   questionProblem,
 } from '../../shared/ask'
+import { MAX_SHEETS, SHEET_PATH, SheetProblem } from '../../shared/motoSheets'
+import { shrinkPhoto } from '../sheetPhoto'
+import { keepConversation, keptConversation } from '../ask'
 import { AskBox } from './AskBox'
 import {
   AskWords,
@@ -25,6 +28,8 @@ import {
   MOTO_TOPICS,
   TRACK_EXAMPLES,
 } from './askWords'
+
+vi.mock('../sheetPhoto', () => ({ shrinkPhoto: vi.fn() }))
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -848,5 +853,257 @@ describe('changing a question, and following up', () => {
     await userEvent.click(clear)
     expect(question()).toHaveValue('')
     expect(question()).toHaveFocus()
+  })
+})
+
+describe('moto sheets, when Moto asks for one (user, 2026-12-16)', () => {
+  beforeEach(() => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:sheet')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.mocked(shrinkPhoto).mockResolvedValue('BASE64')
+  })
+
+  const wants = (answer: string, name: string | null) =>
+    Response.json({ answer, sheetWanted: { name } })
+  const photo = () => new File(['jpeg'], 'sheet.jpg', { type: 'image/jpeg' })
+  const sentTo = (fetch: ReturnType<typeof fakeAnswers>, call: number) => {
+    const [path, init] = fetch.mock.calls[call] as unknown as [
+      string,
+      RequestInit,
+    ]
+    return { path, body: JSON.parse(init.body as string) }
+  }
+
+  async function askWhy() {
+    await userEvent.type(question(), 'Why did he race the Experts?')
+    await userEvent.click(askButton())
+  }
+
+  it('offers no photo button unless Moto asks for a sheet', async () => {
+    fakeAnswers(answered('Saturday.'))
+    render(<AskBox />)
+    expect(screen.queryByLabelText(/sheet/)).not.toBeInTheDocument()
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    expect(screen.queryByLabelText(/sheet/)).not.toBeInTheDocument()
+  })
+
+  it('names the sheet Moto asked for, with a way to say there was no such class', async () => {
+    fakeAnswers(wants('Send the 14 Intermediate sheet.', '14 Intermediate'))
+    render(<AskBox />)
+    await askWhy()
+    expect(
+      await screen.findByLabelText('Add the 14 Intermediate sheet'),
+    ).toHaveAttribute('accept', 'image/*')
+    expect(
+      screen.getByRole('button', {
+        name: 'There was no 14 Intermediate class',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it("asks for the rider's own sheet without a class name, and nothing to say there wasn't one", async () => {
+    fakeAnswers(wants('Send his sheet.', null))
+    render(<AskBox />)
+    await askWhy()
+    expect(await screen.findByLabelText('Add the moto sheet')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /There was no/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('says when there was no such class, as the next question', async () => {
+    const fetch = fakeAnswers(
+      wants('Send the 9 Novice sheet.', '9 Novice'),
+      answered('Then the 9 Novices moved up.'),
+    )
+    render(<AskBox />)
+    await askWhy()
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'There was no 9 Novice class',
+      }),
+    )
+    await screen.findByText('Then the 9 Novices moved up.')
+    expect(sentTo(fetch, 1).body.question).toBe('There was no 9 Novice class')
+  })
+
+  it('sends the photo, shows it being read, then what Moto sees, and carries the sheet on', async () => {
+    let send: (reply: Response) => void = () => {}
+    const fetch = fakeAnswers(
+      wants('Send the 14 Expert sheet.', '14 Expert'),
+      new Promise<Response>((resolve) => (send = resolve)),
+      answered('Yes, that one.'),
+    )
+    render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the 14 Expert sheet'),
+      photo(),
+    )
+    // Honest about the wait, with the photo shown being read (user, 2026-12-16).
+    expect(await screen.findByText(AskWords.SHEET_READING)).toBeVisible()
+    expect(
+      screen.getByRole('img', { name: AskWords.SHEET_PHOTO }),
+    ).toHaveAttribute('src', 'blob:sheet')
+    const sent = sentTo(fetch, 1)
+    expect(sent.path).toBe(SHEET_PATH)
+    expect(sent.body).toEqual({
+      photo: 'BASE64',
+      sheet: '14 Expert',
+      history: [
+        {
+          question: 'Why did he race the Experts?',
+          answer: 'Send the 14 Expert sheet.',
+        },
+      ],
+      sheets: [],
+    })
+    // Only one photo at a time.
+    expect(screen.queryByLabelText(/Add the/)).not.toBeInTheDocument()
+    await act(async () =>
+      send(
+        Response.json({
+          answer: 'Noah is a 13 Intermediate, moved up.',
+          sheet: 'Race at track 1830: 14 Expert',
+        }),
+      ),
+    )
+    expect(
+      await screen.findByText('Noah is a 13 Intermediate, moved up.'),
+    ).toBeVisible()
+    expect(screen.getByText("Here's the 14 Expert sheet.")).toBeVisible()
+    expect(screen.queryByText(AskWords.SHEET_READING)).not.toBeInTheDocument()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:sheet')
+    await userEvent.type(question(), 'Is that right?')
+    await userEvent.click(askButton())
+    await screen.findByText('Yes, that one.')
+    expect(sentTo(fetch, 2).body.sheets).toEqual([
+      'Race at track 1830: 14 Expert',
+    ])
+  })
+
+  it('says when the photo is read again, with care, and sends it again for that', async () => {
+    const fetch = fakeAnswers(
+      wants('Send his sheet.', null),
+      Response.json({ recheck: true }),
+      new Promise<Response>(() => {}),
+    )
+    render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      photo(),
+    )
+    expect(await screen.findByText(AskWords.SHEET_CHECKING)).toBeVisible()
+    expect(sentTo(fetch, 2).body).toMatchObject({
+      photo: 'BASE64',
+      sheet: null,
+      careful: true,
+    })
+  })
+
+  it("says why when the photo can't be read, and offers the button again", async () => {
+    fakeAnswers(
+      wants('Send his sheet.', null),
+      refused(SheetProblem.UNREAD, 422),
+    )
+    render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      photo(),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      SheetProblem.UNREAD,
+    )
+    expect(screen.getByLabelText('Add the moto sheet')).toBeVisible()
+  })
+
+  it('offers no more photos once the conversation carries the most sheets (review, 2026-12-16)', () => {
+    keepConversation([
+      ...Array.from({ length: MAX_SHEETS }, (_, i) => ({
+        question: `Sheet ${i}`,
+        answer: `Read ${i}.`,
+        sheet: `Race ${i}`,
+      })),
+      {
+        question: 'And?',
+        answer: 'Send another.',
+        sheetWanted: { name: null },
+      },
+    ])
+    render(<AskBox />)
+    expect(screen.getByText('Send another.')).toBeVisible()
+    expect(screen.queryByLabelText(/Add the/)).not.toBeInTheDocument()
+  })
+
+  it("starts afresh, saying so, when the conversation can't go on (review, 2026-12-16)", async () => {
+    fakeAnswers(
+      wants('Send his sheet.', null),
+      refused(AskProblem.HISTORY, 400),
+    )
+    render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      photo(),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      AskProblem.HISTORY,
+    )
+    expect(screen.queryByText('Send his sheet.')).not.toBeInTheDocument()
+    expect(keptConversation()).toEqual([])
+  })
+
+  it('keeps what was asked in a reopened Moto while a sheet was still being read (review, 2026-12-16)', async () => {
+    let send: (reply: Response) => void = () => {}
+    fakeAnswers(
+      wants('Send his sheet.', null),
+      new Promise<Response>((resolve) => (send = resolve)),
+    )
+    const first = render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      photo(),
+    )
+    await screen.findByText(AskWords.SHEET_READING)
+    first.unmount()
+    fakeAnswers(answered('Saturday.'))
+    render(<AskBox />)
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    await act(async () =>
+      send(Response.json({ answer: 'I see it.', sheet: 'Race' })),
+    )
+    expect(keptConversation().map((turn) => turn.answer)).toEqual([
+      'Send his sheet.',
+      'Saturday.',
+      'I see it.',
+    ])
+  })
+
+  it('keeps the sheets with the conversation, for after Moto is closed', async () => {
+    fakeAnswers(
+      wants('Send his sheet.', null),
+      Response.json({ answer: 'I see it.', sheet: 'Race at track 1830' }),
+    )
+    const first = render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      photo(),
+    )
+    await screen.findByText('I see it.')
+    first.unmount()
+    const fetch = fakeAnswers(answered('Still here.'))
+    render(<AskBox />)
+    await userEvent.type(question(), 'And then?')
+    await userEvent.click(askButton())
+    await screen.findByText('Still here.')
+    expect(sentTo(fetch, 0).body.sheets).toEqual(['Race at track 1830'])
   })
 })

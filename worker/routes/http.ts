@@ -27,7 +27,7 @@ export class Problem extends Error {
 }
 
 /** The most a request body may be, unless its route allows more. */
-const MAX_BODY = 64 * 1024
+export const MAX_BODY = 64 * 1024
 
 // No browser keeps an answer: the status must be the latest every time.
 export const reply = (body: unknown, status = 200) =>

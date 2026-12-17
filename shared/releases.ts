@@ -31,6 +31,17 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.13.0',
+    date: '2026-12-16',
+    title: 'Moto explains how motos were made',
+    newThings: [
+      {
+        what: 'Moto can now explain why your rider was combined into another class or moved up: when it needs the moto sheet, it asks for a photo of it, says what it sees, and walks you through it.',
+        how: 'Tap Ask Moto and ask why, like "Why did my son race the 14 Experts?". When Moto asks for a sheet, tap its Add button under the answer and take a straight photo of the whole class on the posted sheet.',
+      },
+    ],
+  },
+  {
     version: '1.12.3',
     date: '2026-12-16',
     title: 'A simpler note when the signal drops',

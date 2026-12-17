@@ -1,0 +1,97 @@
+import type Anthropic from '@anthropic-ai/sdk'
+import { parseSheetReading, type SheetClass } from '../shared/motoSheets'
+import type { Claude, Lookup } from './ask'
+
+/**
+ * Reading photos of moto sheets (user, 2026-12-16). Haiku read straight
+ * photos right in a test of four real sheets; at an angle it paired serial
+ * lines with the wrong riders, which Sonnet read right, at about fifteen
+ * times the price. So Haiku reads first, and Sonnet only a doubtful photo.
+ */
+export const READ_MODEL = 'claude-haiku-5-5'
+export const CAREFUL_MODEL = 'claude-sonnet-5-5'
+
+/** A reading took up to 20 seconds in the test: room to spare. */
+export const READ_TIMEOUT_MS = 45_000
+
+/** Room for a photo of three classes, every row written out. */
+const MAX_TOKENS = 16_000
+
+/** Reads a photo (base64 JPEG): the classes on it, with care when asked. */
+export type SheetReader = (
+  photo: string,
+  careful: boolean,
+) => Promise<SheetClass[]>
+
+const READ_PROMPT = `This is a phone photo of USA BMX moto sheets posted at a track. Read every class block whose header or riders are visible, even partly.
+
+Give only a JSON array, one object per class block, with:
+track, class, date, time, groups, qualifiers, riders_count, moto, main_gates,
+riders: [{ plate, type, name, serial, age_prof, hometown, sponsor, lane_1st, lane_2nd, lane_3rd, main }]
+
+Every value is a string or null. age_prof is the age and proficiency letter printed after the serial number (for example "13I"). Each rider's serial line is printed just above or beside their name: pair each with its own rider, counting rows from the top of the block. Give a block's header fields as null when its top is cut off.
+Use null for anything you cannot read clearly. Never guess a letter or digit.`
+
+export function claudeReader(claude: Claude): SheetReader {
+  return async (photo, careful) => {
+    const reply = await claude.messages.create({
+      model: careful ? CAREFUL_MODEL : READ_MODEL,
+      max_tokens: MAX_TOKENS,
+      output_config: { effort: 'low' },
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'image',
+              source: { type: 'base64', media_type: 'image/jpeg', data: photo },
+            },
+            { type: 'text', text: READ_PROMPT },
+          ],
+        },
+      ],
+    })
+    if (reply.stop_reason === 'max_tokens') throw new Error('Reading cut off.')
+    return parseSheetReading(
+      reply.content
+        .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+        .join(''),
+    )
+  }
+}
+
+/** The longest class name taken from Moto: "56 & Over Women Cruiser" and then some. */
+const LONGEST_NAME = 40
+
+/** The class Moto asked for, from what it called the tool with; null for the rider's own. */
+export function sheetName(input: unknown): string | null {
+  if (typeof input !== 'object' || input === null) return null
+  const { class: name } = input as Record<string, unknown>
+  if (typeof name !== 'string' || name.trim() === '') return null
+  return name.trim().slice(0, LONGEST_NAME)
+}
+
+/** Moto asking for a photo of a moto sheet; the page then offers a photo button. */
+export const SHEET_REQUEST: Omit<Lookup, 'run'> = {
+  tool: {
+    name: 'ask_for_moto_sheet',
+    description:
+      "Shows the asker a button to send a photo of a moto sheet. Use it when explaining how a class was made up needs a sheet you don't have: the asker's rider's own sheet (leave class out), or another class's sheet from the same race (give its name, such as \"14 Intermediate\"). Ask for one sheet at a time.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        class: {
+          type: 'string',
+          description:
+            'The class whose sheet you need, as the sheets name classes ("9 Novice", "46-50 Expert"). Leave out for the rider\'s own sheet.',
+        },
+      },
+    },
+  } satisfies Anthropic.Tool,
+  tag: 'sheet_request',
+  failed: "The button couldn't be shown: ask in words instead.",
+}
+
+/** What Moto is told once the button is up. */
+export const SHEET_ASKED =
+  'The page now shows a button to send that sheet. In your answer, say which sheet you need and why, in a sentence, and to take the photo straight on with the whole class in it.'
