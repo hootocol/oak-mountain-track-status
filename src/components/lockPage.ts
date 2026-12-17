@@ -1,9 +1,6 @@
 /**
- * The page held still behind an open pane (user, 2026-12-17). An iPhone's
- * keyboard is see-through glass, and what shows through it is the page's own
- * content: a pane, pinned to the screen, isn't drawn past the page's frame,
- * however far it reaches. Held in place (the CSS pins it, on a phone), the
- * page has nothing past that frame but its plain background.
+ * The page held still behind an open pane (user, 2026-12-17): on a phone a
+ * swipe had scrolled the page behind Moto. The CSS pins it, on a phone only.
  */
 
 /** On the page's root while it's held. */

@@ -159,16 +159,29 @@
 }
 
 /* A race day's details: a sheet from the bottom on a phone. */
-/* While a pane is open on a phone, the page is pinned where it was (lockPage).
-   An iPhone's keyboard is see-through glass, and through it shows the page's
-   own content past its frame, where a pane isn't drawn: pinned, there's none
-   there, just the plain paper (user, 2026-12-17). */
+/* While a pane is open on a phone, the page is pinned where it was (lockPage),
+   so a swipe scrolls the pane, never the page behind it (user, 2026-12-17). */
 @media (max-width: 40rem) {
   html.page-locked body {
     position: fixed;
     top: var(--locked-top, 0);
     right: 0;
     left: 0;
+  }
+
+  /* Paper on down past the bottom of a pane. A pane stops at the top of an
+     iPhone's keyboard (fitToView), but the keyboard is see-through glass, and
+     the page showed through it (user, 2026-12-17). With no keyboard it's
+     below the screen, out of sight. */
+  .sheet::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 100vh;
+    background: var(--paper);
+    pointer-events: none;
   }
 }
 

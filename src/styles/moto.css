@@ -603,7 +603,10 @@
 }
 
 .sheet--reveal .sheet__panel {
-  max-height: 85vh;
+  /* Of what's in view too, so with a phone's keyboard up the pane's top (its
+     heading, Start over and Close) isn't pushed off the screen (user,
+     2026-12-17). */
+  max-height: min(85vh, 90%);
   padding-top: calc(env(safe-area-inset-top) + 1.25rem);
   padding-bottom: 1.5rem;
   border-radius: 0 0 24px 24px;
