@@ -38,6 +38,19 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.14.5',
+    date: '2026-12-17',
+    title: 'The whole story',
+    improved: [
+      {
+        what: "Tap an alert about something new on the site and it opens straight to What's new, so you can see everything that changed.",
+      },
+      {
+        what: "Every answer from Moto about drive times or distances now says where they're measured from, and how to ask from your own town.",
+      },
+    ],
+  },
+  {
     version: '1.14.4',
     date: '2026-12-17',
     title: 'Drive times, from where?',
