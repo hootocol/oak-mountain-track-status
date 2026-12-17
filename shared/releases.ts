@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.14.9',
+    date: '2026-12-17',
+    title: 'Simpler buttons',
+    improved: [
+      {
+        what: "Every pane now closes with a simple X, and Moto's round arrow at the top starts a fresh conversation.",
+      },
+    ],
+  },
+  {
     version: '1.14.8',
     date: '2026-12-17',
     title: 'A clean screen for Moto',
