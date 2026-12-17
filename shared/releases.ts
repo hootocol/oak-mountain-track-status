@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.14.4',
+    date: '2026-12-17',
+    title: 'Drive times, from where?',
+    improved: [
+      {
+        what: "When Moto gives a drive time or distance, it now says where it's from: Oak Mountain BMX, unless you said where you're starting. To get times from somewhere else, name the town in your question.",
+      },
+    ],
+  },
+  {
     version: '1.14.3',
     date: '2026-12-17',
     title: 'Asking Moto on an iPhone',
