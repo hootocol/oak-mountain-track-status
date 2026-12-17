@@ -814,9 +814,12 @@ describe('the facts sent with a question', () => {
     )
   })
 
-  it('says where each drive time is from: the place named, or else Oak Mountain BMX (user, 2026-12-17)', () => {
+  it('says where each drive time is from first, repeating back the place named, or else Oak Mountain BMX (user, 2026-12-17)', () => {
     expect(ASK_RULES).toContain(
-      'Say where each drive time or distance is from: the town or place the rider named to start from, or else Oak Mountain BMX.',
+      `Start every answer with a drive time or distance by saying where they're from: repeat back the place the rider named, as they named it ("Within 500 miles of Houston, TX, …"), or else say Oak Mountain BMX ("From Oak Mountain BMX, …").`,
+    )
+    expect(ASK_RULES).not.toContain(
+      'Say where each drive time or distance is from:',
     )
   })
 
