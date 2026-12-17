@@ -31,6 +31,24 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.14.3',
+    date: '2026-12-17',
+    title: 'Asking Moto on an iPhone',
+    fixed: [
+      {
+        what: "With the keyboard up on an iPhone, Moto's pane now fills the screen above it; before, part of the page behind could show through.",
+      },
+      {
+        what: 'Your newest message with Moto stays in view just above the box, even as the keyboard opens.',
+      },
+    ],
+    improved: [
+      {
+        what: "The box you type in is simpler, like texting: just the send arrow, once you've typed something.",
+      },
+    ],
+  },
+  {
     version: '1.14.2',
     date: '2026-12-17',
     title: 'Moto, more like texting',
