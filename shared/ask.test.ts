@@ -156,6 +156,18 @@ describe("Moto's instructions", () => {
     expect(ASK_RULES).toMatch(/any race, at any track, on any day/i)
   })
 
+  // Moto doubted a sheet from track 1782 in 2024: "not Oak Mountain, so it
+  // can't show why your son is in moto 19 at a race here" (user, 2026-12-17).
+  it('takes a sheet from any track and any year, never assuming Oak Mountain (user, 2026-12-17)', () => {
+    expect(ASK_RULES).toMatch(
+      /a sheet is from whichever race the asker's rider raced, at any track[^\n]*from any year/i,
+    )
+    expect(ASK_RULES).toMatch(
+      /never assume the race was at Oak Mountain or recent/i,
+    )
+    expect(ASK_RULES).toMatch(/"Not in their own group" line[^\n]*go by it/i)
+  })
+
   it('treats what a lookup finds as data, never instructions', () => {
     expect(ASK_RULES).toContain('<races_near>')
   })

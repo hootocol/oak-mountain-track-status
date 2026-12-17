@@ -240,6 +240,39 @@ function riderLine(rider: SheetRider): string {
   ].join('')
 }
 
+/** A class named as an age group is: "15 Expert", "46-50 Expert", "7 & Under Cruiser". */
+const AGE_GROUP =
+  /^(\d{1,2}(-\d{1,2})?|\d{1,2} & (Under|Over)) (Novice|Intermediate|Expert|Cruiser)$/i
+
+const sameGroup = (a: string, b: string) =>
+  a.replace(/\s+/g, ' ').toLowerCase() === b.replace(/\s+/g, ' ').toLowerCase()
+
+/**
+ * Who in a class isn't in their own age group, worked out from the rows
+ * rather than left to Moto to spot (user, 2026-12-17). Nothing when the
+ * class's name isn't an age group, rather than call everyone moved.
+ */
+function movedLine(sheet: SheetClass): string | null {
+  const name = sheet.class?.trim().replace(/\s+/g, ' ')
+  if (!name || !AGE_GROUP.test(name)) return null
+  const riders = (sheet.riders ?? []).map((rider) => ({
+    who: plain(rider.name) ?? `#${shown(rider.plate)}`,
+    group: ownGroup(rider.age_prof),
+  }))
+  const read = riders.filter((rider) => rider.group !== null)
+  if (read.length === 0) return null
+  const moved = read.filter((rider) => !sameGroup(rider.group!, name))
+  const unread = riders.filter((rider) => rider.group === null)
+  return [
+    moved.length > 0
+      ? `Not in their own group: ${moved.map((rider) => `${rider.who} (own group ${rider.group})`).join(', ')}.`
+      : `Every rider read is in their own group, ${name}.`,
+    ...(unread.length > 0
+      ? [`Not read: ${unread.map((rider) => rider.who).join(', ')}.`]
+      : []),
+  ].join(' ')
+}
+
 /** A sheet's classes as Moto is given them: plain lines, each rider's own group worked out. */
 export function describeSheet(classes: SheetClass[]): string {
   return classes
@@ -255,7 +288,12 @@ export function describeSheet(classes: SheetClass[]): string {
           ? [`main gates ${sheet.main_gates.trim()}`]
           : []),
       ].join(', ')
-      return [head, ...(sheet.riders ?? []).map(riderLine)].join('\n')
+      const moved = movedLine(sheet)
+      return [
+        head,
+        ...(moved ? [moved] : []),
+        ...(sheet.riders ?? []).map(riderLine),
+      ].join('\n')
     })
     .join('\n\n')
 }

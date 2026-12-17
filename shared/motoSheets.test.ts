@@ -176,6 +176,44 @@ describe('a sheet as Moto is given it', () => {
     )
   })
 
+  // Moto said all four in a 15 Expert moto were in their own group when one
+  // was a 13 Expert, and only saw it a turn later (user, 2026-12-17): who
+  // was moved is worked out here, not left to Moto to spot.
+  it('names each rider not in their own group, worked out from the rows', () => {
+    expect(describeSheet([FOURTEEN_EXPERT])).toContain(
+      'Not in their own group: Noah Marks (own group 13 Intermediate), Harlan Dixon (own group 13 Expert).',
+    )
+  })
+
+  it('says when every rider is in their own group, and who could not be read', () => {
+    const [holden, noah] = RIDERS
+    expect(describeSheet([{ ...FOURTEEN_EXPERT, riders: [holden] }])).toContain(
+      'Every rider read is in their own group, 14 Expert.',
+    )
+    expect(
+      describeSheet([
+        { ...FOURTEEN_EXPERT, riders: [holden, { ...noah, age_prof: null }] },
+      ]),
+    ).toContain(
+      'Every rider read is in their own group, 14 Expert. Not read: Noah Marks.',
+    )
+  })
+
+  it('says nothing of own groups when no rider could be read', () => {
+    const text = describeSheet([
+      {
+        ...FOURTEEN_EXPERT,
+        riders: RIDERS.map((rider) => ({ ...rider, age_prof: null })),
+      },
+    ])
+    expect(text).not.toMatch(/own group:|in their own group,|Not read:/)
+  })
+
+  it("says nothing of own groups when the class's name isn't an age group, rather than call everyone moved", () => {
+    const text = describeSheet([{ ...FOURTEEN_EXPERT, class: '14 Exp' }])
+    expect(text).not.toMatch(/own group:|in their own group,/)
+  })
+
   it('says what it could not read, rather than guess', () => {
     const text = describeSheet([
       {

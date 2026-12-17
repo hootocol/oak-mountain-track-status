@@ -31,6 +31,19 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.13.2',
+    date: '2026-12-17',
+    title: 'Moto reads any moto sheet',
+    fixed: [
+      {
+        what: 'Moto now explains a moto sheet from any track and any year, instead of saying it has to be from Oak Mountain.',
+      },
+      {
+        what: 'Moto now points out every rider who was moved into a class from another age group, without missing any.',
+      },
+    ],
+  },
+  {
     version: '1.13.1',
     date: '2026-12-16',
     title: 'Moto asks for the sheet sooner',
