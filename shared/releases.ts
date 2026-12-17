@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.15.2',
+    date: '2026-12-17',
+    title: 'A cleaner conversation',
+    improved: [
+      {
+        what: "Moto's answers are cleaner, without a Read it to me button under each one. Your phone can still read any page aloud with its own settings.",
+      },
+    ],
+  },
+  {
     version: '1.15.1',
     date: '2026-12-17',
     title: 'Dressed to ride',
