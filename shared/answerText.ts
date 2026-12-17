@@ -30,8 +30,12 @@ export function spokenText(text: string): string {
   return mentionsDriving(text) ? `${said} ${DRIVING_REMINDER}` : said
 }
 
-/** Words that put a distance or drive time in an answer. */
-const DRIVING = /\b(?:miles?|mi|drives?|driving|trip)\b|\bhours?\s+away\b/i
+/**
+ * Words that put a distance or drive time in an answer, "4 hours from
+ * Pelham" too, but not "2 hours from now".
+ */
+const DRIVING =
+  /\b(?:miles?|mi|drives?|driving|trip)\b|\b(?:hours?|minutes?)\s+(?:away\b|from\b(?!\s+now\b))/i
 
 /**
  * Whether an answer gives a drive time or distance: those are rough, and the
@@ -41,9 +45,12 @@ export function mentionsDriving(text: string): boolean {
   return DRIVING.test(text)
 }
 
-/** What the page says under an answer with a drive time or distance. */
+/**
+ * What the page says under an answer with a drive time or distance: where
+ * they're from, every time, and how to start elsewhere (user, 2026-12-17).
+ */
 export const DRIVING_REMINDER =
-  'Drive times and distances are rough estimates. Double-check them with a map app before you go.'
+  "Drive times and distances are from Oak Mountain BMX unless you said where you're starting. To start somewhere else, name it in your question. They're rough estimates, so double-check them with a map app before you go."
 
 /** A sentence that's only the reminder that drive times are rough. */
 const isDrivingReminder = (sentence: string) =>

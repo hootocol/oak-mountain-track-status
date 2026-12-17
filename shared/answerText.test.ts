@@ -34,6 +34,31 @@ describe('answers about drive times and distances (user, 2026-12-13)', () => {
   })
 })
 
+// Where drive times are from, said every time (user, 2026-12-17).
+describe('where drive times and distances are from', () => {
+  it('says under the answer they are from Oak Mountain BMX, unless a start was named, and how to name one', () => {
+    expect(DRIVING_REMINDER).toMatch(
+      /^Drive times and distances are from Oak Mountain BMX unless you said where you're starting\./,
+    )
+    expect(DRIVING_REMINDER).toContain(
+      'To start somewhere else, name it in your question.',
+    )
+    // Still says they're rough.
+    expect(DRIVING_REMINDER).toMatch(/rough estimates/)
+    expect(DRIVING_REMINDER).toMatch(/map app/)
+  })
+
+  it('shows for a drive time given as hours from a place', () => {
+    for (const text of [
+      "It's about 4 hours from Oak Mountain BMX.",
+      'Bradley BMX is 3 hours from Birmingham.',
+      'About 45 minutes from Pelham.',
+    ])
+      expect(mentionsDriving(text), text).toBe(true)
+    expect(mentionsDriving('Gates open 2 hours from now.')).toBe(false)
+  })
+})
+
 describe("an answer's lists (user, 2026-12-13)", () => {
   it('groups dash or star items into lists, between sentences', () => {
     expect(answerParts('Two:\n- Cajun\n* Carolina\n\nWatch.')).toEqual([

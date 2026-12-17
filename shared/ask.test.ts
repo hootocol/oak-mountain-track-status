@@ -814,9 +814,15 @@ describe('the facts sent with a question', () => {
     )
   })
 
+  it('says where each drive time is from: the place named, or else Oak Mountain BMX (user, 2026-12-17)', () => {
+    expect(ASK_RULES).toContain(
+      'Say where each drive time or distance is from: the town or place the rider named to start from, or else Oak Mountain BMX.',
+    )
+  })
+
   it('leaves the reminder that drive times are rough to the page, which shows it once (user, 2026-12-13)', () => {
     expect(ASK_RULES).toContain(
-      "Don't add a reminder that drive times or distances are rough estimates: the page shows one under the answer.",
+      "Don't add a reminder that drive times or distances are rough estimates, or that a rider can name another place to start from: the page says both under the answer.",
     )
     expect(ASK_RULES).not.toMatch(
       /End every answer that gives a drive time or distance/,
