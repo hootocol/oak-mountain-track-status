@@ -31,6 +31,16 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.13.5',
+    date: '2026-12-16',
+    title: 'Gold Cup answers fixed',
+    fixed: [
+      {
+        what: 'Ask Moto what it takes to race the Gold Cup championship and it now says anyone can race the Finals; the qualifiers count toward the standings and Gold Cup plates.',
+      },
+    ],
+  },
+  {
     version: '1.13.4',
     date: '2026-12-16',
     title: 'Moto follows you to another race, and the Gold Cup',

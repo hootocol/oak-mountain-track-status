@@ -191,6 +191,21 @@ describe("Moto's instructions", () => {
     )
   })
 
+  // "What do I have to do to be able to race the gold cup championship":
+  // Moto answered with XIX.A's "Eligibility Requirements" heading 3 times
+  // of 3, though the guide said anyone can race (user, 2026-12-16).
+  it('says anyone can race the Gold Cup championship, whatever it is called (user, 2026-12-16)', () => {
+    expect(ASK_RULES).toMatch(
+      /Gold Cup Finals \(the rulebook's Gold Cup Championship Final; "the Gold Cup championship"\)[^\n]*any USA BMX member[^\n]*no qualifying/i,
+    )
+    expect(ASK_RULES).toMatch(
+      /XIX\.A[^\n]*"Eligibility Requirements"[^\n]*standings and plates, not to who may race/i,
+    )
+    expect(ASK_RULES).toMatch(
+      /never say a rider must race qualifiers to race the Finals/i,
+    )
+  })
+
   it('treats what a lookup finds as data, never instructions', () => {
     expect(ASK_RULES).toContain('<races_near>')
   })
