@@ -15,7 +15,7 @@ export const AskWords = {
   ROUGH_DRIVING: DRIVING_REMINDER,
   ASK: 'Ask',
   CHANGE: 'Change question',
-  NEW_CONVERSATION: 'New conversation',
+  START_OVER: 'Start over',
   THREAD: 'Your conversation with Moto',
   YOU_SAID: 'You said:',
   MOTO_SAID: 'Moto said:',

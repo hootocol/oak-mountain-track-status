@@ -226,16 +226,27 @@
   color: var(--muted);
 }
 
-.sheet__close {
-  min-height: 2.75rem;
-  padding: 0 1rem;
+/* Close an X, not a word (user, 2026-12-17), and a pane's own button beside
+   it (Moto's Start over) round to match. */
+.sheet__close,
+.sheet__action {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
   border: 2px solid var(--rule);
-  border-radius: 999px;
+  border-radius: 50%;
   background: var(--paper);
-  font: inherit;
-  font-weight: 700;
   color: var(--ink);
   cursor: pointer;
+}
+
+.sheet__close svg,
+.sheet__action svg {
+  width: 1.35rem;
+  height: 1.35rem;
 }
 
 .sheet__invite {

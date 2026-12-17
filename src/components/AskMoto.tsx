@@ -9,7 +9,7 @@ import {
   useFloor,
   useTurns,
 } from './bubbles'
-import { CloseIcon, ComposeIcon } from './icons'
+import { CloseIcon, StartOverIcon } from './icons'
 import { MotoBot } from './MotoBot'
 import { Sheet, type RevealFrom } from './Sheet'
 import { snugWidth } from './snugWidth'
@@ -156,10 +156,11 @@ export function AskMoto() {
               <button
                 type="button"
                 className="sheet__action"
-                aria-label={AskWords.NEW_CONVERSATION}
+                aria-label={AskWords.START_OVER}
+                title={AskWords.START_OVER}
                 onClick={restart}
               >
-                <ComposeIcon />
+                <StartOverIcon />
               </button>
             )
           }

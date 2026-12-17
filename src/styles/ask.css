@@ -40,26 +40,7 @@
   background: var(--paper);
 }
 
-/* New conversation, as a text app's compose button, beside Close. */
-.sheet__action {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
-  border: 2px solid var(--rule);
-  border-radius: 50%;
-  background: var(--paper);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.sheet__action svg {
-  width: 1.35rem;
-  height: 1.35rem;
-}
-
+/* Start over beside Close (both styled in schedule.css). */
 .sheet__head:has(.sheet__action) {
   gap: 0.5rem;
   align-items: center;

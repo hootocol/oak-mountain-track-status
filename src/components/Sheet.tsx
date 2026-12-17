@@ -10,7 +10,9 @@ import {
 import { createPortal } from 'react-dom'
 import { reducedMotion } from '../reducedMotion'
 import { fitToView } from './fitToView'
+import { CloseIcon } from './icons'
 import { lockPage } from './lockPage'
+import { SheetWords } from './sheetWords'
 import { inertBehind } from './inertBehind'
 
 /** How far the handle must be dragged down to close the sheet. */
@@ -182,9 +184,11 @@ export function Sheet({
             ref={close}
             type="button"
             className="sheet__close"
+            aria-label={SheetWords.CLOSE}
+            title={SheetWords.CLOSE}
             onClick={onClose}
           >
-            Close
+            <CloseIcon />
           </button>
         </div>
         {children}

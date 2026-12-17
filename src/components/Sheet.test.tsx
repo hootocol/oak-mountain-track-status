@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LOCKED_CLASS } from './lockPage'
+import { SheetWords } from './sheetWords'
 import { DRAG_CLOSE_PX, Sheet } from './Sheet'
 
 const open = (y: number) =>
@@ -22,6 +23,24 @@ describe('a sheet revealed from a point', () => {
     open(30)
     expect(sheet()).toHaveClass('sheet--reveal')
     expect(sheet()).not.toHaveClass('sheet--rise')
+  })
+})
+
+// Every pane's Close an icon, not a word (user, 2026-12-17).
+describe("a sheet's Close", () => {
+  it('is an X, named Close for screen readers and on hover', async () => {
+    const onClose = vi.fn()
+    render(
+      <Sheet heading="Ask Moto" onClose={onClose}>
+        <p>Hi</p>
+      </Sheet>,
+    )
+    const close = screen.getByRole('button', { name: SheetWords.CLOSE })
+    expect(close.textContent).toBe('')
+    expect(close.querySelector('svg')).not.toBeNull()
+    expect(close).toHaveAttribute('title', SheetWords.CLOSE)
+    fireEvent.click(close)
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
 

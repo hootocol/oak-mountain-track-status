@@ -380,11 +380,13 @@ describe('looking alive (user, 2026-12-13)', () => {
   })
 })
 
-// Start over, as a text app's compose button does (user, 2026-12-17).
+// Start over, as a text app's compose button does (user, 2026-12-17), shown
+// as round arrows, not the compose icon that read as "edit" (user,
+// 2026-12-17).
 describe('a new conversation', () => {
   const pane = () => screen.getByRole('dialog', { name: AskWords.HEADING })
   const newOne = () =>
-    within(pane()).queryByRole('button', { name: AskWords.NEW_CONVERSATION })
+    within(pane()).queryByRole('button', { name: AskWords.START_OVER })
   const box = () => screen.getByRole('textbox', { name: AskWords.LABEL })
 
   async function askNextRace() {
@@ -400,9 +402,10 @@ describe('a new conversation', () => {
     await userEvent.click(moto())
     expect(newOne()).toBeNull()
     await askNextRace()
-    // An icon, like the X that clears the box.
+    // An icon, named on hover too, for a mouse.
     expect(newOne()!.textContent).toBe('')
     expect(newOne()!.querySelector('svg')).not.toBeNull()
+    expect(newOne()).toHaveAttribute('title', AskWords.START_OVER)
     await userEvent.click(newOne()!)
     expect(screen.queryByText('Saturday.')).not.toBeInTheDocument()
     expect(screen.getByRole('list', { name: AskWords.TRY })).toBeInTheDocument()

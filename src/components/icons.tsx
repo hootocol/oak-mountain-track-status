@@ -305,12 +305,15 @@ export function ReloadIcon() {
   )
 }
 
-/** A square with a pencil: start a new conversation, as a text app's. */
-export function ComposeIcon() {
+/**
+ * Round arrows going back: start over (user, 2026-12-17). The other way round
+ * from ReloadIcon, so the two never read alike.
+ */
+export function StartOverIcon() {
   return (
     <Icon>
-      <path d="M11 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V13" />
-      <path d="M17.6 3.9a1.9 1.9 0 0 1 2.7 2.7L12 14.9l-3.5.8.8-3.5z" />
+      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+      <path d="M4.5 4.5v4.2h4.2" />
     </Icon>
   )
 }
