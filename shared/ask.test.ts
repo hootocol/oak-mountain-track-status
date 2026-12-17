@@ -814,6 +814,15 @@ describe('the facts sent with a question', () => {
     )
   })
 
+  // Asked why a 12-year-old raced 8-year-olds, Moto guessed he "moved down to
+  // a younger group": the rulebook moves the younger riders up (user,
+  // 2026-12-17).
+  it('says younger riders move up into an older group, never an older rider down, through 16', () => {
+    expect(ASK_RULES).toContain(
+      "Through 16, riders only ever move up into older groups, never down: when a rider races younger riders, the younger ones checked up into the older rider's group (a 12-year-old racing 8-year-olds stayed in his own group, and they moved up to it). Never say a rider 16 or under was moved down. Only from the oldest groups down to 17-20 do riders move down.",
+    )
+  })
+
   it('says where each drive time is from first, repeating back the place named, or else Oak Mountain BMX (user, 2026-12-17)', () => {
     expect(ASK_RULES).toContain(
       `Start every answer with a drive time or distance by saying where they're from: repeat back the place the rider named, as they named it ("Within 500 miles of Houston, TX, …"), or else say Oak Mountain BMX ("From Oak Mountain BMX, …").`,
