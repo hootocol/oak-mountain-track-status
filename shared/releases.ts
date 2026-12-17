@@ -31,8 +31,21 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.13.4',
+    date: '2026-12-16',
+    title: 'Moto follows you to another race, and the Gold Cup',
+    fixed: [
+      {
+        what: 'Ask Moto about another race in the same conversation and send its moto sheet: Moto now explains that race, instead of going back to the first one.',
+      },
+      {
+        what: 'Moto no longer says you have to qualify to race the Gold Cup Finals. Anyone can race them; the qualifiers count toward the Gold Cup plates.',
+      },
+    ],
+  },
+  {
     version: '1.13.3',
-    date: '2026-12-17',
+    date: '2026-12-16',
     title: 'Moto explains bigger move-ups',
     fixed: [
       {
@@ -45,7 +58,7 @@ export const RELEASES: readonly Release[] = [
   },
   {
     version: '1.13.2',
-    date: '2026-12-17',
+    date: '2026-12-16',
     title: 'Moto reads any moto sheet',
     fixed: [
       {

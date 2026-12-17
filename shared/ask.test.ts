@@ -157,8 +157,8 @@ describe("Moto's instructions", () => {
   })
 
   // Moto doubted a sheet from track 1782 in 2024: "not Oak Mountain, so it
-  // can't show why your son is in moto 19 at a race here" (user, 2026-12-17).
-  it('takes a sheet from any track and any year, never assuming Oak Mountain (user, 2026-12-17)', () => {
+  // can't show why your son is in moto 19 at a race here" (user, 2026-12-16).
+  it('takes a sheet from any track and any year, never assuming Oak Mountain (user, 2026-12-16)', () => {
     expect(ASK_RULES).toMatch(
       /a sheet is from whichever race the asker's rider raced, at any track[^\n]*from any year/i,
     )
@@ -170,13 +170,24 @@ describe("Moto's instructions", () => {
 
   // A 13 Expert raced three 15 Experts; Moto got as far as the reset to 14
   // Intermediate, then said the rulebook doesn't account for it and sent the
-  // parent to usabmx.com (user, 2026-12-17).
-  it('walks a rider who reset through the next age group, two groups up (user, 2026-12-17)', () => {
+  // parent to usabmx.com (user, 2026-12-16).
+  it('walks a rider who reset through the next age group, two groups up (user, 2026-12-16)', () => {
     expect(ASK_RULES).toMatch(
       /after a reset, the whole process runs again in the new age group/i,
     )
     expect(ASK_RULES).toMatch(
       /a lone 13 Expert[^\n]*14 Intermediate[^\n]*15 Intermediate[^\n]*14 Expert[^\n]*15 Expert/,
+    )
+  })
+
+  // Asked about Noah after Harlan, Moto went back to Harlan's race when
+  // Noah's sheet was from another race (user, 2026-12-16).
+  it('follows the asker to a new race, and questions only a sheet asked for to go on (user, 2026-12-16)', () => {
+    expect(ASK_RULES).toMatch(
+      /starts on another race[^\n]*moved on[^\n]*never ask for the earlier race's sheets/i,
+    )
+    expect(ASK_RULES).toMatch(
+      /not the one asked for[^\n]*ask for that class's sheet/i,
     )
   })
 

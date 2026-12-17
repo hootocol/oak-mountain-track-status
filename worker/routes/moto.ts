@@ -444,12 +444,21 @@ function sheetText(
     else if (doubts[i].length > 0)
       notes.push(`One row may be misread: ${doubts[i][0]}`)
   })
-  const before = earlier.map(raceOfSheet).find((race) => race !== null)
+  // The race the conversation is on now: the latest sheet's.
+  const before = earlier
+    .map(raceOfSheet)
+    .filter((race) => race !== null)
+    .at(-1)
   const described = describeSheet(classes)
   const race = raceOfSheet(described)
   if (before && race && race !== before)
     notes.push(
-      `This sheet is from another race (${race}) than the sheets before (${before}).`,
+      // A rider's own sheet starts a new explanation, so another race is
+      // expected; a class's sheet asked for to go on with one is not (user,
+      // 2026-12-16).
+      name === null
+        ? `This sheet starts on another race (${race}) than the sheets before (${before}): explain from this race's sheets, not the earlier ones.`
+        : `This sheet is from another race (${race}) than the sheet before it (${before}), not the ${name} sheet asked for.`,
     )
   return [...notes.map((note) => `Note: ${note}`), described]
     .join('\n')

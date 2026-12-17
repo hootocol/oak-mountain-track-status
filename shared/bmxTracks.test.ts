@@ -138,6 +138,22 @@ describe('the 2027 Gold Cup series', () => {
     expect(SOUTHEAST_MILES['Shelby Farms BMX']).toBeGreaterThan(200)
   })
 
+  // Moto told a parent they had to race two qualifiers to race the Finals
+  // (user, 2026-12-16): anyone can race them; the qualifiers count only for
+  // the Gold Cup plates, and the Race of Champions is the race you qualify for.
+  it('says anyone can race the Gold Cup Finals; qualifiers count toward the plates', () => {
+    expect(BMX_GUIDE).toMatch(
+      /any USA BMX member can race the Gold Cup Finals, with no qualifying/i,
+    )
+    expect(BMX_GUIDE).toMatch(
+      /two qualifiers in the region and both Saturday and Sunday of its Finals[^\n]*Gold Cup plate/i,
+    )
+    expect(BMX_GUIDE).toMatch(
+      /only race a rider must qualify for is the Race of Champions/i,
+    )
+    expect(BMX_GUIDE).not.toMatch(/for who can race the finals/i)
+  })
+
   it('says no other track is a qualifier', () => {
     expect(BMX_GUIDE).toContain(
       'Only the tracks listed here are 2027 Gold Cup qualifiers',

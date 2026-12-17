@@ -177,7 +177,7 @@ describe('a sheet as Moto is given it', () => {
   })
 
   // Moto said all four in a 15 Expert moto were in their own group when one
-  // was a 13 Expert, and only saw it a turn later (user, 2026-12-17): who
+  // was a 13 Expert, and only saw it a turn later (user, 2026-12-16): who
   // was moved is worked out here, not left to Moto to spot.
   it('names each rider not in their own group, worked out from the rows', () => {
     expect(describeSheet([FOURTEEN_EXPERT])).toContain(

@@ -150,13 +150,13 @@ describe('Moto asks for the moto sheet a question needs (user, 2026-12-16)', () 
 
   // Told to "say which sheet you need and why, in a sentence", Moto made the
   // whole answer the request and dropped the explanation a confused parent
-  // asked for (user, 2026-12-17).
+  // asked for (user, 2026-12-16).
   it('has Moto answer first and ask for the sheet at the end', () => {
     expect(SHEET_ASKED).toMatch(/answer the question first/i)
     expect(SHEET_ASKED).toMatch(/at the end/i)
     expect(SHEET_ASKED).not.toMatch(/in your answer, say which sheet/i)
     // Only the text after the lookups is shown: Moto had written the path
-    // before asking, then sent only "the path above" (user, 2026-12-17).
+    // before asking, then sent only "the path above" (user, 2026-12-16).
     expect(SHEET_ASKED).toMatch(/sees only what you write from here on/i)
   })
 
@@ -375,8 +375,48 @@ describe('a reading that may be wrong (2026-12-16)', () => {
       }),
     )
     expect(reply.sheet).toContain(
-      'This sheet is from another race (track 1830 on 7/13/2024) than the sheets before (track 1830 on 7/14/2024).',
+      'This sheet is from another race (track 1830 on 7/13/2024) than the sheet before it (track 1830 on 7/14/2024), not the 15 Expert sheet asked for.',
     )
+  })
+
+  // Asked about Noah after Harlan, the parent sent Noah's sheet from another
+  // race; Moto went back to Harlan's race and asked for its sheets (user,
+  // 2026-12-16). A rider's own sheet starts a new explanation.
+  it("takes a rider's own sheet from another race as a new race, not a mistake", async () => {
+    const before = await sheetRead('14 Expert')
+    const turn = await askedForSheet(null)
+    readings = [[{ ...FOURTEEN_EXPERT, date: '07/13/2024' }]]
+    const reply = await json(
+      await post(SHEET_PATH, {
+        photo: PHOTO,
+        sheet: null,
+        history: [{ question: turn.question, answer: turn.answer }],
+        sheets: [before],
+      }),
+    )
+    expect(reply.sheet).toContain(
+      "Note: This sheet starts on another race (track 1830 on 7/13/2024) than the sheets before (track 1830 on 7/14/2024): explain from this race's sheets, not the earlier ones.",
+    )
+    expect(reply.sheet).not.toContain('asked for')
+  })
+
+  it('checks a sheet against the race of the latest sheet, once the conversation moved on', async () => {
+    const first = await sheetRead('14 Expert')
+    readings = [[{ ...FOURTEEN_EXPERT, date: '07/13/2024' }]]
+    const second = await sheetRead(null)
+    const turn = await askedForSheet('15 Expert')
+    readings = [
+      [{ ...FOURTEEN_EXPERT, class: '15 Expert', date: '07/13/2024' }],
+    ]
+    const reply = await json(
+      await post(SHEET_PATH, {
+        photo: PHOTO,
+        sheet: '15 Expert',
+        history: [{ question: turn.question, answer: turn.answer }],
+        sheets: [first, second],
+      }),
+    )
+    expect(reply.sheet).not.toContain('another race')
   })
 
   it("is a problem when nothing can be read, kept for the admin page's errors", async () => {

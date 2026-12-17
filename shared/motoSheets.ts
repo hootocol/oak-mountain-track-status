@@ -249,7 +249,7 @@ const sameGroup = (a: string, b: string) =>
 
 /**
  * Who in a class isn't in their own age group, worked out from the rows
- * rather than left to Moto to spot (user, 2026-12-17). Nothing when the
+ * rather than left to Moto to spot (user, 2026-12-16). Nothing when the
  * class's name isn't an age group, rather than call everyone moved.
  */
 function movedLine(sheet: SheetClass): string | null {
