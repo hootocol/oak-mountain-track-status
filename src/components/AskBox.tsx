@@ -38,7 +38,14 @@ import {
   seeRider,
   someExamples,
 } from './askWords'
-import { CloseIcon, PhotoIcon, SpeakerIcon, StopIcon } from './icons'
+import {
+  CloseIcon,
+  PencilIcon,
+  PhotoIcon,
+  SendIcon,
+  SpeakerIcon,
+  StopIcon,
+} from './icons'
 import { SILENCE, START_WAIT_MS, startsInTime } from './playing'
 import { MotoBot } from './MotoBot'
 import { reducedMotion } from '../reducedMotion'
@@ -186,9 +193,8 @@ export function AskBox({
   const [reading, setReading] = useState<Reading>(Reading.IDLE)
   // Which answer Read it to me was last tapped under.
   const [readTurn, setReadTurn] = useState<number | null>(null)
-  // The newest question, to bring into view with its answer; the form, for the end.
-  const newest = useRef<HTMLLIElement>(null)
-  const form = useRef<HTMLFormElement>(null)
+  // The end of the conversation, just above the box.
+  const end = useRef<HTMLDivElement>(null)
   // What to suggest asking, until something is asked.
   const [examples] = useState(someExamples)
   const tryId = useId()
@@ -232,17 +238,16 @@ export function AskBox({
       behavior: glide && !reducedMotion() ? 'smooth' : 'auto',
     })
   }
-  // A new answer: its question at the top, so the answer reads from its
-  // start. On opening, there at once, without gliding through the rest.
+  // Anything added, yours or Moto's: the newest message just above the box,
+  // as in a text app (user, 2026-12-17). On opening, there at once, without
+  // gliding through the rest.
   const opened = useRef(false)
+  const said = turns.length > 0 || pending !== null || busy
   useLayoutEffect(() => {
-    scrollTo(newest.current, 'start', opened.current)
+    if (!said) return
+    scrollTo(end.current, 'end', opened.current)
     opened.current = true
-  }, [turns.length])
-  // A question sent, or a sheet being read: the end of the conversation.
-  useEffect(() => {
-    if (pending !== null || sheetRead) scrollTo(form.current, 'end')
-  }, [pending, sheetRead])
+  }, [said, turns.length, pending, busy, sheetRead, problem])
 
   /**
    * Adds an answer to the conversation: to the one kept, when Moto was closed
@@ -594,10 +599,7 @@ export function AskBox({
           const last = i === turns.length - 1
           return (
             <Fragment key={i}>
-              <li
-                className="ask__msg ask__msg--you"
-                ref={last ? newest : undefined}
-              >
+              <li className="ask__msg ask__msg--you">
                 <span className="sr-only">{AskWords.YOU_SAID}</span>
                 {turn.thumb && (
                   <img
@@ -606,16 +608,21 @@ export function AskBox({
                     alt={AskWords.SHEET_PHOTO}
                   />
                 )}
-                <p className="ask__bubble">{turn.question}</p>
-                {last && !turn.sheet && !busy && (
-                  <button
-                    type="button"
-                    className="button button--quiet ask__change"
-                    onClick={() => edit(turn.question)}
-                  >
-                    {AskWords.CHANGE}
-                  </button>
-                )}
+                <div className="ask__mine">
+                  {/* A pencil beside it, as for changing anything (user,
+                      2026-12-17). */}
+                  {last && !turn.sheet && !busy && (
+                    <button
+                      type="button"
+                      className="ask__change"
+                      aria-label={AskWords.CHANGE}
+                      onClick={() => edit(turn.question)}
+                    >
+                      <PencilIcon />
+                    </button>
+                  )}
+                  <p className="ask__bubble">{turn.question}</p>
+                </div>
               </li>
               <li className="ask__msg ask__msg--moto">
                 <span className="ask__face" aria-hidden="true">
@@ -662,7 +669,7 @@ export function AskBox({
                 <span />
                 <span />
               </span>
-              <span className="sr-only">{AskWords.THINKING}</span>
+              <span className="ask__thinking-words">{AskWords.THINKING}</span>
             </p>
           </li>
         )}
@@ -672,7 +679,11 @@ export function AskBox({
           {problem}
         </p>
       )}
-      <form ref={form} className="ask__form" onSubmit={submit}>
+      <div ref={end} className="ask__end" />
+      <form className="ask__form" onSubmit={submit}>
+        {/* While Moto answers, a light sweeps across the box, to be seen at
+            a glance (user, 2026-12-17). */}
+        {busy && <div className="ask__scan" aria-hidden="true" />}
         <label className="sr-only" htmlFor="ask-question">
           {AskWords.LABEL}
         </label>
@@ -690,23 +701,30 @@ export function AskBox({
             onKeyDown={sendOnEnter}
           />
           {question !== '' && (
-            <button
-              type="button"
-              className="ask__clear"
-              aria-label={AskWords.CLEAR_LABEL}
-              onClick={() => edit('')}
-            >
-              <CloseIcon />
-            </button>
+            <div className="ask__tools">
+              <button
+                type="button"
+                className="ask__clear"
+                aria-label={AskWords.CLEAR_LABEL}
+                onClick={() => edit('')}
+              >
+                <CloseIcon />
+              </button>
+              {/* Only once there's something to send, as in a text app
+                  (user, 2026-12-17). */}
+              {question.trim() !== '' && (
+                <button
+                  type="submit"
+                  className="ask__send"
+                  aria-label={AskWords.ASK}
+                  disabled={busy}
+                >
+                  <SendIcon />
+                </button>
+              )}
+            </div>
           )}
         </div>
-        <button
-          type="submit"
-          className="button button--plate ask__send"
-          disabled={busy}
-        >
-          {AskWords.ASK}
-        </button>
       </form>
     </div>
   )

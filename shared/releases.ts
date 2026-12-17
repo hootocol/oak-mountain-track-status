@@ -31,6 +31,22 @@ export interface Change {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.14.2',
+    date: '2026-12-17',
+    title: 'Moto, more like texting',
+    improved: [
+      {
+        what: "Asking Moto works more like texting on a phone: the send arrow sits inside the box once you've typed something, and the newest message always shows just above the box.",
+      },
+      {
+        what: 'You can see at a glance when Moto is working on an answer: a yellow light sweeps across the box and Moto says "Thinking…".',
+      },
+      {
+        what: 'Change your last question by tapping the pencil beside it.',
+      },
+    ],
+  },
+  {
     version: '1.14.1',
     date: '2026-12-17',
     title: 'Whole alerts',

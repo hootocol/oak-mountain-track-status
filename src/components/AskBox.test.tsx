@@ -293,9 +293,23 @@ describe('asking a question', () => {
   it("says what's wrong with an empty question, and sends nothing", async () => {
     const fetch = fakeAnswers()
     render(<AskBox />)
-    await userEvent.click(askButton())
+    await userEvent.type(question(), '{Enter}')
     expect(screen.getByRole('alert')).toHaveTextContent(AskProblem.EMPTY)
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  // As a text on an iPhone (user, 2026-12-17).
+  it('offers to send only once there is something to send: an arrow inside the box', async () => {
+    render(<AskBox />)
+    const send = () => screen.queryByRole('button', { name: AskWords.ASK })
+    expect(send()).not.toBeInTheDocument()
+    await userEvent.type(question(), '   ')
+    expect(send()).not.toBeInTheDocument()
+    await userEvent.type(question(), 'Open?')
+    expect(send()).toBeInTheDocument()
+    expect(send()!.closest('.ask__field')).toContainElement(question())
+    expect(send()!.textContent).toBe('')
+    expect(send()!.querySelector('svg')).not.toBeNull()
   })
 
   it("shows the site's reason when it won't answer", async () => {
@@ -344,11 +358,17 @@ describe('asking a question', () => {
     render(<AskBox />)
     await userEvent.type(question(), 'Open?')
     await userEvent.click(askButton())
-    // Said in the conversation, as Moto's dots; Ask waits (user, 2026-12-17).
+    // Said in the conversation, as Moto's dots and in words anyone sees,
+    // and a light sweeps across the box (user, 2026-12-17).
     expect(screen.getByRole('status')).toHaveTextContent(AskWords.THINKING)
+    expect(screen.getByText(AskWords.THINKING)).not.toHaveClass('sr-only')
+    expect(document.querySelector('.ask__form .ask__scan')).not.toBeNull()
+    // Something typed meanwhile waits to be sent.
+    await userEvent.type(question(), 'And tomorrow?')
     expect(askButton()).toBeDisabled()
     await act(async () => finish(answered('Yes.')))
     expect(await screen.findByText('Yes.')).toBeInTheDocument()
+    expect(document.querySelector('.ask__scan')).toBeNull()
   })
 })
 
@@ -898,8 +918,12 @@ describe('a conversation, like texting (user, 2026-12-17)', () => {
     }
     const change = screen.getAllByRole('button', { name: AskWords.CHANGE })
     expect(change).toHaveLength(1)
-    before(said('And July?'), change[0])
-    before(change[0], said('July 10.'))
+    // A pencil beside the question, as for changing anything (user, 2026-12-17).
+    expect(change[0].textContent).toBe('')
+    expect(change[0].querySelector('svg')).not.toBeNull()
+    before(said('Next race?'), change[0])
+    before(change[0], screen.getByText('And July?'))
+    expect(change[0].closest('li')).toContainElement(said('And July?'))
   })
 
   it('sends Moto the last 8 turns, so it remembers more of a long one', async () => {
@@ -947,7 +971,7 @@ describe('a conversation, like texting (user, 2026-12-17)', () => {
     expect(onConversation).toHaveBeenLastCalledWith(true)
   })
 
-  it('brings the newest question into view, in a browser whose scrolling answers with a promise', async () => {
+  it('keeps the newest message just above the box, in a browser whose scrolling answers with a promise', async () => {
     // Chrome's scrollIntoView now returns a promise; handing it back to React
     // as an effect's clean-up crashed Moto's pane (2026-12-17).
     const scrolled: Element[] = []
@@ -957,13 +981,30 @@ describe('a conversation, like texting (user, 2026-12-17)', () => {
     }
     try {
       keepConversation([{ question: 'Open?', answer: 'Yes, open.' }])
-      fakeAnswers(answered('Saturday.'))
+      let finish: (reply: Response) => void = () => {}
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise<Response>((done) => (finish = done))),
+      )
       const { unmount } = render(<AskBox />)
-      expect(scrolled.at(-1)).toBe(said('Open?'))
+      // The end of the conversation, which the box sits right under
+      // (user, 2026-12-17).
+      const end = scrolled.at(-1)!
+      expect(end.nextElementSibling?.tagName).toBe('FORM')
+      expect(end.compareDocumentPosition(said('Yes, open.'))).toBe(
+        Node.DOCUMENT_POSITION_PRECEDING,
+      )
+      const before = scrolled.length
       await userEvent.type(question(), 'Next race?')
       await userEvent.click(askButton())
+      // Your question, and Moto's dots, brought into view as they come.
+      expect(scrolled.length).toBeGreaterThan(before)
+      const asked = scrolled.length
+      await act(async () => finish(answered('Saturday.')))
       await screen.findByText('Saturday.')
-      expect(scrolled.at(-1)).toBe(said('Next race?'))
+      // And the answer.
+      expect(scrolled.length).toBeGreaterThan(asked)
+      expect(scrolled.every((shown) => shown === end)).toBe(true)
       expect(() => unmount()).not.toThrow()
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView

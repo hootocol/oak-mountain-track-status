@@ -315,6 +315,25 @@ export function ComposeIcon() {
   )
 }
 
+/** An arrow up: send, as in a text app (user, 2026-12-17). */
+export function SendIcon() {
+  return (
+    <Icon>
+      <path d="M12 19V5.5M6 11.5l6-6 6 6" />
+    </Icon>
+  )
+}
+
+/** A pencil: change what was written (user, 2026-12-17). */
+export function PencilIcon() {
+  return (
+    <Icon>
+      <path d="M15.6 4.9a2.1 2.1 0 0 1 3 3L8.4 18.1l-4 1 1-4z" />
+      <path d="M13.8 6.7l3 3" />
+    </Icon>
+  )
+}
+
 export function CloseIcon() {
   return (
     <Icon>
