@@ -99,6 +99,9 @@ describe('what the track guide says', () => {
     expect(TRACK_GUIDE).toContain(MEMBERSHIP_NOTE)
     for (const step of DIRECTION_STEPS) expect(TRACK_GUIDE).toContain(step)
     expect(TRACK_GUIDE).toContain(CONTACT.phone)
+    // Coach Donna, for clinics and coaching (user, 2026-12-17).
+    expect(TRACK_GUIDE).toContain('Coach Donna')
+    expect(TRACK_GUIDE).toContain('205-965-0009')
   })
 
   it("says the free first race is on USA BMX's one-day membership", () => {

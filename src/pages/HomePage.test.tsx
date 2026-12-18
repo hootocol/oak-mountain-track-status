@@ -884,4 +884,15 @@ describe('contact', () => {
       within(contact).getByRole('link', { name: 'Call 205-586-2863' }),
     ).toHaveAttribute('href', 'tel:+12055862863')
   })
+
+  it('gives Coach Donna and her number too (user, 2026-12-17)', async () => {
+    fakeSite()
+    render(<HomePage />)
+    const contact = await screen.findByRole('region', { name: 'Contact' })
+    expect(contact).toHaveTextContent('Coach Donna')
+    expect(contact).toHaveTextContent('Clinic Coach')
+    expect(
+      within(contact).getByRole('link', { name: 'Call 205-965-0009' }),
+    ).toHaveAttribute('href', 'tel:+12059650009')
+  })
 })

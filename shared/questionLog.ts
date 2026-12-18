@@ -1,5 +1,5 @@
 import { ADMIN_API } from './adminApp'
-import { CONTACT } from './contact'
+import { PEOPLE } from './contact'
 
 /**
  * Moto's questions are kept this long for the admin page, then deleted
@@ -15,11 +15,14 @@ const EMAIL = /[^\s@]+@[^\s@]+\.[A-Za-z]{2,}/g
 const PHONE =
   /(?<!\d)(?:\+?1[ .\-–]?)?(?:\(\d{3}\)[ .\-–]?|\d{3}[ .\-–]?)?\d{3}[ .\-–]?\d{4}(?!\d)/g
 
+/** The numbers on the site's Contact section, which Moto gives out. */
+const TRACK_PHONES = new Set(PEOPLE.map((person) => person.phone))
+
 /** A question or answer without phone numbers or emails, but the track's own. */
 export function scrubPersonal(text: string): string {
   return text
     .replace(EMAIL, '[email]')
-    .replace(PHONE, (found) => (found === CONTACT.phone ? found : '[phone]'))
+    .replace(PHONE, (found) => (TRACK_PHONES.has(found) ? found : '[phone]'))
 }
 
 /** A question as the admin page shows it. */

@@ -25,7 +25,7 @@ describe("keeping Moto's questions (user, 2026-12-13)", () => {
   })
 
   it("leaves the track's own number, dates, times and race numbers", () => {
-    const fine = `Call ${CONTACT.name} at ${CONTACT.phone}. Saturday, May 22, 2027 at 9:00 am, plate 1234, $10, 20 inch, the 2026-2027 season, since 1979.`
+    const fine = `Call ${CONTACT.name} at ${CONTACT.phone}, or Coach Donna at 205-965-0009. Saturday, May 22, 2027 at 9:00 am, plate 1234, $10, 20 inch, the 2026-2027 season, since 1979.`
     expect(scrubPersonal(fine)).toBe(fine)
   })
 })

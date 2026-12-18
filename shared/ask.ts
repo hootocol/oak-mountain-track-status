@@ -1,7 +1,7 @@
 import { API } from './adminApp'
 import { OUTLOOK_WORDS, type PlannedDay, type PlannedForecast } from './outlook'
 import type { Closure } from './closures'
-import { CONTACT } from './contact'
+import { COACH, CONTACT } from './contact'
 import { GOLD_CUP_2027, type Qualifier } from './goldCup'
 import { DIRECTION_STEPS, SITE_DOMAIN, TRACK_NAME, TRACK_WHERE } from './place'
 import { USUAL_PRACTICE } from './practice'
@@ -183,7 +183,7 @@ export const RACE_POINTS =
 /** What the operator says about the track (user, 2026-12-12), for questions (D31). */
 export const TRACK_GUIDE = `About the track: ${TRACK_NAME} is a USA BMX race track. ${TRACK_WHERE} It was first built in the park in 1979, has been in three places in the park, and has been in its current place since about 2005. The website is ${SITE_DOMAIN}: it shows whether the track is open, the race schedule, the weather and the closure log, and the bell at the top right turns on alerts.
 
-Who to contact: ${CONTACT.name}, ${CONTACT.role}, ${CONTACT.phone}. The track's Facebook page is called Oak Mountain BMX Track.
+Who to contact: ${CONTACT.name}, ${CONTACT.role}, ${CONTACT.phone}. For clinics and coaching: ${COACH.name}, ${COACH.phone}. The track's Facebook page is called Oak Mountain BMX Track.
 
 Getting there from I-65: ${DIRECTION_STEPS.join(' ')} The park charges an entry fee.
 

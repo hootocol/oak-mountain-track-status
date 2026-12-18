@@ -393,3 +393,4 @@ site can't make them on the operator's behalf.
   4. Prove the percentages first: predict past Oak Mountain races using only the results from before each one, and check that "70%" picks win about 70% of the time. This can run now, before any photos, because local results list everyone. Build it into the site only if that holds.
   5. Expect honest numbers: BMX is noisy (crashes, gate, lane), so a clear favorite is often only 65-80%.
      The first step when the user comes back: run step 4 on a past Oak Mountain race and show the scored predictions.
+- [x] Coach Donna in the Contact section (user, 2026-12-17: she asked to be on the site): her name, "Clinic Coach" and a Call 205-965-0009 button under the operator's. Moto gives her number for clinics and coaching, and the questions log keeps it, as it keeps the operator's. Not yet released (ask first)
