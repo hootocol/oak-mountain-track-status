@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.18.1',
+    date: '2026-12-18',
+    title: 'A check for camera clips',
+    improved: [
+      {
+        what: "For track staff: Check motion clips, under Track cameras on the admin's Today tab, tests whether Blink lets the site get clips and their alert setting. It changes nothing on Blink.",
+      },
+    ],
+  },
+  {
     version: '1.18.0',
     date: '2026-12-18',
     title: 'A smarter track forecast',
