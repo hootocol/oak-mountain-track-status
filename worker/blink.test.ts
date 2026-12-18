@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BLINK_OAUTH,
   BLINK_TIER_INFO,
+  BlinkBusy,
   CameraKind,
   CodeRefused,
   SignInBlocked,
@@ -566,6 +567,20 @@ describe("The account's cameras", () => {
         'Bearer access-1',
       )
     }
+  })
+
+  it('says the camera is busy when Blink answers 409 (2026-12-18)', async () => {
+    const { client } = blink({
+      'POST https://rest-u011.immedia-semi.com/network/5/camera/11/thumbnail':
+        () => new Response(null, { status: 409 }),
+    })
+    await expect(
+      client.askForPhoto(SIGNED_IN, {
+        id: 11,
+        networkId: 5,
+        kind: CameraKind.CAMERA,
+      }),
+    ).rejects.toBeInstanceOf(BlinkBusy)
   })
 
   it('says the sign-in is over when Blink refuses a photo request', async () => {

@@ -131,6 +131,12 @@ export class CodeRefused extends Error {}
 /** Blink turned the sign-in away before checking the password. */
 export class SignInBlocked extends Error {}
 
+/**
+ * Blink's 409: the sync module is still busy with a request before
+ * (2026-12-18: asking three cameras on one at once got two of these).
+ */
+export class BlinkBusy extends Error {}
+
 export interface Blink {
   signIn(
     email: string,
@@ -192,6 +198,7 @@ function photoAskAddress(accountId: number, camera: PhotoAsk): string {
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const REFUSED = new Set([401, 403])
+const BUSY = 409
 /** Blink's sign-in turning a client away before it checks the password. */
 const BLOCKED = new Set([406, 429])
 /** Blink's own word for a wrong email or password. */
@@ -546,6 +553,8 @@ export function blinkClient(
       throw new Error(
         `Blink answered ${response.status}, sending it to ${URL.canParse(location, url) ? new URL(location, url).host : 'another address'}.`,
       )
+    if (response.status === BUSY)
+      throw new BlinkBusy(`Blink answered ${response.status}.`)
     if (!response.ok) throw new Error(`Blink answered ${response.status}.`)
     return response
   }

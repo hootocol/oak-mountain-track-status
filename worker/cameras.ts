@@ -15,6 +15,7 @@ import type { Env } from './api'
 import { noteError } from './siteErrors'
 import { trackTimeOfDay } from '../shared/trackTime'
 import {
+  BlinkBusy,
   CodeRefused,
   SignInBlocked,
   SignInRefused,
@@ -678,7 +679,9 @@ const ASK_UNTIL = '20:00'
  * Asks each camera not off for a new photo once its newest is
  * FRESH_PHOTO_HOURS old (or it has none riders can see), at most once in
  * that time while none comes (user, 2026-12-18: a photo from 2 o'clock is
- * asked for again at 5).
+ * asked for again at 5). A sync module takes one request at a time, so
+ * each check asks one camera per module: the site's cameras first, then
+ * the oldest photo.
  */
 async function askForNewPhotos(env: Env, blink: Blink, now: Date) {
   const time = trackTimeOfDay(now)
@@ -690,20 +693,27 @@ async function askForNewPhotos(env: Env, blink: Blink, now: Date) {
     `SELECT id, network_id AS networkId, kind, name FROM camera
      WHERE shown != ? AND kind IS NOT NULL
        AND (taken_at IS NULL OR taken_at <= ?)
-       AND (photo_asked_at IS NULL OR photo_asked_at <= ?)`,
+       AND (photo_asked_at IS NULL OR photo_asked_at <= ?)
+     ORDER BY shown = ? DESC, taken_at IS NOT NULL, taken_at, id`,
   )
-    .bind(CameraShown.OFF, old, old)
+    .bind(CameraShown.OFF, old, old, CameraShown.SITE)
     .all<{ id: number; networkId: number; kind: CameraKind; name: string }>()
-  if (due.length === 0) return
+  const firstOnModule = new Map<number, (typeof due)[number]>()
+  for (const camera of due)
+    if (!firstOnModule.has(camera.networkId))
+      firstOnModule.set(camera.networkId, camera)
+  if (firstOnModule.size === 0) return
   await withBlink(env, blink, now, async (tokens) => {
-    for (const camera of due) {
+    for (const camera of firstOnModule.values()) {
       // One camera not answering (asleep, offline, or refused) leaves the
       // others and the sign-in be: only the camera list speaks for the
-      // sign-in, at the read after. It's asked again in 3 hours either way.
+      // sign-in, at the read after. It's asked again in 3 hours either way;
+      // a busy module, at the next check.
       let blocked = false
       try {
         await blink.askForPhoto(tokens, camera)
       } catch (error) {
+        if (error instanceof BlinkBusy) continue
         blocked = error instanceof SignInBlocked
         await noteError(
           env,
