@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.15.3',
+    date: '2026-12-17',
+    title: 'Coach Donna on the site',
+    improved: [
+      {
+        what: 'Coach Donna Loebler, a USA BMX Certified Coach, is in Contact at the bottom of the home page with her phone number, and Moto mentions her when you ask about training or coaching.',
+      },
+    ],
+  },
+  {
     version: '1.15.2',
     date: '2026-12-17',
     title: 'A cleaner conversation',
