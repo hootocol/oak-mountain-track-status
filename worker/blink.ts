@@ -1,0 +1,507 @@
+import { Header, Method, bearer } from '../shared/http'
+
+/**
+ * The track's Blink cameras (user, 2026-12-17; PLAN D45). Blink has no
+ * public API: this signs in and reads as Blink's own app does, the way the
+ * open-source blinkpy library (behind Home Assistant's Blink support) does
+ * it, as of blinkpy 0.26.0 (December 2026). Amazon changes it now and then,
+ * so a failure here is expected some day, and nothing on the site depends
+ * on it: the track photos just stop until this is updated.
+ *
+ * Signing in is a web sign-in with PKCE: the password goes to Blink only,
+ * once, and is never kept; what's kept is the tokens it hands back.
+ */
+export const BLINK_OAUTH = 'https://api.oauth.blink.com'
+/** Which of Blink's servers holds the account, and its number. */
+export const BLINK_TIER_INFO =
+  'https://rest-prod.immedia-semi.com/api/v1/users/tier_info'
+const AUTHORIZE = `${BLINK_OAUTH}/oauth/v2/authorize`
+const SIGN_IN = `${BLINK_OAUTH}/oauth/v2/signin`
+const VERIFY = `${BLINK_OAUTH}/oauth/v2/2fa/verify`
+const TOKEN = `${BLINK_OAUTH}/oauth/token`
+/** Where Blink's sign-in sends its code: Blink's app, which isn't here. */
+const BACK_TO_APP = 'immedia-blink://applinks.blink.com/signin/callback'
+const CLIENT = 'ios'
+const SCOPE = 'client'
+/** The sign-in pages expect Blink's iPhone app's browser; its token calls, the app. */
+const BROWSER =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'
+const APP = 'Blink/2511191620 CFNetwork/3860.200.71 Darwin/25.1.0'
+const FORM = 'application/x-www-form-urlencoded'
+const BLINK_TIMEOUT_MS = 15_000
+/** Redirects followed on a sign-in page before giving up. */
+const MOST_HOPS = 10
+/** A token Blink doesn't say the life of lasts an hour, as blinkpy takes it. */
+const DEFAULT_LIFE_S = 3600
+/** Photos come as these; anything else is turned down. */
+const PICTURES = new Set(['image/jpeg', 'image/png'])
+
+/** What a sign-in gives, and all reading the cameras needs. */
+export interface BlinkTokens {
+  accessToken: string
+  refreshToken: string
+  /** When the access token runs out, as an ISO time. */
+  expiresAt: string
+  accountId: number
+  /** The account's Blink server: `rest-<region>.immedia-semi.com`. */
+  region: string
+  /** This site, as one device to Blink: a UUID, kept from one sign-in to the next. */
+  hardwareId: string
+}
+
+/** A sign-in waiting for the code Blink sent: no password in it. */
+export interface PendingSignIn {
+  cookies: string
+  csrf: string
+  verifier: string
+  hardwareId: string
+}
+
+export type SignInStep = { tokens: BlinkTokens } | { pending: PendingSignIn }
+
+/** One camera, as Blink lists it. */
+export interface BlinkCamera {
+  id: number
+  networkId: number
+  name: string
+  /** Its latest photo's address on the account's Blink server; null with none. */
+  photo: string | null
+  /** When that photo was taken, when Blink says. */
+  takenAt: string | null
+}
+
+export interface BlinkPhoto {
+  bytes: Uint8Array
+  contentType: string
+}
+
+/** Blink turned down the password, or no longer takes the sign-in. */
+export class SignInRefused extends Error {}
+/** Blink turned down the code it sent. */
+export class CodeRefused extends Error {}
+
+export interface Blink {
+  signIn(
+    email: string,
+    password: string,
+    hardwareId: string,
+  ): Promise<SignInStep>
+  finishSignIn(pending: PendingSignIn, code: string): Promise<BlinkTokens>
+  refresh(tokens: BlinkTokens): Promise<BlinkTokens>
+  cameras(tokens: BlinkTokens): Promise<BlinkCamera[]>
+  photo(tokens: BlinkTokens, address: string): Promise<BlinkPhoto>
+}
+
+/** The kinds of camera on Blink's home screen, and what each is called in a photo's address. */
+const KINDS = [
+  { key: 'cameras', type: 'catalina' },
+  { key: 'owls', type: 'owl' },
+  { key: 'doorbells', type: 'lotus' },
+] as const
+
+const REDIRECTS = new Set([301, 302, 303, 307, 308])
+const REFUSED = new Set([401, 403])
+
+/** Cookies a browser would keep, sent back as one header. */
+class CookieJar {
+  private readonly cookies = new Map<string, string>()
+  constructor(saved = '') {
+    for (const pair of saved.split('; ')) {
+      const at = pair.indexOf('=')
+      if (at > 0) this.cookies.set(pair.slice(0, at), pair.slice(at + 1))
+    }
+  }
+  keep(response: Response) {
+    for (const cookie of response.headers.getSetCookie()) {
+      const [pair] = cookie.split(';')
+      const at = pair.indexOf('=')
+      if (at > 0)
+        this.cookies.set(pair.slice(0, at).trim(), pair.slice(at + 1).trim())
+    }
+  }
+  toString() {
+    return [...this.cookies]
+      .map(([name, value]) => `${name}=${value}`)
+      .join('; ')
+  }
+}
+
+const base64Url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '')
+
+/** PKCE: a secret for this sign-in, and the hash Blink checks it against. */
+async function pkce() {
+  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)))
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(verifier),
+  )
+  return { verifier, challenge: base64Url(new Uint8Array(digest)) }
+}
+
+/** The page's sign-in token, from the JSON in its `oauth-args` script. */
+function csrfOf(html: string): string | null {
+  const script = /<script[^>]*id="oauth-args"[^>]*>([\s\S]*?)<\/script>/.exec(
+    html,
+  )?.[1]
+  if (!script) return null
+  try {
+    const token: unknown = (JSON.parse(script) as Record<string, unknown>)[
+      'csrf-token'
+    ]
+    return typeof token === 'string' && token !== '' ? token : null
+  } catch {
+    return null
+  }
+}
+
+/** The time in a photo's address (`ts=`, in seconds), as an ISO time. */
+function takenAtOf(address: string): string | null {
+  const seconds = /[?&]ts=([0-9]{9,11})(?:&|$)/.exec(address)?.[1]
+  return seconds ? new Date(Number(seconds) * 1000).toISOString() : null
+}
+
+/** A camera's latest photo's address, from what the home screen gives. */
+function photoOf(
+  thumbnail: unknown,
+  type: string,
+  accountId: number,
+  networkId: number,
+  id: number,
+): string | null {
+  const given = typeof thumbnail === 'number' ? String(thumbnail) : thumbnail
+  if (typeof given !== 'string' || given === '') return null
+  // Only the time: the address is built from it.
+  if (/^[0-9]+$/.test(given))
+    return `/api/v3/media/accounts/${accountId}/networks/${networkId}/${type}/${id}/thumbnail/thumbnail.jpg?ts=${given}&ext=`
+  if (!given.startsWith('/') || given.startsWith('//')) return null
+  // The old kind is an address without its ending.
+  return given.includes('?') ? given : `${given}.jpg`
+}
+
+const numberOf = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isSafeInteger(value)
+    ? value
+    : typeof value === 'string' && /^[0-9]+$/.test(value)
+      ? Number(value)
+      : null
+
+export function blinkClient(
+  fetcher: typeof fetch = fetch,
+  now: () => Date = () => new Date(),
+): Blink {
+  /** One request, its redirects not followed, its cookies kept. */
+  const send = async (url: string, init: RequestInit, jar?: CookieJar) => {
+    const headers = new Headers(init.headers)
+    const cookies = jar?.toString()
+    if (cookies) headers.set('Cookie', cookies)
+    const response = await fetcher(url, {
+      ...init,
+      headers,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(BLINK_TIMEOUT_MS),
+    })
+    jar?.keep(response)
+    return response
+  }
+
+  /** A sign-in page, following redirects as a browser does, keeping cookies on the way. */
+  const page = async (start: string, jar: CookieJar) => {
+    let url = start
+    for (let hop = 0; hop < MOST_HOPS; hop++) {
+      const response = await send(url, { headers: pageHeaders() }, jar)
+      const location = response.headers.get('Location')
+      if (!REDIRECTS.has(response.status) || location === null) return response
+      const next = new URL(location, url)
+      // The sign-in's cookies go to Blink alone, never to a host it sends us on to.
+      if (next.origin !== BLINK_OAUTH)
+        throw new Error("Blink's sign-in sent us to another site.")
+      url = next.toString()
+    }
+    throw new Error("Blink's sign-in sent too many redirects.")
+  }
+
+  const pageHeaders = () => ({
+    [Header.USER_AGENT]: BROWSER,
+    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9',
+  })
+  const postHeaders = () => ({
+    [Header.USER_AGENT]: BROWSER,
+    Accept: '*/*',
+    [Header.CONTENT_TYPE]: FORM,
+    [Header.ORIGIN]: BLINK_OAUTH,
+    Referer: SIGN_IN,
+  })
+
+  /** Trades the code from Blink's sign-in for tokens, then finds the account. */
+  const tokensFor = async (
+    jar: CookieJar,
+    verifier: string,
+    hardwareId: string,
+  ): Promise<BlinkTokens> => {
+    const back = await send(
+      AUTHORIZE,
+      {
+        headers: {
+          [Header.USER_AGENT]: BROWSER,
+          Accept: '*/*',
+          Referer: SIGN_IN,
+        },
+      },
+      jar,
+    )
+    const location = back.headers.get('Location') ?? ''
+    const code = REDIRECTS.has(back.status)
+      ? new URL(location, AUTHORIZE).searchParams.get('code')
+      : null
+    if (!code) throw new Error("Blink's sign-in gave no code to trade.")
+    // Turned down here, it's not the password or code (those were taken):
+    // Blink changed something, so it isn't reported as either.
+    const given = await token(
+      new URLSearchParams({
+        app_brand: 'blink',
+        client_id: CLIENT,
+        code,
+        code_verifier: verifier,
+        grant_type: 'authorization_code',
+        hardware_id: hardwareId,
+        redirect_uri: BACK_TO_APP,
+        scope: SCOPE,
+      }),
+    ).catch((error: unknown) => {
+      throw error instanceof SignInRefused
+        ? new Error("Blink wouldn't trade its sign-in code for tokens.")
+        : error
+    })
+    const tier = await send(BLINK_TIER_INFO, {
+      headers: {
+        [Header.AUTHORIZATION]: bearer(given.accessToken),
+        [Header.USER_AGENT]: APP,
+      },
+    })
+    if (!tier.ok)
+      throw new Error(`Blink's account lookup answered ${tier.status}.`)
+    const { tier: region, account_id } = await tier.json<{
+      tier?: unknown
+      account_id?: unknown
+    }>()
+    const accountId = numberOf(account_id)
+    if (
+      typeof region !== 'string' ||
+      !/^[a-z0-9-]+$/.test(region) ||
+      accountId === null
+    )
+      throw new Error("Blink's account lookup gave no account.")
+    if (given.refreshToken === null)
+      throw new Error("Blink's sign-in gave no refresh token.")
+    return {
+      accessToken: given.accessToken,
+      refreshToken: given.refreshToken,
+      expiresAt: given.expiresAt,
+      accountId,
+      region,
+      hardwareId,
+    }
+  }
+
+  /** Blink's token endpoint: a new access token, and maybe a new refresh token. */
+  const token = async (form: URLSearchParams) => {
+    const response = await send(TOKEN, {
+      method: Method.POST,
+      headers: {
+        [Header.USER_AGENT]: APP,
+        [Header.CONTENT_TYPE]: FORM,
+        Accept: '*/*',
+      },
+      body: form.toString(),
+    })
+    if (REFUSED.has(response.status) || response.status === 400)
+      throw new SignInRefused('Blink no longer takes the sign-in.')
+    if (!response.ok)
+      throw new Error(`Blink's sign-in answered ${response.status}.`)
+    const given = await response.json<{
+      access_token?: unknown
+      refresh_token?: unknown
+      expires_in?: unknown
+    }>()
+    if (typeof given.access_token !== 'string')
+      throw new Error("Blink's sign-in gave no token.")
+    const life = numberOf(given.expires_in) ?? DEFAULT_LIFE_S
+    return {
+      accessToken: given.access_token,
+      refreshToken:
+        typeof given.refresh_token === 'string' ? given.refresh_token : null,
+      expiresAt: new Date(now().getTime() + life * 1000).toISOString(),
+    }
+  }
+
+  /** The account's own Blink server, read with the sign-in. */
+  const server = (tokens: BlinkTokens) =>
+    `https://rest-${tokens.region}.immedia-semi.com`
+  const read = async (tokens: BlinkTokens, address: string) => {
+    const url = new URL(address, server(tokens))
+    // The sign-in goes to the account's Blink server and nowhere else.
+    if (
+      !address.startsWith('/') ||
+      address.startsWith('//') ||
+      url.origin !== server(tokens)
+    )
+      throw new Error("That address isn't on the account's Blink server.")
+    const response = await send(url.toString(), {
+      headers: {
+        [Header.AUTHORIZATION]: bearer(tokens.accessToken),
+        [Header.USER_AGENT]: APP,
+      },
+    })
+    if (REFUSED.has(response.status))
+      throw new SignInRefused('Blink no longer takes the sign-in.')
+    if (!response.ok) throw new Error(`Blink answered ${response.status}.`)
+    return response
+  }
+
+  return {
+    async signIn(email, password, hardwareId) {
+      const { verifier, challenge } = await pkce()
+      const jar = new CookieJar()
+      const query = new URLSearchParams({
+        app_brand: 'blink',
+        app_version: '50.1',
+        client_id: CLIENT,
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        device_brand: 'Apple',
+        device_model: 'iPhone16,1',
+        device_os_version: '26.1',
+        hardware_id: hardwareId,
+        redirect_uri: BACK_TO_APP,
+        response_type: 'code',
+        scope: SCOPE,
+      })
+      await page(`${AUTHORIZE}?${query}`, jar)
+      const signInPage = await page(SIGN_IN, jar)
+      const csrf = signInPage.ok ? csrfOf(await signInPage.text()) : null
+      if (csrf === null) throw new Error("Blink's sign-in page has changed.")
+      const signedIn = await send(
+        SIGN_IN,
+        {
+          method: Method.POST,
+          headers: postHeaders(),
+          body: new URLSearchParams({
+            username: email,
+            password,
+            'csrf-token': csrf,
+          }).toString(),
+        },
+        jar,
+      )
+      const pending = { cookies: jar.toString(), csrf, verifier, hardwareId }
+      if (signedIn.status === 412) return { pending }
+      if (signedIn.status === 202) {
+        const said = (await signedIn.json().catch(() => ({}))) as Record<
+          string,
+          unknown
+        >
+        if (said.tsv_state || said.tsv_methods || said.next_time_in_secs)
+          return { pending }
+      }
+      if (!REDIRECTS.has(signedIn.status))
+        throw new SignInRefused('Blink turned down that email and password.')
+      return { tokens: await tokensFor(jar, verifier, hardwareId) }
+    },
+
+    async finishSignIn(pending, code) {
+      const jar = new CookieJar(pending.cookies)
+      const verified = await send(
+        VERIFY,
+        {
+          method: Method.POST,
+          headers: postHeaders(),
+          body: new URLSearchParams({
+            '2fa_code': code.trim(),
+            'csrf-token': pending.csrf,
+            remember_me: 'false',
+          }).toString(),
+        },
+        jar,
+      )
+      const said =
+        verified.status === 201
+          ? ((await verified.json().catch(() => ({}))) as { status?: unknown })
+          : {}
+      if (said.status !== 'auth-completed')
+        throw new CodeRefused('Blink turned down that code.')
+      return tokensFor(jar, pending.verifier, pending.hardwareId)
+    },
+
+    async refresh(tokens) {
+      const given = await token(
+        new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: tokens.refreshToken,
+          client_id: CLIENT,
+          scope: SCOPE,
+          hardware_id: tokens.hardwareId,
+        }),
+      )
+      return {
+        ...tokens,
+        accessToken: given.accessToken,
+        refreshToken: given.refreshToken ?? tokens.refreshToken,
+        expiresAt: given.expiresAt,
+      }
+    },
+
+    async cameras(tokens) {
+      const home = await (
+        await read(tokens, `/api/v3/accounts/${tokens.accountId}/homescreen`)
+      ).json<Record<string, unknown>>()
+      const cameras: BlinkCamera[] = []
+      for (const { key, type } of KINDS) {
+        const listed = home[key]
+        if (!Array.isArray(listed)) continue
+        for (const device of listed as Record<string, unknown>[]) {
+          const id = numberOf(device.id)
+          const networkId = numberOf(device.network_id)
+          if (id === null || networkId === null) continue
+          const photo = photoOf(
+            device.thumbnail,
+            typeof device.type === 'string' && /^[a-z_]+$/.test(device.type)
+              ? device.type
+              : type,
+            tokens.accountId,
+            networkId,
+            id,
+          )
+          cameras.push({
+            id,
+            networkId,
+            name:
+              typeof device.name === 'string' && device.name.trim() !== ''
+                ? device.name.trim()
+                : `Camera ${id}`,
+            photo,
+            takenAt: photo === null ? null : takenAtOf(photo),
+          })
+        }
+      }
+      return cameras
+    },
+
+    async photo(tokens, address) {
+      const response = await read(tokens, address)
+      const contentType = (response.headers.get(Header.CONTENT_TYPE) ?? '')
+        .split(';')[0]
+        .trim()
+      if (!PICTURES.has(contentType))
+        throw new Error(`Blink sent ${contentType || 'something'} for a photo.`)
+      return {
+        bytes: new Uint8Array(await response.arrayBuffer()),
+        contentType,
+      }
+    },
+  }
+}

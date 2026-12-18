@@ -24,6 +24,7 @@ import { Link } from '../../router'
 import { nextRaceWhen, raceLine } from './raceLine'
 import { SiteErrorsFold } from './SiteErrorsFold'
 import type { AdminTools } from './tools'
+import { TrackCameras } from './TrackCameras'
 import { VisitorsCard } from './VisitorsCard'
 import { ActivityChart } from './ActivityChart'
 import { TodayWeather } from './TodayWeather'
@@ -285,6 +286,8 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
         </Link>
       )}
 
+      {/* The track photos, to judge the status by (D45). */}
+      <TrackCameras />
       <VisitorsCard />
       <ActivityChart />
     </>

@@ -5,6 +5,8 @@ import { QUESTIONS_PATH } from '../../shared/questionLog'
 import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import { activityAdmin } from './activity'
+import type { Blink } from '../blink'
+import { camerasAdmin } from './cameras'
 import { lessonsAdmin } from '../motoLessons'
 import { errorsAdmin } from '../siteErrors'
 import { motoUse } from '../motoUse'
@@ -38,6 +40,8 @@ const MOTO_USE_ROUTE = adminRoute(MOTO_USE_PATH)
 export interface AdminHelpers extends ReviewHelpers {
   /** USA BMX's track-operator admin, with the operator's key (D41). */
   usaBmx: UsaBmxAdmin | null
+  /** The track's Blink cameras (D45). */
+  blink: Blink
 }
 
 /**
@@ -91,6 +95,7 @@ export async function admin(
     (await statusAdmin(request, env, email, now, route)) ??
     (await usaBmxAdmin(request, env, now, route, helpers.usaBmx)) ??
     (await activityAdmin(request, now, route, helpers.github)) ??
+    (await camerasAdmin(request, env, now, route, helpers.blink)) ??
     (await scheduleAdmin(request, env, email, now, route))
   if (answered) return answered
   throw new Problem(404, ApiProblem.NOT_FOUND)

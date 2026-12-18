@@ -1,0 +1,435 @@
+import { AdminAlertTopic, AlertTag } from '../shared/alerts'
+import {
+  CameraShown,
+  isFreshPhoto,
+  type AdminCamera,
+  type CameraAccount,
+  type TrackPhotos,
+} from '../shared/cameras'
+import { adminAlert } from './alerts'
+import type { Env } from './api'
+import { noteError } from './siteErrors'
+import {
+  SignInRefused,
+  type Blink,
+  type BlinkCamera,
+  type BlinkTokens,
+  type PendingSignIn,
+  type SignInStep,
+} from './blink'
+
+/**
+ * Track photos from the Blink cameras (user, 2026-12-17; PLAN D45): the
+ * sign-in, kept in D1 for this site alone, and each camera's newest photo.
+ */
+
+/** The cameras are read at this many minutes past each hour (UTC), from the every-minute run. */
+export const CAMERA_READ_MINUTE = 10
+/** A sign-in waiting for its code longer than this has to start again. */
+export const CODE_WAIT_MINUTES = 15
+/** A token this close to running out is renewed first. */
+const RENEW_BEFORE_MS = 5 * 60_000
+/** D1 keeps at most 2 MB a value; a bigger photo isn't kept. */
+const MOST_PHOTO_BYTES = 1_900_000
+/** A camera Blink hasn't listed for this long is gone. */
+const CAMERA_GONE_MS = 24 * 3_600_000
+
+interface AccountRow {
+  hardware_id: string
+  access_token: string | null
+  refresh_token: string | null
+  expires_at: string | null
+  account_id: number | null
+  region: string | null
+  pending: string | null
+  pending_at: string | null
+  is_refused: number
+  read_at: string | null
+}
+
+const accountRow = (env: Env) =>
+  env.DB.prepare('SELECT * FROM blink_account WHERE id = 1').first<AccountRow>()
+
+/** The kept sign-in, or null while signed out. */
+function tokensOf(row: AccountRow | null): BlinkTokens | null {
+  if (
+    !row?.access_token ||
+    !row.refresh_token ||
+    !row.expires_at ||
+    row.account_id === null ||
+    !row.region
+  )
+    return null
+  return {
+    accessToken: row.access_token,
+    refreshToken: row.refresh_token,
+    expiresAt: row.expires_at,
+    accountId: row.account_id,
+    region: row.region,
+    hardwareId: row.hardware_id,
+  }
+}
+
+/** This site's device id to Blink, made at the first sign-in and kept. */
+async function hardwareId(env: Env): Promise<string> {
+  const row = await accountRow(env)
+  if (row) return row.hardware_id
+  const id = crypto.randomUUID().toUpperCase()
+  await env.DB.prepare(
+    'INSERT OR IGNORE INTO blink_account (id, hardware_id) VALUES (1, ?)',
+  )
+    .bind(id)
+    .run()
+  return (await accountRow(env))!.hardware_id
+}
+
+/** Keeps the tokens: a new sign-in's (`signedInAt`), or renewed ones. */
+async function keepTokens(
+  env: Env,
+  tokens: BlinkTokens,
+  signedInAt: Date | null,
+) {
+  await env.DB.prepare(
+    `UPDATE blink_account SET access_token = ?, refresh_token = ?,
+       expires_at = ?, account_id = ?, region = ?,
+       signed_in_at = COALESCE(?, signed_in_at),
+       pending = NULL, pending_at = NULL, is_refused = 0
+     WHERE id = 1`,
+  )
+    .bind(
+      tokens.accessToken,
+      tokens.refreshToken,
+      tokens.expiresAt,
+      tokens.accountId,
+      tokens.region,
+      signedInAt?.toISOString() ?? null,
+    )
+    .run()
+}
+
+/** What the admin page shows of the sign-in and the cameras. */
+export async function cameraAccount(
+  env: Env,
+  now: Date,
+): Promise<CameraAccount> {
+  const row = await accountRow(env)
+  const { results } = await env.DB.prepare(
+    `SELECT id, name, shown, taken_at AS takenAt,
+       photo IS NOT NULL AS hasPhoto
+     FROM camera ORDER BY name COLLATE NOCASE, id`,
+  ).all<Omit<AdminCamera, 'hasPhoto'> & { hasPhoto: number }>()
+  return {
+    signedIn: tokensOf(row) !== null && row?.is_refused === 0,
+    needsCode: pendingOf(row, now) !== null,
+    refused: row?.is_refused === 1,
+    readAt: row?.read_at ?? null,
+    cameras: results.map((camera) => ({
+      ...camera,
+      hasPhoto: camera.hasPhoto === 1,
+    })),
+  }
+}
+
+/** A sign-in waiting for its code, unless it has timed out. */
+function pendingOf(row: AccountRow | null, now: Date): PendingSignIn | null {
+  if (!row?.pending || !row.pending_at) return null
+  if (now.getTime() - Date.parse(row.pending_at) > CODE_WAIT_MINUTES * 60_000)
+    return null
+  return JSON.parse(row.pending) as PendingSignIn
+}
+
+/** Whether a sign-in has been waiting for its code and timed out. */
+export async function codeTimedOut(env: Env, now: Date) {
+  const row = await accountRow(env)
+  return Boolean(row?.pending) && pendingOf(row, now) === null
+}
+
+/**
+ * Signs in to Blink with the operator's email and password, which go to
+ * Blink and are never kept. Signed in, the cameras are read at once.
+ */
+export async function signInToBlink(
+  env: Env,
+  blink: Blink,
+  now: Date,
+  email: string,
+  password: string,
+): Promise<void> {
+  const step: SignInStep = await blink.signIn(
+    email,
+    password,
+    await hardwareId(env),
+  )
+  if ('pending' in step) {
+    await env.DB.prepare(
+      'UPDATE blink_account SET pending = ?, pending_at = ? WHERE id = 1',
+    )
+      .bind(JSON.stringify(step.pending), now.toISOString())
+      .run()
+    return
+  }
+  await keepTokens(env, step.tokens, now)
+  await firstRead(env, blink, now)
+}
+
+/**
+ * The read just after signing in: the sign-in stands whatever it finds, so
+ * a hiccup is noted, not said as a failed sign-in; the hour's read tries again.
+ */
+async function firstRead(env: Env, blink: Blink, now: Date) {
+  await readCameras(env, blink, now).catch((error: unknown) =>
+    noteError(env, "The track cameras weren't read after signing in:", error),
+  )
+}
+
+/**
+ * Finishes a sign-in with the code Blink sent; false when no sign-in is
+ * waiting for one (or it timed out).
+ */
+export async function finishBlinkSignIn(
+  env: Env,
+  blink: Blink,
+  now: Date,
+  code: string,
+): Promise<boolean> {
+  const pending = pendingOf(await accountRow(env), now)
+  if (pending === null) return false
+  await keepTokens(env, await blink.finishSignIn(pending, code), now)
+  await firstRead(env, blink, now)
+  return true
+}
+
+/** Forgets the sign-in and the photos; where each camera shows stays. */
+export async function signOutOfBlink(env: Env) {
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE blink_account SET access_token = NULL, refresh_token = NULL,
+         expires_at = NULL, account_id = NULL, region = NULL,
+         signed_in_at = NULL, pending = NULL, pending_at = NULL,
+         is_refused = 0, read_at = NULL
+       WHERE id = 1`,
+    ),
+    env.DB.prepare(
+      `UPDATE camera SET photo = NULL, photo_type = NULL, photo_address = NULL,
+         taken_at = NULL`,
+    ),
+  ])
+}
+
+/** Sets where a camera's photo shows; false for a camera there isn't. */
+export async function showCamera(env: Env, id: number, shown: CameraShown) {
+  const { meta } = await env.DB.prepare(
+    'UPDATE camera SET shown = ? WHERE id = ?',
+  )
+    .bind(shown, id)
+    .run()
+  return meta.changes > 0
+}
+
+/**
+ * Blink stopped taking the sign-in: noted, so the reads stop, and the
+ * operator alerted, once, until signing in again.
+ */
+async function signInEnded(env: Env, now: Date) {
+  const row = await accountRow(env)
+  if (row?.is_refused === 1) return
+  await env.DB.batch([
+    env.DB.prepare('UPDATE blink_account SET is_refused = 1 WHERE id = 1'),
+    ...adminAlert(
+      env,
+      now,
+      AdminAlertTopic.CAMERAS,
+      AlertTag.cameras(),
+      'Blink needs you to sign in again',
+      'The track photos stopped. Sign in to Blink again on the Today tab.',
+    ),
+  ])
+}
+
+/**
+ * New tokens for ones about to run out. Two reads at once (the hour's and
+ * Read now) may both renew: if Blink turns this one down because the other
+ * already did, the other's tokens are used, not taken as the sign-in ending.
+ */
+async function renew(
+  env: Env,
+  blink: Blink,
+  tokens: BlinkTokens,
+): Promise<BlinkTokens> {
+  try {
+    const renewed = await blink.refresh(tokens)
+    await keepTokens(env, renewed, null)
+    return renewed
+  } catch (error) {
+    if (!(error instanceof SignInRefused)) throw error
+    const now = tokensOf(await accountRow(env))
+    if (now && now.refreshToken !== tokens.refreshToken) return now
+    throw error
+  }
+}
+
+/**
+ * Reads the cameras: Blink's list (names change, cameras come and go), then
+ * each showing camera's photo, when it's a new one. Signed out or refused,
+ * reads nothing. Blink refusing the sign-in ends it (`SignInRefused` thrown
+ * on, after noting it).
+ */
+export async function readCameras(env: Env, blink: Blink, now: Date) {
+  const row = await accountRow(env)
+  let tokens = tokensOf(row)
+  if (tokens === null || row?.is_refused === 1) return
+  try {
+    if (Date.parse(tokens.expiresAt) - now.getTime() < RENEW_BEFORE_MS)
+      tokens = await renew(env, blink, tokens)
+    let listed: BlinkCamera[]
+    try {
+      listed = await blink.cameras(tokens)
+    } catch (error) {
+      // Blink may end a token before the time it gave: renewed once before
+      // the sign-in counts as ended.
+      if (!(error instanceof SignInRefused)) throw error
+      tokens = await renew(env, blink, tokens)
+      listed = await blink.cameras(tokens)
+    }
+    const seen = now.toISOString()
+    await env.DB.batch([
+      ...listed.map((camera) =>
+        env.DB.prepare(
+          `INSERT INTO camera (id, network_id, name, seen_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET network_id = excluded.network_id,
+             name = excluded.name, seen_at = excluded.seen_at`,
+        ).bind(camera.id, camera.networkId, camera.name, seen),
+      ),
+      // A camera Blink hasn't listed for a day goes, with its photo and
+      // setting. One read leaving cameras out is more likely Blink's hiccup
+      // than cameras gone, so it takes a day; an empty list deletes nothing.
+      ...(listed.length > 0
+        ? [
+            env.DB.prepare('DELETE FROM camera WHERE seen_at < ?').bind(
+              new Date(now.getTime() - CAMERA_GONE_MS).toISOString(),
+            ),
+          ]
+        : []),
+      env.DB.prepare('UPDATE blink_account SET read_at = ? WHERE id = 1').bind(
+        seen,
+      ),
+    ])
+    const { results: showing } = await env.DB.prepare(
+      `SELECT id, photo_address AS address FROM camera WHERE shown != ?`,
+    )
+      .bind(CameraShown.OFF)
+      .all<{ id: number; address: string | null }>()
+    const kept = new Map(showing.map((c) => [c.id, c.address]))
+    for (const camera of listed) {
+      if (!kept.has(camera.id) || camera.photo === null) continue
+      const before = kept.get(camera.id)
+      if (before === camera.photo) continue
+      // One camera's photo failing leaves the others, and the sign-in, be:
+      // only the list above speaks for the sign-in.
+      try {
+        const photo = await blink.photo(tokens, camera.photo)
+        if (photo.bytes.length > MOST_PHOTO_BYTES) {
+          // Not fetched again until there's a newer one.
+          await env.DB.prepare(
+            `UPDATE camera SET photo = NULL, photo_type = NULL,
+               photo_address = ?, taken_at = NULL WHERE id = ?`,
+          )
+            .bind(camera.photo, camera.id)
+            .run()
+          continue
+        }
+        await env.DB.prepare(
+          `UPDATE camera SET photo = ?, photo_type = ?, photo_address = ?,
+             taken_at = ? WHERE id = ?`,
+        )
+          .bind(
+            photo.bytes,
+            photo.contentType,
+            camera.photo,
+            // Without Blink's time, a photo that changed since the last read
+            // is from the last hour; the first one seen may be old, so it has
+            // no time, and riders don't see it.
+            camera.takenAt ?? (before ? seen : null),
+            camera.id,
+          )
+          .run()
+      } catch (error) {
+        await noteError(
+          env,
+          `The ${camera.name} camera's photo wasn't read:`,
+          error,
+        )
+      }
+    }
+  } catch (error) {
+    if (error instanceof SignInRefused) await signInEnded(env, now)
+    throw error
+  }
+}
+
+/**
+ * The every-minute run's part: at CAMERA_READ_MINUTE past each hour, the
+ * cameras are read, when signed in.
+ */
+export async function runCameraReads(
+  env: Env,
+  { blink, now }: { blink: Blink; now: Date },
+) {
+  if (now.getUTCMinutes() !== CAMERA_READ_MINUTE) return
+  try {
+    await readCameras(env, blink, now)
+  } catch (error) {
+    // Already noted, and the operator alerted: nothing more to say.
+    if (error instanceof SignInRefused) return
+    throw error
+  }
+}
+
+/** Riders' list: the site's cameras with a photo new enough to show. */
+export async function trackPhotos(env: Env, now: Date): Promise<TrackPhotos> {
+  const { results } = await env.DB.prepare(
+    `SELECT id, name, taken_at AS takenAt FROM camera
+     WHERE shown = ? AND photo IS NOT NULL AND taken_at IS NOT NULL
+     ORDER BY name COLLATE NOCASE, id`,
+  )
+    .bind(CameraShown.SITE)
+    .all<{ id: number; name: string; takenAt: string }>()
+  return { photos: results.filter((photo) => isFreshPhoto(photo.takenAt, now)) }
+}
+
+/**
+ * A camera's kept photo, if it shows where it's asked for: the site asks
+ * for site cameras' fresh photos only, by the time in their address (`at`),
+ * so an old address never gets a newer photo; the admin page, any that shows.
+ */
+export async function cameraPhoto(
+  env: Env,
+  id: number,
+  { forSite, now, at }: { forSite: boolean; now: Date; at?: string | null },
+): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  const row = await env.DB.prepare(
+    `SELECT shown, photo, photo_type AS type, taken_at AS takenAt
+     FROM camera WHERE id = ? AND photo IS NOT NULL`,
+  )
+    .bind(id)
+    .first<{
+      shown: CameraShown
+      photo: ArrayBuffer | Uint8Array | number[]
+      type: string
+      takenAt: string | null
+    }>()
+  if (row === null || row.shown === CameraShown.OFF) return null
+  if (
+    forSite &&
+    (row.shown !== CameraShown.SITE ||
+      row.takenAt === null ||
+      row.takenAt !== at ||
+      !isFreshPhoto(row.takenAt, now))
+  )
+    return null
+  // D1 gives a BLOB back as an array of numbers; Node's SQLite, as bytes.
+  return {
+    bytes: new Uint8Array(row.photo as ArrayLike<number>),
+    contentType: row.type,
+  }
+}

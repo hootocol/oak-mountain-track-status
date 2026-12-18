@@ -208,6 +208,16 @@ export function PhotoIcon() {
   )
 }
 
+/** A camera: its body, lens and the bump on top. */
+export function CameraIcon() {
+  return (
+    <Icon>
+      <path d="M4 8.5h3.5L9 6h6l1.5 2.5H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </Icon>
+  )
+}
+
 const CLOUD = 'M7 18h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-.8A4.3 4.3 0 0 0 7 18z'
 const RAIN_CLOUD =
   'M7 14h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-.8A4.3 4.3 0 0 0 7 14z'

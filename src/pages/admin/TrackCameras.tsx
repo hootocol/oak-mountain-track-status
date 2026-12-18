@@ -1,0 +1,266 @@
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import {
+  CameraShown,
+  adminCameraPhotoPath,
+  type AdminCamera,
+  type CameraAccount,
+} from '../../../shared/cameras'
+import { api, messageOf } from '../../api'
+import { useNow } from '../../useNow'
+import { TrackCamerasWords } from './trackCamerasWords'
+
+/** Where a camera's photo shows, as the picker says it. */
+const SHOWN_WORDS: Record<CameraShown, string> = {
+  [CameraShown.OFF]: 'Off',
+  [CameraShown.ADMIN]: 'Admin only',
+  [CameraShown.SITE]: 'On the site',
+}
+
+function CameraCard({
+  camera,
+  busy,
+  onShow,
+}: {
+  camera: AdminCamera
+  busy: boolean
+  onShow: (shown: CameraShown) => void
+}) {
+  const pickId = useId()
+  const now = useNow()
+  return (
+    <article className="cameras__camera">
+      <h3 className="admin-card__title">{camera.name}</h3>
+      {camera.shown !== CameraShown.OFF &&
+        (camera.hasPhoto ? (
+          <>
+            <img
+              className="cameras__photo"
+              src={adminCameraPhotoPath(camera.id, camera.takenAt)}
+              alt={`The ${camera.name} camera's photo`}
+              loading="lazy"
+            />
+            <p className="admin-card__note">
+              {camera.takenAt
+                ? TrackCamerasWords.taken(camera.takenAt, now)
+                : TrackCamerasWords.NO_TIME}
+            </p>
+          </>
+        ) : (
+          <p className="admin-card__note">{TrackCamerasWords.NO_PHOTO}</p>
+        ))}
+      <label htmlFor={pickId} className="cameras__label">
+        {TrackCamerasWords.SHOWN}
+      </label>
+      <select
+        id={pickId}
+        className="cameras__field"
+        value={camera.shown}
+        disabled={busy}
+        onChange={(e) => onShow(e.target.value as CameraShown)}
+      >
+        {Object.values(CameraShown).map((shown) => (
+          <option key={shown} value={shown}>
+            {SHOWN_WORDS[shown]}
+          </option>
+        ))}
+      </select>
+    </article>
+  )
+}
+
+/**
+ * The track cameras (user, 2026-12-17; PLAN D45): the Blink sign-in, and
+ * where each camera's photo shows.
+ */
+export function TrackCameras() {
+  const headingId = useId()
+  const emailId = useId()
+  const passwordId = useId()
+  const codeId = useId()
+  const [account, setAccount] = useState<CameraAccount | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const now = useNow()
+
+  useEffect(() => {
+    let current = true
+    api.cameras().then(
+      (got) => current && setAccount(got),
+      (e) => current && setProblem(messageOf(e)),
+    )
+    return () => {
+      current = false
+    }
+  }, [])
+
+  /** One step with Blink: what it says back, or why not. */
+  async function step(saying: string, run: () => Promise<CameraAccount>) {
+    setBusy(saying)
+    setProblem(null)
+    try {
+      setAccount(await run())
+      return true
+    } catch (e) {
+      setProblem(messageOf(e))
+      // Where things stand now: a timed-out code or an ended sign-in shows
+      // the sign-in form again.
+      await api.cameras().then(setAccount, () => {})
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function signIn(e: FormEvent) {
+    e.preventDefault()
+    const sent = password
+    // Gone from the page whatever Blink says.
+    setPassword('')
+    await step(TrackCamerasWords.SIGNING_IN, () => api.blinkSignIn(email, sent))
+  }
+
+  async function finish(e: FormEvent) {
+    e.preventDefault()
+    if (await step(TrackCamerasWords.SIGNING_IN, () => api.blinkCode(code)))
+      setCode('')
+  }
+
+  /** Sets where a camera shows; one just turned on gets its photo now. */
+  async function show(camera: AdminCamera, shown: CameraShown) {
+    const set = await step('', () => api.showCamera(camera.id, shown))
+    if (set && shown !== CameraShown.OFF && !camera.hasPhoto)
+      await step(TrackCamerasWords.READING, () => api.readCameras())
+  }
+
+  return (
+    <section className="panel cameras" aria-labelledby={headingId}>
+      <h2 id={headingId}>{TrackCamerasWords.HEADING}</h2>
+      <p className="admin-card__note">{TrackCamerasWords.ABOUT}</p>
+      {account === null ? (
+        <p className="admin-card__note">
+          {problem ?? TrackCamerasWords.LOADING}
+        </p>
+      ) : account.needsCode ? (
+        <form className="cameras__form" onSubmit={(e) => void finish(e)}>
+          <p className="admin-card__note">{TrackCamerasWords.CODE_ABOUT}</p>
+          <label htmlFor={codeId} className="cameras__label">
+            {TrackCamerasWords.CODE}
+          </label>
+          <input
+            id={codeId}
+            className="cameras__field"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            required
+          />
+          <button
+            type="submit"
+            className="button button--plate"
+            disabled={busy !== null}
+          >
+            {busy || TrackCamerasWords.FINISH}
+          </button>
+          <button
+            type="button"
+            className="button button--quiet"
+            disabled={busy !== null}
+            onClick={() => void step('', () => api.blinkSignOut())}
+          >
+            {TrackCamerasWords.START_OVER}
+          </button>
+        </form>
+      ) : !account.signedIn ? (
+        <form className="cameras__form" onSubmit={(e) => void signIn(e)}>
+          {account.refused && (
+            <p className="cameras__problem">{TrackCamerasWords.REFUSED}</p>
+          )}
+          <p className="admin-card__note">{TrackCamerasWords.SIGN_IN_ABOUT}</p>
+          <label htmlFor={emailId} className="cameras__label">
+            {TrackCamerasWords.EMAIL}
+          </label>
+          <input
+            id={emailId}
+            className="cameras__field"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <label htmlFor={passwordId} className="cameras__label">
+            {TrackCamerasWords.PASSWORD}
+          </label>
+          <input
+            id={passwordId}
+            className="cameras__field"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <button
+            type="submit"
+            className="button button--plate"
+            disabled={busy !== null}
+          >
+            {busy || TrackCamerasWords.SIGN_IN}
+          </button>
+        </form>
+      ) : (
+        <>
+          <p className="admin-card__note">{TrackCamerasWords.FACES}</p>
+          <p className="admin-card__note">
+            {TrackCamerasWords.read(account.readAt, now)}
+          </p>
+          <div className="cameras__actions">
+            <button
+              type="button"
+              className="button button--quiet"
+              disabled={busy !== null}
+              onClick={() =>
+                void step(TrackCamerasWords.READING, () => api.readCameras())
+              }
+            >
+              {busy === TrackCamerasWords.READING
+                ? busy
+                : TrackCamerasWords.READ_NOW}
+            </button>
+            <button
+              type="button"
+              className="button button--quiet"
+              disabled={busy !== null}
+              onClick={() => void step('', () => api.blinkSignOut())}
+            >
+              {TrackCamerasWords.SIGN_OUT}
+            </button>
+          </div>
+          {account.cameras.length === 0 ? (
+            <p className="admin-card__note">{TrackCamerasWords.NONE}</p>
+          ) : (
+            <div className="cameras__grid">
+              {account.cameras.map((camera) => (
+                <CameraCard
+                  key={camera.id}
+                  camera={camera}
+                  busy={busy !== null}
+                  onShow={(shown) => void show(camera, shown)}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      {account !== null && problem && (
+        <p role="alert" className="cameras__problem">
+          {problem}
+        </p>
+      )}
+    </section>
+  )
+}

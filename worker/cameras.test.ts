@@ -1,0 +1,711 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { AdminAlertTopic } from '../shared/alerts'
+import {
+  ADMIN_CAMERAS_PATH,
+  CAMERAS_PATH,
+  CameraAdminPath,
+  CameraProblem,
+  CameraShown,
+  adminCameraPath,
+  adminCameraPhotoPath,
+  cameraPhotoPath,
+} from '../shared/cameras'
+import { handle, type Deps, type Env } from './api'
+import {
+  CodeRefused,
+  SignInRefused,
+  type Blink,
+  type BlinkCamera,
+  type BlinkTokens,
+  type PendingSignIn,
+} from './blink'
+import { CAMERA_READ_MINUTE, runCameraReads } from './cameras'
+import { fakeD1, migration } from './testing/fakeD1'
+
+const SITE = 'http://localhost:5173'
+const NOW = new Date('2026-12-18T15:10:00Z')
+const HOUR = 3_600_000
+
+let siteKey: JsonWebKey
+beforeAll(async () => {
+  const pair = (await crypto.subtle.generateKey(
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    true,
+    ['sign', 'verify'],
+  )) as CryptoKeyPair
+  siteKey = (await crypto.subtle.exportKey(
+    'jwk',
+    pair.privateKey,
+  )) as JsonWebKey
+})
+
+const tokensFor = (hardwareId: string, n = 1): BlinkTokens => ({
+  accessToken: `access-${n}`,
+  refreshToken: `refresh-${n}`,
+  expiresAt: new Date(now.getTime() + 4 * HOUR).toISOString(),
+  accountId: 99,
+  region: 'u011',
+  hardwareId,
+})
+
+const GATE: BlinkCamera = {
+  id: 11,
+  networkId: 5,
+  name: 'Gate',
+  photo: '/gate/1.jpg',
+  takenAt: '2026-12-18T15:00:00.000Z',
+}
+const FIRST_HALF: BlinkCamera = {
+  id: 12,
+  networkId: 5,
+  name: 'First half',
+  photo: '/first/1.jpg',
+  takenAt: '2026-12-18T15:00:00.000Z',
+}
+const SECOND_HALF: BlinkCamera = {
+  id: 13,
+  networkId: 5,
+  name: 'Second half',
+  photo: '/second/1.jpg',
+  takenAt: null,
+}
+
+const JPEG = (n: number) => new Uint8Array([0xff, 0xd8, 0xff, n])
+
+/** Blink, as the tests need it: what it lists, and what it was asked. */
+function fakeBlink() {
+  const asked = {
+    signIns: [] as { email: string; password: string; hardwareId: string }[],
+    codes: [] as string[],
+    refreshes: 0,
+    photos: [] as string[],
+    tokensUsed: [] as string[],
+  }
+  const state = {
+    needsCode: false,
+    wrongPassword: false,
+    wrongCode: false,
+    refuseRefresh: false,
+    refuseReads: false,
+    cameras: [GATE, FIRST_HALF, SECOND_HALF],
+    /** Photo addresses Blink won't give, and how it says so. */
+    failingPhotos: new Map<string, Error>(),
+    /** Photo addresses that come back too big to keep. */
+    hugePhotos: new Set<string>(),
+    /** Run as a renewal starts: another read renewing at the same moment. */
+    duringRefresh: async () => {},
+  }
+  const client: Blink = {
+    async signIn(email, password, hardwareId) {
+      asked.signIns.push({ email, password, hardwareId })
+      if (state.wrongPassword) throw new SignInRefused('no')
+      const pending: PendingSignIn = {
+        cookies: 'session=s1',
+        csrf: 'csrf-1',
+        verifier: 'verifier-1',
+        hardwareId,
+      }
+      return state.needsCode ? { pending } : { tokens: tokensFor(hardwareId) }
+    },
+    async finishSignIn(pending, code) {
+      asked.codes.push(code)
+      if (state.wrongCode) throw new CodeRefused('no')
+      return tokensFor(pending.hardwareId)
+    },
+    async refresh(tokens) {
+      asked.refreshes++
+      await state.duringRefresh()
+      if (state.refuseRefresh) throw new SignInRefused('no')
+      return tokensFor(tokens.hardwareId, 2)
+    },
+    async cameras(tokens) {
+      asked.tokensUsed.push(tokens.accessToken)
+      if (state.refuseReads) throw new SignInRefused('no')
+      return state.cameras
+    },
+    async photo(_tokens, address) {
+      asked.photos.push(address)
+      const failure = state.failingPhotos.get(address)
+      if (failure) throw failure
+      if (state.hugePhotos.has(address))
+        return { bytes: new Uint8Array(2_000_000), contentType: 'image/jpeg' }
+      return { bytes: JPEG(asked.photos.length), contentType: 'image/jpeg' }
+    },
+  }
+  return { client, asked, state }
+}
+
+let env: Env
+let now: Date
+let blink: ReturnType<typeof fakeBlink>
+const deps = (): Deps => ({
+  now: () => now,
+  weather: async () => null,
+  blink: blink.client,
+})
+
+beforeEach(() => {
+  env = {
+    DB: fakeD1(),
+    DEV_ADMIN_EMAIL: 'operator@example.com',
+    VAPID_KEY: JSON.stringify(siteKey),
+  }
+  now = NOW
+  blink = fakeBlink()
+})
+
+const call = (path: string, init: RequestInit = {}) =>
+  handle(new Request(SITE + path, init), env, deps())
+const send = (path: string, body: unknown, method = 'POST') =>
+  call(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+// The replies, checked by the assertions themselves.
+// oxlint-disable-next-line typescript/no-explicit-any
+const json = async (response: Response): Promise<any> => response.json()
+const account = async () => json(await call(ADMIN_CAMERAS_PATH))
+const signIn = () =>
+  send(CameraAdminPath.SIGN_IN, {
+    email: 'track@example.com',
+    password: 'the-password',
+  })
+const show = (id: number, shown: string) =>
+  send(adminCameraPath(id), { shown }, 'PUT')
+const readNow = () => send(CameraAdminPath.READ, {})
+const alerts = async () =>
+  (
+    await env.DB.prepare('SELECT topic, message FROM push_alert').all<{
+      topic: string
+      message: string
+    }>()
+  ).results
+
+describe('Signing in to Blink (user, 2026-12-17)', () => {
+  it('starts signed out, with no cameras', async () => {
+    expect(await account()).toEqual({
+      signedIn: false,
+      needsCode: false,
+      refused: false,
+      readAt: null,
+      cameras: [],
+    })
+  })
+
+  it('signs in and lists the cameras at once, every one off until picked', async () => {
+    const signed = await signIn()
+    expect(signed.status).toBe(200)
+    const after = await account()
+    expect(after.signedIn).toBe(true)
+    expect(after.readAt).toBe(NOW.toISOString())
+    expect(after.cameras).toEqual(
+      [
+        {
+          id: 13,
+          name: 'Second half',
+          shown: CameraShown.OFF,
+          hasPhoto: false,
+          takenAt: null,
+        },
+        {
+          id: 12,
+          name: 'First half',
+          shown: CameraShown.OFF,
+          hasPhoto: false,
+          takenAt: null,
+        },
+        {
+          id: 11,
+          name: 'Gate',
+          shown: CameraShown.OFF,
+          hasPhoto: false,
+          takenAt: null,
+        },
+      ].sort((a, b) => a.name.localeCompare(b.name)),
+    )
+    // No photo is read for a camera that's off.
+    expect(blink.asked.photos).toEqual([])
+  })
+
+  it('never keeps the password', async () => {
+    await signIn()
+    const { results: tables } = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    ).all<{ name: string }>()
+    for (const { name } of tables) {
+      const { results } = await env.DB.prepare(`SELECT * FROM ${name}`).all()
+      expect(JSON.stringify(results)).not.toContain('the-password')
+    }
+    expect(blink.asked.signIns[0].password).toBe('the-password')
+  })
+
+  it('is one device to Blink: the same hardware id every time', async () => {
+    await signIn()
+    await send(CameraAdminPath.SIGN_OUT, {})
+    await signIn()
+    const [first, second] = blink.asked.signIns
+    expect(first.hardwareId).toMatch(/^[0-9A-F]{8}-[0-9A-F]{4}-/)
+    expect(second.hardwareId).toBe(first.hardwareId)
+  })
+
+  it('asks for the code Blink sends, then finishes with it', async () => {
+    blink.state.needsCode = true
+    expect(await json(await signIn())).toEqual(
+      expect.objectContaining({ signedIn: false, needsCode: true }),
+    )
+    const done = await send(CameraAdminPath.CODE, { code: '123456' })
+    expect(done.status).toBe(200)
+    expect(await json(done)).toEqual(
+      expect.objectContaining({ signedIn: true, needsCode: false }),
+    )
+    expect(blink.asked.codes).toEqual(['123456'])
+  })
+
+  it('lets the operator try the code again when Blink turns it down', async () => {
+    blink.state.needsCode = true
+    await signIn()
+    blink.state.wrongCode = true
+    const wrong = await send(CameraAdminPath.CODE, { code: '000000' })
+    expect(wrong.status).toBe(400)
+    expect((await json(wrong)).error).toBe(CameraProblem.CODE_REFUSED)
+    blink.state.wrongCode = false
+    expect((await send(CameraAdminPath.CODE, { code: '123456' })).status).toBe(
+      200,
+    )
+  })
+
+  it('times out a sign-in waiting too long for its code', async () => {
+    blink.state.needsCode = true
+    await signIn()
+    now = new Date(NOW.getTime() + 16 * 60_000)
+    const late = await send(CameraAdminPath.CODE, { code: '123456' })
+    expect(late.status).toBe(400)
+    expect((await json(late)).error).toBe(CameraProblem.CODE_LATE)
+    expect(blink.asked.codes).toEqual([])
+  })
+
+  it("counts the sign-in done even if the first read hiccups: the hour's read tries again", async () => {
+    blink.state.cameras = []
+    blink.client.cameras = async () => {
+      throw new Error('Blink answered 503.')
+    }
+    const signed = await signIn()
+    expect(signed.status).toBe(200)
+    expect((await json(signed)).signedIn).toBe(true)
+  })
+
+  it('says a refusal while finishing is about the code', async () => {
+    blink.state.needsCode = true
+    await signIn()
+    blink.client.finishSignIn = async () => {
+      throw new SignInRefused('no')
+    }
+    const refused = await send(CameraAdminPath.CODE, { code: '123456' })
+    expect(refused.status).toBe(400)
+    expect((await json(refused)).error).toBe(CameraProblem.CODE_REFUSED)
+  })
+
+  it('says so when Blink turns down the password', async () => {
+    blink.state.wrongPassword = true
+    const refused = await signIn()
+    expect(refused.status).toBe(400)
+    expect((await json(refused)).error).toBe(CameraProblem.REFUSED)
+    expect((await account()).signedIn).toBe(false)
+  })
+
+  it('needs an email and a password', async () => {
+    const empty = await send(CameraAdminPath.SIGN_IN, {
+      email: ' ',
+      password: '',
+    })
+    expect(empty.status).toBe(400)
+    expect(blink.asked.signIns).toEqual([])
+  })
+
+  it('a code with no sign-in waiting is turned away', async () => {
+    const early = await send(CameraAdminPath.CODE, { code: '123456' })
+    expect(early.status).toBe(400)
+    expect((await json(early)).error).toBe(CameraProblem.NO_SIGN_IN)
+  })
+
+  it('is for signed-in admins only', async () => {
+    delete env.DEV_ADMIN_EMAIL
+    expect((await call(ADMIN_CAMERAS_PATH)).status).toBe(403)
+    expect((await signIn()).status).toBe(403)
+    expect(blink.asked.signIns).toEqual([])
+  })
+
+  it('signs out: forgets the sign-in and the photos, keeps where each shows', async () => {
+    await signIn()
+    await show(12, CameraShown.SITE)
+    await readNow()
+    await send(CameraAdminPath.SIGN_OUT, {})
+    const after = await account()
+    expect(after.signedIn).toBe(false)
+    expect(after.cameras.find((c: { id: number }) => c.id === 12)).toEqual(
+      expect.objectContaining({ shown: CameraShown.SITE, takenAt: null }),
+    )
+    expect((await json(await call(CAMERAS_PATH))).photos).toEqual([])
+    const row = await env.DB.prepare(
+      'SELECT access_token, refresh_token FROM blink_account',
+    ).first()
+    expect(row).toEqual({ access_token: null, refresh_token: null })
+  })
+})
+
+describe("Each camera's photo", () => {
+  beforeEach(async () => {
+    await signIn()
+  })
+
+  it('reads the photos of the cameras that show, and only those', async () => {
+    await show(11, CameraShown.ADMIN)
+    await show(12, CameraShown.SITE)
+    const read = await readNow()
+    expect(read.status).toBe(200)
+    expect(blink.asked.photos.sort()).toEqual(['/first/1.jpg', '/gate/1.jpg'])
+    const { cameras } = await account()
+    expect(cameras.find((c: { id: number }) => c.id === 12).takenAt).toBe(
+      '2026-12-18T15:00:00.000Z',
+    )
+  })
+
+  it("reads a photo only when it's a new one", async () => {
+    await show(12, CameraShown.SITE)
+    await readNow()
+    await readNow()
+    expect(blink.asked.photos).toEqual(['/first/1.jpg'])
+    blink.state.cameras = [
+      GATE,
+      {
+        ...FIRST_HALF,
+        photo: '/first/2.jpg',
+        takenAt: '2026-12-18T16:00:00.000Z',
+      },
+      SECOND_HALF,
+    ]
+    await readNow()
+    expect(blink.asked.photos).toEqual(['/first/1.jpg', '/first/2.jpg'])
+  })
+
+  it('never shows riders a first photo Blink gives no time for: it may be days old', async () => {
+    await show(13, CameraShown.SITE)
+    await readNow()
+    const { cameras } = await account()
+    expect(cameras.find((c: { id: number }) => c.id === 13)).toEqual(
+      expect.objectContaining({ hasPhoto: true, takenAt: null }),
+    )
+    expect((await json(await call(CAMERAS_PATH))).photos).toEqual([])
+  })
+
+  it("takes the read's time for a new photo Blink gives no time for", async () => {
+    await show(13, CameraShown.SITE)
+    await readNow()
+    now = new Date(NOW.getTime() + HOUR)
+    blink.state.cameras = [
+      GATE,
+      FIRST_HALF,
+      { ...SECOND_HALF, photo: '/second/2.jpg' },
+    ]
+    await readNow()
+    expect((await json(await call(CAMERAS_PATH))).photos).toEqual([
+      { id: 13, name: 'Second half', takenAt: now.toISOString() },
+    ])
+  })
+
+  it("keeps reading the other cameras when one camera's photo fails, and stays signed in", async () => {
+    await show(11, CameraShown.SITE)
+    await show(12, CameraShown.SITE)
+    // Even Blink refusing one photo is that camera's trouble, not the sign-in's.
+    blink.state.failingPhotos.set('/first/1.jpg', new SignInRefused('no'))
+    blink.state.failingPhotos.set(
+      '/gate/1.jpg',
+      new Error('Blink answered 404.'),
+    )
+    blink.state.cameras = [
+      FIRST_HALF,
+      GATE,
+      { ...SECOND_HALF, photo: '/second/1.jpg' },
+    ]
+    await show(13, CameraShown.SITE)
+    expect((await readNow()).status).toBe(200)
+    const after = await account()
+    expect(after.signedIn).toBe(true)
+    expect(after.refused).toBe(false)
+    expect(
+      after.cameras.find((c: { id: number }) => c.id === 13).hasPhoto,
+    ).toBe(true)
+    expect(await alerts()).toEqual([])
+  })
+
+  it('fetches a photo too big to keep only once', async () => {
+    await show(12, CameraShown.SITE)
+    blink.state.hugePhotos.add('/first/1.jpg')
+    await readNow()
+    await readNow()
+    expect(blink.asked.photos).toEqual(['/first/1.jpg'])
+    expect(
+      (await account()).cameras.find((c: { id: number }) => c.id === 12)
+        .hasPhoto,
+    ).toBe(false)
+  })
+
+  it('takes only off, admin or site', async () => {
+    const bad = await show(12, 'everywhere')
+    expect(bad.status).toBe(400)
+    expect((await json(bad)).error).toBe(CameraProblem.SHOWN)
+    expect((await show(999, CameraShown.SITE)).status).toBe(404)
+  })
+
+  it("keeps a renamed camera's setting, and drops one Blink hasn't listed for a day", async () => {
+    await show(11, CameraShown.ADMIN)
+    await show(12, CameraShown.SITE)
+    blink.state.cameras = [{ ...FIRST_HALF, name: 'Turn 1' }, SECOND_HALF]
+    now = new Date(NOW.getTime() + HOUR)
+    await readNow()
+    // Left out once is likely Blink's hiccup: the gate keeps its setting.
+    expect(
+      (await account()).cameras.find((c: { id: number }) => c.id === 11).shown,
+    ).toBe(CameraShown.ADMIN)
+    now = new Date(NOW.getTime() + 25 * HOUR)
+    await readNow()
+    const { cameras } = await account()
+    expect(
+      cameras.map((c: { id: number; name: string; shown: string }) => [
+        c.id,
+        c.name,
+        c.shown,
+      ]),
+    ).toEqual([
+      [13, 'Second half', CameraShown.OFF],
+      [12, 'Turn 1', CameraShown.SITE],
+    ])
+  })
+
+  it('shows the admin page the photos of admin and site cameras', async () => {
+    await show(11, CameraShown.ADMIN)
+    await readNow()
+    const photo = await call(adminCameraPhotoPath(11, GATE.takenAt!))
+    expect(photo.status).toBe(200)
+    expect(photo.headers.get('Content-Type')).toBe('image/jpeg')
+    expect([...new Uint8Array(await photo.arrayBuffer())]).toEqual([...JPEG(1)])
+    await show(11, CameraShown.OFF)
+    expect((await call(adminCameraPhotoPath(11, GATE.takenAt!))).status).toBe(
+      404,
+    )
+  })
+})
+
+describe('The photos on the site', () => {
+  beforeEach(async () => {
+    await signIn()
+    await show(11, CameraShown.ADMIN)
+    await show(12, CameraShown.SITE)
+    await readNow()
+  })
+
+  it("lists only the cameras on the site, never the gate's admin-only one", async () => {
+    expect(await json(await call(CAMERAS_PATH))).toEqual({
+      photos: [
+        { id: 12, name: 'First half', takenAt: '2026-12-18T15:00:00.000Z' },
+      ],
+    })
+  })
+
+  it("serves a site camera's photo, and never an admin-only one", async () => {
+    const photo = await call(cameraPhotoPath(12, FIRST_HALF.takenAt!))
+    expect(photo.status).toBe(200)
+    expect(photo.headers.get('Content-Type')).toBe('image/jpeg')
+    expect(photo.headers.get('Cache-Control')).toMatch(/public/)
+    expect((await call(cameraPhotoPath(11, GATE.takenAt!))).status).toBe(404)
+    expect((await call(cameraPhotoPath(13, NOW.toISOString()))).status).toBe(
+      404,
+    )
+  })
+
+  it('is kept by phones only briefly, so a camera taken off the site goes soon', async () => {
+    const photo = await call(cameraPhotoPath(12, FIRST_HALF.takenAt!))
+    expect(photo.headers.get('Cache-Control')).toBe('public, max-age=300')
+  })
+
+  it('serves a photo only at its own address, so an old address never gets a newer photo', async () => {
+    expect(
+      (await call(cameraPhotoPath(12, '2026-12-18T14:00:00.000Z'))).status,
+    ).toBe(404)
+    expect((await call('/api/cameras/12/photo')).status).toBe(404)
+  })
+
+  it("keeps each photo at Cloudflare's edge, so busy mornings don't each read the database", async () => {
+    const kept = new Map<string, Response>()
+    const edge = {
+      match: async (request: Request) => kept.get(request.url)?.clone(),
+      put: async (request: Request, response: Response) => {
+        kept.set(request.url, response)
+      },
+    }
+    ;(globalThis as { caches?: unknown }).caches = { default: edge }
+    try {
+      const address = cameraPhotoPath(12, FIRST_HALF.takenAt!)
+      const first = await call(address)
+      expect(first.status).toBe(200)
+      const bytes = [...new Uint8Array(await first.arrayBuffer())]
+      await env.DB.prepare('DELETE FROM camera').run()
+      const again = await call(address)
+      expect(again.status).toBe(200)
+      expect([...new Uint8Array(await again.arrayBuffer())]).toEqual(bytes)
+      // A photo it won't serve isn't kept.
+      expect((await call(cameraPhotoPath(11, GATE.takenAt!))).status).toBe(404)
+      expect(kept.size).toBe(1)
+    } finally {
+      delete (globalThis as { caches?: unknown }).caches
+    }
+  })
+
+  it('leaves out a photo more than three hours old', async () => {
+    now = new Date(Date.parse(FIRST_HALF.takenAt!) + 3 * HOUR + 60_000)
+    expect((await json(await call(CAMERAS_PATH))).photos).toEqual([])
+    expect((await call(cameraPhotoPath(12, FIRST_HALF.takenAt!))).status).toBe(
+      404,
+    )
+  })
+
+  it('stops showing a camera the moment it is turned off', async () => {
+    await show(12, CameraShown.OFF)
+    expect((await json(await call(CAMERAS_PATH))).photos).toEqual([])
+    expect((await call(cameraPhotoPath(12, FIRST_HALF.takenAt!))).status).toBe(
+      404,
+    )
+  })
+})
+
+describe('The hourly read', () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 18, 16, minute))
+
+  it(`reads at ${CAMERA_READ_MINUTE} past each hour, and not before`, async () => {
+    await signIn()
+    await show(12, CameraShown.SITE)
+    blink.asked.tokensUsed.length = 0
+    await runCameraReads(env, {
+      blink: blink.client,
+      now: at(CAMERA_READ_MINUTE - 1),
+    })
+    expect(blink.asked.tokensUsed).toEqual([])
+    await runCameraReads(env, {
+      blink: blink.client,
+      now: at(CAMERA_READ_MINUTE),
+    })
+    expect(blink.asked.tokensUsed).toHaveLength(1)
+  })
+
+  it('reads nothing while signed out', async () => {
+    await runCameraReads(env, {
+      blink: blink.client,
+      now: at(CAMERA_READ_MINUTE),
+    })
+    expect(blink.asked.tokensUsed).toEqual([])
+  })
+
+  it('renews the sign-in when it is about to run out, and keeps the new tokens', async () => {
+    await signIn()
+    now = new Date(NOW.getTime() + 4 * HOUR)
+    await readNow()
+    expect(blink.asked.refreshes).toBe(1)
+    expect(blink.asked.tokensUsed.at(-1)).toBe('access-2')
+    const row = await env.DB.prepare(
+      'SELECT refresh_token FROM blink_account',
+    ).first()
+    expect(row).toEqual({ refresh_token: 'refresh-2' })
+  })
+
+  it('alerts the operator once when Blink stops taking the sign-in, and stops reading', async () => {
+    await signIn()
+    now = new Date(NOW.getTime() + 4 * HOUR)
+    blink.state.refuseRefresh = true
+    expect((await readNow()).status).toBe(400)
+    expect((await account()).refused).toBe(true)
+    const sent = await alerts()
+    expect(sent).toHaveLength(1)
+    expect(sent[0].topic).toBe(AdminAlertTopic.CAMERAS)
+    expect(JSON.parse(sent[0].message).title).toMatch(/Blink/)
+    // The next hours try no more, and alert no more.
+    await runCameraReads(env, {
+      blink: blink.client,
+      now: new Date(Date.UTC(2026, 11, 18, 20, CAMERA_READ_MINUTE)),
+    })
+    expect(blink.asked.refreshes).toBe(1)
+    expect(await alerts()).toHaveLength(1)
+    // Signing in again clears it.
+    blink.state.refuseRefresh = false
+    await signIn()
+    expect((await account()).refused).toBe(false)
+  })
+
+  it('uses the tokens another read just renewed, rather than ending a good sign-in', async () => {
+    await signIn()
+    now = new Date(NOW.getTime() + 4 * HOUR)
+    // The other read renews first, and Blink no longer takes the old token.
+    blink.state.duringRefresh = async () => {
+      await env.DB.prepare(
+        "UPDATE blink_account SET access_token = 'access-9', refresh_token = 'refresh-9', expires_at = ?",
+      )
+        .bind(new Date(now.getTime() + 4 * HOUR).toISOString())
+        .run()
+    }
+    blink.state.refuseRefresh = true
+    expect((await readNow()).status).toBe(200)
+    expect((await account()).refused).toBe(false)
+    expect(blink.asked.tokensUsed.at(-1)).toBe('access-9')
+    expect(await alerts()).toEqual([])
+  })
+
+  it('also counts a read Blink refuses as the sign-in ending', async () => {
+    await signIn()
+    blink.state.refuseReads = true
+    await readNow()
+    expect((await account()).refused).toBe(true)
+    expect(await alerts()).toHaveLength(1)
+  })
+
+  it('renews once when Blink turns down a token early, before calling the sign-in ended', async () => {
+    await signIn()
+    const list = blink.client.cameras
+    let refusals = 1
+    blink.client.cameras = async (tokens) => {
+      if (refusals-- > 0) throw new SignInRefused('no')
+      return list(tokens)
+    }
+    expect((await readNow()).status).toBe(200)
+    expect(blink.asked.refreshes).toBe(1)
+    expect((await account()).refused).toBe(false)
+    expect(await alerts()).toEqual([])
+  })
+})
+
+describe('The migration (0035)', () => {
+  it("gives phones with the weather check's admin alerts the Blink alert too", async () => {
+    const db = fakeD1({ before: '0035_cameras.sql' })
+    await db
+      .prepare(
+        `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
+         VALUES ('a', 'k', 'x', '2026-12-01'), ('b', 'k', 'x', '2026-12-01')`,
+      )
+      .run()
+    await db
+      .prepare(
+        "INSERT INTO push_topic (topic, endpoint) VALUES ('admin', 'a'), ('admin-feedback', 'b')",
+      )
+      .run()
+    db.exec(migration('0035_cameras.sql'))
+    const { results } = await db
+      .prepare(
+        'SELECT topic, endpoint FROM push_topic ORDER BY endpoint, topic',
+      )
+      .all()
+    expect(results).toEqual([
+      { topic: 'admin', endpoint: 'a' },
+      { topic: AdminAlertTopic.CAMERAS, endpoint: 'a' },
+      { topic: 'admin-feedback', endpoint: 'b' },
+    ])
+  })
+})

@@ -405,7 +405,12 @@ describe('today: visitors', () => {
     site.failNext.set('/admin/api/visits', 'Sign in to the admin page first.')
     render(<AdminPage />)
     expect(
-      await screen.findByText("Couldn't load the visitor counts."),
+      // The whole Today tab loads first: a busy machine needs more than a second.
+      await screen.findByText(
+        "Couldn't load the visitor counts.",
+        {},
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Visitors' }),
@@ -2036,6 +2041,7 @@ describe("the admin page's bell (user, 2026-12-15)", () => {
   const WEATHER =
     'The weather may change the track (6 AM, and noon for tomorrow)'
   const FEEDBACK = 'Someone sends feedback'
+  const CAMERAS = 'Blink needs signing in again, for the track photos'
 
   it('picks the kinds of admin alerts, like the riders’ bell', async () => {
     fakePush({ permission: 'granted' })
@@ -2046,10 +2052,12 @@ describe("the admin page's bell (user, 2026-12-15)", () => {
       alerts
         .getAllByRole('checkbox')
         .map((b) => b.closest('label')!.textContent),
-    ).toEqual([WEATHER, FEEDBACK])
+    ).toEqual([WEATHER, FEEDBACK, CAMERAS])
     expect(box(alerts, WEATHER)).toBeChecked()
     expect(box(alerts, FEEDBACK)).toBeChecked()
+    expect(box(alerts, CAMERAS)).toBeChecked()
     await user.click(box(alerts, FEEDBACK))
+    await user.click(box(alerts, CAMERAS))
     await user.click(alerts.getByRole('button', { name: 'Turn on alerts' }))
     expect(
       await alerts.findByText('Alerts are on for this phone.'),

@@ -486,3 +486,45 @@
 .home > * {
   margin-top: 2.5rem;
 }
+
+/* See the track (D45): under the status, opening the cameras' photos. */
+.see-track {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+}
+
+.see-track .icon {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.track-photos {
+  display: grid;
+  gap: 1rem;
+}
+
+.track-photos__photo {
+  margin: 0;
+}
+
+.track-photos__photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--rule);
+}
+
+.track-photos__photo figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  margin-top: 0.35rem;
+}

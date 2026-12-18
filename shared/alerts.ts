@@ -26,6 +26,8 @@ export type AlertTopic = (typeof AlertTopic)[keyof typeof AlertTopic]
 export const AdminAlertTopic = {
   WEATHER: 'admin',
   FEEDBACK: 'admin-feedback',
+  /** Blink needs signing in again, for the track photos (D45). */
+  CAMERAS: 'admin-cameras',
 } as const
 export type AdminAlertTopic =
   (typeof AdminAlertTopic)[keyof typeof AdminAlertTopic]
@@ -40,6 +42,10 @@ export const ADMIN_ALERT_TOPICS: readonly {
     label: 'The weather may change the track (6 AM, and noon for tomorrow)',
   },
   { topic: AdminAlertTopic.FEEDBACK, label: 'Someone sends feedback' },
+  {
+    topic: AdminAlertTopic.CAMERAS,
+    label: 'Blink needs signing in again, for the track photos',
+  },
 ]
 
 /** The topics as riders choose them, in order. */
@@ -80,6 +86,8 @@ export const AlertTag = {
   release: () => 'release',
   /** One tag for all feedback: a burst sends one alert (user, 2026-12-13). */
   feedback: () => 'feedback',
+  /** The Blink sign-in for the track photos ended (D45). */
+  cameras: () => 'cameras',
 } as const
 
 export const PushProblem = {

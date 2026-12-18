@@ -3,6 +3,7 @@ import { adminRoute } from '../shared/apiPaths'
 import { CALENDAR_PATH, raceCalendarDate } from '../shared/calendarFeed'
 import type { Weather } from '../shared/weather'
 import { claudeClient, type Asker } from './ask'
+import { blinkClient, type Blink } from './blink'
 import type { SheetReader } from './motoSheets'
 import { noteError } from './siteErrors'
 import { adminEmail, type AuthEnv, type KeysFor } from './auth'
@@ -16,6 +17,7 @@ import { ApiProblem, Problem, reply } from './routes/http'
 import { motoRoute } from './routes/moto'
 import { pushRoute } from './routes/push'
 import { ridersRoute } from './routes/riders'
+import { camerasRoute } from './routes/cameras'
 import { calendar } from './routes/schedule'
 import { statusRoute } from './routes/status'
 import { visitRoute } from './routes/visits'
@@ -66,6 +68,8 @@ export interface Deps {
   github?: GitHub
   /** USA BMX's track-operator admin; the operator's, when the key is set. */
   usaBmx?: UsaBmxAdmin
+  /** The track's Blink cameras (D45); Blink's own, by default. */
+  blink?: Blink
 }
 
 export async function handle(
@@ -80,6 +84,7 @@ export async function handle(
     review,
     github,
     usaBmx,
+    blink,
   }: Deps = {},
 ): Promise<Response> {
   try {
@@ -107,6 +112,7 @@ export async function handle(
             (env.GITHUB_TOKEN ? githubIssues(env.GITHUB_TOKEN) : null),
           usaBmx:
             usaBmx ?? (env.USABMX_TOKEN ? usaBmxAdmin(env.USABMX_TOKEN) : null),
+          blink: blink ?? blinkClient(),
         },
       )
     }
@@ -129,6 +135,7 @@ export async function handle(
       (await visitRoute(request, env, pathname, at)) ??
       (await forecastRoute(request, env, pathname, at)) ??
       (await ridersRoute(request, env, pathname, at)) ??
+      (await camerasRoute(request, env, pathname, at)) ??
       (await statusRoute(request, env, pathname, at))
     if (answered) return answered
     throw new Problem(404, ApiProblem.NOT_FOUND)

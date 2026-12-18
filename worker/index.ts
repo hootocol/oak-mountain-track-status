@@ -1,4 +1,6 @@
 import { runAlerts } from './alerts'
+import { blinkClient } from './blink'
+import { runCameraReads } from './cameras'
 import { forecast, weatherReply } from './routes/forecast'
 import { rememberMeasured } from './measuredRain'
 import { rememberForecast } from './rainMemory'
@@ -75,6 +77,14 @@ export default {
             ),
           forgetOldQuestions(env, new Date()).catch((error: unknown) =>
             noteError(env, "Old questions weren't deleted:", error),
+          ),
+          // Once an hour: the track cameras' newest photos (D45), by the
+          // minute this run was due, so a run that starts late still reads.
+          runCameraReads(env, {
+            blink: blinkClient(),
+            now: new Date(controller.scheduledTime),
+          }).catch((error: unknown) =>
+            noteError(env, "The track cameras weren't read:", error),
           ),
           // Not waited on by the check: a slow Weather Service mustn't hold
           // up the status or alerts, and its rain is read next minute.

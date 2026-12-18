@@ -1,0 +1,430 @@
+import { describe, expect, it } from 'vitest'
+import {
+  BLINK_OAUTH,
+  BLINK_TIER_INFO,
+  CodeRefused,
+  SignInRefused,
+  blinkClient,
+  type BlinkTokens,
+} from './blink'
+
+interface Sent {
+  method: string
+  url: URL
+  headers: Headers
+  body: string
+}
+
+const HARDWARE = '7B0B7E52-6B7E-4E0B-9B47-0C1F2A3B4C5D'
+const SIGN_IN_PAGE = `<html><head>
+<script id="oauth-args" type="application/json">{"csrf-token":"csrf-1","other":1}</script>
+</head></html>`
+const BACK_TO_APP =
+  'immedia-blink://applinks.blink.com/signin/callback?code=the-code&state=x'
+const TOKENS = {
+  access_token: 'access-1',
+  refresh_token: 'refresh-1',
+  expires_in: 14_400,
+}
+const NOW = new Date('2026-12-18T15:00:00Z')
+
+type Answer = (sent: Sent) => Response
+
+/** Blink, answering each `METHOD https://host/path` as given, in turn. */
+function blink(replies: Record<string, Answer | Answer[]>) {
+  const sent: Sent[] = []
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const url = new URL(String(input))
+    const method = init.method ?? 'GET'
+    const one: Sent = {
+      method,
+      url,
+      headers: new Headers(init.headers),
+      body: init.body === undefined ? '' : String(init.body),
+    }
+    sent.push(one)
+    const key = `${method} ${url.origin}${url.pathname}`
+    const answers = replies[key]
+    const answer = Array.isArray(answers) ? answers.shift() : answers
+    return answer ? answer(one) : new Response('no', { status: 404 })
+  }
+  return {
+    sent,
+    client: blinkClient(fetcher as typeof fetch, () => NOW),
+    to: (key: string) =>
+      sent.filter(
+        (s) => `${s.method} ${s.url.origin}${s.url.pathname}` === key,
+      ),
+  }
+}
+
+const redirect = (location: string, cookie?: string) => () => {
+  const headers = new Headers({ Location: location })
+  if (cookie) headers.append('Set-Cookie', cookie)
+  return new Response(null, { status: 302, headers })
+}
+
+const AUTHORIZE = `GET ${BLINK_OAUTH}/oauth/v2/authorize`
+const SIGN_IN_GET = `GET ${BLINK_OAUTH}/oauth/v2/signin`
+const SIGN_IN_POST = `POST ${BLINK_OAUTH}/oauth/v2/signin`
+const VERIFY = `POST ${BLINK_OAUTH}/oauth/v2/2fa/verify`
+const TOKEN = `POST ${BLINK_OAUTH}/oauth/token`
+const TIER = `GET ${BLINK_TIER_INFO}`
+const HOME =
+  'GET https://rest-u011.immedia-semi.com/api/v3/accounts/99/homescreen'
+
+/** Blink's sign-in, up to the password: a cookie, then the page with its token. */
+const signInPage = () => ({
+  [AUTHORIZE]: [
+    redirect(`${BLINK_OAUTH}/oauth/v2/signin`, 'session=s1; Path=/; HttpOnly'),
+    redirect(BACK_TO_APP),
+  ],
+  [SIGN_IN_GET]: () =>
+    new Response(SIGN_IN_PAGE, {
+      headers: { 'Set-Cookie': 'csrf=c1; Path=/' },
+    }),
+})
+const handsOutTokens = {
+  [TOKEN]: () => Response.json(TOKENS),
+  [TIER]: () => Response.json({ tier: 'u011', account_id: 99 }),
+}
+
+const SIGNED_IN: BlinkTokens = {
+  accessToken: 'access-1',
+  refreshToken: 'refresh-1',
+  expiresAt: '2026-12-18T19:00:00.000Z',
+  accountId: 99,
+  region: 'u011',
+  hardwareId: HARDWARE,
+}
+
+const base64Url = (bytes: ArrayBuffer) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '')
+
+describe("Blink's sign-in (user, 2026-12-17)", () => {
+  it('signs in with the password alone when Blink asks no code, and keeps only tokens', async () => {
+    const { client, to } = blink({
+      ...signInPage(),
+      [SIGN_IN_POST]: redirect(`${BLINK_OAUTH}/oauth/v2/authorize`),
+      ...handsOutTokens,
+    })
+    expect(
+      await client.signIn('me@example.com', 'the-password', HARDWARE),
+    ).toEqual({
+      tokens: SIGNED_IN,
+    })
+    const [posted] = to(SIGN_IN_POST)
+    const form = new URLSearchParams(posted.body)
+    expect(form.get('username')).toBe('me@example.com')
+    expect(form.get('password')).toBe('the-password')
+    expect(form.get('csrf-token')).toBe('csrf-1')
+    // The cookies Blink set on the way, sent back as a browser would.
+    expect(posted.headers.get('Cookie')).toBe('session=s1; csrf=c1')
+  })
+
+  it("proves it's the same sign-in that started (PKCE): the code's verifier matches its challenge", async () => {
+    const { client, to } = blink({
+      ...signInPage(),
+      [SIGN_IN_POST]: redirect(`${BLINK_OAUTH}/oauth/v2/authorize`),
+      ...handsOutTokens,
+    })
+    await client.signIn('me@example.com', 'the-password', HARDWARE)
+    const challenge = to(AUTHORIZE)[0].url.searchParams.get('code_challenge')
+    const verifier = new URLSearchParams(to(TOKEN)[0].body).get('code_verifier')
+    expect(verifier).toMatch(/^[A-Za-z0-9_-]{43,}$/)
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(verifier!),
+    )
+    expect(challenge).toBe(base64Url(digest))
+    expect(to(AUTHORIZE)[0].url.searchParams.get('hardware_id')).toBe(HARDWARE)
+    const token = new URLSearchParams(to(TOKEN)[0].body)
+    expect(token.get('code')).toBe('the-code')
+    expect(token.get('grant_type')).toBe('authorization_code')
+  })
+
+  it('waits for the code Blink sends, keeping no password', async () => {
+    const { client, to } = blink({
+      ...signInPage(),
+      [SIGN_IN_POST]: () =>
+        Response.json(
+          { tsv_state: 'needed', next_time_in_secs: 60 },
+          { status: 202 },
+        ),
+    })
+    const step = await client.signIn('me@example.com', 'the-password', HARDWARE)
+    expect('pending' in step).toBe(true)
+    if (!('pending' in step)) return
+    expect(JSON.stringify(step.pending)).not.toContain('the-password')
+    expect(step.pending.csrf).toBe('csrf-1')
+    expect(step.pending.cookies).toBe('session=s1; csrf=c1')
+    expect(to(TOKEN)).toHaveLength(0)
+  })
+
+  it('also waits for a code when Blink answers 412', async () => {
+    const { client } = blink({
+      ...signInPage(),
+      [SIGN_IN_POST]: () => new Response(null, { status: 412 }),
+    })
+    const step = await client.signIn('me@example.com', 'the-password', HARDWARE)
+    expect('pending' in step).toBe(true)
+  })
+
+  it('finishes with the code', async () => {
+    const first = blink({
+      ...signInPage(),
+      [SIGN_IN_POST]: () => new Response(null, { status: 412 }),
+    })
+    const step = await first.client.signIn('me@example.com', 'pw', HARDWARE)
+    if (!('pending' in step)) throw new Error('expected a code to be asked')
+    const { client, to } = blink({
+      [VERIFY]: () =>
+        Response.json({ status: 'auth-completed' }, { status: 201 }),
+      [AUTHORIZE]: redirect(BACK_TO_APP),
+      ...handsOutTokens,
+    })
+    expect(await client.finishSignIn(step.pending, ' 123456 ')).toEqual(
+      SIGNED_IN,
+    )
+    const verify = new URLSearchParams(to(VERIFY)[0].body)
+    expect(verify.get('2fa_code')).toBe('123456')
+    expect(verify.get('csrf-token')).toBe('csrf-1')
+    expect(to(VERIFY)[0].headers.get('Cookie')).toBe('session=s1; csrf=c1')
+    // The verifier from the start of the sign-in, kept with it.
+    expect(new URLSearchParams(to(TOKEN)[0].body).get('code_verifier')).toBe(
+      step.pending.verifier,
+    )
+  })
+
+  it('says so when Blink turns down the password', async () => {
+    const { client } = blink({
+      ...signInPage(),
+      [SIGN_IN_POST]: () => new Response('nope', { status: 401 }),
+    })
+    await expect(
+      client.signIn('me@example.com', 'wrong', HARDWARE),
+    ).rejects.toBeInstanceOf(SignInRefused)
+  })
+
+  it('says so when Blink turns down the code', async () => {
+    const { client } = blink({
+      [VERIFY]: () => Response.json({ status: 'bad-code' }, { status: 400 }),
+    })
+    await expect(
+      client.finishSignIn(
+        {
+          cookies: 'session=s1',
+          csrf: 'csrf-1',
+          verifier: 'v',
+          hardwareId: HARDWARE,
+        },
+        '000000',
+      ),
+    ).rejects.toBeInstanceOf(CodeRefused)
+  })
+
+  it('never takes the sign-in cookies to another site', async () => {
+    const { client, sent } = blink({
+      [AUTHORIZE]: redirect('https://elsewhere.example/login', 'session=s1'),
+    })
+    await expect(
+      client.signIn('me@example.com', 'the-password', HARDWARE),
+    ).rejects.toThrow('another site')
+    expect(sent.every((s) => s.url.origin === BLINK_OAUTH)).toBe(true)
+  })
+
+  it("doesn't blame the password when Blink won't trade its own code for tokens", async () => {
+    const { client } = blink({
+      ...signInPage(),
+      [SIGN_IN_POST]: redirect(`${BLINK_OAUTH}/oauth/v2/authorize`),
+      [TOKEN]: () => new Response('no', { status: 400 }),
+    })
+    const failed = client
+      .signIn('me@example.com', 'the-password', HARDWARE)
+      .catch((error: unknown) => error)
+    expect(await failed).not.toBeInstanceOf(SignInRefused)
+    expect(String(await failed)).toContain("wouldn't trade its sign-in code")
+  })
+
+  it("fails plainly when Blink's sign-in page has changed", async () => {
+    const { client } = blink({
+      [AUTHORIZE]: redirect(`${BLINK_OAUTH}/oauth/v2/signin`),
+      [SIGN_IN_GET]: () => new Response('<html>new look</html>'),
+    })
+    await expect(
+      client.signIn('me@example.com', 'pw', HARDWARE),
+    ).rejects.toThrow(/sign-in page/)
+  })
+})
+
+describe('Staying signed in', () => {
+  it('trades the refresh token for new ones, keeping the account', async () => {
+    const { client, to } = blink({
+      [TOKEN]: () =>
+        Response.json({
+          access_token: 'access-2',
+          refresh_token: 'refresh-2',
+          expires_in: 3600,
+        }),
+    })
+    expect(await client.refresh(SIGNED_IN)).toEqual({
+      ...SIGNED_IN,
+      accessToken: 'access-2',
+      refreshToken: 'refresh-2',
+      expiresAt: '2026-12-18T16:00:00.000Z',
+    })
+    const form = new URLSearchParams(to(TOKEN)[0].body)
+    expect(form.get('grant_type')).toBe('refresh_token')
+    expect(form.get('refresh_token')).toBe('refresh-1')
+    expect(form.get('hardware_id')).toBe(HARDWARE)
+  })
+
+  it('keeps the old refresh token when Blink sends no new one', async () => {
+    const { client } = blink({
+      [TOKEN]: () =>
+        Response.json({ access_token: 'access-2', expires_in: 3600 }),
+    })
+    expect((await client.refresh(SIGNED_IN)).refreshToken).toBe('refresh-1')
+  })
+
+  it('says the sign-in is over when Blink refuses the refresh token', async () => {
+    const { client } = blink({
+      [TOKEN]: () => new Response('', { status: 401 }),
+    })
+    await expect(client.refresh(SIGNED_IN)).rejects.toBeInstanceOf(
+      SignInRefused,
+    )
+  })
+
+  it("doesn't call a busy Blink a lost sign-in", async () => {
+    const { client } = blink({
+      [TOKEN]: () => new Response('', { status: 503 }),
+    })
+    const refused = client.refresh(SIGNED_IN)
+    await expect(refused).rejects.toThrow(/503/)
+    await expect(refused).rejects.not.toBeInstanceOf(SignInRefused)
+  })
+})
+
+describe("The account's cameras", () => {
+  it("lists every camera with its latest photo's address and when it was taken", async () => {
+    const { client, to } = blink({
+      [HOME]: () =>
+        Response.json({
+          cameras: [
+            {
+              id: 11,
+              name: 'Gate',
+              network_id: 5,
+              type: 'catalina',
+              // Only the time: the address is built from it.
+              thumbnail: '1797606000',
+            },
+            {
+              id: 12,
+              name: 'First half',
+              network_id: 5,
+              type: 'sedona',
+              thumbnail:
+                '/api/v3/media/accounts/99/networks/5/sedona/12/thumbnail/thumbnail.jpg?ts=1797609600&ext=',
+            },
+          ],
+          owls: [
+            {
+              id: 21,
+              name: 'Second half',
+              network_id: 6,
+              type: 'owl',
+              // The old kind: an address without the .jpg.
+              thumbnail:
+                '/media/production/account/99/network/6/owl/21/thumb_1',
+            },
+            {
+              id: 22,
+              name: 'Shed',
+              network_id: 6,
+              type: 'owl',
+              thumbnail: null,
+            },
+          ],
+          doorbells: [],
+        }),
+    })
+    expect(await client.cameras(SIGNED_IN)).toEqual([
+      {
+        id: 11,
+        networkId: 5,
+        name: 'Gate',
+        photo:
+          '/api/v3/media/accounts/99/networks/5/catalina/11/thumbnail/thumbnail.jpg?ts=1797606000&ext=',
+        takenAt: '2026-12-18T15:00:00.000Z',
+      },
+      {
+        id: 12,
+        networkId: 5,
+        name: 'First half',
+        photo:
+          '/api/v3/media/accounts/99/networks/5/sedona/12/thumbnail/thumbnail.jpg?ts=1797609600&ext=',
+        takenAt: '2026-12-18T16:00:00.000Z',
+      },
+      {
+        id: 21,
+        networkId: 6,
+        name: 'Second half',
+        photo: '/media/production/account/99/network/6/owl/21/thumb_1.jpg',
+        takenAt: null,
+      },
+      { id: 22, networkId: 6, name: 'Shed', photo: null, takenAt: null },
+    ])
+    expect(to(HOME)[0].headers.get('Authorization')).toBe('Bearer access-1')
+  })
+
+  it('reads a photo from Blink with the sign-in', async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 9])
+    const { client, to } = blink({
+      'GET https://rest-u011.immedia-semi.com/media/x/thumb.jpg': () =>
+        new Response(jpeg, { headers: { 'Content-Type': 'image/jpeg' } }),
+    })
+    const photo = await client.photo(SIGNED_IN, '/media/x/thumb.jpg')
+    expect(photo.contentType).toBe('image/jpeg')
+    expect([...photo.bytes]).toEqual([...jpeg])
+    expect(
+      to(
+        'GET https://rest-u011.immedia-semi.com/media/x/thumb.jpg',
+      )[0].headers.get('Authorization'),
+    ).toBe('Bearer access-1')
+  })
+
+  it("never sends the sign-in anywhere but the account's Blink server", async () => {
+    const { client, sent } = blink({})
+    await expect(
+      client.photo(SIGNED_IN, 'https://elsewhere.example.com/thumb.jpg'),
+    ).rejects.toThrow()
+    await expect(
+      client.photo(SIGNED_IN, '//elsewhere.example.com/x'),
+    ).rejects.toThrow()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('turns down a photo that is not a picture', async () => {
+    const { client } = blink({
+      'GET https://rest-u011.immedia-semi.com/media/x/thumb.jpg': () =>
+        new Response('<html>', { headers: { 'Content-Type': 'text/html' } }),
+    })
+    await expect(
+      client.photo(SIGNED_IN, '/media/x/thumb.jpg'),
+    ).rejects.toThrow()
+  })
+
+  it('says the sign-in is over when Blink refuses it', async () => {
+    const { client } = blink({
+      [HOME]: () => new Response('', { status: 401 }),
+    })
+    await expect(client.cameras(SIGNED_IN)).rejects.toBeInstanceOf(
+      SignInRefused,
+    )
+  })
+})

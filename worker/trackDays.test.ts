@@ -433,16 +433,17 @@ describe('admin alerts on the operator’s phone (D32)', () => {
   })
 
   it('turns them on and off for a signed-in admin', async () => {
-    const { WEATHER, FEEDBACK } = AdminAlertTopic
+    const { WEATHER, FEEDBACK, CAMERAS } = AdminAlertTopic
     expect(await (await adminAlerts('a')).json()).toEqual({
       on: false,
       topics: [],
     })
     expect(await (await adminAlerts('a', true)).json()).toEqual({
       on: true,
-      topics: [WEATHER, FEEDBACK],
+      topics: [WEATHER, FEEDBACK, CAMERAS],
     })
-    expect(await topics('a')).toEqual([WEATHER, FEEDBACK])
+    // As the database lists them.
+    expect(await topics('a')).toEqual([WEATHER, CAMERAS, FEEDBACK])
     expect(await (await adminAlerts('a', false)).json()).toEqual({
       on: false,
       topics: [],

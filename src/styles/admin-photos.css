@@ -122,3 +122,74 @@
   opacity: 0.5;
   cursor: default;
 }
+
+/* The track cameras (D45): the Blink sign-in, and each camera's setting. */
+.cameras__form {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 24rem;
+  margin-top: 0.75rem;
+}
+
+.cameras__form .button {
+  justify-self: start;
+  margin-top: 0.4rem;
+}
+
+.cameras__label {
+  font-weight: 700;
+}
+
+.cameras__field {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--paper);
+  padding: 0.45rem 0.7rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+
+.cameras__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.cameras__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.cameras__camera {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  background: var(--paper);
+  border: 2px solid var(--rule);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.cameras__photo {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--rule);
+}
+
+.cameras__problem {
+  margin: 0.5rem 0 0;
+  color: var(--problem);
+  font-weight: 700;
+}
+
+.cameras__problem:empty {
+  margin: 0;
+}

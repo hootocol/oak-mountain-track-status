@@ -66,6 +66,15 @@ import {
   type UsaBmxSent,
 } from '../shared/usaBmxRequests'
 import {
+  ADMIN_CAMERAS_PATH,
+  CAMERAS_PATH,
+  CameraAdminPath,
+  adminCameraPath,
+  type CameraAccount,
+  type CameraShown,
+  type TrackPhotos,
+} from '../shared/cameras'
+import {
   FILE_NAME_HEADER,
   MEDIA_PATH,
   mediaItemPath,
@@ -275,6 +284,24 @@ export const api = {
     call<{ removed: number }>(mediaItemPath(id), send(Method.DELETE)),
   removeRace: (date: string) =>
     call<{ races: Race[] }>(racePath(date), send(Method.DELETE)),
+  /** The track cameras' photos on the site (D45). */
+  trackPhotos: () => call<TrackPhotos>(CAMERAS_PATH),
+  /** The Blink sign-in and each camera, for the admin page. */
+  cameras: () => call<CameraAccount>(ADMIN_CAMERAS_PATH),
+  /** The password goes to Blink through the site, which never keeps it. */
+  blinkSignIn: (email: string, password: string) =>
+    call<CameraAccount>(
+      CameraAdminPath.SIGN_IN,
+      send(Method.POST, { email, password }),
+    ),
+  blinkCode: (code: string) =>
+    call<CameraAccount>(CameraAdminPath.CODE, send(Method.POST, { code })),
+  blinkSignOut: () =>
+    call<CameraAccount>(CameraAdminPath.SIGN_OUT, send(Method.POST, {})),
+  readCameras: () =>
+    call<CameraAccount>(CameraAdminPath.READ, send(Method.POST, {})),
+  showCamera: (id: number, shown: CameraShown) =>
+    call<CameraAccount>(adminCameraPath(id), send(Method.PUT, { shown })),
 }
 
 export function messageOf(error: unknown): string {
