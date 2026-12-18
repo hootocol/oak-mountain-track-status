@@ -38,6 +38,19 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.16.3',
+    date: '2026-12-18',
+    title: 'Track cameras: sign in with a browser',
+    improved: [
+      {
+        what: 'For track staff: Track cameras can now sign in to Blink through your own browser on a computer, and says straight away whether the photos can work.',
+      },
+      {
+        what: 'For track staff: when Blink blocks the sign-in, the admin page says so instead of saying the password is wrong.',
+      },
+    ],
+  },
+  {
     version: '1.16.2',
     date: '2026-12-18',
     title: 'Track camera photos on hold',
