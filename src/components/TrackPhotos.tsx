@@ -5,6 +5,7 @@ import {
   type TrackPhoto,
 } from '../../shared/cameras'
 import { api } from '../api'
+import { useNow } from '../useNow'
 import { CameraIcon } from './icons'
 import { TrackPhotosWords } from './trackPhotosWords'
 import { Sheet, type RevealFrom } from './Sheet'
@@ -12,12 +13,14 @@ import { Sheet, type RevealFrom } from './Sheet'
 const HOUR_MS = 3_600_000
 
 /**
- * Track photos (user, 2026-12-17; PLAN D45): a button beside the status
- * that opens a pane with the newest photo from each camera the operator put
- * on the site, so riders can see the track for themselves. With no new
- * photo, there's no button.
+ * Track photos (user, 2026-12-17; PLAN D45): a camera in the header, on
+ * every page (user, 2026-12-18), that opens a pane with the newest photo
+ * from each camera the operator put on the site, so riders can see the
+ * track for themselves. With no new photo, there's no camera.
  */
-export function TrackPhotos({ now }: { now: Date }) {
+export function TrackPhotos({ now: given }: { now?: Date } = {}) {
+  const ticking = useNow()
+  const now = given ?? ticking
   const [listed, setListed] = useState<TrackPhoto[]>([])
   const [revealFrom, setRevealFrom] = useState<RevealFrom | null>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -64,13 +67,14 @@ export function TrackPhotos({ now }: { now: Date }) {
       <button
         ref={button}
         type="button"
-        className="button button--plate see-track"
+        className="header-round"
+        aria-label={TrackPhotosWords.SEE}
+        title={TrackPhotosWords.SEE}
         aria-haspopup="dialog"
         aria-expanded={revealFrom !== null}
         onClick={open}
       >
         <CameraIcon />
-        {TrackPhotosWords.SEE}
       </button>
       {revealFrom && (
         <Sheet

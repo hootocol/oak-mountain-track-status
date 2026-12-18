@@ -226,59 +226,31 @@
   color: var(--footer-text);
 }
 
-/* Feedback about the site (user, 2026-12-13). */
-/* Send feedback, a pill beside the bell at the top of every page
-   (user, 2026-12-13). */
+/* The round buttons beside the bell at the top of every page: Send
+   feedback (user, 2026-12-13) and, when there are any, the track photos
+   (user, 2026-12-18). Icons only, styled as the bell. */
 .site-header__actions {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.feedback-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
+.site-header__actions .header-round .icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+/* The same feedback form, from words in the footer (user, 2026-12-18). */
+.site-footer__feedback {
   min-height: 2.75rem;
-  padding: 0 0.85rem;
-  /* Outlined like the bell beside it, so it belongs to the header rather
-     than shouting over it (user, 2026-12-13). */
-  border: 2px solid rgb(255 255 255 / 0.22);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--paper);
-  font: 700 0.95rem/1 var(--body);
-  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--footer-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
-}
-
-.feedback-pill:hover {
-  border-color: var(--plate);
-}
-
-.feedback-pill .icon {
-  flex: none;
-  width: 1.15rem;
-  height: 1.15rem;
-}
-
-.feedback-pill__short {
-  display: none;
-}
-
-/* Phones and tablets: the short word, so the menu and bell fit. */
-@media (max-width: 64rem) {
-  .feedback-pill {
-    padding: 0 0.8rem;
-  }
-
-  .feedback-pill__long {
-    display: none;
-  }
-
-  .feedback-pill__short {
-    display: inline;
-  }
 }
 
 .feedback {

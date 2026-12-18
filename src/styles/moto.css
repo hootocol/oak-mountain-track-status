@@ -690,8 +690,7 @@
     padding: 0 0.55rem;
   }
 
-  .site-nav a .icon,
-  .feedback-pill .icon {
+  .site-nav a .icon {
     display: none;
   }
 }
@@ -714,10 +713,6 @@
   .site-header:not(.admin-header) .site-nav a {
     padding: 0 0.35rem;
     font-size: 0.9rem;
-  }
-
-  .site-header:not(.admin-header) .feedback-pill {
-    padding: 0 0.6rem;
   }
 }
 

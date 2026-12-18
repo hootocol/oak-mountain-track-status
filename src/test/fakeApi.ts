@@ -1,3 +1,4 @@
+import { CAMERAS_PATH, type TrackPhoto } from '../../shared/cameras'
 import { ACTIVITY_PATH, activityDays } from '../../shared/activity'
 import { AdminPath, ApiPath } from '../../shared/apiPaths'
 import { Method } from '../../shared/http'
@@ -99,6 +100,8 @@ export interface FakeSite {
   failAccuracy: boolean
   /** The dates Oak Mountain has on USA BMX; null when sending isn't set up. */
   usaBmx: Set<string> | null
+  /** The track photos riders see (D45). */
+  trackPhotos: TrackPhoto[]
 }
 
 /** A made-up public key for alerts, as the site would give it. */
@@ -144,6 +147,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     failAccuracy: false,
     planned: [],
     usaBmx: null,
+    trackPhotos: [],
     ...start,
   }
   const reply = (body: unknown, status = 200) =>
@@ -167,6 +171,10 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       // Read with the weather, so not among the site's calls.
       if (url.pathname === RAIN_MEMORY_PATH) {
         return reply({ memory: site.rainMemory, measured: site.measuredRain })
+      }
+      // Looked for in the header on every page, so not among the calls.
+      if (url.pathname === CAMERAS_PATH) {
+        return reply({ photos: site.trackPhotos })
       }
       // Read in the background at the bottom of Today, so not among the calls.
       if (url.pathname === ACTIVITY_PATH) {

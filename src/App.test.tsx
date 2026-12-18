@@ -15,6 +15,7 @@ import { formatTrackDate } from '../shared/trackTime'
 import { App } from './App'
 import { RELEASE_SEEN_KEY, WhatsNewWords } from './components/whatsNewWords'
 import { TappedAlertWords } from './components/tappedAlertWords'
+import { TrackPhotosWords } from './components/trackPhotosWords'
 import { CLINIC_DATES, Path, navigate } from './navigation'
 import { ScheduleWords } from './pages/scheduleWords'
 import { MOTO_MET_KEY } from './ask'
@@ -146,18 +147,54 @@ describe('the site header', () => {
     expect(screen.queryByRole('region', { name: 'Get alerts' })).toBeNull()
   })
 
-  it('has Send feedback at the top, easy to see, on every page (user, 2026-12-13)', async () => {
+  it('has Send feedback at the top, as an icon, on every page (user, 2026-12-13, 2026-12-18)', async () => {
     fakeSite()
     fakePush()
     history.pushState({}, '', Path.SCHEDULE)
     render(<App />)
     const header = screen.getByRole('banner')
+    const button = within(header).getByRole('button', {
+      name: FeedbackWords.BUTTON,
+    })
+    // Just the icon, making room for the camera (user, 2026-12-18).
+    expect(button.textContent).toBe('')
+    await userEvent.click(button)
+    expect(
+      screen.getByRole('dialog', { name: FeedbackWords.HEADING }),
+    ).toBeVisible()
+  })
+
+  it('has a feedback link in the footer, in words (user, 2026-12-18)', async () => {
+    fakeSite()
+    fakePush()
+    render(<App />)
+    const footer = screen.getByRole('contentinfo')
     await userEvent.click(
-      within(header).getByRole('button', { name: FeedbackWords.BUTTON }),
+      within(footer).getByRole('button', { name: FeedbackWords.FOOTER }),
     )
     expect(
       screen.getByRole('dialog', { name: FeedbackWords.HEADING }),
     ).toBeVisible()
+  })
+
+  it('has the track photos camera in the header, on every page, when there are photos (user, 2026-12-18)', async () => {
+    fakeSite({
+      trackPhotos: [
+        { id: 12, name: 'First half', takenAt: new Date().toISOString() },
+      ],
+    })
+    fakePush()
+    history.pushState({}, '', Path.SCHEDULE)
+    render(<App />)
+    const header = screen.getByRole('banner')
+    const camera = await within(header).findByRole('button', {
+      name: TrackPhotosWords.SEE,
+    })
+    expect(camera.textContent).toBe('')
+    // Only there: the big button under the status is gone.
+    expect(
+      screen.getAllByRole('button', { name: TrackPhotosWords.SEE }),
+    ).toHaveLength(1)
   })
 })
 

@@ -5,7 +5,7 @@ const number = new Intl.NumberFormat('en-US')
 export const FeedbackTabWords = {
   HEADING: 'Feedback',
   FAILED: "Couldn't load the feedback.",
-  NONE: 'No feedback yet. Riders can send it from the Send feedback button at the bottom of every page.',
+  NONE: 'No feedback yet. Riders can send it from the feedback button at the top of every page, or Let us know what you think at the bottom.',
   LOADING: 'Loading…',
   COUNT: (total: number) =>
     `${number.format(total)} ${total === 1 ? 'note' : 'notes'} in the last year`,

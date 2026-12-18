@@ -4,6 +4,7 @@ import { HolidaySky } from './components/HolidayScene'
 import { useAppUpdate } from './appUpdate'
 import { AlertsBell } from './components/AlertsBell'
 import { TappedAlert } from './components/TappedAlert'
+import { TrackPhotos } from './components/TrackPhotos'
 import { FeedbackButton } from './components/Feedback'
 import { AskMoto } from './components/AskMoto'
 import { WhatsNew } from './components/WhatsNew'
@@ -88,8 +89,11 @@ function RiderSite({ path }: { path: string }) {
                 </Link>
               ))}
             </nav>
-            {/* Feedback is easy to see, at the top of every page (user, 2026-12-13). */}
+            {/* Feedback is easy to see, at the top of every page (user,
+                2026-12-13); the track photos sit beside it, when there are
+                any (user, 2026-12-18). */}
             <div className="site-header__actions">
+              <TrackPhotos />
               <FeedbackButton page={path} />
               <AlertsBell />
             </div>
@@ -107,6 +111,9 @@ function RiderSite({ path }: { path: string }) {
           <footer className="site-footer">
             <p>Oak Mountain BMX, Oak Mountain State Park, Pelham, Alabama</p>
             <p>{whatsNew.link}</p>
+            <p>
+              <FeedbackButton page={path} inWords />
+            </p>
             <VersionPlate />
           </footer>
           <AskMoto />

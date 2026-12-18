@@ -121,24 +121,40 @@ function FeedbackSheet({
   )
 }
 
-/** The footer's way to send feedback, on every page (user, 2026-12-13). */
-export function FeedbackButton({ page }: { page: string }) {
+/**
+ * A way to send feedback, on every page (user, 2026-12-13): a round icon
+ * in the header, beside the bell, or a line of words in the footer (user,
+ * 2026-12-18).
+ */
+export function FeedbackButton({
+  page,
+  inWords = false,
+}: {
+  page: string
+  inWords?: boolean
+}) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button
-        type="button"
-        className="feedback-pill"
-        aria-label={FeedbackWords.BUTTON}
-        onClick={() => setOpen(true)}
-      >
-        <FeedbackIcon />
-        {/* A phone has room for the short word; it's in the name. */}
-        <span className="feedback-pill__long">{FeedbackWords.BUTTON}</span>
-        <span className="feedback-pill__short">
-          {FeedbackWords.BUTTON_SHORT}
-        </span>
-      </button>
+      {inWords ? (
+        <button
+          type="button"
+          className="site-footer__feedback"
+          onClick={() => setOpen(true)}
+        >
+          {FeedbackWords.FOOTER}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="header-round"
+          aria-label={FeedbackWords.BUTTON}
+          title={FeedbackWords.BUTTON}
+          onClick={() => setOpen(true)}
+        >
+          <FeedbackIcon />
+        </button>
+      )}
       {open && <FeedbackSheet page={page} onClose={() => setOpen(false)} />}
     </>
   )

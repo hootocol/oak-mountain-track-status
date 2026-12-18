@@ -3,7 +3,8 @@ import { CONTACT } from '../../shared/contact'
 /** What the feedback form and the ask say (user, 2026-12-13). */
 export const FeedbackWords = {
   BUTTON: 'Send feedback',
-  BUTTON_SHORT: 'Feedback',
+  /** The footer's link to the same form (user, 2026-12-18). */
+  FOOTER: 'Let us know what you think',
   HEADING: 'Tell us what you think',
   INTRO:
     "What should we add? What's not working, or what don't you like? What do you like? Anything helps.",
