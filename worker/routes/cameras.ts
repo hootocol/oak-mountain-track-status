@@ -20,6 +20,7 @@ import {
   BrowserWait,
   cameraAccount,
   cameraPhoto,
+  checkClips,
   codeTimedOut,
   finishBlinkSignIn,
   readCameras,
@@ -40,6 +41,7 @@ const SIGN_OUT_ROUTE = adminRoute(CameraAdminPath.SIGN_OUT)
 const READ_ROUTE = adminRoute(CameraAdminPath.READ)
 const BROWSER_SIGN_IN_ROUTE = adminRoute(CameraAdminPath.BROWSER_SIGN_IN)
 const BROWSER_ADDRESS_ROUTE = adminRoute(CameraAdminPath.BROWSER_ADDRESS)
+const CHECK_CLIPS_ROUTE = adminRoute(CameraAdminPath.CHECK_CLIPS)
 const ADMIN_CAMERA = new RegExp(`^${ADMIN_ROUTE}/([0-9]{1,15})$`)
 const ADMIN_PHOTO = new RegExp(`^${ADMIN_ROUTE}/([0-9]{1,15})/photo$`)
 const SITE_PHOTO = new RegExp(`^${CAMERAS_PATH}/([0-9]{1,15})/photo$`)
@@ -182,13 +184,19 @@ export async function camerasAdmin(
     await signOutOfBlink(env)
     return reply(await cameraAccount(env, now))
   }
-  if (route === READ_ROUTE) {
+  if (route === READ_ROUTE || route === CHECK_CLIPS_ROUTE) {
     allow(request, Method.POST)
     if (!(await cameraAccount(env, now)).signedIn)
       throw new Problem(400, CameraProblem.NO_SIGN_IN)
     try {
+      if (route === CHECK_CLIPS_ROUTE) {
+        const check = await checkClips(env, blink, now)
+        if (check === null) throw new Problem(400, CameraProblem.NO_SIGN_IN)
+        return reply(check)
+      }
       await readCameras(env, blink, now)
     } catch (error) {
+      if (error instanceof Problem) throw error
       if (error instanceof SignInRefused)
         throw new Problem(400, CameraProblem.ENDED)
       await noteError(env, "Blink's cameras weren't reached:", error)

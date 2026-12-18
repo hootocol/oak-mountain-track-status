@@ -1,4 +1,8 @@
-import { CameraShown, CheckResult } from '../../../shared/cameras'
+import {
+  CameraShown,
+  CheckResult,
+  type ClipCheck,
+} from '../../../shared/cameras'
 import { formatUpdated } from '../../../shared/trackTime'
 
 /** How a part of the sign-in check went, said plainly. */
@@ -56,6 +60,30 @@ export const TrackCamerasWords = {
   /** Asks Blink for each camera's newest photo now, not at the next hourly read. */
   READ_NOW: 'Check for new photos',
   READING: 'Checking…',
+  /**
+   * Checks Blink lets the site read and save the Motion Clip alert setting
+   * and get clips, before fence alerts are built (D47). The settings are
+   * sent back exactly as read.
+   */
+  CHECK_CLIPS: 'Check motion clips',
+  CHECKING_CLIPS: 'Checking clips…',
+  CLIP_CHECK: 'How the motion clip check went',
+  clipSettings: (result: CheckResult, names: readonly string[]) =>
+    `Reading the alert settings: ${RESULT_WORDS[result]}${result === CheckResult.WORKED && names.length ? ` (${names.join(', ')})` : ''}.`,
+  clipChange: (result: CheckResult | null) =>
+    `Saving them back unchanged: ${result === null ? 'skipped' : RESULT_WORDS[result]}.`,
+  clipList: (result: CheckResult, count: number) =>
+    result === CheckResult.WORKED
+      ? `Listing the last week's clips (Blink's first page): worked, ${count} ${count === 1 ? 'clip' : 'clips'}.`
+      : `Listing the last week's clips: ${RESULT_WORDS[result]}.`,
+  clipAbout: (clip: ClipCheck['newest'][number], now: Date) =>
+    `${clip.camera || 'A camera'}: ${formatUpdated(clip.createdAt, now)}, made by ${clip.source ?? 'not said'}${clip.deleted ? ', deleted' : ''}.`,
+  clipDownload: (result: CheckResult | null, bytes: number) =>
+    result === null
+      ? 'Downloading the newest: no clip to download.'
+      : result === CheckResult.WORKED
+        ? `Downloading the newest: worked, ${(bytes / 1_000_000).toFixed(1)} MB.`
+        : `Downloading the newest: ${RESULT_WORDS[result]}.`,
   SIGN_OUT: 'Sign out of Blink',
   NONE: 'Blink lists no cameras on this account.',
   /** Where a camera's photo shows, on its three buttons (user, 2026-12-18). */

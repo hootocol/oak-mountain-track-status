@@ -35,6 +35,11 @@ const MOST_HOPS = 10
 const DEFAULT_LIFE_S = 3600
 /** Photos come as these; anything else is turned down. */
 const PICTURES = new Set(['image/jpeg', 'image/png'])
+/** Clips come as this; anything else is turned down. */
+const VIDEOS = new Set(['video/mp4'])
+/** More than a Worker should hold at once: a photo or clip this big is turned down. */
+const MOST_MEDIA_BYTES = 50_000_000
+const JSON_TYPE = 'application/json'
 
 /** What a sign-in gives, and all reading the cameras needs. */
 export interface BlinkTokens {
@@ -75,6 +80,26 @@ export interface BlinkPhoto {
   contentType: string
 }
 
+/**
+ * The account's notification settings, as Blink names them: which of its
+ * alerts the operator's phone gets. Motion Clip is one of them (D47).
+ */
+export type BlinkNotifications = Record<string, unknown>
+
+/** One clip a camera recorded, as Blink lists it (D47). */
+export interface BlinkClip {
+  id: number
+  /** The camera's id, as on the home screen; null when Blink doesn't say. */
+  cameraId: number | null
+  camera: string
+  createdAt: string
+  /** What made it, as Blink says (motion, or a Live View save); null when not said. */
+  source: string | null
+  /** The video's address on the account's Blink server. */
+  address: string
+  deleted: boolean
+}
+
 /** Blink turned down the password, or no longer takes the sign-in. */
 export class SignInRefused extends Error {}
 /** Blink turned down the code it sent. */
@@ -105,6 +130,14 @@ export interface Blink {
   refresh(tokens: BlinkTokens): Promise<BlinkTokens>
   cameras(tokens: BlinkTokens): Promise<BlinkCamera[]>
   photo(tokens: BlinkTokens, address: string): Promise<BlinkPhoto>
+  notifications(tokens: BlinkTokens): Promise<BlinkNotifications>
+  setNotifications(
+    tokens: BlinkTokens,
+    settings: BlinkNotifications,
+  ): Promise<void>
+  /** The clips recorded since `since` (an ISO time), newest first as Blink lists them. */
+  clips(tokens: BlinkTokens, since: string): Promise<BlinkClip[]>
+  clip(tokens: BlinkTokens, address: string): Promise<BlinkPhoto>
 }
 
 /** The kinds of camera on Blink's home screen, and what each is called in a photo's address. */
@@ -435,7 +468,11 @@ export function blinkClient(
   /** The account's own Blink server, read with the sign-in. */
   const server = (tokens: BlinkTokens) =>
     `https://rest-${tokens.region}.immedia-semi.com`
-  const read = async (tokens: BlinkTokens, address: string) => {
+  const read = async (
+    tokens: BlinkTokens,
+    address: string,
+    sent?: { method: string; json: unknown },
+  ) => {
     const url = new URL(address, server(tokens))
     // The sign-in goes to the account's Blink server and nowhere else.
     if (
@@ -445,16 +482,74 @@ export function blinkClient(
     )
       throw new Error("That address isn't on the account's Blink server.")
     const response = await send(url.toString(), {
+      method: sent?.method,
       headers: {
         [Header.AUTHORIZATION]: bearer(tokens.accessToken),
         [Header.USER_AGENT]: APP,
+        ...(sent ? { [Header.CONTENT_TYPE]: JSON_TYPE } : {}),
       },
+      body: sent ? JSON.stringify(sent.json) : undefined,
     })
     if (REFUSED.has(response.status))
       throw new SignInRefused('Blink no longer takes the sign-in.')
+    if (BLOCKED.has(response.status))
+      throw new SignInBlocked(`Blink answered ${response.status}.`)
+    // Never followed with the sign-in; said by its site alone, as the rest
+    // of the address may be a signed link.
+    const location = response.headers.get('Location')
+    if (REDIRECTS.has(response.status) && location !== null)
+      throw new Error(
+        `Blink answered ${response.status}, sending it to ${URL.canParse(location, url) ? new URL(location, url).host : 'another address'}.`,
+      )
     if (!response.ok) throw new Error(`Blink answered ${response.status}.`)
     return response
   }
+
+  const notificationsAddress = (tokens: BlinkTokens) =>
+    `/api/v1/accounts/${tokens.accountId}/notifications/configuration`
+
+  /** A photo or clip, taken only as the kind it should be. */
+  const media = async (
+    tokens: BlinkTokens,
+    address: string,
+    kinds: ReadonlySet<string>,
+    what: string,
+  ): Promise<BlinkPhoto> => {
+    const response = await read(tokens, address)
+    const contentType = (response.headers.get(Header.CONTENT_TYPE) ?? '')
+      .split(';')[0]
+      .trim()
+    if (!kinds.has(contentType))
+      throw new Error(`Blink sent ${contentType || 'something'} for ${what}.`)
+    const tooBig = () => new Error(`Blink sent ${what} too big to hold.`)
+    if (Number(response.headers.get('Content-Length')) > MOST_MEDIA_BYTES)
+      throw tooBig()
+    // Counted as it comes, as Blink may not say its size.
+    const parts: Uint8Array[] = []
+    let size = 0
+    const reader = response.body?.getReader()
+    for (;;) {
+      const part = reader ? await reader.read() : { done: true as const }
+      if (part.done) break
+      size += part.value.length
+      if (size > MOST_MEDIA_BYTES) {
+        await reader?.cancel()
+        throw tooBig()
+      }
+      parts.push(part.value)
+    }
+    const bytes = new Uint8Array(size)
+    let at = 0
+    for (const part of parts) {
+      bytes.set(part, at)
+      at += part.length
+    }
+    return { bytes, contentType }
+  }
+
+  /** A time as Blink's own app writes it: `2026-12-11T00:00:00+0000`. */
+  const blinkTime = (iso: string) =>
+    `${new Date(iso).toISOString().slice(0, 19)}+0000`
 
   return {
     async signIn(email, password, hardwareId) {
@@ -601,17 +696,58 @@ export function blinkClient(
       return cameras
     },
 
-    async photo(tokens, address) {
-      const response = await read(tokens, address)
-      const contentType = (response.headers.get(Header.CONTENT_TYPE) ?? '')
-        .split(';')[0]
-        .trim()
-      if (!PICTURES.has(contentType))
-        throw new Error(`Blink sent ${contentType || 'something'} for a photo.`)
-      return {
-        bytes: new Uint8Array(await response.arrayBuffer()),
-        contentType,
-      }
+    photo: (tokens, address) => media(tokens, address, PICTURES, 'a photo'),
+
+    async notifications(tokens) {
+      const given = await (
+        await read(tokens, notificationsAddress(tokens))
+      ).json<{ notifications?: unknown }>()
+      const settings = given.notifications
+      if (
+        typeof settings !== 'object' ||
+        settings === null ||
+        Array.isArray(settings)
+      )
+        throw new Error("Blink's notification settings weren't as expected.")
+      return settings as BlinkNotifications
     },
+
+    async setNotifications(tokens, settings) {
+      await read(tokens, notificationsAddress(tokens), {
+        method: Method.POST,
+        json: { notifications: settings },
+      })
+    },
+
+    async clips(tokens, since) {
+      const given = await (
+        await read(
+          tokens,
+          `/api/v1/accounts/${tokens.accountId}/media/changed?${new URLSearchParams({ since: blinkTime(since), page: '1' })}`,
+        )
+      ).json<{ media?: unknown }>()
+      if (!Array.isArray(given.media)) return []
+      const clips: BlinkClip[] = []
+      for (const one of given.media as Record<string, unknown>[]) {
+        const id = numberOf(one.id)
+        const created =
+          typeof one.created_at === 'string' ? Date.parse(one.created_at) : NaN
+        if (id === null || Number.isNaN(created)) continue
+        if (typeof one.media !== 'string' || !one.media.startsWith('/'))
+          continue
+        clips.push({
+          id,
+          cameraId: numberOf(one.device_id),
+          camera: typeof one.device_name === 'string' ? one.device_name : '',
+          createdAt: new Date(created).toISOString(),
+          source: typeof one.source === 'string' ? one.source : null,
+          address: one.media,
+          deleted: one.deleted === true,
+        })
+      }
+      return clips
+    },
+
+    clip: (tokens, address) => media(tokens, address, VIDEOS, 'a clip'),
   }
 }

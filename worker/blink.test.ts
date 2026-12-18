@@ -341,7 +341,8 @@ describe('Signing in with your own browser (user, 2026-12-18)', () => {
           Response.json(
             {
               error: 'invalid_grant',
-              error_description: 'The authorization code secret-code has expired',
+              error_description:
+                'The authorization code secret-code has expired',
             },
             { status: 400 },
           ),
@@ -567,5 +568,175 @@ describe("The account's cameras", () => {
     await expect(client.cameras(SIGNED_IN)).rejects.toBeInstanceOf(
       SignInRefused,
     )
+  })
+})
+
+const SERVER = 'https://rest-u011.immedia-semi.com'
+const NOTIFICATIONS = `${SERVER}/api/v1/accounts/99/notifications/configuration`
+const CLIPS = `${SERVER}/api/v1/accounts/99/media/changed`
+
+describe("The account's motion clips and their alert setting (D47)", () => {
+  it("reads the account's notification settings as Blink gives them", async () => {
+    const given = { motion: false, low_battery: true, doorbell: true }
+    const { client, to } = blink({
+      [`GET ${NOTIFICATIONS}`]: () => Response.json({ notifications: given }),
+    })
+    expect(await client.notifications(SIGNED_IN)).toEqual(given)
+    expect(to(`GET ${NOTIFICATIONS}`)[0].headers.get('Authorization')).toBe(
+      'Bearer access-1',
+    )
+  })
+
+  it("fails plainly when Blink's notification settings aren't as expected", async () => {
+    const { client } = blink({
+      [`GET ${NOTIFICATIONS}`]: () => Response.json({ something: 1 }),
+    })
+    await expect(client.notifications(SIGNED_IN)).rejects.toThrow(
+      "notification settings weren't as expected",
+    )
+  })
+
+  it("says Blink's bot protection blocked a read, not that it failed (review)", async () => {
+    const { client } = blink({
+      [`GET ${NOTIFICATIONS}`]: [
+        () => new Response('', { status: 406 }),
+        () => new Response('', { status: 429 }),
+      ],
+    })
+    await expect(client.notifications(SIGNED_IN)).rejects.toBeInstanceOf(
+      SignInBlocked,
+    )
+    await expect(client.notifications(SIGNED_IN)).rejects.toBeInstanceOf(
+      SignInBlocked,
+    )
+  })
+
+  it("says where Blink sent a clip, without the address's query (review)", async () => {
+    const address = '/api/v2/accounts/99/media/clip/501.mp4'
+    const { client, sent } = blink({
+      [`GET ${SERVER}${address}`]: redirect(
+        'https://videos.example.com/501.mp4?signature=secret',
+      ),
+    })
+    const failed = client.clip(SIGNED_IN, address)
+    await expect(failed).rejects.toThrow('videos.example.com')
+    await expect(client.clip(SIGNED_IN, address)).rejects.not.toThrow('secret')
+    // Nothing goes to the other site with the sign-in.
+    expect(sent.every((s) => s.url.origin === SERVER)).toBe(true)
+  })
+
+  it('turns down a clip too big for the Worker to hold, by its size or as it comes (review)', async () => {
+    const address = '/api/v2/accounts/99/media/clip/501.mp4'
+    const big = 60_000_000
+    const { client } = blink({
+      [`GET ${SERVER}${address}`]: [
+        () =>
+          new Response('', {
+            headers: {
+              'Content-Type': 'video/mp4',
+              'Content-Length': String(big),
+            },
+          }),
+        () =>
+          new Response(
+            new ReadableStream({
+              pull(controller) {
+                controller.enqueue(new Uint8Array(10_000_000))
+              },
+            }),
+            { headers: { 'Content-Type': 'video/mp4' } },
+          ),
+      ],
+    })
+    await expect(client.clip(SIGNED_IN, address)).rejects.toThrow('too big')
+    await expect(client.clip(SIGNED_IN, address)).rejects.toThrow('too big')
+  })
+
+  it('sends the notification settings back to Blink as JSON, with the sign-in', async () => {
+    const settings = { motion: true, low_battery: true }
+    const { client, to } = blink({
+      [`POST ${NOTIFICATIONS}`]: () => Response.json({ message: 'ok' }),
+    })
+    await client.setNotifications(SIGNED_IN, settings)
+    const [sent] = to(`POST ${NOTIFICATIONS}`)
+    expect(JSON.parse(sent.body)).toEqual({ notifications: settings })
+    expect(sent.headers.get('Content-Type')).toBe('application/json')
+    expect(sent.headers.get('Authorization')).toBe('Bearer access-1')
+  })
+
+  it('says the sign-in is over when Blink refuses a change', async () => {
+    const { client } = blink({
+      [`POST ${NOTIFICATIONS}`]: () => new Response('', { status: 401 }),
+    })
+    await expect(
+      client.setNotifications(SIGNED_IN, { motion: true }),
+    ).rejects.toBeInstanceOf(SignInRefused)
+  })
+
+  it('lists the clips recorded since a time, with their camera, time and source', async () => {
+    const { client, to } = blink({
+      [`GET ${CLIPS}`]: () =>
+        Response.json({
+          media: [
+            {
+              id: 501,
+              created_at: '2026-12-18T14:03:11+00:00',
+              deleted: false,
+              device_id: 11,
+              device_name: 'Gate',
+              source: 'pir',
+              media: '/api/v2/accounts/99/media/clip/501.mp4',
+            },
+            {
+              id: 502,
+              created_at: '2026-12-18T15:00:00+00:00',
+              deleted: true,
+              device_name: 'Shed',
+              media: '/api/v2/accounts/99/media/clip/502.mp4',
+            },
+            { id: 'not a clip' },
+          ],
+        }),
+    })
+    expect(await client.clips(SIGNED_IN, '2026-12-11T00:00:00.000Z')).toEqual([
+      {
+        id: 501,
+        cameraId: 11,
+        camera: 'Gate',
+        createdAt: '2026-12-18T14:03:11.000Z',
+        source: 'pir',
+        address: '/api/v2/accounts/99/media/clip/501.mp4',
+        deleted: false,
+      },
+      {
+        id: 502,
+        cameraId: null,
+        camera: 'Shed',
+        createdAt: '2026-12-18T15:00:00.000Z',
+        source: null,
+        address: '/api/v2/accounts/99/media/clip/502.mp4',
+        deleted: true,
+      },
+    ])
+    const [sent] = to(`GET ${CLIPS}`)
+    // As Blink's own app writes the time.
+    expect(sent.url.searchParams.get('since')).toBe('2026-12-11T00:00:00+0000')
+    expect(sent.url.searchParams.get('page')).toBe('1')
+  })
+
+  it('downloads a clip as the video it is, and turns down anything else', async () => {
+    const mp4 = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])
+    const address = '/api/v2/accounts/99/media/clip/501.mp4'
+    const { client } = blink({
+      [`GET ${SERVER}${address}`]: [
+        () => new Response(mp4, { headers: { 'Content-Type': 'video/mp4' } }),
+        () =>
+          new Response('<html>', { headers: { 'Content-Type': 'text/html' } }),
+      ],
+    })
+    const clip = await client.clip(SIGNED_IN, address)
+    expect(clip.contentType).toBe('video/mp4')
+    expect([...clip.bytes]).toEqual([...mp4])
+    await expect(client.clip(SIGNED_IN, address)).rejects.toThrow()
   })
 })

@@ -18,6 +18,8 @@ import {
   SignInRefused,
   type Blink,
   type BlinkCamera,
+  type BlinkClip,
+  type BlinkNotifications,
   type BlinkTokens,
   type PendingSignIn,
 } from './blink'
@@ -87,6 +89,9 @@ function fakeBlink() {
     refreshes: 0,
     photos: [] as string[],
     tokensUsed: [] as string[],
+    settingsSent: [] as BlinkNotifications[],
+    clipsSince: [] as string[],
+    clipsFetched: [] as string[],
   }
   const state = {
     needsCode: false,
@@ -99,6 +104,14 @@ function fakeBlink() {
     failingPhotos: new Map<string, Error>(),
     /** Photo addresses that come back too big to keep. */
     hugePhotos: new Set<string>(),
+    notifications: { motion: false, low_battery: true } as BlinkNotifications,
+    clips: [] as BlinkClip[],
+    /** Blink ending a token early, once. */
+    refuseNotificationsOnce: false,
+    /** Errors for each clip-check step, by step. */
+    failing: {} as Partial<
+      Record<'notifications' | 'set' | 'clips' | 'clip', Error>
+    >,
     /** Run as a renewal starts: another read renewing at the same moment. */
     duringRefresh: async () => {},
   }
@@ -148,6 +161,29 @@ function fakeBlink() {
       if (state.hugePhotos.has(address))
         return { bytes: new Uint8Array(2_000_000), contentType: 'image/jpeg' }
       return { bytes: JPEG(asked.photos.length), contentType: 'image/jpeg' }
+    },
+    async notifications(tokens) {
+      asked.tokensUsed.push(tokens.accessToken)
+      if (state.refuseNotificationsOnce) {
+        state.refuseNotificationsOnce = false
+        throw new SignInRefused('no')
+      }
+      if (state.failing.notifications) throw state.failing.notifications
+      return state.notifications
+    },
+    async setNotifications(_tokens, settings) {
+      if (state.failing.set) throw state.failing.set
+      asked.settingsSent.push(settings)
+    },
+    async clips(_tokens, since) {
+      asked.clipsSince.push(since)
+      if (state.failing.clips) throw state.failing.clips
+      return state.clips
+    },
+    async clip(_tokens, address) {
+      asked.clipsFetched.push(address)
+      if (state.failing.clip) throw state.failing.clip
+      return { bytes: new Uint8Array(1500), contentType: 'video/mp4' }
     },
   }
   return { client, asked, state }
@@ -514,6 +550,140 @@ describe('Signing in with your own browser (user, 2026-12-18)', () => {
     const blocked = await paste(CONSOLE_LINE)
     expect(blocked.status).toBe(503)
     expect((await json(blocked)).error).toBe(CameraProblem.BLOCKED)
+  })
+})
+
+describe('Checking motion clips and their alert setting (D47)', () => {
+  const clip = (id: number, createdAt: string, source = 'pir'): BlinkClip => ({
+    id,
+    cameraId: 11,
+    camera: 'Gate',
+    createdAt,
+    source,
+    address: `/clip/${id}.mp4`,
+    deleted: false,
+  })
+  const check = () => send(CameraAdminPath.CHECK_CLIPS, {})
+
+  it('reads the alert settings, saves them back unchanged, lists a week of clips and downloads the newest', async () => {
+    await signIn()
+    blink.state.clips = [
+      clip(1, '2026-12-17T10:00:00.000Z'),
+      clip(2, '2026-12-18T14:00:00.000Z', 'liveview'),
+      { ...clip(3, '2026-12-18T15:00:00.000Z'), deleted: true },
+    ]
+    const response = await check()
+    expect(response.status).toBe(200)
+    expect(await json(response)).toEqual({
+      renewal: null,
+      settings: CheckResult.WORKED,
+      settingNames: ['motion: off', 'low_battery: on'],
+      change: CheckResult.WORKED,
+      clips: CheckResult.WORKED,
+      clipCount: 3,
+      newest: [
+        {
+          camera: 'Gate',
+          createdAt: '2026-12-18T15:00:00.000Z',
+          source: 'pir',
+          deleted: true,
+        },
+        {
+          camera: 'Gate',
+          createdAt: '2026-12-18T14:00:00.000Z',
+          source: 'liveview',
+          deleted: false,
+        },
+        {
+          camera: 'Gate',
+          createdAt: '2026-12-17T10:00:00.000Z',
+          source: 'pir',
+          deleted: false,
+        },
+      ],
+      download: CheckResult.WORKED,
+      clipBytes: 1500,
+    })
+    // Sent back exactly as read: nothing on the account changes.
+    expect(blink.asked.settingsSent).toEqual([
+      { motion: false, low_battery: true },
+    ])
+    // A week back from now.
+    expect(blink.asked.clipsSince).toEqual([
+      new Date(NOW.getTime() - 7 * 24 * 3_600_000).toISOString(),
+    ])
+    // The newest clip not deleted.
+    expect(blink.asked.clipsFetched).toEqual(['/clip/2.mp4'])
+  })
+
+  it("says which step Blink blocked, and doesn't change settings it couldn't read", async () => {
+    await signIn()
+    blink.state.failing.notifications = new SignInBlocked('Blink said 406')
+    blink.state.clips = []
+    const found = await json(await check())
+    expect(found.settings).toBe(CheckResult.BLOCKED)
+    expect(found.change).toBeNull()
+    expect(found.clips).toBe(CheckResult.WORKED)
+    expect(found.download).toBeNull()
+    expect(blink.asked.settingsSent).toEqual([])
+  })
+
+  it('says when saving the setting fails, and still checks the clips', async () => {
+    await signIn()
+    blink.state.failing.set = new Error('Blink answered 500.')
+    blink.state.clips = [clip(1, '2026-12-18T14:00:00.000Z')]
+    const found = await json(await check())
+    expect(found.change).toBe(CheckResult.FAILED)
+    expect(found.download).toBe(CheckResult.WORKED)
+  })
+
+  it('renews a sign-in about to run out first, and says so (review)', async () => {
+    await signIn()
+    now = new Date(NOW.getTime() + 4 * HOUR)
+    const found = await json(await check())
+    expect(found.renewal).toBe(CheckResult.WORKED)
+    expect(blink.asked.tokensUsed.at(-1)).toBe('access-2')
+  })
+
+  it('renews once when Blink ends a token early, rather than calling clips refused (review)', async () => {
+    await signIn()
+    blink.state.refuseNotificationsOnce = true
+    const found = await json(await check())
+    expect(found.renewal).toBe(CheckResult.WORKED)
+    expect(found.settings).toBe(CheckResult.WORKED)
+    expect(blink.asked.tokensUsed.at(-1)).toBe('access-2')
+  })
+
+  it('ends the sign-in, with its alert, when Blink refuses the renewal (review)', async () => {
+    await signIn()
+    now = new Date(NOW.getTime() + 4 * HOUR)
+    blink.state.refuseRefresh = true
+    const response = await check()
+    expect(response.status).toBe(400)
+    expect((await json(response)).error).toBe(CameraProblem.ENDED)
+    expect((await account()).refused).toBe(true)
+    expect(await alerts()).toHaveLength(1)
+  })
+
+  it('says Blink blocked the renewal, and checks nothing more (review)', async () => {
+    await signIn()
+    now = new Date(NOW.getTime() + 4 * HOUR)
+    blink.client.refresh = async () => {
+      throw new SignInBlocked('Blink answered 406.')
+    }
+    const found = await json(await check())
+    expect(found.renewal).toBe(CheckResult.BLOCKED)
+    expect(found.settings).toBeNull()
+    expect(found.clips).toBeNull()
+    expect(blink.asked.clipsSince).toEqual([])
+  })
+
+  it('needs a sign-in, and is for signed-in admins only', async () => {
+    expect((await check()).status).toBe(400)
+    await signIn()
+    delete env.DEV_ADMIN_EMAIL
+    expect((await check()).status).toBe(403)
+    expect(blink.asked.clipsSince).toEqual([])
   })
 })
 

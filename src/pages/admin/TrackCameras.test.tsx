@@ -235,6 +235,48 @@ describe('Track cameras on the admin page (user, 2026-12-17)', () => {
     expect(calls.some((c) => c.path === CameraAdminPath.READ)).toBe(true)
   })
 
+  it('checks motion clips and their alert setting with Blink, and says how each step went (D47)', async () => {
+    replies[`GET ${ADMIN_CAMERAS_PATH}`] = SIGNED_IN
+    replies[`POST ${CameraAdminPath.CHECK_CLIPS}`] = {
+      renewal: CheckResult.WORKED,
+      settings: CheckResult.WORKED,
+      settingNames: ['motion: off', 'low_battery: on'],
+      change: CheckResult.BLOCKED,
+      clips: CheckResult.WORKED,
+      clipCount: 4,
+      newest: [
+        {
+          camera: 'Gate',
+          createdAt: '2026-12-18T14:03:00.000Z',
+          source: 'pir',
+          deleted: false,
+        },
+      ],
+      download: CheckResult.WORKED,
+      clipBytes: 2_400_000,
+    }
+    render(<TrackCameras />)
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: TrackCamerasWords.CHECK_CLIPS,
+      }),
+    )
+    expect(TrackCamerasWords.CHECK_CLIPS).toBe('Check motion clips')
+    const said = (
+      await screen.findByRole('status', { name: TrackCamerasWords.CLIP_CHECK })
+    ).textContent
+    expect(said).toContain('Keeping the sign-in going: worked')
+    expect(said).toContain('Reading the alert settings: worked')
+    expect(said).toContain('motion: off, low_battery: on')
+    expect(said).toContain('Saving them back unchanged: Blink blocked it')
+    expect(said).toContain(
+      "Listing the last week's clips (Blink's first page): worked, 4 clips",
+    )
+    expect(said).toContain('Gate')
+    expect(said).toContain('pir')
+    expect(said).toContain('Downloading the newest: worked, 2.4 MB')
+  })
+
   it('sets where a camera shows, and reads its first photo at once', async () => {
     replies[`GET ${ADMIN_CAMERAS_PATH}`] = SIGNED_IN
     replies[`PUT ${adminCameraPath(11)}`] = SIGNED_IN

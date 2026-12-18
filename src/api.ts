@@ -73,6 +73,7 @@ import {
   type BrowserSignIn,
   type BrowserSignInDone,
   type CameraAccount,
+  type ClipCheck,
   type CameraShown,
   type TrackPhotos,
 } from '../shared/cameras'
@@ -311,6 +312,9 @@ export const api = {
     call<CameraAccount>(CameraAdminPath.SIGN_OUT, send(Method.POST, {})),
   readCameras: () =>
     call<CameraAccount>(CameraAdminPath.READ, send(Method.POST, {})),
+  /** Checks Blink lets the site get clips and their alert setting (D47). */
+  checkClips: () =>
+    call<ClipCheck>(CameraAdminPath.CHECK_CLIPS, send(Method.POST, {})),
   showCamera: (id: number, shown: CameraShown) =>
     call<CameraAccount>(adminCameraPath(id), send(Method.PUT, { shown })),
 }

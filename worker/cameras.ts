@@ -5,6 +5,7 @@ import {
   isFreshPhoto,
   type AdminCamera,
   type CameraAccount,
+  type ClipCheck,
   type SignInCheck,
   type TrackPhotos,
 } from '../shared/cameras'
@@ -17,6 +18,7 @@ import {
   SignInRefused,
   type Blink,
   type BlinkCamera,
+  type BlinkNotifications,
   type BlinkTokens,
   type PendingSignIn,
   type SignInStep,
@@ -36,7 +38,8 @@ const RENEW_BEFORE_MS = 5 * 60_000
 /** D1 keeps at most 2 MB a value; a bigger photo isn't kept. */
 const MOST_PHOTO_BYTES = 1_900_000
 /** A camera Blink hasn't listed for this long is gone. */
-const CAMERA_GONE_MS = 24 * 3_600_000
+const DAY_MS = 24 * 3_600_000
+const CAMERA_GONE_MS = DAY_MS
 
 interface AccountRow {
   hardware_id: string
@@ -287,7 +290,7 @@ async function checkResultOf(
   doing: string,
   error: unknown,
 ): Promise<CheckResult> {
-  await noteError(env, `Checking the Blink sign-in, ${doing}:`, error)
+  await noteError(env, `Checking Blink, ${doing}:`, error)
   if (error instanceof SignInBlocked) return CheckResult.BLOCKED
   if (error instanceof SignInRefused) return CheckResult.REFUSED
   return CheckResult.FAILED
@@ -363,6 +366,124 @@ async function renew(
   }
 }
 
+/** Whether the tokens are about to run out, so are renewed first. */
+const renewalDue = (tokens: BlinkTokens, now: Date) =>
+  Date.parse(tokens.expiresAt) - now.getTime() < RENEW_BEFORE_MS
+
+/** How far back the clip check lists clips, and how many it describes. */
+const CLIP_CHECK_DAYS = 7
+const CLIPS_DESCRIBED = 5
+
+/**
+ * Whether Blink lets the site do what fence alerts need (D47), checked
+ * before they're built: reads the account's alert settings and sends them
+ * back exactly as read, lists a page of the last week's clips, and downloads
+ * the newest one not deleted, keeping only its size. Each step says how it
+ * went; null when signed out. The sign-in is renewed first when due, and
+ * once more if Blink ends a token early; a renewal Blink refuses ends the
+ * sign-in (alerted, as with the hourly read) and is thrown.
+ */
+export async function checkClips(
+  env: Env,
+  blink: Blink,
+  now: Date,
+): Promise<ClipCheck | null> {
+  const row = await accountRow(env)
+  let tokens = tokensOf(row)
+  if (tokens === null || row?.is_refused === 1) return null
+  const check: ClipCheck = {
+    renewal: null,
+    settings: null,
+    settingNames: [],
+    change: null,
+    clips: null,
+    clipCount: 0,
+    newest: [],
+    download: null,
+    clipBytes: 0,
+  }
+  /** Renews the sign-in; false when Blink blocked or failed it. */
+  const renewed = async (given: BlinkTokens) => {
+    try {
+      tokens = await renew(env, blink, given)
+      check.renewal = CheckResult.WORKED
+      return true
+    } catch (error) {
+      if (error instanceof SignInRefused) {
+        await signInEnded(env, now)
+        throw error
+      }
+      check.renewal = await checkResultOf(env, 'renewing the sign-in', error)
+      return false
+    }
+  }
+  if (renewalDue(tokens, now) && !(await renewed(tokens))) return check
+  check.settings = CheckResult.WORKED
+  check.clips = CheckResult.WORKED
+  try {
+    let settings: BlinkNotifications
+    try {
+      settings = await blink.notifications(tokens)
+    } catch (error) {
+      // Blink may end a token before the time it gave: renewed once first.
+      if (!(error instanceof SignInRefused) || check.renewal !== null)
+        throw error
+      if (!(await renewed(tokens))) throw error
+      settings = await blink.notifications(tokens)
+    }
+    check.settingNames = Object.entries(settings).map(
+      ([name, value]) =>
+        `${name}: ${value === true ? 'on' : value === false ? 'off' : JSON.stringify(value)}`,
+    )
+    try {
+      // Exactly as read, so nothing on the account changes.
+      await blink.setNotifications(tokens, settings)
+      check.change = CheckResult.WORKED
+    } catch (error) {
+      check.change = await checkResultOf(
+        env,
+        'saving the alert settings',
+        error,
+      )
+    }
+  } catch (error) {
+    check.settings = await checkResultOf(
+      env,
+      'reading the alert settings',
+      error,
+    )
+  }
+  try {
+    const since = new Date(now.getTime() - CLIP_CHECK_DAYS * DAY_MS)
+    const clips = [...(await blink.clips(tokens, since.toISOString()))].sort(
+      (a, b) => b.createdAt.localeCompare(a.createdAt),
+    )
+    check.clipCount = clips.length
+    check.newest = clips
+      .slice(0, CLIPS_DESCRIBED)
+      .map(({ camera, createdAt, source, deleted }) => ({
+        camera,
+        createdAt,
+        source,
+        deleted,
+      }))
+    const newest = clips.find((clip) => !clip.deleted)
+    if (newest) {
+      try {
+        check.clipBytes = (
+          await blink.clip(tokens, newest.address)
+        ).bytes.length
+        check.download = CheckResult.WORKED
+      } catch (error) {
+        check.download = await checkResultOf(env, 'downloading a clip', error)
+      }
+    }
+  } catch (error) {
+    check.clips = await checkResultOf(env, 'listing the clips', error)
+  }
+  return check
+}
+
 /**
  * Reads the cameras: Blink's list (names change, cameras come and go), then
  * each showing camera's photo, when it's a new one. Signed out or refused,
@@ -374,8 +495,7 @@ export async function readCameras(env: Env, blink: Blink, now: Date) {
   let tokens = tokensOf(row)
   if (tokens === null || row?.is_refused === 1) return
   try {
-    if (Date.parse(tokens.expiresAt) - now.getTime() < RENEW_BEFORE_MS)
-      tokens = await renew(env, blink, tokens)
+    if (renewalDue(tokens, now)) tokens = await renew(env, blink, tokens)
     let listed: BlinkCamera[]
     try {
       listed = await blink.cameras(tokens)

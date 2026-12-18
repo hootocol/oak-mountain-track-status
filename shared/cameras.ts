@@ -27,6 +27,8 @@ export const CameraAdminPath = {
   BROWSER_SIGN_IN: `${ADMIN_CAMERAS_PATH}/browser-sign-in`,
   /** The address that browser sign-in ended at, to finish it. */
   BROWSER_ADDRESS: `${ADMIN_CAMERAS_PATH}/browser-address`,
+  /** Checks Blink lets the site read motion clips and their alert setting (D47). */
+  CHECK_CLIPS: `${ADMIN_CAMERAS_PATH}/check-clips`,
 } as const
 export const adminCameraPath = (id: number) => `${ADMIN_CAMERAS_PATH}/${id}`
 export const adminCameraPhotoPath = (id: number, takenAt: string | null) =>
@@ -119,6 +121,35 @@ export interface SignInCheck {
   cameras: CheckResult
   /** How many cameras Blink listed. */
   cameraCount: number
+}
+
+/**
+ * Whether Blink lets the site do what fence alerts need (D47), before they
+ * are built: read the account's alert settings and save them (sent back
+ * exactly as read), list a page of the last week's clips, and download the
+ * newest. Null steps didn't run.
+ */
+export interface ClipCheck {
+  /** Renewing the sign-in first; null when it didn't need it. */
+  renewal: CheckResult | null
+  /** Null when the renewal didn't work, so nothing else ran. */
+  settings: CheckResult | null
+  /** Each setting as Blink names it, with its value: `motion: off`. */
+  settingNames: string[]
+  /** Null when the settings couldn't be read, so nothing was sent back. */
+  change: CheckResult | null
+  clips: CheckResult | null
+  clipCount: number
+  /** The newest few clips, as Blink describes them. */
+  newest: {
+    camera: string
+    createdAt: string
+    source: string | null
+    deleted: boolean
+  }[]
+  /** Null when there was no clip to download. */
+  download: CheckResult | null
+  clipBytes: number
 }
 
 export interface BrowserSignInDone {

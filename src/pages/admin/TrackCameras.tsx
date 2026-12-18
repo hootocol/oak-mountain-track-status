@@ -1,9 +1,11 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import {
   CameraShown,
+  CheckResult,
   adminCameraPhotoPath,
   type AdminCamera,
   type CameraAccount,
+  type ClipCheck,
   type SignInCheck,
 } from '../../../shared/cameras'
 import { api, messageOf } from '../../api'
@@ -114,6 +116,7 @@ export function TrackCameras() {
   const [link, setLink] = useState<string | null>(null)
   const [pasted, setPasted] = useState('')
   const [check, setCheck] = useState<SignInCheck | null>(null)
+  const [clipCheck, setClipCheck] = useState<ClipCheck | null>(null)
   const now = useNow()
 
   useEffect(() => {
@@ -187,10 +190,27 @@ export function TrackCameras() {
     }
   }
 
+  /** Checks Blink lets the site get clips and their alert setting (D47). */
+  async function checkClips() {
+    setBusy(TrackCamerasWords.CHECKING_CLIPS)
+    setProblem(null)
+    setClipCheck(null)
+    try {
+      setClipCheck(await api.checkClips())
+    } catch (e) {
+      setProblem(messageOf(e))
+      // An ended sign-in shows the sign-in form again.
+      await api.cameras().then(setAccount, () => {})
+    } finally {
+      setBusy(null)
+    }
+  }
+
   /** Signing out (or starting over) forgets the link and the last check. */
   async function signOut() {
     setLink(null)
     setCheck(null)
+    setClipCheck(null)
     await step('', () => api.blinkSignOut())
   }
 
@@ -366,11 +386,64 @@ export function TrackCameras() {
               type="button"
               className="button button--quiet"
               disabled={busy !== null}
+              onClick={() => void checkClips()}
+            >
+              {busy === TrackCamerasWords.CHECKING_CLIPS
+                ? busy
+                : TrackCamerasWords.CHECK_CLIPS}
+            </button>
+            <button
+              type="button"
+              className="button button--quiet"
+              disabled={busy !== null}
               onClick={() => void signOut()}
             >
               {TrackCamerasWords.SIGN_OUT}
             </button>
           </div>
+          {clipCheck && (
+            <ul
+              role="status"
+              aria-label={TrackCamerasWords.CLIP_CHECK}
+              className="cameras__check"
+            >
+              {clipCheck.renewal !== null && (
+                <li>{TrackCamerasWords.renewal(clipCheck.renewal)}</li>
+              )}
+              {clipCheck.settings !== null && (
+                <>
+                  <li>
+                    {TrackCamerasWords.clipSettings(
+                      clipCheck.settings,
+                      clipCheck.settingNames,
+                    )}
+                  </li>
+                  <li>{TrackCamerasWords.clipChange(clipCheck.change)}</li>
+                </>
+              )}
+              {clipCheck.clips !== null && (
+                <li>
+                  {TrackCamerasWords.clipList(
+                    clipCheck.clips,
+                    clipCheck.clipCount,
+                  )}
+                </li>
+              )}
+              {clipCheck.newest.map((clip) => (
+                <li key={`${clip.camera} ${clip.createdAt}`}>
+                  {TrackCamerasWords.clipAbout(clip, now)}
+                </li>
+              ))}
+              {clipCheck.clips === CheckResult.WORKED && (
+                <li>
+                  {TrackCamerasWords.clipDownload(
+                    clipCheck.download,
+                    clipCheck.clipBytes,
+                  )}
+                </li>
+              )}
+            </ul>
+          )}
           {account.cameras.length === 0 ? (
             <p className="admin-card__note">{TrackCamerasWords.NONE}</p>
           ) : (
