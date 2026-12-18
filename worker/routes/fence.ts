@@ -97,13 +97,15 @@ export async function fenceAdmin(
     throw new Problem(400, FenceProblem.CAMERA)
   const { meta } = await env.DB.prepare(
     // From when it's picked: its clips from before never alert.
-    'UPDATE camera SET is_fence_alert = ?, fence_since = ? WHERE id = ?',
+    // Picked again (a second tab, say), it keeps when it was first picked.
+    `UPDATE camera SET is_fence_alert = ?1,
+       fence_since = CASE
+         WHEN ?1 = 0 THEN NULL
+         WHEN is_fence_alert = 1 THEN fence_since
+         ELSE ?2 END
+     WHERE id = ?3`,
   )
-    .bind(
-      isFenceAlert ? 1 : 0,
-      isFenceAlert ? now.toISOString() : null,
-      Number(camera[1]),
-    )
+    .bind(isFenceAlert ? 1 : 0, now.toISOString(), Number(camera[1]))
     .run()
   if (meta.changes === 0) throw new Problem(404, ApiProblem.NOT_FOUND)
   return reply(await adminFence(env, now))

@@ -84,16 +84,22 @@ export default {
           runCameraReads(env, {
             blink: blinkClient(),
             now: new Date(controller.scheduledTime),
-          }).catch((error: unknown) =>
-            noteError(env, "The track cameras weren't read:", error),
-          ),
-          // Fence alerts (D47): while on, Blink's newest clips each minute.
-          runFenceWatch(env, {
-            blink: blinkClient(),
-            now: new Date(controller.scheduledTime),
-          }).catch((error: unknown) =>
-            noteError(env, "The fence cameras weren't read:", error),
-          ),
+          })
+            .catch((error: unknown) =>
+              noteError(env, "The track cameras weren't read:", error),
+            )
+            // Fence alerts (D47): while on, Blink's newest clips each
+            // minute. After the camera read, so the two never renew the
+            // Blink sign-in at once.
+            .then(() =>
+              runFenceWatch(env, {
+                blink: blinkClient(),
+                now: new Date(controller.scheduledTime),
+              }),
+            )
+            .catch((error: unknown) =>
+              noteError(env, "The fence cameras weren't read:", error),
+            ),
           // Not waited on by the check: a slow Weather Service mustn't hold
           // up the status or alerts, and its rain is read next minute.
           rememberMeasured(env, new Date()).catch((error: unknown) =>

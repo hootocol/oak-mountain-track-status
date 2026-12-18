@@ -43,7 +43,11 @@ const clip = (
 /** Blink, listing what the test gives it, and what it was asked. */
 function fakeBlink() {
   const asked = { since: [] as string[], refreshes: 0 }
-  const state = { clips: [] as BlinkClip[], refuseOnce: false }
+  const state = {
+    clips: [] as BlinkClip[],
+    refuseOnce: false,
+    refuseRenewal: false,
+  }
   const unused = async (): Promise<never> => {
     throw new Error('not used')
   }
@@ -59,6 +63,7 @@ function fakeBlink() {
     clip: unused,
     async refresh(tokens) {
       asked.refreshes++
+      if (state.refuseRenewal) throw new SignInRefused('no')
       return { ...tokens, accessToken: 'access-2' }
     },
     async clips(_tokens, since) {
@@ -196,6 +201,65 @@ describe('Watching for someone at the locked track (D47)', () => {
     await run(NOW)
     expect(blink.asked.refreshes).toBe(1)
     expect(blink.asked.since).toEqual([])
+  })
+
+  it('alerts the next minute when keeping the clip failed after the claim', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [clip(32, later(1))]
+    const db = env.DB
+    let failing = true
+    env = {
+      ...env,
+      DB: new Proxy(db, {
+        get(target, key) {
+          if (key === 'batch' && failing)
+            return async () => {
+              failing = false
+              throw new Error('Network connection lost.')
+            }
+          const value = Reflect.get(target, key)
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      }),
+    }
+    await expect(run(later(2))).rejects.toThrow('Network connection lost.')
+    await run(later(3))
+    expect(await alerts()).toHaveLength(1)
+  })
+
+  it('keeps the sign-in renewed with alerts on and no camera picked', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await env.DB.prepare('UPDATE camera SET is_fence_alert = 0').run()
+    await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
+      .bind(later(2).toISOString())
+      .run()
+    await run(NOW)
+    expect(blink.asked.refreshes).toBe(1)
+  })
+
+  it('tries renewing only every 5 minutes, and a refused one ends quietly', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
+      .bind(later(-60).toISOString())
+      .run()
+    blink.state.refuseRenewal = true
+    // 3:10 and 3:11 pm: one try, at 3:10.
+    await run(NOW)
+    await run(later(1))
+    expect(blink.asked.refreshes).toBe(1)
+  })
+
+  it("starts no 12-hour hold where alerts can't be sent", async () => {
+    delete env.VAPID_KEY
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [clip(33, later(1))]
+    await run(later(2))
+    const row = await env.DB.prepare(
+      'SELECT alerted_at FROM fence_setting',
+    ).first<{ alerted_at: string | null }>()
+    expect(row?.alerted_at).toBeNull()
   })
 
   it('sends one alert when two reads overlap', async () => {

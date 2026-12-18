@@ -196,11 +196,19 @@ describe("The admin's fence alerts (D47)", () => {
     expect(
       (await send(adminCameraFencePath(11), { isFenceAlert: true })).status,
     ).toBe(200)
-    // From when it's picked: clips from before never alert.
-    const camera = await env.DB.prepare(
-      'SELECT fence_since FROM camera WHERE id = 11',
-    ).first<{ fence_since: string }>()
-    expect(camera?.fence_since).toBe(NOW.toISOString())
+    // From when it's picked: clips from before never alert. Picked again
+    // (a second tab, say), it keeps when it was first picked.
+    const since = async () =>
+      (
+        await env.DB.prepare(
+          'SELECT fence_since FROM camera WHERE id = 11',
+        ).first<{ fence_since: string | null }>()
+      )?.fence_since
+    expect(await since()).toBe(NOW.toISOString())
+    now = new Date(NOW.getTime() + HOUR)
+    await send(adminCameraFencePath(11), { isFenceAlert: true })
+    expect(await since()).toBe(NOW.toISOString())
+    now = NOW
     expect((await fence()).pickedCameras).toBe(1)
     const cameras = (await json(await call(ADMIN_CAMERAS_PATH))).cameras
     expect(cameras[0]).toMatchObject({ isFenceAlert: true, shown: 'off' })

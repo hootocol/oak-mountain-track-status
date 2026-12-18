@@ -13,9 +13,9 @@ import {
   type FenceSettings,
   type FenceState,
 } from '../shared/fence'
-import { adminAlert } from './alerts'
+import { adminAlert, siteKey } from './alerts'
 import type { Env } from './api'
-import type { Blink } from './blink'
+import { SignInRefused, type Blink } from './blink'
 import { withBlink } from './cameras'
 import { latestStatus } from './trackDays'
 
@@ -84,13 +84,25 @@ function heldUntil(alertedAt: string | null, now: Date): string | null {
   return until > now.getTime() ? new Date(until).toISOString() : null
 }
 
+/** How often the sign-in is checked for renewal with nothing else to read. */
+const RENEW_EVERY_MINUTES = 5
+
 /**
  * Renews the Blink sign-in when it's about to run out, with nothing else
  * to read: riders' clip plays never renew it (D47 review), so this does,
- * each minute, whether or not fence alerts are on.
+ * every 5 minutes (one try lands in the 5 minutes before it runs out, and
+ * a failing renewal isn't sent to Blink every minute), whether or not
+ * fence alerts are on. A refused one has already ended the sign-in, and
+ * alerted the admin.
  */
-const keepSignedIn = (env: Env, blink: Blink, now: Date) =>
-  withBlink(env, blink, now, async () => null)
+async function keepSignedIn(env: Env, blink: Blink, now: Date) {
+  if (now.getUTCMinutes() % RENEW_EVERY_MINUTES !== 0) return
+  try {
+    await withBlink(env, blink, now, async () => null)
+  } catch (error) {
+    if (!(error instanceof SignInRefused)) throw error
+  }
+}
 
 /** Keeps the admin's settings. */
 export async function saveFenceSettings(env: Env, settings: FenceSettings) {
@@ -185,8 +197,11 @@ export async function runFenceWatch(
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   // The newest alerts, unless one went in the last 12 hours. Claimed
   // first, so two reads that overlap can't both send one.
+  // Only where alerts can be sent: otherwise no hold, and the admin line
+  // doesn't say one went.
   const claimed =
     found.length > 0 &&
+    siteKey(env) !== null &&
     (
       await env.DB.prepare(
         `UPDATE fence_setting SET alerted_at = ?
@@ -199,42 +214,53 @@ export async function runFenceWatch(
         .run()
     ).meta.changes > 0
   const newest = claimed ? found.at(-1) : undefined
-  await env.DB.batch([
-    ...found.map((clip) =>
-      env.DB.prepare(
-        `INSERT OR IGNORE INTO fence_clip
-           (id, camera_id, camera_name, address, recorded_at, found_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      ).bind(
-        clip.id,
-        clip.cameraId,
-        clip.camera,
-        clip.address,
-        clip.createdAt,
-        now.toISOString(),
+  try {
+    await env.DB.batch([
+      ...found.map((clip) =>
+        env.DB.prepare(
+          `INSERT OR IGNORE INTO fence_clip
+             (id, camera_id, camera_name, address, recorded_at, found_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        ).bind(
+          clip.id,
+          clip.cameraId,
+          clip.camera,
+          clip.address,
+          clip.createdAt,
+          now.toISOString(),
+        ),
       ),
-    ),
-    ...(newest
-      ? (() => {
-          const alert = fenceAlert({
-            id: newest.id,
-            camera: newest.camera,
-            recordedAt: newest.createdAt,
-            isNightly: state.reason === FenceReason.NIGHTLY,
-          })
-          return [
-            ...adminAlert(
-              env,
-              now,
-              AlertTopic.FENCE,
-              AlertTag.fence(),
-              alert.title,
-              alert.body,
-              { url: alert.url },
-            ),
-          ]
-        })()
-      : []),
-    checked,
-  ])
+      ...(newest
+        ? (() => {
+            const alert = fenceAlert({
+              id: newest.id,
+              camera: newest.camera,
+              recordedAt: newest.createdAt,
+              isNightly: state.reason === FenceReason.NIGHTLY,
+            })
+            return [
+              ...adminAlert(
+                env,
+                now,
+                AlertTopic.FENCE,
+                AlertTag.fence(),
+                alert.title,
+                alert.body,
+                { url: alert.url },
+              ),
+            ]
+          })()
+        : []),
+      checked,
+    ])
+  } catch (error) {
+    // Nothing kept or sent: the claim goes back, so the next minute alerts.
+    if (claimed)
+      await env.DB.prepare(
+        'UPDATE fence_setting SET alerted_at = ? WHERE id = 1 AND alerted_at = ?',
+      )
+        .bind(row?.alerted_at ?? null, now.toISOString())
+        .run()
+    throw error
+  }
 }
