@@ -38,6 +38,20 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.0',
+    date: '2026-12-18',
+    title: 'Alerts when someone is at the locked track',
+    improved: [
+      {
+        what: "You can now get an alert, with the camera's clip, when someone is at the track while it's locked up, and watch the last 7 days of those clips with the track photos.",
+        how: 'Tap the bell at the top, tick "Someone\'s at the track while it\'s locked up, with the camera clip", then tap Turn on alerts (or Save changes).',
+      },
+      {
+        what: "For track staff: Fence alerts run while the track is closed, or nightly once switched on. Every admin tab says whether they're on; Today has the pause, Turn off and the cameras that alert.",
+      },
+    ],
+  },
+  {
     version: '1.18.2',
     date: '2026-12-18',
     title: 'Camera clip check, fixed',
