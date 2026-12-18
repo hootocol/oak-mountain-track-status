@@ -148,10 +148,27 @@ describe('a sheet with the keyboard up', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
+  /** A pane with a box to type in, as Moto's, opened and typed into. */
+  const openTyping = () => {
+    const shown = render(
+      <Sheet
+        heading="Ask Moto"
+        revealFrom={{ x: 300, y: 800 }}
+        onClose={() => {}}
+      >
+        <input aria-label="Question" />
+        <button type="button">Ask</button>
+      </Sheet>,
+    )
+    act(() => screen.getByLabelText('Question').focus())
+    return shown
+  }
+
   it('covers just what is in view, and follows it as the keyboard comes and goes', () => {
     const shown = fakeView({ height: 844, offsetTop: 0, scale: 1 })
-    open(800)
+    openTyping()
     expect(placed()).toEqual({ top: '0px', height: '844px' })
+    expect(sheet()).toHaveClass('sheet--typing')
     Object.assign(shown, { height: 420, offsetTop: 250 })
     act(() => {
       shown.dispatchEvent(new Event('resize'))
@@ -164,9 +181,28 @@ describe('a sheet with the keyboard up', () => {
     expect(placed()).toEqual({ top: '300px', height: '420px' })
   })
 
+  // The photos' pane stopped short of the bottom of an iPhone with no
+  // keyboard up, white below it (user, 2026-12-18): a phone can say less is
+  // in view than is. With nothing to type, there's no keyboard to fit above.
+  it('stays the whole screen when nothing is being typed, whatever the phone says is in view', () => {
+    fakeView({ height: 654, offsetTop: 0, scale: 1 })
+    open(30)
+    expect(placed()).toEqual({ top: '', height: '' })
+    expect(sheet()).not.toHaveClass('sheet--typing')
+  })
+
+  it('goes back to the whole screen when the typing stops', () => {
+    fakeView({ height: 420, offsetTop: 250, scale: 1 })
+    openTyping()
+    expect(placed()).toEqual({ top: '250px', height: '420px' })
+    act(() => screen.getByRole('button', { name: 'Ask' }).focus())
+    expect(placed()).toEqual({ top: '', height: '' })
+    expect(sheet()).not.toHaveClass('sheet--typing')
+  })
+
   it('stays the whole screen while zoomed in, so it never shrinks to the zoomed part', () => {
     fakeView({ height: 300, offsetTop: 100, scale: 2.5 })
-    open(800)
+    openTyping()
     expect(placed()).toEqual({ top: '', height: '' })
   })
 

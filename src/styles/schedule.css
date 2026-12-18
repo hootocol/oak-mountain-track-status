@@ -171,9 +171,10 @@
 
   /* Paper on down past the bottom of a pane. A pane stops at the top of an
      iPhone's keyboard (fitToView), but the keyboard is see-through glass, and
-     the page showed through it (user, 2026-12-17). With no keyboard it's
-     below the screen, out of sight. */
-  .sheet::after {
+     the page showed through it (user, 2026-12-17). Only while typing (with
+     a keyboard up): a phone can say less is in view than is, and the paper
+     showed white below a pane with no keyboard (user, 2026-12-18). */
+  .sheet--typing::after {
     content: '';
     position: absolute;
     top: 100%;
