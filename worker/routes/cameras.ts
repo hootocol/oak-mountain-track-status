@@ -9,7 +9,7 @@ import {
 } from '../../shared/cameras'
 import { Header, Method } from '../../shared/http'
 import type { Env } from '../api'
-import { CodeRefused, SignInRefused, type Blink } from '../blink'
+import { CodeRefused, SignInBlocked, SignInRefused, type Blink } from '../blink'
 import {
   cameraAccount,
   cameraPhoto,
@@ -70,6 +70,11 @@ async function blinkStep(
     await step()
   } catch (error) {
     if (error instanceof SignInRefused) throw new Problem(400, refused)
+    if (error instanceof SignInBlocked) {
+      // Noted with Blink's answer, so its blocking can be told from a password.
+      await noteError(env, "Blink wouldn't let the site sign in:", error)
+      throw new Problem(503, CameraProblem.BLOCKED)
+    }
     if (error instanceof CodeRefused)
       throw new Problem(400, CameraProblem.CODE_REFUSED)
     await noteError(env, "Blink's cameras weren't reached:", error)

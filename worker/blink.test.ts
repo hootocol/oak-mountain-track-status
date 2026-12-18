@@ -3,6 +3,7 @@ import {
   BLINK_OAUTH,
   BLINK_TIER_INFO,
   CodeRefused,
+  SignInBlocked,
   SignInRefused,
   blinkClient,
   type BlinkTokens,
@@ -202,11 +203,43 @@ describe("Blink's sign-in (user, 2026-12-17)", () => {
   it('says so when Blink turns down the password', async () => {
     const { client } = blink({
       ...signInPage(),
-      [SIGN_IN_POST]: () => new Response('nope', { status: 401 }),
+      [SIGN_IN_POST]: () =>
+        Response.json(
+          { error_cause: 'invalid_user_credentials' },
+          { status: 401 },
+        ),
     })
     await expect(
       client.signIn('me@example.com', 'wrong', HARDWARE),
     ).rejects.toBeInstanceOf(SignInRefused)
+  })
+
+  it("doesn't blame the password when Blink turns the site away before checking it (user, 2026-12-18)", async () => {
+    // Blink's own sign-in page reads a 406 as rate limited, and a 429 too.
+    for (const status of [406, 429]) {
+      const { client } = blink({
+        ...signInPage(),
+        [SIGN_IN_POST]: () =>
+          new Response(`${status} Not Acceptable`, { status }),
+      })
+      const failed = await client
+        .signIn('me@example.com', 'right', HARDWARE)
+        .catch((error: unknown) => error)
+      expect(failed).toBeInstanceOf(SignInBlocked)
+      expect(String(failed)).toContain(String(status))
+    }
+  })
+
+  it("doesn't blame the password for a refusal that doesn't say it's the password", async () => {
+    const { client } = blink({
+      ...signInPage(),
+      [SIGN_IN_POST]: () => new Response('', { status: 401 }),
+    })
+    const failed = await client
+      .signIn('me@example.com', 'right', HARDWARE)
+      .catch((error: unknown) => error)
+    expect(failed).not.toBeInstanceOf(SignInRefused)
+    expect(String(failed)).toContain('401')
   })
 
   it('says so when Blink turns down the code', async () => {

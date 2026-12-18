@@ -13,6 +13,7 @@ import {
 import { handle, type Deps, type Env } from './api'
 import {
   CodeRefused,
+  SignInBlocked,
   SignInRefused,
   type Blink,
   type BlinkCamera,
@@ -312,6 +313,21 @@ describe('Signing in to Blink (user, 2026-12-17)', () => {
     expect(refused.status).toBe(400)
     expect((await json(refused)).error).toBe(CameraProblem.REFUSED)
     expect((await account()).signedIn).toBe(false)
+  })
+
+  it('says Blink blocked the site, not the password, and notes what Blink answered (user, 2026-12-18)', async () => {
+    blink.client.signIn = async () => {
+      throw new SignInBlocked(
+        'Blink turned the sign-in away (406) before checking the password.',
+      )
+    }
+    const blocked = await signIn()
+    expect(blocked.status).toBe(503)
+    expect((await json(blocked)).error).toBe(CameraProblem.BLOCKED)
+    const { results } = await env.DB.prepare(
+      'SELECT reason FROM site_error',
+    ).all<{ reason: string }>()
+    expect(results.map((r) => r.reason).join()).toContain('406')
   })
 
   it('needs an email and a password', async () => {

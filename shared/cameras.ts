@@ -98,6 +98,8 @@ export const CameraProblem = {
   CODE_REFUSED: 'Blink turned down that code. Check it and try again.',
   ENDED: 'Blink no longer takes the sign-in. Sign in again.',
   BLINK: "Blink didn't answer as expected. Try again later.",
+  BLOCKED:
+    "Blink isn't letting the site sign in, so it never checked your password. Don't change your password over this.",
   SHOWN: `Pick where it shows: ${Object.values(CameraShown).join(', ')}.`,
   NOT_FOUND: "There's no such camera, or no photo of it yet.",
 } as const

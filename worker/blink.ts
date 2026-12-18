@@ -79,6 +79,8 @@ export interface BlinkPhoto {
 export class SignInRefused extends Error {}
 /** Blink turned down the code it sent. */
 export class CodeRefused extends Error {}
+/** Blink turned the sign-in away before checking the password. */
+export class SignInBlocked extends Error {}
 
 export interface Blink {
   signIn(
@@ -101,6 +103,10 @@ const KINDS = [
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const REFUSED = new Set([401, 403])
+/** Blink's sign-in turning a client away before it checks the password. */
+const BLOCKED = new Set([406, 429])
+/** Blink's own word for a wrong email or password. */
+const WRONG_PASSWORD = 'invalid_user_credentials'
 
 /** Cookies a browser would keep, sent back as one header. */
 class CookieJar {
@@ -408,9 +414,23 @@ export function blinkClient(
         if (said.tsv_state || said.tsv_methods || said.next_time_in_secs)
           return { pending }
       }
-      if (!REDIRECTS.has(signedIn.status))
+      if (REDIRECTS.has(signedIn.status))
+        return { tokens: await tokensFor(jar, verifier, hardwareId) }
+      // As Blink's own sign-in page reads it: only a refusal that says so
+      // is about the password. A 406 or 429 is Blink turning the site away
+      // before it looks (its bot protection; user, 2026-12-18).
+      if (BLOCKED.has(signedIn.status))
+        throw new SignInBlocked(
+          `Blink turned the sign-in away (${signedIn.status}) before checking the password.`,
+        )
+      const cause = await signedIn
+        .clone()
+        .json<{ error_cause?: unknown }>()
+        .then((said) => said.error_cause)
+        .catch(() => undefined)
+      if (signedIn.status === 401 && cause === WRONG_PASSWORD)
         throw new SignInRefused('Blink turned down that email and password.')
-      return { tokens: await tokensFor(jar, verifier, hardwareId) }
+      throw new Error(`Blink's sign-in answered ${signedIn.status}.`)
     },
 
     async finishSignIn(pending, code) {
