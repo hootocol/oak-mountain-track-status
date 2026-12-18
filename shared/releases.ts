@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.16.1',
+    date: '2026-12-18',
+    title: 'Track photos, plainly named',
+    improved: [
+      {
+        what: "Track photos are called just that, and each one says when it was taken, since the cameras' photos can be a little behind.",
+      },
+    ],
+  },
+  {
     version: '1.16.0',
     date: '2026-12-18',
     title: 'Photos of the track',
