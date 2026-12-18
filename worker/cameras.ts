@@ -366,6 +366,34 @@ async function renew(
   }
 }
 
+/**
+ * Runs `use` with the sign-in: null while signed out or refused. Renewed
+ * first when about to run out, and once more if Blink ends a token early;
+ * a renewal Blink refuses ends the sign-in (alerted) and is thrown.
+ */
+export async function withBlink<T>(
+  env: Env,
+  blink: Blink,
+  now: Date,
+  use: (tokens: BlinkTokens) => Promise<T>,
+): Promise<T | null> {
+  const row = await accountRow(env)
+  let tokens = tokensOf(row)
+  if (tokens === null || row?.is_refused === 1) return null
+  try {
+    if (renewalDue(tokens, now)) tokens = await renew(env, blink, tokens)
+    try {
+      return await use(tokens)
+    } catch (error) {
+      if (!(error instanceof SignInRefused)) throw error
+      return await use(await renew(env, blink, tokens))
+    }
+  } catch (error) {
+    if (error instanceof SignInRefused) await signInEnded(env, now)
+    throw error
+  }
+}
+
 /** Whether the tokens are about to run out, so are renewed first. */
 const renewalDue = (tokens: BlinkTokens, now: Date) =>
   Date.parse(tokens.expiresAt) - now.getTime() < RENEW_BEFORE_MS

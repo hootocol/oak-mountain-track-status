@@ -1,0 +1,141 @@
+/**
+ * Fence alerts (D47): a motion clip from a camera the admin picked, recorded
+ * while the alerts are on, goes to riders who ticked the alert, with the clip.
+ * Whether they're on is worked out here, once, for the alerts and for the
+ * admin page's indicator alike, so the indicator says what really happens.
+ */
+import { isClockTime, trackTimeOfDay } from './trackTime'
+import { TrackStatus, type ClosedStatus } from './track'
+
+/** What the admin sets; one row. Times are the track's `HH:MM`. */
+export interface FenceSettings {
+  /** The box shown when closing the track: on with the closure. */
+  isOnWhenClosed: boolean
+  /** On every night in the span, whatever the status. */
+  isNightly: boolean
+  nightlyStart: string
+  nightlyEnd: string
+  /** Off until this instant (ISO), over everything else but Turn off. */
+  pausedUntil: string | null
+  /** Off until turned on, over everything (user, 2026-12-18). */
+  isTurnedOff: boolean
+}
+
+/** The settings until the admin changes them (user, 2026-12-18). */
+export const DEFAULT_FENCE_SETTINGS: FenceSettings = {
+  isOnWhenClosed: true,
+  isNightly: false,
+  nightlyStart: '22:00',
+  nightlyEnd: '04:00',
+  pausedUntil: null,
+  isTurnedOff: false,
+}
+
+/** Why fence alerts are on or off right now. */
+export const FenceReason = {
+  /** On: the track is closed, with the box ticked. */
+  CLOSED: 'closed',
+  /** On: the nightly span, switched on. */
+  NIGHTLY: 'nightly',
+  /** Off: the track is open (and it's not the nightly span). */
+  OPEN: 'open',
+  /** Off: closed, with the box unticked. */
+  UNTICKED: 'unticked',
+  PAUSED: 'paused',
+  TURNED_OFF: 'turned-off',
+} as const
+export type FenceReason = (typeof FenceReason)[keyof typeof FenceReason]
+
+export interface FenceState {
+  isOn: boolean
+  reason: FenceReason
+  /** The track's closed status, when it's closed. */
+  status: ClosedStatus | null
+  /** When a pause ends (ISO), while paused. */
+  pausedUntil: string | null
+  /** When the nightly span ends (`HH:MM`), while it's what turns them on. */
+  nightlyEnd: string | null
+}
+
+/** Whether the track's time of day is in a span, which may cross midnight. */
+function inSpan(start: string, end: string, now: Date): boolean {
+  const time = trackTimeOfDay(now)
+  return start < end ? time >= start && time < end : time >= start || time < end
+}
+
+/** Whether fence alerts are on at `now`, and why. */
+export function fenceState(
+  settings: FenceSettings,
+  status: TrackStatus | null,
+  now: Date,
+): FenceState {
+  const closed = status !== null && status !== TrackStatus.OPEN ? status : null
+  const state = (
+    isOn: boolean,
+    reason: FenceReason,
+    more: Partial<FenceState> = {},
+  ): FenceState => ({
+    isOn,
+    reason,
+    status: closed,
+    pausedUntil: null,
+    nightlyEnd: null,
+    ...more,
+  })
+  if (settings.isTurnedOff) return state(false, FenceReason.TURNED_OFF)
+  if (
+    settings.pausedUntil !== null &&
+    Date.parse(settings.pausedUntil) > now.getTime()
+  )
+    return state(false, FenceReason.PAUSED, {
+      pausedUntil: settings.pausedUntil,
+    })
+  if (
+    settings.isNightly &&
+    inSpan(settings.nightlyStart, settings.nightlyEnd, now)
+  )
+    return state(true, FenceReason.NIGHTLY, {
+      nightlyEnd: settings.nightlyEnd,
+    })
+  if (closed === null) return state(false, FenceReason.OPEN)
+  return settings.isOnWhenClosed
+    ? state(true, FenceReason.CLOSED)
+    : state(false, FenceReason.UNTICKED)
+}
+
+/** Why settings sent by the admin page can't be kept; null when they can. */
+export function fenceSettingsProblem(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null) return FenceProblem.SETTINGS
+  const sent = value as Record<string, unknown>
+  const flags = ['isOnWhenClosed', 'isNightly', 'isTurnedOff'] as const
+  if (flags.some((flag) => typeof sent[flag] !== 'boolean'))
+    return FenceProblem.SETTINGS
+  if (!isClockTime(sent.nightlyStart) || !isClockTime(sent.nightlyEnd))
+    return FenceProblem.TIMES
+  if (sent.nightlyStart === sent.nightlyEnd) return FenceProblem.TIMES
+  if (
+    sent.pausedUntil !== null &&
+    (typeof sent.pausedUntil !== 'string' ||
+      Number.isNaN(Date.parse(sent.pausedUntil)))
+  )
+    return FenceProblem.SETTINGS
+  return null
+}
+
+export const FenceProblem = {
+  SETTINGS: "Those fence alert settings weren't complete.",
+  TIMES: 'Pick a start and an end time for the nightly span, not the same.',
+  PAUSE: 'Pause for 1, 2, 3 or 4 hours.',
+} as const
+
+/** The pauses offered, in hours (user, 2026-12-18). */
+export const PAUSE_HOURS = [1, 2, 3, 4] as const
+
+/**
+ * Whether a clip is one motion made, by what Blink says made it: anything
+ * but a Live View save, which someone made by watching (D47). Blink's own
+ * words for motion vary (`pir`, `cv_motion`); one it doesn't say counts.
+ */
+export function isMotionClip(source: string | null): boolean {
+  return source === null || !/live/i.test(source)
+}

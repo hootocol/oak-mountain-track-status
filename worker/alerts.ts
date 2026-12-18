@@ -72,7 +72,8 @@ export interface AlertChange {
 export function adminAlert(
   env: Env,
   now: Date,
-  topic: AdminAlertTopic,
+  // A rider topic too, for alerts queued as they happen (fence alerts, D47).
+  topic: AdminAlertTopic | AlertTopic,
   tag: string,
   title: string,
   body: string,

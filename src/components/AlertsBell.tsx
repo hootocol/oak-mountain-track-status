@@ -139,12 +139,14 @@ function AlertsControls({
   onBusy: (busy: boolean) => void
 }) {
   const everyTopic = source.topics.map((t) => t.topic)
-  const [picked, setPicked] = useState<string[]>(state.topics ?? everyTopic)
+  // Ticked to start: every topic but those a rider opts into.
+  const startTopics = source.topics.filter((t) => !t.optIn).map((t) => t.topic)
+  const [picked, setPicked] = useState<string[]>(state.topics ?? startTopics)
   // Follows the topics if they change from outside, such as on coming back.
   const [known, setKnown] = useState(state.topics)
   if (!sameTopics(known ?? [], state.topics ?? [])) {
     setKnown(state.topics)
-    setPicked(state.topics ?? everyTopic)
+    setPicked(state.topics ?? startTopics)
   }
 
   const act = async (work: () => Promise<AlertsState<string>>) => {

@@ -1,0 +1,235 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { AlertTopic } from '../shared/alerts'
+import { TrackStatus } from '../shared/track'
+import type { Env } from './api'
+import { SignInRefused, type Blink, type BlinkClip } from './blink'
+import { FENCE_CLIP_DAYS, runFenceWatch } from './fence'
+import { fakeD1 } from './testing/fakeD1'
+
+// 3:10 PM track time.
+const NOW = new Date('2026-12-18T21:10:00Z')
+const MINUTE = 60_000
+const later = (minutes: number) => new Date(NOW.getTime() + minutes * MINUTE)
+
+let siteKey: JsonWebKey
+beforeAll(async () => {
+  const pair = (await crypto.subtle.generateKey(
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    true,
+    ['sign', 'verify'],
+  )) as CryptoKeyPair
+  siteKey = (await crypto.subtle.exportKey(
+    'jwk',
+    pair.privateKey,
+  )) as JsonWebKey
+})
+
+const clip = (
+  id: number,
+  createdAt: Date,
+  over: Partial<BlinkClip> = {},
+): BlinkClip => ({
+  id,
+  cameraId: 11,
+  camera: 'Gate',
+  createdAt: createdAt.toISOString(),
+  source: 'cv_motion',
+  address: `/api/v2/accounts/99/media/clip/${id}.mp4`,
+  deleted: false,
+  ...over,
+})
+
+/** Blink, listing what the test gives it, and what it was asked. */
+function fakeBlink() {
+  const asked = { since: [] as string[], refreshes: 0 }
+  const state = { clips: [] as BlinkClip[], refuseOnce: false }
+  const unused = async (): Promise<never> => {
+    throw new Error('not used')
+  }
+  const client: Blink = {
+    signIn: unused,
+    finishSignIn: unused,
+    browserSignIn: unused,
+    finishBrowserSignIn: unused,
+    cameras: unused,
+    photo: unused,
+    notifications: unused,
+    setNotifications: unused,
+    clip: unused,
+    async refresh(tokens) {
+      asked.refreshes++
+      return { ...tokens, accessToken: 'access-2' }
+    },
+    async clips(_tokens, since) {
+      asked.since.push(since)
+      if (state.refuseOnce) {
+        state.refuseOnce = false
+        throw new SignInRefused('no')
+      }
+      return state.clips.filter((c) => c.createdAt >= since)
+    },
+  }
+  return { client, asked, state }
+}
+
+let env: Env
+let blink: ReturnType<typeof fakeBlink>
+
+const run = (at: Date) => runFenceWatch(env, { blink: blink.client, now: at })
+const setStatus = (status: TrackStatus, at = NOW) =>
+  env.DB.prepare(
+    "INSERT INTO status_change (status, changed_at, changed_by) VALUES (?, ?, 'op')",
+  )
+    .bind(status, at.toISOString())
+    .run()
+const pick = (id: number, name: string) =>
+  env.DB.prepare(
+    `INSERT INTO camera (id, network_id, name, seen_at, is_fence_alert)
+     VALUES (?, 5, ?, ?, 1)`,
+  )
+    .bind(id, name, NOW.toISOString())
+    .run()
+const alerts = async () =>
+  (
+    await env.DB.prepare(
+      'SELECT topic, tag, message FROM push_alert ORDER BY id',
+    ).all<{ topic: string; tag: string; message: string }>()
+  ).results
+const kept = async () =>
+  (
+    await env.DB.prepare(
+      'SELECT id, camera_name, recorded_at FROM fence_clip ORDER BY id',
+    ).all<{ id: number; camera_name: string; recorded_at: string }>()
+  ).results
+
+beforeEach(async () => {
+  env = { DB: fakeD1(), VAPID_KEY: JSON.stringify(siteKey) }
+  blink = fakeBlink()
+  await env.DB.prepare(
+    `INSERT INTO blink_account (id, hardware_id, access_token, refresh_token,
+       expires_at, account_id, region)
+     VALUES (1, 'hw', 'access-1', 'refresh-1', ?, 99, 'u011')`,
+  )
+    .bind(later(240).toISOString())
+    .run()
+  await pick(11, 'Gate')
+  await env.DB.prepare(
+    `INSERT INTO camera (id, network_id, name, seen_at) VALUES (12, 5, 'First half', ?)`,
+  )
+    .bind(NOW.toISOString())
+    .run()
+})
+
+describe('Watching for someone at the locked track (D47)', () => {
+  it("asks Blink nothing while they're off", async () => {
+    await setStatus(TrackStatus.OPEN)
+    await run(NOW)
+    expect(blink.asked.since).toEqual([])
+  })
+
+  it('alerts once for a motion clip from a picked camera, recorded since they came on', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [
+      clip(1, later(-5)),
+      clip(2, later(1)),
+      clip(3, later(1), { cameraId: 12, camera: 'First half' }),
+      clip(4, later(1), { source: 'liveview' }),
+      clip(5, later(1), { deleted: true }),
+    ]
+    await run(later(2))
+    expect(await kept()).toEqual([
+      { id: 2, camera_name: 'Gate', recorded_at: later(1).toISOString() },
+    ])
+    const sent = await alerts()
+    expect(sent).toHaveLength(1)
+    expect(sent[0].topic).toBe(AlertTopic.FENCE)
+    const message = JSON.parse(sent[0].message)
+    expect(message.title).toBe("Someone's at the track")
+    expect(message.body).toBe(
+      'The Gate camera recorded motion at 3:11 pm, while the track is closed. Tap to see the clip.',
+    )
+    expect(message.url).toBe('/?fence-clip=2')
+    // The next minute: the same clip doesn't alert again.
+    await run(later(3))
+    expect(await alerts()).toHaveLength(1)
+  })
+
+  it('reads only back to a little before the last read, not the whole time on', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    await run(later(60))
+    await run(later(61))
+    expect(blink.asked.since).toEqual([
+      NOW.toISOString(),
+      NOW.toISOString(),
+      later(50).toISOString(),
+    ])
+  })
+
+  it('sends one alert a minute however many clips came, for the newest', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [clip(6, later(1)), clip(7, later(2))]
+    await run(later(3))
+    expect((await kept()).map((c) => c.id)).toEqual([6, 7])
+    const sent = await alerts()
+    expect(sent).toHaveLength(1)
+    expect(JSON.parse(sent[0].message).url).toBe('/?fence-clip=7')
+  })
+
+  it('says after hours for the nightly span', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await env.DB.prepare('UPDATE fence_setting SET is_nightly = 1').run()
+    // 11 PM, then a clip a minute on.
+    const night = new Date('2026-12-19T05:00:00Z')
+    await run(night)
+    blink.state.clips = [clip(8, new Date(night.getTime() + MINUTE))]
+    await run(new Date(night.getTime() + 2 * MINUTE))
+    expect(JSON.parse((await alerts())[0].message).body).toContain(
+      'after hours',
+    )
+  })
+
+  it('forgets when they came on once off, so clips from before never count', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    await setStatus(TrackStatus.OPEN, later(10))
+    await run(later(10))
+    blink.state.clips = [clip(9, later(15))]
+    await setStatus(TrackStatus.CLOSED_WET, later(20))
+    await run(later(20))
+    expect(await kept()).toEqual([])
+    expect(await alerts()).toEqual([])
+  })
+
+  it('asks Blink nothing with no camera picked, or signed out', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await env.DB.prepare('UPDATE camera SET is_fence_alert = 0').run()
+    await run(NOW)
+    expect(blink.asked.since).toEqual([])
+    await env.DB.prepare('UPDATE camera SET is_fence_alert = 1').run()
+    await env.DB.prepare('UPDATE blink_account SET access_token = NULL').run()
+    await run(later(1))
+    expect(blink.asked.since).toEqual([])
+  })
+
+  it('renews once when Blink ends a token early', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    blink.state.refuseOnce = true
+    await run(NOW)
+    expect(blink.asked.refreshes).toBe(1)
+    expect(blink.asked.since).toHaveLength(2)
+  })
+
+  it(`keeps clips ${FENCE_CLIP_DAYS} days, then deletes them`, async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [clip(10, later(1))]
+    await run(later(2))
+    await run(later(FENCE_CLIP_DAYS * 24 * 60 - 1))
+    expect(await kept()).toHaveLength(1)
+    await run(later(FENCE_CLIP_DAYS * 24 * 60 + 2))
+    expect(await kept()).toEqual([])
+  })
+})

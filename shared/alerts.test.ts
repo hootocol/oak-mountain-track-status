@@ -162,13 +162,17 @@ describe('a subscription from a browser', () => {
     topics: [AlertTopic.TRACK, AlertTopic.RACE_DAY],
   }
 
-  it('lists the five topics, in order', () => {
+  it('lists the six topics, in order, the fence alerts only for riders who tick them', () => {
     expect(ALERT_TOPICS.map((t) => t.topic)).toEqual([
       AlertTopic.TRACK,
       AlertTopic.PRACTICE,
       AlertTopic.RACES,
       AlertTopic.RACE_DAY,
       AlertTopic.WHATS_NEW,
+      AlertTopic.FENCE,
+    ])
+    expect(ALERT_TOPICS.filter((t) => t.optIn).map((t) => t.topic)).toEqual([
+      AlertTopic.FENCE,
     ])
   })
 

@@ -20,7 +20,7 @@ import { AlertsWords } from './alertsWords'
 
 /** What a bell offers: its kinds of alerts, and how to read and set them. */
 export interface AlertsSource<T extends string = string> {
-  topics: readonly { topic: T; label: string }[]
+  topics: readonly { topic: T; label: string; optIn?: boolean }[]
   heading: string
   /** The app's name on the Home Screen, for an iPhone's steps. */
   app: string

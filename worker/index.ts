@@ -1,5 +1,6 @@
 import { runAlerts } from './alerts'
 import { blinkClient } from './blink'
+import { runFenceWatch } from './fence'
 import { runCameraReads } from './cameras'
 import { forecast, weatherReply } from './routes/forecast'
 import { rememberMeasured } from './measuredRain'
@@ -85,6 +86,13 @@ export default {
             now: new Date(controller.scheduledTime),
           }).catch((error: unknown) =>
             noteError(env, "The track cameras weren't read:", error),
+          ),
+          // Fence alerts (D47): while on, Blink's newest clips each minute.
+          runFenceWatch(env, {
+            blink: blinkClient(),
+            now: new Date(controller.scheduledTime),
+          }).catch((error: unknown) =>
+            noteError(env, "The fence cameras weren't read:", error),
           ),
           // Not waited on by the check: a slow Weather Service mustn't hold
           // up the status or alerts, and its rain is read next minute.

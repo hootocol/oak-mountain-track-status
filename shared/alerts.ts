@@ -4,7 +4,13 @@ import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import { MakeupWords, isMakeup, raceDayLines, raceName } from './races'
 import { WHATS_NEW_URL, type Release } from './releases'
 import { RaceState, TrackStatus, type Practice, type Race } from './track'
-import { clockWindow, formatTrackDate, shiftClock } from './trackTime'
+import {
+  clockWindow,
+  formatClock,
+  formatTrackDate,
+  shiftClock,
+  trackTimeOfDay,
+} from './trackTime'
 
 /** What riders can ask to be alerted about (D28). */
 export const AlertTopic = {
@@ -14,6 +20,8 @@ export const AlertTopic = {
   RACE_DAY: 'race-day',
   /** A new release of the site (user, 2026-12-13; D34). */
   WHATS_NEW: 'whats-new',
+  /** Someone at the track while fence alerts are on, with the clip (D47). */
+  FENCE: 'fence',
 } as const
 export type AlertTopic = (typeof AlertTopic)[keyof typeof AlertTopic]
 
@@ -48,13 +56,25 @@ export const ADMIN_ALERT_TOPICS: readonly {
   },
 ]
 
-/** The topics as riders choose them, in order. */
-export const ALERT_TOPICS: readonly { topic: AlertTopic; label: string }[] = [
+/**
+ * The topics as riders choose them, in order. One `optIn` starts unticked:
+ * a rider ticks it to get it (fence alerts, user, 2026-12-18).
+ */
+export const ALERT_TOPICS: readonly {
+  topic: AlertTopic
+  label: string
+  optIn?: boolean
+}[] = [
   { topic: AlertTopic.TRACK, label: 'The track closes or opens' },
   { topic: AlertTopic.PRACTICE, label: 'Practice is on or off' },
   { topic: AlertTopic.RACES, label: 'A race is postponed or cancelled' },
   { topic: AlertTopic.RACE_DAY, label: 'Race day, that morning' },
   { topic: AlertTopic.WHATS_NEW, label: 'Something new on the site' },
+  {
+    topic: AlertTopic.FENCE,
+    label: "Someone's at the track while it's locked up, with the camera clip",
+    optIn: true,
+  },
 ]
 
 const TOPICS = new Set<string>(Object.values(AlertTopic))
@@ -88,6 +108,8 @@ export const AlertTag = {
   feedback: () => 'feedback',
   /** The Blink sign-in for the track photos ended (D45). */
   cameras: () => 'cameras',
+  /** One tag for fence alerts: a newer clip replaces an older one unread. */
+  fence: () => 'fence',
 } as const
 
 export const PushProblem = {
@@ -121,6 +143,28 @@ export function releaseAlert(release: Release): Alert {
     body: more.length ? `${said} Tap to see everything that's new.` : said,
     url: WHATS_NEW_URL,
     tag: AlertTag.release(),
+  }
+}
+
+/** The address that opens the app on a fence alert's clip (D47). */
+export const FENCE_CLIP_PARAM = 'fence-clip'
+
+/**
+ * A motion clip while fence alerts are on (D47): which camera, when, and
+ * why they're on, closed or the nightly span.
+ */
+export function fenceAlert(clip: {
+  id: number
+  camera: string
+  recordedAt: string
+  isNightly: boolean
+}): Alert {
+  const at = formatClock(trackTimeOfDay(new Date(clip.recordedAt)))
+  return {
+    title: "Someone's at the track",
+    body: `The ${clip.camera} camera recorded motion at ${at}, ${clip.isNightly ? 'after hours' : 'while the track is closed'}. Tap to see the clip.`,
+    url: `/?${FENCE_CLIP_PARAM}=${clip.id}`,
+    tag: AlertTag.fence(),
   }
 }
 

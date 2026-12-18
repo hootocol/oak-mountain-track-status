@@ -50,9 +50,15 @@ describe('getting alerts', () => {
     const practice = within(alerts).getByRole('checkbox', {
       name: 'Practice is on or off',
     })
+    // Every topic but the fence alerts, which a rider ticks to get (D47).
     expect(
       within(alerts).getAllByRole('checkbox', { checked: true }),
-    ).toHaveLength(ALERT_TOPICS.length)
+    ).toHaveLength(ALERT_TOPICS.length - 1)
+    expect(
+      within(alerts).getByRole('checkbox', {
+        name: "Someone's at the track while it's locked up, with the camera clip",
+      }),
+    ).not.toBeChecked()
     await user.click(practice)
     await user.click(
       within(alerts).getByRole('button', { name: 'Turn on alerts' }),
@@ -91,7 +97,9 @@ describe('getting alerts', () => {
     const user = userEvent.setup()
     render(<AlertsBell />)
     const alerts = await panel()
-    for (const box of within(alerts).getAllByRole('checkbox')) {
+    for (const box of within(alerts).getAllByRole('checkbox', {
+      checked: true,
+    })) {
       await user.click(box)
     }
     expect(
