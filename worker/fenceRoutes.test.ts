@@ -12,7 +12,7 @@ import {
 } from '../shared/fence'
 import { TrackStatus } from '../shared/track'
 import { handle, type Env } from './api'
-import type { Blink } from './blink'
+import { SignInRefused, type Blink } from './blink'
 import { fakeD1 } from './testing/fakeD1'
 
 const SITE = 'http://localhost:5173'
@@ -24,6 +24,7 @@ const VIDEO = new Uint8Array(Array.from({ length: 100 }, (_, i) => i))
 let env: Env
 let now: Date
 let fetched: string[]
+let refuse: boolean
 
 const unused = async (): Promise<never> => {
   throw new Error('not used')
@@ -41,6 +42,7 @@ const blink = (): Blink => ({
   clips: unused,
   async clip(_tokens, address) {
     fetched.push(address)
+    if (refuse) throw new SignInRefused('no')
     return { bytes: VIDEO, contentType: 'video/mp4' }
   },
 })
@@ -65,6 +67,7 @@ beforeEach(async () => {
   env = { DB: fakeD1(), DEV_ADMIN_EMAIL: 'operator@example.com' }
   now = NOW
   fetched = []
+  refuse = false
   await env.DB.prepare(
     `INSERT INTO blink_account (id, hardware_id, access_token, refresh_token,
        expires_at, account_id, region)
@@ -131,6 +134,22 @@ describe("The admin's fence alerts (D47)", () => {
     })
     expect(wrong.status).toBe(400)
     expect((await json(wrong)).error).toBe(FenceProblem.TIMES)
+  })
+
+  it('changes only what is sent, so a page a minute behind keeps a pause', async () => {
+    await send(FENCE_PAUSE_PATH, { hours: 2 }, 'POST')
+    const changed = await json(
+      await send(ADMIN_FENCE_PATH, { isNightly: true }),
+    )
+    expect(changed.settings).toEqual({
+      ...DEFAULT_FENCE_SETTINGS,
+      isNightly: true,
+      pausedUntil: new Date(NOW.getTime() + 2 * HOUR).toISOString(),
+    })
+    expect((await send(ADMIN_FENCE_PATH, { isNightly: 'yes' })).status).toBe(
+      400,
+    )
+    expect((await send(ADMIN_FENCE_PATH, [true])).status).toBe(400)
   })
 
   it('pauses for 1 to 4 hours from now, and only those', async () => {
@@ -226,10 +245,41 @@ describe("Riders' fence clips (D47)", () => {
       headers: { Range: 'bytes=95-' },
     })
     expect(rest.headers.get('Content-Range')).toBe('bytes 95-99/100')
+    // Backwards, it's ignored, as the standard says: the whole clip.
+    const backwards = await call(fenceClipVideoPath(4), {
+      headers: { Range: 'bytes=5-3' },
+    })
+    expect(backwards.status).toBe(200)
     const beyond = await call(fenceClipVideoPath(4), {
       headers: { Range: 'bytes=200-300' },
     })
     expect(beyond.status).toBe(416)
+  })
+
+  it('plays with the sign-in as it is, never renewing or ending it for a rider', async () => {
+    await keep(4, new Date(NOW.getTime() - HOUR))
+    // Due for renewal in a few minutes: the every-minute job renews it.
+    await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
+      .bind(new Date(NOW.getTime() + 2 * 60_000).toISOString())
+      .run()
+    expect((await call(fenceClipVideoPath(4))).status).toBe(200)
+    // Blink refusing it: no clip now, and the sign-in isn't ended by it.
+    refuse = true
+    const refused = await call(fenceClipVideoPath(4))
+    expect(refused.status).toBe(503)
+    expect((await json(refused)).error).toBe(FenceProblem.CLIP)
+    const account = await env.DB.prepare(
+      'SELECT is_refused FROM blink_account',
+    ).first<{ is_refused: number }>()
+    expect(account?.is_refused).toBe(0)
+    // Run out: no clip, and Blink isn't asked.
+    refuse = false
+    fetched = []
+    await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
+      .bind(new Date(NOW.getTime() - 60_000).toISOString())
+      .run()
+    expect((await call(fenceClipVideoPath(4))).status).toBe(503)
+    expect(fetched).toEqual([])
   })
 
   it('plays only a kept clip still within its 7 days', async () => {

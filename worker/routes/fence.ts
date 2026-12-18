@@ -6,16 +6,16 @@ import {
   FENCE_PAUSE_PATH,
   FenceProblem,
   PAUSE_HOURS,
+  changedFenceSettings,
   fenceSettingsProblem,
   type AdminFence,
   type FenceClip,
-  type FenceSettings,
 } from '../../shared/fence'
-import { Header, Method } from '../../shared/http'
+import { ContentType, Header, Method } from '../../shared/http'
 import type { Env } from '../api'
 import type { Blink, BlinkPhoto } from '../blink'
-import { withBlink } from '../cameras'
-import { FENCE_CLIP_DAYS, readFence, saveFenceSettings } from '../fence'
+import { blinkSignedIn, withCurrentBlink } from '../cameras'
+import { clipCutoff, readFence, saveFenceSettings } from '../fence'
 import { noteError } from '../siteErrors'
 import { ApiProblem, Problem, allow, body, reply } from './http'
 
@@ -26,7 +26,6 @@ const CAMERA_FENCE = new RegExp(
 )
 const CLIP_VIDEO = new RegExp(`^${FENCE_CLIPS_PATH}/([0-9]{1,15})/video$`)
 const HOUR_MS = 3_600_000
-const DAY_MS = 24 * HOUR_MS
 /** Riders' list changes as clips come: a minute is fresh enough. */
 const LIST_CACHE = 'public, max-age=60'
 /** A clip never changes; kept at the edge so Blink is read about once. */
@@ -34,21 +33,15 @@ const VIDEO_CACHE = 'public, max-age=3600'
 
 /** The admin's view of fence alerts now. */
 async function adminFence(env: Env, now: Date): Promise<AdminFence> {
-  const [{ settings, state }, picked, account] = await Promise.all([
+  const [{ settings, state }, picked, signedIn] = await Promise.all([
     readFence(env, now),
     env.DB.prepare(
       'SELECT COUNT(*) AS count FROM camera WHERE is_fence_alert = 1',
     ).first<{ count: number }>(),
-    env.DB.prepare(
-      'SELECT access_token, is_refused FROM blink_account WHERE id = 1',
-    ).first<{ access_token: string | null; is_refused: number }>(),
+    // As the watch reads it, so the line never says ON when it can't read.
+    blinkSignedIn(env),
   ])
-  return {
-    settings,
-    state,
-    pickedCameras: picked?.count ?? 0,
-    signedIn: Boolean(account?.access_token) && account?.is_refused === 0,
-  }
+  return { settings, state, pickedCameras: picked?.count ?? 0, signedIn }
 }
 
 /**
@@ -64,10 +57,14 @@ export async function fenceAdmin(
   if (route === FENCE_ROUTE) {
     allow(request, Method.GET, Method.PUT)
     if (request.method === Method.PUT) {
-      const sent = await body(request)
-      const problem = fenceSettingsProblem(sent)
-      if (problem) throw new Problem(400, problem)
-      await saveFenceSettings(env, sent as unknown as FenceSettings)
+      const { settings } = await readFence(env, now)
+      const changed = changedFenceSettings(settings, await body(request))
+      const problem = changed
+        ? fenceSettingsProblem(changed)
+        : FenceProblem.SETTINGS
+      if (problem !== null || changed === null)
+        throw new Problem(400, problem ?? FenceProblem.SETTINGS)
+      await saveFenceSettings(env, changed)
     }
     return reply(await adminFence(env, now))
   }
@@ -106,7 +103,7 @@ async function fenceClips(env: Env, now: Date): Promise<FenceClip[]> {
     `SELECT id, camera_name AS camera, recorded_at AS recordedAt
      FROM fence_clip WHERE recorded_at >= ? ORDER BY recorded_at DESC`,
   )
-    .bind(new Date(now.getTime() - FENCE_CLIP_DAYS * DAY_MS).toISOString())
+    .bind(clipCutoff(now))
     .all<FenceClip>()
   return results
 }
@@ -120,6 +117,9 @@ function rangeOf(
   if (!asked || (asked[1] === '' && asked[2] === '')) return null
   let start: number
   let end: number
+  // Backwards, it's ignored, as the standard says: the whole clip.
+  if (asked[1] !== '' && asked[2] !== '' && Number(asked[1]) > Number(asked[2]))
+    return null
   if (asked[1] === '') {
     // The last so many bytes.
     start = Math.max(size - Number(asked[2]), 0)
@@ -128,7 +128,7 @@ function rangeOf(
     start = Number(asked[1])
     end = asked[2] === '' ? size - 1 : Math.min(Number(asked[2]), size - 1)
   }
-  if (start >= size || start > end) return 'unsatisfiable'
+  if (start >= size) return 'unsatisfiable'
   return { start, end }
 }
 
@@ -138,21 +138,21 @@ function videoReply(video: BlinkPhoto, range: string | null): Response {
   const headers = {
     [Header.CONTENT_TYPE]: video.contentType,
     [Header.CACHE_CONTROL]: VIDEO_CACHE,
-    'Accept-Ranges': 'bytes',
-    'X-Content-Type-Options': 'nosniff',
+    [Header.ACCEPT_RANGES]: 'bytes',
+    [Header.CONTENT_TYPE_OPTIONS]: 'nosniff',
   }
   const part = rangeOf(range, size)
   if (part === 'unsatisfiable')
     return new Response(null, {
       status: 416,
-      headers: { 'Content-Range': `bytes */${size}` },
+      headers: { [Header.CONTENT_RANGE]: `bytes */${size}` },
     })
   if (part === null) return new Response(video.bytes, { headers })
   return new Response(video.bytes.slice(part.start, part.end + 1), {
     status: 206,
     headers: {
       ...headers,
-      'Content-Range': `bytes ${part.start}-${part.end}/${size}`,
+      [Header.CONTENT_RANGE]: `bytes ${part.start}-${part.end}/${size}`,
     },
   })
 }
@@ -185,7 +185,7 @@ export async function fenceRoute(
   const asked = CLIP_VIDEO.exec(pathname)
   if (!asked) return null
   allow(request, Method.GET)
-  const range = request.headers.get('Range')
+  const range = request.headers.get(Header.RANGE)
   // Cached whole, by its address alone, and cut to each range asked.
   const cache = edgeCache()
   const whole = new Request(new URL(pathname, request.url))
@@ -194,29 +194,27 @@ export async function fenceRoute(
     return videoReply(
       {
         bytes: new Uint8Array(await cached.arrayBuffer()),
-        contentType: cached.headers.get(Header.CONTENT_TYPE) ?? 'video/mp4',
+        contentType: cached.headers.get(Header.CONTENT_TYPE) ?? ContentType.MP4,
       },
       range,
     )
   const kept = await env.DB.prepare(
     'SELECT address FROM fence_clip WHERE id = ? AND recorded_at >= ?',
   )
-    .bind(
-      Number(asked[1]),
-      new Date(now.getTime() - FENCE_CLIP_DAYS * DAY_MS).toISOString(),
-    )
+    .bind(Number(asked[1]), clipCutoff(now))
     .first<{ address: string }>()
   if (kept === null) throw new Problem(404, ApiProblem.NOT_FOUND)
   let video: BlinkPhoto | null
   try {
-    video = await withBlink(env, blink, now, (tokens) =>
+    video = await withCurrentBlink(env, now, (tokens) =>
       blink.clip(tokens, kept.address),
     )
   } catch (error) {
     await noteError(env, "A fence clip wasn't read from Blink:", error)
     throw new Problem(502, FenceProblem.CLIP)
   }
-  if (video === null) throw new Problem(404, ApiProblem.NOT_FOUND)
+  // Signed out, run out or refused: later, once the sign-in is renewed.
+  if (video === null) throw new Problem(503, FenceProblem.CLIP)
   await cache?.put(whole, videoReply(video, null))
   return videoReply(video, range)
 }

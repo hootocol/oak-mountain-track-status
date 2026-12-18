@@ -246,8 +246,9 @@ export const api = {
     ),
   /** Whether fence alerts are on now and why, and their settings (D47). */
   fence: () => call<AdminFence>(ADMIN_FENCE_PATH),
-  saveFence: (settings: FenceSettings) =>
-    call<AdminFence>(ADMIN_FENCE_PATH, send(Method.PUT, settings)),
+  /** Changes only the settings given; the rest stay as the server has them. */
+  saveFence: (change: Partial<FenceSettings>) =>
+    call<AdminFence>(ADMIN_FENCE_PATH, send(Method.PUT, change)),
   pauseFence: (hours: number) =>
     call<AdminFence>(FENCE_PAUSE_PATH, send(Method.POST, { hours })),
   /** A camera's fence alert, kept apart from where its photos show. */

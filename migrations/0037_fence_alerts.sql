@@ -20,7 +20,10 @@ CREATE TABLE fence_setting (
   -- When they last came on (null while off): only clips recorded since count.
   on_since TEXT,
   -- When Blink's clips were last read.
-  checked_at TEXT
+  checked_at TEXT,
+  -- When the last fence alert went: at most one in 12 hours (user,
+  -- 2026-12-18); clips in between are kept and shown, without one.
+  alerted_at TEXT
 );
 INSERT INTO fence_setting (id) VALUES (1);
 

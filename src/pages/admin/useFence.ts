@@ -11,20 +11,25 @@ import { api } from '../../api'
 const ASK_EVERY_MS = 60_000
 
 let fence: AdminFence | null = null
+/** Counts what's set, so a read that started before a change can't undo it. */
+let version = 0
 let watchers = 0
 let timer: ReturnType<typeof setInterval> | null = null
 const listeners = new Set<() => void>()
 
 /** What the server sent back after a change, or a fresh read. */
 export function setFence(next: AdminFence) {
+  version += 1
   fence = next
   for (const listener of listeners) listener()
 }
 
 /** Reads it again; a failed read keeps what was shown. */
 export async function refreshFence() {
+  const asked = version
   try {
-    setFence(await api.fence())
+    const read = await api.fence()
+    if (version === asked) setFence(read)
   } catch {
     // The next minute tries again.
   }
@@ -33,6 +38,7 @@ export async function refreshFence() {
 /** For tests: forgets everything between them. */
 export function resetFence() {
   fence = null
+  version = 0
   watchers = 0
   if (timer) clearInterval(timer)
   timer = null

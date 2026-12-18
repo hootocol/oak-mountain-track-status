@@ -15,7 +15,7 @@ import {
 } from '../../../shared/fence'
 import { TrackStatus } from '../../../shared/track'
 import { FenceAlerts, FenceStrip } from './FenceAlerts'
-import { resetFence } from './useFence'
+import { resetFence, setFence } from './useFence'
 
 const ON: AdminFence = {
   settings: DEFAULT_FENCE_SETTINGS,
@@ -118,6 +118,34 @@ describe('The fence alert strip, on every admin tab (D47)', () => {
   })
 })
 
+describe('Keeping up with the server (D47)', () => {
+  it("doesn't let a slow read overwrite a change made since", async () => {
+    let answer: (() => void) | null = null
+    const held = new Promise<void>((resolve) => (answer = resolve))
+    const real = fetch
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
+      if ((init.method ?? 'GET') === 'GET' && path === ADMIN_FENCE_PATH) {
+        await held
+        return Response.json(ON)
+      }
+      return real(path, init)
+    })
+    const turnedOff = {
+      ...ON,
+      settings: { ...ON.settings, isTurnedOff: true },
+      state: { ...ON.state, isOn: false, reason: FenceReason.TURNED_OFF },
+    }
+    render(<FenceStrip />)
+    setFence(turnedOff)
+    await screen.findByText(/turned off by you/)
+    answer!()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(
+      screen.getByRole('status', { name: 'Fence alerts' }),
+    ).toHaveTextContent('turned off by you')
+  })
+})
+
 describe('The fence alerts panel (D47)', () => {
   it('pauses for the hours picked', async () => {
     replies[`POST ${FENCE_PAUSE_PATH}`] = ON
@@ -138,14 +166,13 @@ describe('The fence alerts panel (D47)', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Turn off' }),
     )
-    expect(sent('PUT', ADMIN_FENCE_PATH)).toEqual([
-      { ...DEFAULT_FENCE_SETTINGS, isTurnedOff: true },
-    ])
+    // Only what changed: a page a minute behind can't undo anything else.
+    expect(sent('PUT', ADMIN_FENCE_PATH)).toEqual([{ isTurnedOff: true }])
     replies[`PUT ${ADMIN_FENCE_PATH}`] = ON
     await userEvent.click(
       await screen.findByRole('button', { name: 'Turn on' }),
     )
-    expect(sent('PUT', ADMIN_FENCE_PATH)[1]).toEqual(DEFAULT_FENCE_SETTINGS)
+    expect(sent('PUT', ADMIN_FENCE_PATH)[1]).toEqual({ isTurnedOff: false })
   })
 
   it('resumes a pause at once', async () => {
@@ -165,7 +192,7 @@ describe('The fence alerts panel (D47)', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Resume now' }),
     )
-    expect(sent('PUT', ADMIN_FENCE_PATH)).toEqual([DEFAULT_FENCE_SETTINGS])
+    expect(sent('PUT', ADMIN_FENCE_PATH)).toEqual([{ pausedUntil: null }])
   })
 
   it('switches on the nightly span, 10 PM to 4 AM to start, and saves new times', async () => {
@@ -176,14 +203,12 @@ describe('The fence alerts panel (D47)', () => {
     expect(screen.getByLabelText('From')).toHaveValue('22:00')
     expect(screen.getByLabelText('To')).toHaveValue('04:00')
     await userEvent.click(nightly)
-    expect(sent('PUT', ADMIN_FENCE_PATH)).toEqual([
-      { ...DEFAULT_FENCE_SETTINGS, isNightly: true },
-    ])
+    expect(sent('PUT', ADMIN_FENCE_PATH)).toEqual([{ isNightly: true }])
     fireEvent.change(screen.getByLabelText('From'), {
       target: { value: '21:30' },
     })
     await userEvent.click(screen.getByRole('button', { name: 'Save times' }))
-    expect(sent('PUT', ADMIN_FENCE_PATH)[1]).toMatchObject({
+    expect(sent('PUT', ADMIN_FENCE_PATH)[1]).toEqual({
       nightlyStart: '21:30',
       nightlyEnd: '04:00',
     })

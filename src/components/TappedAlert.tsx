@@ -1,9 +1,9 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { FENCE_CLIP_PARAM } from '../../shared/alerts'
-import { fenceClipVideoPath } from '../../shared/fence'
 import { seeFenceClip } from '../fenceClipSeen'
 import { WHATS_NEW_PARAM, WHATS_NEW_URL } from '../../shared/releases'
 import { alertIdIn, tappedAlertWords, type AlertWords } from '../tappedAlert'
+import { FenceClipVideo } from './FenceClipVideo'
 import { Sheet } from './Sheet'
 import { TappedAlertWords } from './tappedAlertWords'
 import { openWhatsNew } from './whatsNewWords'
@@ -97,16 +97,7 @@ export function TappedAlert() {
         {words?.title && <p className="tapped-alert__title">{words.title}</p>}
         {words?.body && <p className="tapped-alert__body">{words.body}</p>}
         {clip !== null && (
-          <video
-            className="tapped-alert__clip"
-            aria-label={TappedAlertWords.CLIP}
-            src={fenceClipVideoPath(clip)}
-            controls
-            playsInline
-            muted
-            autoPlay
-            preload="metadata"
-          />
+          <FenceClipVideo id={clip} className="tapped-alert__clip" />
         )}
         {words?.release && (
           <a

@@ -134,7 +134,7 @@ export async function cameraAccount(
     }
   >()
   return {
-    signedIn: tokensOf(row) !== null && row?.is_refused === 0,
+    signedIn: isSignedIn(row),
     needsCode: pendingOf(row, now) !== null,
     refused: row?.is_refused === 1,
     readAt: row?.read_at ?? null,
@@ -400,6 +400,37 @@ export async function withBlink<T>(
   }
 }
 
+/**
+ * Runs `step` with the sign-in exactly as it is, for riders' requests: null
+ * while signed out, refused or run out, or when Blink refuses it. It never
+ * renews or ends the sign-in: the every-minute job does that, alone, so a
+ * rider's tap racing it can't end the sign-in by mistake (D47 review).
+ */
+export async function withCurrentBlink<T>(
+  env: Env,
+  now: Date,
+  step: (tokens: BlinkTokens) => Promise<T>,
+): Promise<T | null> {
+  const row = await accountRow(env)
+  const tokens = tokensOf(row)
+  if (!isSignedIn(row) || tokens === null) return null
+  if (Date.parse(tokens.expiresAt) <= now.getTime()) return null
+  try {
+    return await step(tokens)
+  } catch (error) {
+    if (error instanceof SignInRefused) return null
+    throw error
+  }
+}
+
+/** Signed in to Blink, with all a read needs, and not refused. */
+export const isSignedIn = (row: AccountRow | null) =>
+  tokensOf(row) !== null && row?.is_refused === 0
+
+/** Whether the site is signed in to Blink now. */
+export const blinkSignedIn = async (env: Env) =>
+  isSignedIn(await accountRow(env))
+
 /** Whether the tokens are about to run out, so are renewed first. */
 const renewalDue = (tokens: BlinkTokens, now: Date) =>
   Date.parse(tokens.expiresAt) - now.getTime() < RENEW_BEFORE_MS
@@ -552,11 +583,13 @@ export async function readCameras(env: Env, blink: Blink, now: Date) {
       // A camera Blink hasn't listed for a day goes, with its photo and
       // setting. One read leaving cameras out is more likely Blink's hiccup
       // than cameras gone, so it takes a day; an empty list deletes nothing.
+      // One that sends fence alerts stays until unpicked: that choice is
+      // kept until the admin changes it (D47).
       ...(listed.length > 0
         ? [
-            env.DB.prepare('DELETE FROM camera WHERE seen_at < ?').bind(
-              new Date(now.getTime() - CAMERA_GONE_MS).toISOString(),
-            ),
+            env.DB.prepare(
+              'DELETE FROM camera WHERE seen_at < ? AND is_fence_alert = 0',
+            ).bind(new Date(now.getTime() - CAMERA_GONE_MS).toISOString()),
           ]
         : []),
       env.DB.prepare('UPDATE blink_account SET read_at = ? WHERE id = 1').bind(

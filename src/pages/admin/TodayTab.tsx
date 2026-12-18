@@ -120,6 +120,8 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
     })
     // A failed save leaves any earlier change still to tell riders about.
     if (done) setTellRiders(true)
+    // Ticked again for the next closing: unticking is for this one only.
+    if (done && closing) setCloseWithFence(true)
   }
 
   /** While closed, saved at once; while open, kept for the next closing. */
@@ -127,7 +129,7 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
     const isOnWhenClosed = !fenceBox
     if (!isClosed || !fence) return setCloseWithFence(isOnWhenClosed)
     await change(async () => {
-      setFence(await api.saveFence({ ...fence.settings, isOnWhenClosed }))
+      setFence(await api.saveFence({ isOnWhenClosed }))
       return { text: FenceWords.closingSaved(isOnWhenClosed) }
     })
   }

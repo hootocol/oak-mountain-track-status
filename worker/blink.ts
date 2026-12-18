@@ -1,4 +1,4 @@
-import { Header, Method, bearer } from '../shared/http'
+import { ContentType, Header, Method, bearer } from '../shared/http'
 
 /**
  * The track's Blink cameras (user, 2026-12-17; PLAN D45). Blink has no
@@ -36,7 +36,7 @@ const DEFAULT_LIFE_S = 3600
 /** Photos come as these; anything else is turned down. */
 const PICTURES = new Set(['image/jpeg', 'image/png'])
 /** Clips come as this; anything else is turned down. */
-const VIDEOS = new Set(['video/mp4'])
+const VIDEOS = new Set<string>([ContentType.MP4])
 /** More than a Worker should hold at once: a photo or clip this big is turned down. */
 const MOST_MEDIA_BYTES = 50_000_000
 /** The most pages of clips read at once, as blinkpy does: a week's are far fewer. */

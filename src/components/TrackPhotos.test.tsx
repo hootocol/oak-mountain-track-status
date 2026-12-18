@@ -237,6 +237,54 @@ describe('Fence alert clips (D47)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('opens the first clip by itself for a phone that had none to see', async () => {
+    vi.mocked(topicsHere).mockResolvedValue([AlertTopic.FENCE])
+    const { unmount } = render(<TrackPhotos now={NOW} />)
+    await vi.waitFor(() =>
+      expect(localStorage.getItem(FENCE_CLIP_SEEN)).toBe('0'),
+    )
+    unmount()
+    clips = [GATE]
+    render(<TrackPhotos now={NOW} />)
+    expect(await screen.findByLabelText(TrackPhotosWords.CLIP)).toHaveAttribute(
+      'src',
+      fenceClipVideoPath(7),
+    )
+  })
+
+  it('takes no notice of a seen clip that was never listed, from a made-up link', async () => {
+    vi.mocked(topicsHere).mockResolvedValue([AlertTopic.FENCE])
+    localStorage.setItem(FENCE_CLIP_SEEN, '999999999')
+    clips = [GATE]
+    render(<TrackPhotos now={NOW} />)
+    await vi.waitFor(() =>
+      expect(localStorage.getItem(FENCE_CLIP_SEEN)).toBe('7'),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('opens a clip by itself only once, even where the phone keeps nothing', async () => {
+    vi.mocked(topicsHere).mockResolvedValue([AlertTopic.FENCE])
+    localStorage.setItem(FENCE_CLIP_SEEN, '6')
+    const keeps = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('full')
+      })
+    clips = [GATE]
+    let looks = 0
+    const real = fetch
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path === FENCE_CLIPS_PATH) looks++
+      return real(path)
+    })
+    render(<TrackPhotos now={NOW} />)
+    await screen.findByLabelText(TrackPhotosWords.CLIP)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(looks).toBeLessThanOrEqual(2)
+    keeps.mockRestore()
+  })
+
   it("doesn't ask for clips on a phone without fence alerts", async () => {
     clips = [GATE]
     photos = []

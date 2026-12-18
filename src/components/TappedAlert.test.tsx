@@ -11,6 +11,7 @@ import { SheetWords } from './sheetWords'
 import { TappedAlert } from './TappedAlert'
 import { OPEN_WHATS_NEW_EVENT } from './whatsNewWords'
 import { TappedAlertWords } from './tappedAlertWords'
+import { FenceClipWords } from './fenceClipWords'
 
 const LONG = {
   title: "Something's new on the site",
@@ -68,7 +69,7 @@ describe('a tapped fence alert (D47)', () => {
       name: TappedAlertWords.ALERT,
     })
     expect(shown).toHaveTextContent(FENCE.title)
-    const clip = screen.getByLabelText(TappedAlertWords.CLIP)
+    const clip = screen.getByLabelText(FenceClipWords.CLIP)
     expect(clip).toHaveAttribute('src', fenceClipVideoPath(7))
     expect(location.search).toBe('')
     expect(location.hash).toBe('')
@@ -78,7 +79,7 @@ describe('a tapped fence alert (D47)', () => {
     history.replaceState(null, '', `/?${FENCE_CLIP_PARAM}=8`)
     render(<TappedAlert />)
     await screen.findByRole('dialog', { name: TappedAlertWords.ALERT })
-    expect(screen.getByLabelText(TappedAlertWords.CLIP)).toHaveAttribute(
+    expect(screen.getByLabelText(FenceClipWords.CLIP)).toHaveAttribute(
       'src',
       fenceClipVideoPath(8),
     )

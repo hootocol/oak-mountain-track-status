@@ -3,7 +3,8 @@ import { AlertTopic } from '../shared/alerts'
 import { TrackStatus } from '../shared/track'
 import type { Env } from './api'
 import { SignInRefused, type Blink, type BlinkClip } from './blink'
-import { FENCE_CLIP_DAYS, runFenceWatch } from './fence'
+import { FENCE_CLIP_DAYS } from '../shared/fence'
+import { runFenceWatch } from './fence'
 import { fakeD1 } from './testing/fakeD1'
 
 // 3:10 PM track time.
@@ -66,7 +67,9 @@ function fakeBlink() {
         state.refuseOnce = false
         throw new SignInRefused('no')
       }
-      return state.clips.filter((c) => c.createdAt >= since)
+      // Like Blink's list of clips changed since: an old clip comes again
+      // whenever Blink changes it (watched, say), so every one is listed.
+      return state.clips
     },
   }
   return { client, asked, state }
@@ -155,6 +158,29 @@ describe('Watching for someone at the locked track (D47)', () => {
     expect(await alerts()).toHaveLength(1)
   })
 
+  it('never alerts again for a clip Blink lists again later', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [clip(2, later(1))]
+    await run(later(2))
+    // Watched in the Blink app an hour on, it's listed as changed.
+    await run(later(60))
+    await run(later(61))
+    expect(await alerts()).toHaveLength(1)
+    expect((await kept()).map((c) => c.id)).toEqual([2])
+  })
+
+  it('never alerts for clips from before a camera was picked', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await env.DB.prepare('UPDATE camera SET is_fence_alert = 0').run()
+    await run(NOW)
+    blink.state.clips = [clip(3, later(1))]
+    await run(later(30))
+    await env.DB.prepare('UPDATE camera SET is_fence_alert = 1').run()
+    await run(later(31))
+    expect(await alerts()).toEqual([])
+  })
+
   it('reads only back to a little before the last read, not the whole time on', async () => {
     await setStatus(TrackStatus.CLOSED_WET)
     await run(NOW)
@@ -176,6 +202,25 @@ describe('Watching for someone at the locked track (D47)', () => {
     const sent = await alerts()
     expect(sent).toHaveLength(1)
     expect(JSON.parse(sent[0].message).url).toBe('/?fence-clip=7')
+  })
+
+  it('sends at most one alert in 12 hours, keeping every clip (user, 2026-12-18)', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [clip(20, later(1))]
+    await run(later(2))
+    blink.state.clips = [clip(20, later(1)), clip(21, later(60))]
+    await run(later(61))
+    blink.state.clips.push(clip(22, later(12 * 60 - 1)))
+    await run(later(12 * 60))
+    expect((await kept()).map((c) => c.id)).toEqual([20, 21, 22])
+    expect(await alerts()).toHaveLength(1)
+    // 12 hours after the alert, the next clip alerts again.
+    blink.state.clips.push(clip(23, later(12 * 60 + 2)))
+    await run(later(12 * 60 + 3))
+    const sent = await alerts()
+    expect(sent).toHaveLength(2)
+    expect(JSON.parse(sent[1].message).url).toBe('/?fence-clip=23')
   })
 
   it('says after hours for the nightly span', async () => {
@@ -229,7 +274,11 @@ describe('Watching for someone at the locked track (D47)', () => {
     await run(later(2))
     await run(later(FENCE_CLIP_DAYS * 24 * 60 - 1))
     expect(await kept()).toHaveLength(1)
+    // Blink still lists it: deleted here, it doesn't come back or alert.
     await run(later(FENCE_CLIP_DAYS * 24 * 60 + 2))
     expect(await kept()).toEqual([])
+    await run(later(FENCE_CLIP_DAYS * 24 * 60 + 3))
+    expect(await kept()).toEqual([])
+    expect(await alerts()).toHaveLength(1)
   })
 })

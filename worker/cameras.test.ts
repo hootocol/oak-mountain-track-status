@@ -819,6 +819,20 @@ describe("Each camera's photo", () => {
     ])
   })
 
+  it('keeps a camera that sends fence alerts, and its choice, even unlisted (D47)', async () => {
+    await readNow()
+    await env.DB.prepare(
+      'UPDATE camera SET is_fence_alert = 1 WHERE id = 11',
+    ).run()
+    blink.state.cameras = [FIRST_HALF, SECOND_HALF]
+    now = new Date(NOW.getTime() + 25 * HOUR)
+    await readNow()
+    const gate = (await account()).cameras.find(
+      (c: { id: number }) => c.id === 11,
+    )
+    expect(gate?.isFenceAlert).toBe(true)
+  })
+
   it('shows the admin page the photos of admin and site cameras', async () => {
     await show(11, CameraShown.ADMIN)
     await readNow()

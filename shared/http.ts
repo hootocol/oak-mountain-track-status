@@ -18,6 +18,12 @@ export const Header = {
   CONTENT_LENGTH: 'Content-Length',
   CONTENT_TYPE: 'Content-Type',
   ORIGIN: 'Origin',
+  /** A part of a file a player asks for, and what it gets. */
+  RANGE: 'Range',
+  CONTENT_RANGE: 'Content-Range',
+  ACCEPT_RANGES: 'Accept-Ranges',
+  /** `nosniff`: served only as the type it says. */
+  CONTENT_TYPE_OPTIONS: 'X-Content-Type-Options',
   USER_AGENT: 'User-Agent',
 } as const
 
@@ -26,6 +32,7 @@ export const ContentType = {
   HTML: 'text/html',
   CALENDAR: 'text/calendar; charset=utf-8',
   BYTES: 'application/octet-stream',
+  MP4: 'video/mp4',
 } as const
 
 /** A key sent as its bearer's: `Bearer <key>`. */

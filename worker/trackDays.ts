@@ -57,7 +57,8 @@ const ALERT_ASK: Record<WeatherQuestion, string> = {
   reopen: "It's marked closed for wet. Reopen it?",
 }
 
-async function latestStatus(env: Env): Promise<TrackStatus | null> {
+/** The track's status as last set; null before any. */
+export async function latestStatus(env: Env): Promise<TrackStatus | null> {
   const row = await env.DB.prepare(
     'SELECT status FROM status_change ORDER BY id DESC LIMIT 1',
   ).first<{ status: TrackStatus }>()

@@ -75,7 +75,7 @@ export function FenceAlerts() {
   if (fence === null) return null
   const { settings, state } = fence
   const save = (change: Partial<FenceSettings>) =>
-    act(() => api.saveFence({ ...settings, ...change }))
+    act(() => api.saveFence(change))
   const start = from ?? settings.nightlyStart
   const end = to ?? settings.nightlyEnd
 

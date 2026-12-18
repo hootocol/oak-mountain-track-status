@@ -150,6 +150,24 @@ export function fenceSettingsProblem(value: unknown): string | null {
   return null
 }
 
+/**
+ * The settings with only the fields sent changed, so a page a minute
+ * behind can't undo a change made since (a pause, say); null when what was
+ * sent isn't a change at all. Check the result with fenceSettingsProblem.
+ */
+export function changedFenceSettings(
+  settings: FenceSettings,
+  value: unknown,
+): FenceSettings | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return null
+  const sent = value as Record<string, unknown>
+  const changed: Record<string, unknown> = { ...settings }
+  for (const key of Object.keys(DEFAULT_FENCE_SETTINGS))
+    if (key in sent) changed[key] = sent[key]
+  return changed as unknown as FenceSettings
+}
+
 export const FenceProblem = {
   SETTINGS: "Those fence alert settings weren't complete.",
   TIMES: 'Pick a start and an end time for the nightly span, not the same.',
@@ -160,6 +178,9 @@ export const FenceProblem = {
 } as const
 
 /** The pauses offered, in hours (user, 2026-12-18). */
+/** How long a clip that alerted is kept, and shown (user, 2026-12-18). */
+export const FENCE_CLIP_DAYS = 7
+
 export const PAUSE_HOURS = [1, 2, 3, 4] as const
 
 /**
