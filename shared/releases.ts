@@ -38,6 +38,23 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.18.0',
+    date: '2026-12-18',
+    title: 'A smarter track forecast',
+    improved: [
+      {
+        what: "The track forecast now adds up all the recent rain, counts heavier rain as taking longer to dry, and dries the track faster on sunny, windy or warm days, so it's more realistic after a soaking.",
+      },
+      {
+        what: 'A rain chance of 50% or more now counts as rain in the forecast, instead of being left out.',
+      },
+      {
+        what: 'Moto can explain exactly how the track forecast is worked out, and why a day got its chance.',
+        how: 'Tap Moto in the corner and ask, "How do you work out the track forecast?"',
+      },
+    ],
+  },
+  {
     version: '1.17.1',
     date: '2026-12-18',
     title: 'Track photos slide up',
