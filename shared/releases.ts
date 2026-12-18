@@ -38,6 +38,17 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.1',
+    date: '2026-12-18',
+    title: 'Fresher track photos',
+    improved: [
+      {
+        what: "During the day, a camera that hasn't taken a photo in 3 hours is asked for a new one, so its photo comes back on the site sooner.",
+        how: 'Tap the track photos at the top of any page.',
+      },
+    ],
+  },
+  {
     version: '1.19.0',
     date: '2026-12-18',
     title: 'Alerts when someone is at the locked track',

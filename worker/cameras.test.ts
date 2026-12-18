@@ -1030,6 +1030,18 @@ describe('Asking cameras for a new photo (user, 2026-12-18)', () => {
     ])
   })
 
+  it('asks only from 6 am to 8 pm track time, to save battery on dark photos (user, 2026-12-18)', async () => {
+    await signIn()
+    await show(12, CameraShown.SITE)
+    await readNow()
+    // The 9 am photo is 3 hours old from noon; first checked at 8 pm.
+    await tick(at(11))
+    await tick(at(20, 55))
+    expect(blink.asked.photoAsks).toEqual([])
+    await tick(at(21))
+    expect(blink.asked.photoAsks).toEqual([`12 ${CameraKind.CAMERA}`])
+  })
+
   it('asks nothing while signed out', async () => {
     await signIn()
     await show(12, CameraShown.SITE)

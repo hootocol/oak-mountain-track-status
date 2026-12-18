@@ -13,6 +13,7 @@ import {
 import { adminAlert } from './alerts'
 import type { Env } from './api'
 import { noteError } from './siteErrors'
+import { trackTimeOfDay } from '../shared/trackTime'
 import {
   CodeRefused,
   SignInBlocked,
@@ -666,6 +667,12 @@ export async function readCameras(env: Env, blink: Blink, now: Date) {
 const ASK_EVERY_MINUTES = 5
 /** How long after asking the cameras are read again, for the new photos. */
 const READ_AFTER_ASK_MINUTES = 5
+/**
+ * Cameras are asked only in these hours, track time (user, 2026-12-18):
+ * a night photo is mostly dark, and each one takes battery.
+ */
+const ASK_FROM = '06:00'
+const ASK_UNTIL = '20:00'
 
 /**
  * Asks each camera not off for a new photo once its newest is
@@ -674,6 +681,8 @@ const READ_AFTER_ASK_MINUTES = 5
  * asked for again at 5).
  */
 async function askForNewPhotos(env: Env, blink: Blink, now: Date) {
+  const time = trackTimeOfDay(now)
+  if (time < ASK_FROM || time >= ASK_UNTIL) return
   const old = new Date(
     now.getTime() - FRESH_PHOTO_HOURS * HOUR_MS,
   ).toISOString()
