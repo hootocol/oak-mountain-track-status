@@ -6,6 +6,7 @@ import {
   CameraAdminPath,
   CameraProblem,
   CameraShown,
+  CheckResult,
   adminCameraPath,
   adminCameraPhotoPath,
   cameraPhotoPath,
@@ -78,6 +79,11 @@ function fakeBlink() {
   const asked = {
     signIns: [] as { email: string; password: string; hardwareId: string }[],
     codes: [] as string[],
+    browserCodes: [] as {
+      code: string
+      verifier: string
+      hardwareId: string
+    }[],
     refreshes: 0,
     photos: [] as string[],
     tokensUsed: [] as string[],
@@ -107,6 +113,17 @@ function fakeBlink() {
         hardwareId,
       }
       return state.needsCode ? { pending } : { tokens: tokensFor(hardwareId) }
+    },
+    async browserSignIn(hardwareId) {
+      return {
+        address: `https://api.oauth.blink.com/oauth/v2/authorize?hardware_id=${hardwareId}`,
+        verifier: 'browser-verifier',
+      }
+    },
+    async finishBrowserSignIn(code, verifier, hardwareId) {
+      asked.browserCodes.push({ code, verifier, hardwareId })
+      if (state.wrongCode) throw new CodeRefused('no')
+      return tokensFor(hardwareId)
     },
     async finishSignIn(pending, code) {
       asked.codes.push(code)
@@ -367,6 +384,131 @@ describe('Signing in to Blink (user, 2026-12-17)', () => {
       'SELECT access_token, refresh_token FROM blink_account',
     ).first()
     expect(row).toEqual({ access_token: null, refresh_token: null })
+  })
+})
+
+describe('Signing in with your own browser (user, 2026-12-18)', () => {
+  const CONSOLE_LINE =
+    "Failed to launch 'immedia-blink://applinks.blink.com/signin/callback?code=browser-code&state=x' because the scheme does not have a registered handler."
+  const getLink = async () =>
+    (await json(await send(CameraAdminPath.BROWSER_SIGN_IN, {}))).address
+  const paste = (address: string) =>
+    send(CameraAdminPath.BROWSER_ADDRESS, { address })
+
+  it("gives a sign-in link for the site's own device id, kept from sign-in to sign-in", async () => {
+    const link = await getLink()
+    const { hardware_id } = (await env.DB.prepare(
+      'SELECT hardware_id FROM blink_account',
+    ).first<{ hardware_id: string }>())!
+    expect(link).toContain(hardware_id)
+    expect(await getLink()).toContain(hardware_id)
+  })
+
+  it('signs in from the pasted console line, then checks a renewal and the camera list', async () => {
+    await getLink()
+    const done = await paste(CONSOLE_LINE)
+    expect(done.status).toBe(200)
+    const { account: after, check } = await json(done)
+    expect(check).toEqual({
+      renewal: CheckResult.WORKED,
+      cameras: CheckResult.WORKED,
+      cameraCount: 3,
+    })
+    expect(after.signedIn).toBe(true)
+    expect(after.cameras).toHaveLength(3)
+    expect(blink.asked.browserCodes).toEqual([
+      expect.objectContaining({
+        code: 'browser-code',
+        verifier: 'browser-verifier',
+      }),
+    ])
+    expect(blink.asked.refreshes).toBe(1)
+    // The renewed tokens are the ones kept and used.
+    expect(blink.asked.tokensUsed.at(-1)).toBe(tokensFor('x', 2).accessToken)
+  })
+
+  it('stays signed in, saying so, when Blink blocks the renewal or the list', async () => {
+    await getLink()
+    blink.client.refresh = async () => {
+      throw new SignInBlocked('406')
+    }
+    blink.client.cameras = async () => {
+      throw new SignInBlocked('406')
+    }
+    const { account: after, check } = await json(await paste(CONSOLE_LINE))
+    expect(check).toEqual({
+      renewal: CheckResult.BLOCKED,
+      cameras: CheckResult.BLOCKED,
+      cameraCount: 0,
+    })
+    expect(after.signedIn).toBe(true)
+    expect(await alerts()).toEqual([])
+  })
+
+  it("needs the address, a link first, and a link that isn't too old", async () => {
+    const noLink = await paste(CONSOLE_LINE)
+    expect((await json(noLink)).error).toBe(CameraProblem.NO_BROWSER)
+    await getLink()
+    const bad = await paste('https://example.com/?code=nope')
+    expect(bad.status).toBe(400)
+    expect((await json(bad)).error).toBe(CameraProblem.ADDRESS)
+    now = new Date(NOW.getTime() + 16 * 60_000)
+    expect((await json(await paste(CONSOLE_LINE))).error).toBe(
+      CameraProblem.BROWSER_LATE,
+    )
+    expect(blink.asked.browserCodes).toEqual([])
+  })
+
+  it('uses each link once, and forgets it at sign-out and at a password sign-in', async () => {
+    await getLink()
+    await paste(CONSOLE_LINE)
+    expect((await json(await paste(CONSOLE_LINE))).error).toBe(
+      CameraProblem.NO_BROWSER,
+    )
+    await getLink()
+    await send(CameraAdminPath.SIGN_OUT, {})
+    expect((await json(await paste(CONSOLE_LINE))).error).toBe(
+      CameraProblem.NO_BROWSER,
+    )
+    await getLink()
+    await signIn()
+    expect((await json(await paste(CONSOLE_LINE))).error).toBe(
+      CameraProblem.NO_BROWSER,
+    )
+  })
+
+  it('ends the sign-in when Blink refuses both the list and a renewal', async () => {
+    await getLink()
+    blink.client.refresh = async () => {
+      throw new SignInRefused('over')
+    }
+    blink.client.cameras = async () => {
+      throw new SignInRefused('over')
+    }
+    const { account: after, check } = await json(await paste(CONSOLE_LINE))
+    expect(check.renewal).toBe(CheckResult.REFUSED)
+    expect(check.cameras).toBe(CheckResult.REFUSED)
+    expect(after.signedIn).toBe(false)
+    expect(after.refused).toBe(true)
+  })
+
+  it('says to get a new link when Blink turns the code down', async () => {
+    await getLink()
+    blink.state.wrongCode = true
+    const refused = await paste(CONSOLE_LINE)
+    expect(refused.status).toBe(400)
+    expect((await json(refused)).error).toBe(CameraProblem.BROWSER_REFUSED)
+    expect((await account()).signedIn).toBe(false)
+  })
+
+  it('says Blink blocked the site when it turns the code trade away', async () => {
+    await getLink()
+    blink.client.finishBrowserSignIn = async () => {
+      throw new SignInBlocked('406')
+    }
+    const blocked = await paste(CONSOLE_LINE)
+    expect(blocked.status).toBe(503)
+    expect((await json(blocked)).error).toBe(CameraProblem.BLOCKED)
   })
 })
 

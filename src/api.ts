@@ -70,6 +70,8 @@ import {
   CAMERAS_PATH,
   CameraAdminPath,
   adminCameraPath,
+  type BrowserSignIn,
+  type BrowserSignInDone,
   type CameraAccount,
   type CameraShown,
   type TrackPhotos,
@@ -296,6 +298,15 @@ export const api = {
     ),
   blinkCode: (code: string) =>
     call<CameraAccount>(CameraAdminPath.CODE, send(Method.POST, { code })),
+  /** A Blink sign-in link for the operator's own browser (user, 2026-12-18). */
+  blinkBrowserLink: () =>
+    call<BrowserSignIn>(CameraAdminPath.BROWSER_SIGN_IN, send(Method.POST, {})),
+  /** Finishes it with the address (or console line) it ended at. */
+  blinkBrowserAddress: (address: string) =>
+    call<BrowserSignInDone>(
+      CameraAdminPath.BROWSER_ADDRESS,
+      send(Method.POST, { address }),
+    ),
   blinkSignOut: () =>
     call<CameraAccount>(CameraAdminPath.SIGN_OUT, send(Method.POST, {})),
   readCameras: () =>

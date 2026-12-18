@@ -9,16 +9,25 @@ import {
 } from '../../shared/cameras'
 import { Header, Method } from '../../shared/http'
 import type { Env } from '../api'
-import { CodeRefused, SignInBlocked, SignInRefused, type Blink } from '../blink'
 import {
+  CodeRefused,
+  SignInBlocked,
+  SignInRefused,
+  codeOf,
+  type Blink,
+} from '../blink'
+import {
+  BrowserWait,
   cameraAccount,
   cameraPhoto,
   codeTimedOut,
   finishBlinkSignIn,
   readCameras,
   showCamera,
+  finishBrowserSignIn,
   signInToBlink,
   signOutOfBlink,
+  startBrowserSignIn,
   trackPhotos,
 } from '../cameras'
 import { noteError } from '../siteErrors'
@@ -29,12 +38,16 @@ const SIGN_IN_ROUTE = adminRoute(CameraAdminPath.SIGN_IN)
 const CODE_ROUTE = adminRoute(CameraAdminPath.CODE)
 const SIGN_OUT_ROUTE = adminRoute(CameraAdminPath.SIGN_OUT)
 const READ_ROUTE = adminRoute(CameraAdminPath.READ)
+const BROWSER_SIGN_IN_ROUTE = adminRoute(CameraAdminPath.BROWSER_SIGN_IN)
+const BROWSER_ADDRESS_ROUTE = adminRoute(CameraAdminPath.BROWSER_ADDRESS)
 const ADMIN_CAMERA = new RegExp(`^${ADMIN_ROUTE}/([0-9]{1,15})$`)
 const ADMIN_PHOTO = new RegExp(`^${ADMIN_ROUTE}/([0-9]{1,15})/photo$`)
 const SITE_PHOTO = new RegExp(`^${CAMERAS_PATH}/([0-9]{1,15})/photo$`)
 
 /** Longer than any email, password or code: turned away unread. */
 const LONGEST = 200
+/** Longer than any console line with Blink's last address in it. */
+const LONGEST_ADDRESS = 4000
 /** Riders' list changes once an hour; a minute is fresh enough. */
 const LIST_CACHE = 'public, max-age=60'
 /**
@@ -65,6 +78,7 @@ async function blinkStep(
   env: Env,
   step: () => Promise<unknown>,
   refused: string = CameraProblem.REFUSED,
+  codeRefused: string = CameraProblem.CODE_REFUSED,
 ) {
   try {
     await step()
@@ -75,8 +89,7 @@ async function blinkStep(
       await noteError(env, "Blink wouldn't let the site sign in:", error)
       throw new Problem(503, CameraProblem.BLOCKED)
     }
-    if (error instanceof CodeRefused)
-      throw new Problem(400, CameraProblem.CODE_REFUSED)
+    if (error instanceof CodeRefused) throw new Problem(400, codeRefused)
     await noteError(env, "Blink's cameras weren't reached:", error)
     throw new Problem(502, CameraProblem.BLINK)
   }
@@ -132,6 +145,37 @@ export async function camerasAdmin(
           : CameraProblem.NO_SIGN_IN,
       )
     return reply(await cameraAccount(env, now))
+  }
+  if (route === BROWSER_SIGN_IN_ROUTE) {
+    allow(request, Method.POST)
+    let address = ''
+    await blinkStep(env, async () => {
+      address = await startBrowserSignIn(env, blink, now)
+    })
+    return reply({ address })
+  }
+  if (route === BROWSER_ADDRESS_ROUTE) {
+    allow(request, Method.POST)
+    const pasted = (await body(request)).address
+    const code =
+      typeof pasted === 'string' && pasted.length <= LONGEST_ADDRESS
+        ? codeOf(pasted)
+        : null
+    if (code === null) throw new Problem(400, CameraProblem.ADDRESS)
+    let done: Awaited<ReturnType<typeof finishBrowserSignIn>> = BrowserWait.NONE
+    await blinkStep(
+      env,
+      async () => {
+        done = await finishBrowserSignIn(env, blink, now, code)
+      },
+      CameraProblem.BROWSER_REFUSED,
+      CameraProblem.BROWSER_REFUSED,
+    )
+    if (done === BrowserWait.NONE)
+      throw new Problem(400, CameraProblem.NO_BROWSER)
+    if (done === BrowserWait.LATE)
+      throw new Problem(400, CameraProblem.BROWSER_LATE)
+    return reply({ account: await cameraAccount(env, now), check: done })
   }
   if (route === SIGN_OUT_ROUTE) {
     allow(request, Method.POST)

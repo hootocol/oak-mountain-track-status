@@ -1,15 +1,18 @@
 import { AdminAlertTopic, AlertTag } from '../shared/alerts'
 import {
   CameraShown,
+  CheckResult,
   isFreshPhoto,
   type AdminCamera,
   type CameraAccount,
+  type SignInCheck,
   type TrackPhotos,
 } from '../shared/cameras'
 import { adminAlert } from './alerts'
 import type { Env } from './api'
 import { noteError } from './siteErrors'
 import {
+  SignInBlocked,
   SignInRefused,
   type Blink,
   type BlinkCamera,
@@ -45,6 +48,8 @@ interface AccountRow {
   pending_at: string | null
   is_refused: number
   read_at: string | null
+  browser_verifier: string | null
+  browser_at: string | null
 }
 
 const accountRow = (env: Env) =>
@@ -93,7 +98,8 @@ async function keepTokens(
     `UPDATE blink_account SET access_token = ?, refresh_token = ?,
        expires_at = ?, account_id = ?, region = ?,
        signed_in_at = COALESCE(?, signed_in_at),
-       pending = NULL, pending_at = NULL, is_refused = 0
+       pending = NULL, pending_at = NULL, is_refused = 0,
+       browser_verifier = NULL, browser_at = NULL
      WHERE id = 1`,
   )
     .bind(
@@ -199,6 +205,89 @@ export async function finishBlinkSignIn(
   return true
 }
 
+/**
+ * A sign-in link for the operator's own browser (user, 2026-12-18): Blink's
+ * bot protection turns the site's own sign-in away, but not a person's
+ * browser. The link's secret half waits here for the address it ends at.
+ */
+export async function startBrowserSignIn(
+  env: Env,
+  blink: Blink,
+  now: Date,
+): Promise<string> {
+  const { address, verifier } = await blink.browserSignIn(await hardwareId(env))
+  await env.DB.prepare(
+    'UPDATE blink_account SET browser_verifier = ?, browser_at = ? WHERE id = 1',
+  )
+    .bind(verifier, now.toISOString())
+    .run()
+  return address
+}
+
+/** Why a browser sign-in can't be finished yet. */
+export const BrowserWait = {
+  /** No link was given. */
+  NONE: 'none',
+  /** The link is older than CODE_WAIT_MINUTES. */
+  LATE: 'late',
+} as const
+export type BrowserWait = (typeof BrowserWait)[keyof typeof BrowserWait]
+
+/**
+ * Finishes a browser sign-in with the code from the address it ended at,
+ * then checks at once what the photos need: a renewal, and the camera list.
+ * The sign-in stands unless Blink says it's over (refusing both the list
+ * and a renewal), which ends it as on any read.
+ */
+export async function finishBrowserSignIn(
+  env: Env,
+  blink: Blink,
+  now: Date,
+  code: string,
+): Promise<SignInCheck | BrowserWait> {
+  const row = await accountRow(env)
+  if (!row?.browser_verifier || !row.browser_at) return BrowserWait.NONE
+  if (now.getTime() - Date.parse(row.browser_at) > CODE_WAIT_MINUTES * 60_000)
+    return BrowserWait.LATE
+  const tokens = await blink.finishBrowserSignIn(
+    code,
+    row.browser_verifier,
+    row.hardware_id,
+  )
+  // Keeping them also clears the link: its code is used.
+  await keepTokens(env, tokens, now)
+  let renewal: CheckResult = CheckResult.WORKED
+  try {
+    await keepTokens(env, await blink.refresh(tokens), null)
+  } catch (error) {
+    renewal = await checkResultOf(env, 'renewing', error)
+  }
+  let cameras: CheckResult = CheckResult.WORKED
+  try {
+    await readCameras(env, blink, now)
+  } catch (error) {
+    cameras = await checkResultOf(env, 'listing the cameras', error)
+  }
+  const { count } = (await env.DB.prepare(
+    'SELECT COUNT(*) AS count FROM camera WHERE seen_at = ?',
+  )
+    .bind(now.toISOString())
+    .first<{ count: number }>())!
+  return { renewal, cameras, cameraCount: count }
+}
+
+/** How a step of the check went wrong, noted with Blink's answer. */
+async function checkResultOf(
+  env: Env,
+  doing: string,
+  error: unknown,
+): Promise<CheckResult> {
+  await noteError(env, `Checking the Blink sign-in, ${doing}:`, error)
+  if (error instanceof SignInBlocked) return CheckResult.BLOCKED
+  if (error instanceof SignInRefused) return CheckResult.REFUSED
+  return CheckResult.FAILED
+}
+
 /** Forgets the sign-in and the photos; where each camera shows stays. */
 export async function signOutOfBlink(env: Env) {
   await env.DB.batch([
@@ -206,6 +295,7 @@ export async function signOutOfBlink(env: Env) {
       `UPDATE blink_account SET access_token = NULL, refresh_token = NULL,
          expires_at = NULL, account_id = NULL, region = NULL,
          signed_in_at = NULL, pending = NULL, pending_at = NULL,
+         browser_verifier = NULL, browser_at = NULL,
          is_refused = 0, read_at = NULL
        WHERE id = 1`,
     ),

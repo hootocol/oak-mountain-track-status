@@ -23,6 +23,10 @@ export const CameraAdminPath = {
   SIGN_OUT: `${ADMIN_CAMERAS_PATH}/sign-out`,
   /** Reads the cameras now, instead of at the next hour's read. */
   READ: `${ADMIN_CAMERAS_PATH}/read`,
+  /** A sign-in link for the operator's own browser (user, 2026-12-18). */
+  BROWSER_SIGN_IN: `${ADMIN_CAMERAS_PATH}/browser-sign-in`,
+  /** The address that browser sign-in ended at, to finish it. */
+  BROWSER_ADDRESS: `${ADMIN_CAMERAS_PATH}/browser-address`,
 } as const
 export const adminCameraPath = (id: number) => `${ADMIN_CAMERAS_PATH}/${id}`
 export const adminCameraPhotoPath = (id: number, takenAt: string | null) =>
@@ -89,6 +93,39 @@ export interface CameraAccount {
   cameras: AdminCamera[]
 }
 
+/** A browser sign-in link: Blink's sign-in, for this site. */
+export interface BrowserSignIn {
+  address: string
+}
+
+/** How one part of the sign-in check went. */
+export const CheckResult = {
+  WORKED: 'worked',
+  /** Blink's bot protection turned the site away. */
+  BLOCKED: 'blocked',
+  /** Blink said the sign-in is over. */
+  REFUSED: 'refused',
+  /** Anything else: noted in the site's errors. */
+  FAILED: 'failed',
+} as const
+export type CheckResult = (typeof CheckResult)[keyof typeof CheckResult]
+
+/**
+ * Right after a browser sign-in, the two things the photos need from Blink
+ * (user, 2026-12-18): new tokens when the old run out, and the camera list.
+ */
+export interface SignInCheck {
+  renewal: CheckResult
+  cameras: CheckResult
+  /** How many cameras Blink listed. */
+  cameraCount: number
+}
+
+export interface BrowserSignInDone {
+  account: CameraAccount
+  check: SignInCheck
+}
+
 export const CameraProblem = {
   SIGN_IN: 'Give the email and password of the Blink account.',
   CODE: 'Give the code Blink sent.',
@@ -100,6 +137,12 @@ export const CameraProblem = {
   BLINK: "Blink didn't answer as expected. Try again later.",
   BLOCKED:
     "Blink isn't letting the site sign in, so it never checked your password. Don't change your password over this.",
+  ADDRESS:
+    'Paste the address that starts with immedia-blink://, or the whole console line with it.',
+  NO_BROWSER: 'Get a sign-in link first.',
+  BROWSER_LATE: 'That sign-in link is too old. Get a new one.',
+  BROWSER_REFUSED:
+    'Blink turned down that sign-in: its code is used or too old. Get a new link and sign in again.',
   SHOWN: `Pick where it shows: ${Object.values(CameraShown).join(', ')}.`,
   NOT_FOUND: "There's no such camera, or no photo of it yet.",
 } as const

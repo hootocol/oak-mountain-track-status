@@ -6,6 +6,7 @@ import {
   SignInBlocked,
   SignInRefused,
   blinkClient,
+  codeOf,
   type BlinkTokens,
 } from './blink'
 
@@ -290,6 +291,75 @@ describe("Blink's sign-in (user, 2026-12-17)", () => {
     await expect(
       client.signIn('me@example.com', 'pw', HARDWARE),
     ).rejects.toThrow(/sign-in page/)
+  })
+})
+
+describe('Signing in with your own browser (user, 2026-12-18)', () => {
+  it("gives Blink's sign-in address for this site, sending Blink nothing itself", async () => {
+    const { client, sent } = blink({})
+    const { address, verifier } = await client.browserSignIn(HARDWARE)
+    expect(sent).toHaveLength(0)
+    const url = new URL(address)
+    expect(`${url.origin}${url.pathname}`).toBe(
+      `${BLINK_OAUTH}/oauth/v2/authorize`,
+    )
+    expect(url.searchParams.get('hardware_id')).toBe(HARDWARE)
+    expect(url.searchParams.get('client_id')).toBe('ios')
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256')
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(verifier),
+    )
+    expect(url.searchParams.get('code_challenge')).toBe(base64Url(digest))
+  })
+
+  it("trades the code from the browser's last address for tokens", async () => {
+    const { client, to } = blink({ ...handsOutTokens })
+    expect(
+      await client.finishBrowserSignIn('the-code', 'verifier-1', HARDWARE),
+    ).toEqual(SIGNED_IN)
+    const traded = new URLSearchParams(to(TOKEN)[0].body)
+    expect(traded.get('code')).toBe('the-code')
+    expect(traded.get('code_verifier')).toBe('verifier-1')
+    expect(traded.get('hardware_id')).toBe(HARDWARE)
+    expect(traded.get('grant_type')).toBe('authorization_code')
+  })
+
+  it('says the code was turned down when Blink refuses it (used, or too old)', async () => {
+    const { client } = blink({
+      [TOKEN]: () => new Response('no', { status: 400 }),
+    })
+    await expect(
+      client.finishBrowserSignIn('old-code', 'verifier-1', HARDWARE),
+    ).rejects.toBeInstanceOf(CodeRefused)
+  })
+
+  it('says Blink blocked the site when its bot protection turns the trade away', async () => {
+    const { client } = blink({
+      [TOKEN]: () => new Response('406 Not Acceptable', { status: 406 }),
+    })
+    await expect(
+      client.finishBrowserSignIn('the-code', 'verifier-1', HARDWARE),
+    ).rejects.toBeInstanceOf(SignInBlocked)
+    await expect(client.refresh(SIGNED_IN)).rejects.toBeInstanceOf(
+      SignInBlocked,
+    )
+  })
+
+  it('finds the code in whatever was pasted: the address, or the whole console line', () => {
+    expect(codeOf(BACK_TO_APP)).toBe('the-code')
+    expect(
+      codeOf(
+        `Failed to launch '${BACK_TO_APP}' because the scheme does not have a registered handler.`,
+      ),
+    ).toBe('the-code')
+    expect(
+      codeOf(
+        'Fetch API cannot load immedia-blink://applinks.blink.com/signin/callback?code=a%2Fb. URL scheme "immedia-blink" is not supported.',
+      ),
+    ).toBe('a/b')
+    expect(codeOf('nothing here')).toBeNull()
+    expect(codeOf('https://elsewhere.example/?code=sneaky')).toBeNull()
   })
 })
 

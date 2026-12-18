@@ -4,6 +4,7 @@ import {
   adminCameraPhotoPath,
   type AdminCamera,
   type CameraAccount,
+  type SignInCheck,
 } from '../../../shared/cameras'
 import { api, messageOf } from '../../api'
 import { useNow } from '../../useNow'
@@ -77,12 +78,18 @@ export function TrackCameras() {
   const emailId = useId()
   const passwordId = useId()
   const codeId = useId()
+  const addressId = useId()
   const [account, setAccount] = useState<CameraAccount | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
+  // The browser sign-in (user, 2026-12-18): Blink's link, the line pasted
+  // back from the console, and what the check found.
+  const [link, setLink] = useState<string | null>(null)
+  const [pasted, setPasted] = useState('')
+  const [check, setCheck] = useState<SignInCheck | null>(null)
   const now = useNow()
 
   useEffect(() => {
@@ -128,6 +135,41 @@ export function TrackCameras() {
       setCode('')
   }
 
+  async function getLink() {
+    setBusy(TrackCamerasWords.GET_LINK)
+    setProblem(null)
+    setCheck(null)
+    try {
+      setLink((await api.blinkBrowserLink()).address)
+    } catch (e) {
+      setProblem(messageOf(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function finishInBrowser(e: FormEvent) {
+    e.preventDefault()
+    setCheck(null)
+    const done = await step(TrackCamerasWords.SIGNING_IN, async () => {
+      const { account: signedIn, check: found } =
+        await api.blinkBrowserAddress(pasted)
+      setCheck(found)
+      return signedIn
+    })
+    if (done) {
+      setPasted('')
+      setLink(null)
+    }
+  }
+
+  /** Signing out (or starting over) forgets the link and the last check. */
+  async function signOut() {
+    setLink(null)
+    setCheck(null)
+    await step('', () => api.blinkSignOut())
+  }
+
   /** Sets where a camera shows; one just turned on gets its photo now. */
   async function show(camera: AdminCamera, shown: CameraShown) {
     const set = await step('', () => api.showCamera(camera.id, shown))
@@ -139,6 +181,14 @@ export function TrackCameras() {
     <section className="panel cameras" aria-labelledby={headingId}>
       <h2 id={headingId}>{TrackCamerasWords.HEADING}</h2>
       <p className="admin-card__note">{TrackCamerasWords.ABOUT}</p>
+      {check && (
+        <ul role="status" className="cameras__check">
+          <li>{TrackCamerasWords.renewal(check.renewal)}</li>
+          <li>
+            {TrackCamerasWords.cameraList(check.cameras, check.cameraCount)}
+          </li>
+        </ul>
+      )}
       {account === null ? (
         <p className="admin-card__note">
           {problem ?? TrackCamerasWords.LOADING}
@@ -169,49 +219,106 @@ export function TrackCameras() {
             type="button"
             className="button button--quiet"
             disabled={busy !== null}
-            onClick={() => void step('', () => api.blinkSignOut())}
+            onClick={() => void signOut()}
           >
             {TrackCamerasWords.START_OVER}
           </button>
         </form>
       ) : !account.signedIn ? (
-        <form className="cameras__form" onSubmit={(e) => void signIn(e)}>
+        <>
           {account.refused && (
             <p className="cameras__problem">{TrackCamerasWords.REFUSED}</p>
           )}
-          <p className="admin-card__note">{TrackCamerasWords.SIGN_IN_ABOUT}</p>
-          <label htmlFor={emailId} className="cameras__label">
-            {TrackCamerasWords.EMAIL}
-          </label>
-          <input
-            id={emailId}
-            className="cameras__field"
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <label htmlFor={passwordId} className="cameras__label">
-            {TrackCamerasWords.PASSWORD}
-          </label>
-          <input
-            id={passwordId}
-            className="cameras__field"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+          <h3 className="admin-card__title">
+            {TrackCamerasWords.BROWSER_HEADING}
+          </h3>
+          <p className="admin-card__note">{TrackCamerasWords.BROWSER_ABOUT}</p>
+          <ol className="cameras__steps">
+            {TrackCamerasWords.BROWSER_STEPS.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ol>
+          {/* Always here: a link that's too old or used needs a new one. */}
           <button
-            type="submit"
-            className="button button--plate"
+            type="button"
+            className={`button ${link === null ? 'button--plate' : 'button--quiet'}`}
             disabled={busy !== null}
+            onClick={() => void getLink()}
           >
-            {busy || TrackCamerasWords.SIGN_IN}
+            {link === null
+              ? TrackCamerasWords.GET_LINK
+              : TrackCamerasWords.NEW_LINK}
           </button>
-        </form>
+          {link !== null && (
+            <form
+              className="cameras__form"
+              onSubmit={(e) => void finishInBrowser(e)}
+            >
+              <a href={link} target="_blank" rel="noreferrer noopener">
+                {TrackCamerasWords.LINK}
+              </a>
+              <label htmlFor={addressId} className="cameras__label">
+                {TrackCamerasWords.ADDRESS}
+              </label>
+              <textarea
+                id={addressId}
+                className="cameras__field"
+                rows={3}
+                spellCheck={false}
+                autoComplete="off"
+                value={pasted}
+                onChange={(e) => setPasted(e.target.value)}
+                required
+              />
+              <button
+                type="submit"
+                className="button button--plate"
+                disabled={busy !== null}
+              >
+                {busy || TrackCamerasWords.BROWSER_FINISH}
+              </button>
+            </form>
+          )}
+          <h3 className="admin-card__title">
+            {TrackCamerasWords.PASSWORD_HEADING}
+          </h3>
+          <form className="cameras__form" onSubmit={(e) => void signIn(e)}>
+            <p className="admin-card__note">
+              {TrackCamerasWords.SIGN_IN_ABOUT}
+            </p>
+            <label htmlFor={emailId} className="cameras__label">
+              {TrackCamerasWords.EMAIL}
+            </label>
+            <input
+              id={emailId}
+              className="cameras__field"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <label htmlFor={passwordId} className="cameras__label">
+              {TrackCamerasWords.PASSWORD}
+            </label>
+            <input
+              id={passwordId}
+              className="cameras__field"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <button
+              type="submit"
+              className="button button--plate"
+              disabled={busy !== null}
+            >
+              {busy || TrackCamerasWords.SIGN_IN}
+            </button>
+          </form>
+        </>
       ) : (
         <>
           <p className="admin-card__note">{TrackCamerasWords.FACES}</p>
@@ -235,7 +342,7 @@ export function TrackCameras() {
               type="button"
               className="button button--quiet"
               disabled={busy !== null}
-              onClick={() => void step('', () => api.blinkSignOut())}
+              onClick={() => void signOut()}
             >
               {TrackCamerasWords.SIGN_OUT}
             </button>

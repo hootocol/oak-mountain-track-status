@@ -1,4 +1,13 @@
+import { CheckResult } from '../../../shared/cameras'
 import { formatUpdated } from '../../../shared/trackTime'
+
+/** How a part of the sign-in check went, said plainly. */
+const RESULT_WORDS: Record<CheckResult, string> = {
+  [CheckResult.WORKED]: 'worked',
+  [CheckResult.BLOCKED]: 'Blink blocked it',
+  [CheckResult.REFUSED]: 'Blink refused it',
+  [CheckResult.FAILED]: "didn't work (noted in the site's errors)",
+}
 
 export const TrackCamerasWords = {
   HEADING: 'Track cameras',
@@ -11,6 +20,27 @@ export const TrackCamerasWords = {
     'Sign in with the Blink account. Your password goes to Blink only; the site never keeps it.',
   REFUSED:
     'Blink stopped taking the sign-in, so the photos stopped. Sign in again.',
+  BROWSER_HEADING: 'Sign in with your browser',
+  BROWSER_ABOUT:
+    "Blink blocks the site's own sign-in, but not your browser. Do this on a computer.",
+  GET_LINK: 'Get a sign-in link',
+  NEW_LINK: 'Get a new link',
+  BROWSER_STEPS: [
+    "Open Blink's sign-in below. In that new tab, press F12 before you sign in.",
+    "Sign in and enter the code Blink sends you. The page then stops at Verifying code: that's expected.",
+    'In the F12 panel, open Console and copy the red line with the address that starts immedia-blink://.',
+    'Paste it here and press Finish.',
+  ],
+  LINK: "Blink's sign-in",
+  ADDRESS: 'Line from the console',
+  BROWSER_FINISH: 'Finish',
+  renewal: (result: CheckResult) =>
+    `Keeping the sign-in going: ${RESULT_WORDS[result]}.`,
+  cameraList: (result: CheckResult, cameras: number) =>
+    result === CheckResult.WORKED
+      ? `Reading the camera list: worked, ${cameras} ${cameras === 1 ? 'camera' : 'cameras'}.`
+      : `Reading the camera list: ${RESULT_WORDS[result]}.`,
+  PASSWORD_HEADING: 'Or sign in here',
   EMAIL: 'Blink email',
   PASSWORD: 'Blink password',
   SIGN_IN: 'Sign in to Blink',

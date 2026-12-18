@@ -6,6 +6,7 @@ import {
   ADMIN_CAMERAS_PATH,
   CameraAdminPath,
   CameraShown,
+  CheckResult,
   adminCameraPath,
   adminCameraPhotoPath,
   type CameraAccount,
@@ -43,7 +44,7 @@ const SIGNED_IN: CameraAccount = {
   ],
 }
 
-let replies: Record<string, CameraAccount>
+let replies: Record<string, unknown>
 let calls: { method: string; path: string; body: unknown }[]
 
 beforeEach(() => {
@@ -60,6 +61,81 @@ beforeEach(() => {
     return reply
       ? Response.json(reply)
       : Response.json({ error: 'Nothing here.' }, { status: 404 })
+  })
+})
+
+describe('Signing in with your own browser (user, 2026-12-18)', () => {
+  const LINK = 'https://api.oauth.blink.com/oauth/v2/authorize?x=1'
+  const LINE =
+    "Failed to launch 'immedia-blink://applinks.blink.com/signin/callback?code=c1' because the scheme does not have a registered handler."
+
+  it('gives a sign-in link to open in a new tab, takes the console line, and says how the check went', async () => {
+    replies[`GET ${ADMIN_CAMERAS_PATH}`] = SIGNED_OUT
+    replies[`POST ${CameraAdminPath.BROWSER_SIGN_IN}`] = { address: LINK }
+    replies[`POST ${CameraAdminPath.BROWSER_ADDRESS}`] = {
+      account: SIGNED_IN,
+      check: {
+        renewal: CheckResult.WORKED,
+        cameras: CheckResult.BLOCKED,
+        cameraCount: 0,
+      },
+    }
+    render(<TrackCameras />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: TrackCamerasWords.GET_LINK }),
+    )
+    const link = await screen.findByRole('link', {
+      name: TrackCamerasWords.LINK,
+    })
+    expect(link.getAttribute('href')).toBe(LINK)
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toContain('noreferrer')
+    // A whole console line is a lot to type: pasted.
+    await userEvent.click(screen.getByLabelText(TrackCamerasWords.ADDRESS))
+    await userEvent.paste(LINE)
+    await userEvent.click(
+      screen.getByRole('button', { name: TrackCamerasWords.BROWSER_FINISH }),
+    )
+    expect(
+      calls.find((c) => c.path === CameraAdminPath.BROWSER_ADDRESS)?.body,
+    ).toEqual({ address: LINE })
+    expect(
+      await screen.findByText(TrackCamerasWords.renewal(CheckResult.WORKED)),
+    ).toBeTruthy()
+    expect(
+      screen.getByText(TrackCamerasWords.cameraList(CheckResult.BLOCKED, 0)),
+    ).toBeTruthy()
+    expect(await screen.findByText('First half')).toBeTruthy()
+  })
+
+  it('offers a new link when Blink turns the code down, and clears the old result', async () => {
+    replies[`GET ${ADMIN_CAMERAS_PATH}`] = SIGNED_OUT
+    replies[`POST ${CameraAdminPath.BROWSER_SIGN_IN}`] = { address: LINK }
+    render(<TrackCameras />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: TrackCamerasWords.GET_LINK }),
+    )
+    await userEvent.click(
+      await screen.findByLabelText(TrackCamerasWords.ADDRESS),
+    )
+    await userEvent.paste(LINE)
+    // No reply set for the address: the site's error shows.
+    await userEvent.click(
+      screen.getByRole('button', { name: TrackCamerasWords.BROWSER_FINISH }),
+    )
+    expect(await screen.findByText('Nothing here.')).toBeTruthy()
+    replies[`POST ${CameraAdminPath.BROWSER_SIGN_IN}`] = { address: `${LINK}2` }
+    await userEvent.click(
+      screen.getByRole('button', { name: TrackCamerasWords.NEW_LINK }),
+    )
+    expect(
+      (
+        await screen.findByRole('link', { name: TrackCamerasWords.LINK })
+      ).getAttribute('href'),
+    ).toBe(`${LINK}2`)
+    expect(
+      calls.filter((c) => c.path === CameraAdminPath.BROWSER_SIGN_IN),
+    ).toHaveLength(2)
   })
 })
 

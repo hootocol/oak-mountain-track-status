@@ -89,6 +89,19 @@ export interface Blink {
     hardwareId: string,
   ): Promise<SignInStep>
   finishSignIn(pending: PendingSignIn, code: string): Promise<BlinkTokens>
+  /**
+   * Blink's sign-in address for the operator's own browser, which Blink's
+   * bot protection lets through (user, 2026-12-18); the verifier stays here.
+   */
+  browserSignIn(
+    hardwareId: string,
+  ): Promise<{ address: string; verifier: string }>
+  /** Trades the code from the browser's last address for tokens. */
+  finishBrowserSignIn(
+    code: string,
+    verifier: string,
+    hardwareId: string,
+  ): Promise<BlinkTokens>
   refresh(tokens: BlinkTokens): Promise<BlinkTokens>
   cameras(tokens: BlinkTokens): Promise<BlinkCamera[]>
   photo(tokens: BlinkTokens, address: string): Promise<BlinkPhoto>
@@ -146,6 +159,40 @@ async function pkce() {
     new TextEncoder().encode(verifier),
   )
   return { verifier, challenge: base64Url(new Uint8Array(digest)) }
+}
+
+/** Blink's sign-in address, as Blink's iPhone app opens it. */
+function authorizeAddress(challenge: string, hardwareId: string) {
+  const query = new URLSearchParams({
+    app_brand: 'blink',
+    app_version: '50.1',
+    client_id: CLIENT,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    device_brand: 'Apple',
+    device_model: 'iPhone16,1',
+    device_os_version: '26.1',
+    hardware_id: hardwareId,
+    redirect_uri: BACK_TO_APP,
+    response_type: 'code',
+    scope: SCOPE,
+  })
+  return `${AUTHORIZE}?${query}`
+}
+
+/**
+ * The code in the address Blink's sign-in ends at, from whatever the
+ * operator pasted: the address, or the browser's whole console line with it.
+ * Null with no such address.
+ */
+export function codeOf(pasted: string): string | null {
+  const at = pasted.indexOf(`${BACK_TO_APP}?`)
+  if (at === -1) return null
+  // The address ends at a space or quote; a console line then adds a full stop.
+  const rest = pasted.slice(at + BACK_TO_APP.length + 1)
+  const end = rest.search(/[\s'"<>]/)
+  const query = (end === -1 ? rest : rest.slice(0, end)).replace(/[.,;)]+$/, '')
+  return new URLSearchParams(query).get('code') || null
 }
 
 /** The page's sign-in token, from the JSON in its `oauth-args` script. */
@@ -243,7 +290,7 @@ export function blinkClient(
     Referer: SIGN_IN,
   })
 
-  /** Trades the code from Blink's sign-in for tokens, then finds the account. */
+  /** Takes the code from the end of Blink's sign-in, and trades it. */
   const tokensFor = async (
     jar: CookieJar,
     verifier: string,
@@ -267,6 +314,19 @@ export function blinkClient(
     if (!code) throw new Error("Blink's sign-in gave no code to trade.")
     // Turned down here, it's not the password or code (those were taken):
     // Blink changed something, so it isn't reported as either.
+    return tokensForCode(code, verifier, hardwareId).catch((error: unknown) => {
+      throw error instanceof SignInRefused
+        ? new Error("Blink wouldn't trade its sign-in code for tokens.")
+        : error
+    })
+  }
+
+  /** Trades a sign-in code for tokens, then finds the account. */
+  const tokensForCode = async (
+    code: string,
+    verifier: string,
+    hardwareId: string,
+  ): Promise<BlinkTokens> => {
     const given = await token(
       new URLSearchParams({
         app_brand: 'blink',
@@ -278,11 +338,7 @@ export function blinkClient(
         redirect_uri: BACK_TO_APP,
         scope: SCOPE,
       }),
-    ).catch((error: unknown) => {
-      throw error instanceof SignInRefused
-        ? new Error("Blink wouldn't trade its sign-in code for tokens.")
-        : error
-    })
+    )
     const tier = await send(BLINK_TIER_INFO, {
       headers: {
         [Header.AUTHORIZATION]: bearer(given.accessToken),
@@ -325,6 +381,10 @@ export function blinkClient(
       },
       body: form.toString(),
     })
+    if (BLOCKED.has(response.status))
+      throw new SignInBlocked(
+        `Blink turned the site away (${response.status}) when asked for tokens.`,
+      )
     if (REFUSED.has(response.status) || response.status === 400)
       throw new SignInRefused('Blink no longer takes the sign-in.')
     if (!response.ok)
@@ -373,21 +433,7 @@ export function blinkClient(
     async signIn(email, password, hardwareId) {
       const { verifier, challenge } = await pkce()
       const jar = new CookieJar()
-      const query = new URLSearchParams({
-        app_brand: 'blink',
-        app_version: '50.1',
-        client_id: CLIENT,
-        code_challenge: challenge,
-        code_challenge_method: 'S256',
-        device_brand: 'Apple',
-        device_model: 'iPhone16,1',
-        device_os_version: '26.1',
-        hardware_id: hardwareId,
-        redirect_uri: BACK_TO_APP,
-        response_type: 'code',
-        scope: SCOPE,
-      })
-      await page(`${AUTHORIZE}?${query}`, jar)
+      await page(authorizeAddress(challenge, hardwareId), jar)
       const signInPage = await page(SIGN_IN, jar)
       const csrf = signInPage.ok ? csrfOf(await signInPage.text()) : null
       if (csrf === null) throw new Error("Blink's sign-in page has changed.")
@@ -455,6 +501,22 @@ export function blinkClient(
       if (said.status !== 'auth-completed')
         throw new CodeRefused('Blink turned down that code.')
       return tokensFor(jar, pending.verifier, pending.hardwareId)
+    },
+
+    async browserSignIn(hardwareId) {
+      const { verifier, challenge } = await pkce()
+      return { address: authorizeAddress(challenge, hardwareId), verifier }
+    },
+
+    async finishBrowserSignIn(code, verifier, hardwareId) {
+      // Refused here, the code is used or too old: a new sign-in gets a new one.
+      return tokensForCode(code, verifier, hardwareId).catch(
+        (error: unknown) => {
+          throw error instanceof SignInRefused
+            ? new CodeRefused('Blink turned down that sign-in code.')
+            : error
+        },
+      )
     },
 
     async refresh(tokens) {
