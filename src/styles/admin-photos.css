@@ -158,30 +158,130 @@
   margin-top: 0.5rem;
 }
 
-.cameras__grid {
+/* One camera a line, lined up from camera to camera (user, 2026-12-18):
+   its photo small, its name and time, and three buttons for where it shows. */
+.cameras__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .cameras__camera {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.6rem;
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  padding: 0.45rem 0.6rem;
   background: var(--paper);
   border: 2px solid var(--rule);
   border-radius: var(--radius);
-  min-width: 0;
+}
+
+.cameras__thumb {
+  display: block;
+  width: 4.5rem;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius) - 6px);
+  overflow: hidden;
+  background: var(--rule);
+  cursor: pointer;
+}
+
+.cameras__thumb--none {
+  cursor: default;
 }
 
 .cameras__photo {
+  display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: 100%;
   object-fit: cover;
+}
+
+/* Tapped: the photo whole, across the line. */
+.cameras__photo--big {
+  grid-column: 1 / -1;
+  height: auto;
+  aspect-ratio: 16 / 9;
   border-radius: calc(var(--radius) - 4px);
-  background: var(--rule);
+}
+
+.cameras__about {
+  display: grid;
+  min-width: 0;
+}
+
+.cameras__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cameras__when {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* Three buttons in one, the chosen one filled. */
+.cameras__shown {
+  display: inline-flex;
+  border: 2px solid var(--pine);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.cameras__choice {
+  position: relative;
+}
+
+.cameras__choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cameras__choice span {
+  display: block;
+  min-width: 3.2rem;
+  padding: 0.45rem 0.6rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.cameras__choice + .cameras__choice span {
+  border-left: 2px solid var(--pine);
+}
+
+.cameras__choice input:checked + span {
+  background: var(--pine);
+  color: var(--paper);
+}
+
+.cameras__choice input:focus-visible + span {
+  outline: 3px solid var(--plate);
+  outline-offset: -3px;
+}
+
+.cameras__choice input:disabled + span {
+  opacity: 0.6;
+}
+
+/* A narrow phone: the buttons under the name, still lined up. */
+@media (max-width: 26rem) {
+  .cameras__camera {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .cameras__shown {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 
 .cameras__problem {

@@ -10,14 +10,13 @@ import { api, messageOf } from '../../api'
 import { useNow } from '../../useNow'
 import { TrackCamerasWords } from './trackCamerasWords'
 
-/** Where a camera's photo shows, as the picker says it. */
-const SHOWN_WORDS: Record<CameraShown, string> = {
-  [CameraShown.OFF]: 'Off',
-  [CameraShown.ADMIN]: 'Admin only',
-  [CameraShown.SITE]: 'On the site',
-}
-
-function CameraCard({
+/**
+ * One camera on one line (user, 2026-12-18): its photo small (tap for it
+ * bigger), its name and when the photo was taken, and three buttons for
+ * where it shows. A camera that's off keeps an empty spot for its photo,
+ * so every line stays lined up.
+ */
+function CameraRow({
   camera,
   busy,
   onShow,
@@ -26,46 +25,71 @@ function CameraCard({
   busy: boolean
   onShow: (shown: CameraShown) => void
 }) {
-  const pickId = useId()
   const now = useNow()
+  const [big, setBig] = useState(false)
+  const photo =
+    camera.shown !== CameraShown.OFF && camera.hasPhoto
+      ? adminCameraPhotoPath(camera.id, camera.takenAt)
+      : null
   return (
-    <article className="cameras__camera">
-      <h3 className="admin-card__title">{camera.name}</h3>
-      {camera.shown !== CameraShown.OFF &&
-        (camera.hasPhoto ? (
-          <>
-            <img
-              className="cameras__photo"
-              src={adminCameraPhotoPath(camera.id, camera.takenAt)}
-              alt={`The ${camera.name} camera's photo`}
-              loading="lazy"
-            />
-            <p className="admin-card__note">
-              {camera.takenAt
+    <li className="cameras__camera">
+      {photo ? (
+        <button
+          type="button"
+          className="cameras__thumb"
+          aria-label={TrackCamerasWords.bigger(camera.name)}
+          aria-expanded={big}
+          onClick={() => setBig(!big)}
+        >
+          <img
+            className="cameras__photo"
+            src={photo}
+            alt={`The ${camera.name} camera's photo`}
+            loading="lazy"
+          />
+        </button>
+      ) : (
+        <span className="cameras__thumb cameras__thumb--none" />
+      )}
+      <div className="cameras__about">
+        <span className="cameras__name">{camera.name}</span>
+        {camera.shown !== CameraShown.OFF && (
+          <span className="cameras__when">
+            {!camera.hasPhoto
+              ? TrackCamerasWords.NO_PHOTO
+              : camera.takenAt
                 ? TrackCamerasWords.taken(camera.takenAt, now)
                 : TrackCamerasWords.NO_TIME}
-            </p>
-          </>
-        ) : (
-          <p className="admin-card__note">{TrackCamerasWords.NO_PHOTO}</p>
-        ))}
-      <label htmlFor={pickId} className="cameras__label">
-        {TrackCamerasWords.SHOWN}
-      </label>
-      <select
-        id={pickId}
-        className="cameras__field"
-        value={camera.shown}
-        disabled={busy}
-        onChange={(e) => onShow(e.target.value as CameraShown)}
+          </span>
+        )}
+      </div>
+      <div
+        role="radiogroup"
+        aria-label={TrackCamerasWords.shownFor(camera.name)}
+        className="cameras__shown"
       >
         {Object.values(CameraShown).map((shown) => (
-          <option key={shown} value={shown}>
-            {SHOWN_WORDS[shown]}
-          </option>
+          <label key={shown} className="cameras__choice">
+            <input
+              type="radio"
+              name={`shown-${camera.id}`}
+              value={shown}
+              checked={camera.shown === shown}
+              disabled={busy}
+              onChange={() => onShow(shown)}
+            />
+            <span>{TrackCamerasWords.SHOWN_WORDS[shown]}</span>
+          </label>
         ))}
-      </select>
-    </article>
+      </div>
+      {photo && big && (
+        <img
+          className="cameras__photo cameras__photo--big"
+          src={photo}
+          alt=""
+        />
+      )}
+    </li>
   )
 }
 
@@ -350,16 +374,16 @@ export function TrackCameras() {
           {account.cameras.length === 0 ? (
             <p className="admin-card__note">{TrackCamerasWords.NONE}</p>
           ) : (
-            <div className="cameras__grid">
+            <ul className="cameras__list">
               {account.cameras.map((camera) => (
-                <CameraCard
+                <CameraRow
                   key={camera.id}
                   camera={camera}
                   busy={busy !== null}
                   onShow={(shown) => void show(camera, shown)}
                 />
               ))}
-            </div>
+            </ul>
           )}
         </>
       )}

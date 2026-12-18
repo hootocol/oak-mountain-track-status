@@ -196,15 +196,57 @@ describe('Track cameras on the admin page (user, 2026-12-17)', () => {
     expect(screen.getAllByRole('img')).toHaveLength(1)
   })
 
+  it('puts each camera on one line, its photo small until tapped (user, 2026-12-18)', async () => {
+    replies[`GET ${ADMIN_CAMERAS_PATH}`] = SIGNED_IN
+    render(<TrackCameras />)
+    const rows = within(await screen.findByRole('list')).getAllByRole(
+      'listitem',
+    )
+    expect(
+      rows.map((row) =>
+        within(row).getByRole('radiogroup').getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      TrackCamerasWords.shownFor('First half'),
+      TrackCamerasWords.shownFor('Gate'),
+    ])
+    expect(
+      within(rows[0]).getByRole('radio', {
+        name: TrackCamerasWords.SHOWN_WORDS[CameraShown.SITE],
+      }),
+    ).toBeChecked()
+    const enlarge = within(rows[0]).getByRole('button', {
+      name: TrackCamerasWords.bigger('First half'),
+    })
+    expect(enlarge).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(enlarge)
+    expect(enlarge).toHaveAttribute('aria-expanded', 'true')
+    expect(rows[0].querySelector('.cameras__photo--big')).not.toBeNull()
+  })
+
+  it('says what Check for new photos does, and does it', async () => {
+    replies[`GET ${ADMIN_CAMERAS_PATH}`] = SIGNED_IN
+    replies[`POST ${CameraAdminPath.READ}`] = SIGNED_IN
+    render(<TrackCameras />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: TrackCamerasWords.READ_NOW }),
+    )
+    expect(TrackCamerasWords.READ_NOW).toBe('Check for new photos')
+    expect(calls.some((c) => c.path === CameraAdminPath.READ)).toBe(true)
+  })
+
   it('sets where a camera shows, and reads its first photo at once', async () => {
     replies[`GET ${ADMIN_CAMERAS_PATH}`] = SIGNED_IN
     replies[`PUT ${adminCameraPath(11)}`] = SIGNED_IN
     replies[`POST ${CameraAdminPath.READ}`] = SIGNED_IN
     render(<TrackCameras />)
-    const gate = (await screen.findByText('Gate')).closest('article')!
-    await userEvent.selectOptions(
-      within(gate).getByLabelText(TrackCamerasWords.SHOWN),
-      CameraShown.ADMIN,
+    const gate = await screen.findByRole('radiogroup', {
+      name: TrackCamerasWords.shownFor('Gate'),
+    })
+    await userEvent.click(
+      within(gate).getByRole('radio', {
+        name: TrackCamerasWords.SHOWN_WORDS[CameraShown.ADMIN],
+      }),
     )
     expect(calls.find((c) => c.method === 'PUT')).toEqual({
       method: 'PUT',

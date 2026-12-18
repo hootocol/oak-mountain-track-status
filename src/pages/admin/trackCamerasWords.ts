@@ -1,4 +1,4 @@
-import { CheckResult } from '../../../shared/cameras'
+import { CameraShown, CheckResult } from '../../../shared/cameras'
 import { formatUpdated } from '../../../shared/trackTime'
 
 /** How a part of the sign-in check went, said plainly. */
@@ -53,11 +53,19 @@ export const TrackCamerasWords = {
     at
       ? `Signed in to Blink. Read ${formatUpdated(at, now)}.`
       : 'Signed in to Blink.',
-  READ_NOW: 'Read now',
-  READING: 'Reading…',
+  /** Asks Blink for each camera's newest photo now, not at the next hourly read. */
+  READ_NOW: 'Check for new photos',
+  READING: 'Checking…',
   SIGN_OUT: 'Sign out of Blink',
   NONE: 'Blink lists no cameras on this account.',
-  SHOWN: 'Shows',
+  /** Where a camera's photo shows, on its three buttons (user, 2026-12-18). */
+  SHOWN_WORDS: {
+    [CameraShown.OFF]: 'Off',
+    [CameraShown.ADMIN]: 'Admin',
+    [CameraShown.SITE]: 'Site',
+  } satisfies Record<CameraShown, string>,
+  shownFor: (camera: string) => `Where ${camera} shows`,
+  bigger: (camera: string) => `See the ${camera} photo bigger`,
   taken: (at: string, now: Date) => `Taken ${formatUpdated(at, now)}`,
   NO_PHOTO: 'No photo yet: it comes at the next read.',
   NO_TIME:
