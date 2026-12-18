@@ -38,23 +38,32 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
-    version: '1.16.1',
+    version: '1.16.2',
     date: '2026-12-18',
-    title: 'Track photos, plainly named',
+    title: 'Track camera photos on hold',
     improved: [
       {
-        what: "Track photos are called just that, and each one says when it was taken, since the cameras' photos can be a little behind.",
+        what: "For track staff: photos from the track's cameras are on hold. Blink isn't letting the site sign in.",
+      },
+    ],
+  },
+  {
+    version: '1.16.1',
+    date: '2026-12-18',
+    title: 'Track camera wording',
+    improved: [
+      {
+        what: 'For track staff: wording for photos from the track cameras.',
       },
     ],
   },
   {
     version: '1.16.0',
     date: '2026-12-18',
-    title: 'Photos of the track',
-    newThings: [
+    title: 'Track cameras for staff',
+    improved: [
       {
-        what: "See photos of the track from the track's cameras.",
-        how: 'On the home page, tap Track photos under the status. Each photo says which camera took it and when.',
+        what: "For track staff: a Track cameras section on the admin page's Today tab, to sign in to Blink.",
       },
     ],
   },
