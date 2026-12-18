@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   cameraPhotoPath,
   isFreshPhoto,
@@ -8,7 +8,7 @@ import { api } from '../api'
 import { useNow } from '../useNow'
 import { CameraIcon } from './icons'
 import { TrackPhotosWords } from './trackPhotosWords'
-import { Sheet, type RevealFrom } from './Sheet'
+import { Sheet } from './Sheet'
 
 const HOUR_MS = 3_600_000
 
@@ -22,7 +22,7 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
   const ticking = useNow()
   const now = given ?? ticking
   const [listed, setListed] = useState<TrackPhoto[]>([])
-  const [revealFrom, setRevealFrom] = useState<RevealFrom | null>(null)
+  const [isOpen, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   // Looked for again each hour, for a page left open: the cameras' new
   // photos come once an hour.
@@ -54,11 +54,11 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
   // Gone once too old, even before the next look; an open pane stays open
   // until closed, saying there's none.
   const photos = listed.filter((photo) => isFreshPhoto(photo.takenAt, now))
-  if (photos.length === 0 && revealFrom === null) return null
+  if (photos.length === 0 && !isOpen) return null
 
-  const open = (event: MouseEvent<HTMLButtonElement>) => {
-    const at = event.currentTarget.getBoundingClientRect()
-    setRevealFrom({ x: at.left + at.width / 2, y: at.top + at.height / 2 })
+  // From the bottom, as the other panes, to drag down (user, 2026-12-18).
+  const open = () => {
+    setOpen(true)
     setOpened((count) => count + 1)
   }
 
@@ -71,17 +71,16 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
         aria-label={TrackPhotosWords.SEE}
         title={TrackPhotosWords.SEE}
         aria-haspopup="dialog"
-        aria-expanded={revealFrom !== null}
+        aria-expanded={isOpen}
         onClick={open}
       >
         <CameraIcon />
       </button>
-      {revealFrom && (
+      {isOpen && (
         <Sheet
           heading={TrackPhotosWords.HEADING}
-          revealFrom={revealFrom}
           returnFocus={button}
-          onClose={() => setRevealFrom(null)}
+          onClose={() => setOpen(false)}
         >
           {looked < opened ? (
             <p>{TrackPhotosWords.LOOKING}</p>

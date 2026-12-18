@@ -50,6 +50,11 @@ describe('Track photos (user, 2026-12-17)', () => {
     // photo's time says how recent it is (user, 2026-12-18).
     expect(pane).not.toHaveAttribute('aria-describedby')
     expect(pane.querySelector('.sheet__date')).toBeNull()
+    // From the bottom, as the other panes, with the bar to drag it down
+    // (user, 2026-12-18), not dropped from the camera at the top.
+    expect(pane.closest('.sheet')).toHaveClass('sheet--bottom')
+    expect(pane.closest('.sheet')).not.toHaveClass('sheet--reveal')
+    expect(pane.querySelector('.sheet__handle')).not.toBeNull()
     const shown = within(pane).getAllByRole('img')
     expect(shown.map((img) => img.getAttribute('src'))).toEqual([
       cameraPhotoPath(12, FIRST.takenAt),
