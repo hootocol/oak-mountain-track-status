@@ -24,6 +24,12 @@ export type FetchStation = (
 const STATION_TIMEOUT_MS = 10_000
 /** A look reaches back this far before the last, for observations sent late. */
 const OVERLAP_MINUTES = 120
+/**
+ * A station unread this long is a problem for the admin's list; a slower
+ * look before then is left unsaid, as the next catches it up (user,
+ * 2026-12-18: the Weather Service is slow now and then).
+ */
+const QUIET_GAP_MINUTES = 120
 
 const minutesBefore = (now: Date, minutes: number) =>
   new Date(now.getTime() - minutes * 60_000)
@@ -84,7 +90,8 @@ export const fetchStation: FetchStation = async (station, since) => {
  * minutes whether it answered or not, is read from a little before its last
  * read (2 days back at most), each hour kept at its fullest, and hours past 8
  * days forgotten. A station that can't be read, or a look cut short, is
- * tried again in 15 minutes, and then catches up from its own last read.
+ * tried again in 15 minutes, and then catches up from its own last read;
+ * it's a problem on the admin's list only once 2 hours go unread.
  */
 export async function rememberMeasured(
   env: Env,
@@ -136,7 +143,11 @@ export async function rememberMeasured(
           tried(station, at),
         ]
       } catch (error) {
-        await noteError(env, `${station}'s rain wasn't read:`, error)
+        if (
+          !readAt ||
+          new Date(readAt) <= minutesBefore(now, QUIET_GAP_MINUTES)
+        )
+          await noteError(env, `${station}'s rain wasn't read:`, error)
         return []
       }
     }),

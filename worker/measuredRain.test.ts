@@ -105,6 +105,35 @@ describe('rain measured near the track (user, 2026-12-14)', () => {
     expect(asked).toHaveLength(2 * RAIN_STATIONS.length)
   })
 
+  it('says nothing of a slow look the next makes up for, only of 2 hours unread (user, 2026-12-18)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const noted = async () =>
+      (
+        await env.DB.prepare('SELECT what FROM site_error').all<{
+          what: string
+        }>()
+      ).results.map((row) => row.what)
+    await rememberMeasured(env, NOW, fetchStation)
+    replies.KBHM = new Error('The operation was aborted due to timeout')
+    for (let m = 15; m <= 105; m += 15)
+      await rememberMeasured(env, minutes(m), fetchStation)
+    expect(await noted()).toEqual([])
+    await rememberMeasured(env, minutes(120), fetchStation)
+    expect(await noted()).toEqual(["KBHM's rain wasn't read:"])
+  })
+
+  it('says at once when a station has never been read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    replies.KEET = new Error('Down')
+    await rememberMeasured(env, NOW, fetchStation)
+    const { results } = await env.DB.prepare(
+      'SELECT what FROM site_error',
+    ).all<{
+      what: string
+    }>()
+    expect(results.map((row) => row.what)).toEqual(["KEET's rain wasn't read:"])
+  })
+
   it('catches a station up from its own last read once it answers again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await rememberMeasured(env, NOW, fetchStation)
