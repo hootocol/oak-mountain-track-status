@@ -195,6 +195,31 @@ export function codeOf(pasted: string): string | null {
   return new URLSearchParams(query).get('code') || null
 }
 
+/** Longest piece of Blink's reason kept: enough to read, never a page. */
+const REASON_CHARS = 120
+
+/**
+ * Why Blink turned a request down, to tell bot protection from an old code
+ * (user, 2026-12-18): the status, then its JSON `error` and
+ * `error_description`, or the title of the page it sent instead.
+ */
+async function refusalOf(response: Response): Promise<string> {
+  const body = await response.text().catch(() => '')
+  let why: string[] = []
+  try {
+    const said = JSON.parse(body) as Record<string, unknown>
+    why = [said.error, said.error_description].filter(
+      (part): part is string => typeof part === 'string',
+    )
+  } catch {
+    const title = /<title>([^<]*)<\/title>/i.exec(body)?.[1]
+    if (title) why = [title.trim()]
+  }
+  return [String(response.status), ...why]
+    .map((part) => part.slice(0, REASON_CHARS))
+    .join(': ')
+}
+
 /** The page's sign-in token, from the JSON in its `oauth-args` script. */
 function csrfOf(html: string): string | null {
   const script = /<script[^>]*id="oauth-args"[^>]*>([\s\S]*?)<\/script>/.exec(
@@ -386,7 +411,9 @@ export function blinkClient(
         `Blink turned the site away (${response.status}) when asked for tokens.`,
       )
     if (REFUSED.has(response.status) || response.status === 400)
-      throw new SignInRefused('Blink no longer takes the sign-in.')
+      throw new SignInRefused(
+        `Blink turned the token request down (${await refusalOf(response)}).`,
+      )
     if (!response.ok)
       throw new Error(`Blink's sign-in answered ${response.status}.`)
     const given = await response.json<{
@@ -513,7 +540,8 @@ export function blinkClient(
       return tokensForCode(code, verifier, hardwareId).catch(
         (error: unknown) => {
           throw error instanceof SignInRefused
-            ? new CodeRefused('Blink turned down that sign-in code.')
+            ? // Blink's reason, with the code itself never in it.
+              new CodeRefused(error.message.split(code).join('[code]'))
             : error
         },
       )

@@ -12,6 +12,7 @@ import { adminAlert } from './alerts'
 import type { Env } from './api'
 import { noteError } from './siteErrors'
 import {
+  CodeRefused,
   SignInBlocked,
   SignInRefused,
   type Blink,
@@ -249,11 +250,15 @@ export async function finishBrowserSignIn(
   if (!row?.browser_verifier || !row.browser_at) return BrowserWait.NONE
   if (now.getTime() - Date.parse(row.browser_at) > CODE_WAIT_MINUTES * 60_000)
     return BrowserWait.LATE
-  const tokens = await blink.finishBrowserSignIn(
-    code,
-    row.browser_verifier,
-    row.hardware_id,
-  )
+  const tokens = await blink
+    .finishBrowserSignIn(code, row.browser_verifier, row.hardware_id)
+    .catch(async (error: unknown) => {
+      // Noted with Blink's reason, to tell an old code from bot protection
+      // (user, 2026-12-18).
+      if (error instanceof CodeRefused)
+        await noteError(env, 'Blink turned down a browser sign-in:', error)
+      throw error
+    })
   // Keeping them also clears the link: its code is used.
   await keepTokens(env, tokens, now)
   let renewal: CheckResult = CheckResult.WORKED

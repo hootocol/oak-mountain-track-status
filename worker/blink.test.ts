@@ -334,6 +334,44 @@ describe('Signing in with your own browser (user, 2026-12-18)', () => {
     ).rejects.toBeInstanceOf(CodeRefused)
   })
 
+  it("keeps Blink's reason for turning the code down, and never the code (user, 2026-12-18)", async () => {
+    const { client } = blink({
+      [TOKEN]: [
+        () =>
+          Response.json(
+            {
+              error: 'invalid_grant',
+              error_description: 'The authorization code secret-code has expired',
+            },
+            { status: 400 },
+          ),
+        () =>
+          new Response(
+            '<html><head><title>Attention Required! | Cloudflare</title></head><body>secret-code</body></html>',
+            { status: 403, headers: { 'Content-Type': 'text/html' } },
+          ),
+      ],
+    })
+    const expired = await client
+      .finishBrowserSignIn('secret-code', 'verifier-1', HARDWARE)
+      .catch((e: Error) => e)
+    expect(expired).toBeInstanceOf(CodeRefused)
+    expect((expired as Error).message).toContain('400')
+    expect((expired as Error).message).toContain('invalid_grant')
+    expect((expired as Error).message).toContain(
+      'The authorization code [code] has expired',
+    )
+    const walled = await client
+      .finishBrowserSignIn('secret-code', 'verifier-1', HARDWARE)
+      .catch((e: Error) => e)
+    expect((walled as Error).message).toContain('403')
+    expect((walled as Error).message).toContain(
+      'Attention Required! | Cloudflare',
+    )
+    for (const error of [expired, walled])
+      expect((error as Error).message).not.toContain('secret-code')
+  })
+
   it('says Blink blocked the site when its bot protection turns the trade away', async () => {
     const { client } = blink({
       [TOKEN]: () => new Response('406 Not Acceptable', { status: 406 }),

@@ -122,7 +122,7 @@ function fakeBlink() {
     },
     async finishBrowserSignIn(code, verifier, hardwareId) {
       asked.browserCodes.push({ code, verifier, hardwareId })
-      if (state.wrongCode) throw new CodeRefused('no')
+      if (state.wrongCode) throw new CodeRefused('Blink said: wrong code')
       return tokensFor(hardwareId)
     },
     async finishSignIn(pending, code) {
@@ -499,6 +499,11 @@ describe('Signing in with your own browser (user, 2026-12-18)', () => {
     expect(refused.status).toBe(400)
     expect((await json(refused)).error).toBe(CameraProblem.BROWSER_REFUSED)
     expect((await account()).signedIn).toBe(false)
+    // Blink's reason is kept for the operator to read (user, 2026-12-18).
+    const noted = await env.DB.prepare('SELECT reason FROM site_error').all<{
+      reason: string
+    }>()
+    expect(noted.results.map((r) => r.reason).join(' ')).toContain('wrong code')
   })
 
   it('says Blink blocked the site when it turns the code trade away', async () => {
