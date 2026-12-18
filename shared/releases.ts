@@ -38,6 +38,17 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.16.0',
+    date: '2026-12-18',
+    title: 'See the track for yourself',
+    newThings: [
+      {
+        what: 'See photos of the track from its cameras, taken in the last few hours, so you can judge the track for yourself before you load up.',
+        how: 'On the home page, tap See the track under the status. Each photo says which camera took it and when.',
+      },
+    ],
+  },
+  {
     version: '1.15.3',
     date: '2026-12-17',
     title: 'Coach Donna on the site',
