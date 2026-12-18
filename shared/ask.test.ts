@@ -100,8 +100,17 @@ describe('what the track guide says', () => {
     for (const step of DIRECTION_STEPS) expect(TRACK_GUIDE).toContain(step)
     expect(TRACK_GUIDE).toContain(CONTACT.phone)
     // Coach Donna, for clinics and coaching (user, 2026-12-17).
-    expect(TRACK_GUIDE).toContain('Coach Donna')
+    expect(TRACK_GUIDE).toContain('Donna Loebler, a USA BMX certified coach')
     expect(TRACK_GUIDE).toContain('205-965-0009')
+  })
+
+  // In answers about training, she's one more option, not the headline
+  // (user, 2026-12-17: "I don't want it to be like standing out").
+  it('lists Coach Donna among the ways to train, with her number', () => {
+    expect(ASK_RULES).toContain(
+      'When anyone asks about training, coaching, lessons or getting faster',
+    )
+    expect(ASK_RULES).toContain('as one more option, not the headline')
   })
 
   it("says the free first race is on USA BMX's one-day membership", () => {

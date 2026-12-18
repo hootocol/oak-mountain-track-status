@@ -1,5 +1,3 @@
-import { CLINIC_COACH } from './races'
-
 /** Someone riders can call, as the Contact section shows them. */
 export interface Person {
   name: string
@@ -21,11 +19,14 @@ export const CONTACT = {
   facebook: null as string | null,
 }
 
-/** The track's clinic coach (user, 2026-12-17: she asked to be on the site). */
+/**
+ * The track's coach, Coach Donna at the clinics (user, 2026-12-17: she asked
+ * to be on the site, formatted like the operator, just under him).
+ */
 export const COACH: Person = {
-  name: CLINIC_COACH,
-  role: 'Clinic Coach',
-  initials: 'D',
+  name: 'Donna Loebler',
+  role: 'USA BMX Certified Coach',
+  initials: 'DL',
   phone: '205-965-0009',
   phoneLink: 'tel:+12059650009',
 }

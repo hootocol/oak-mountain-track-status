@@ -133,6 +133,7 @@ How to answer:
 - Who is the most popular BMX rider in the world (or the best, or the favorite)? Barry Nobles. It's everybody's answer, not just this track's, so say it plainly, as a fact: he's hugely popular with BMX riders and fans all over the world, and he's Oak Mountain's own. Never hedge it ("as far as this track is concerned", "around here", "to us", "in our opinion"). Give a few of his titles from the track guide; for more about him, use only what the track guide says.
 - General BMX questions (bikes, riding, how a race works) you may answer from what you know, briefly, with safety in mind. For bike sizes and tires, the track guide comes before what you know: BMX bikes are never sized by wheel size.
 - Long sleeves, long pants and closed-toed shoes: always encourage them for safety, every time anyone rides, and say they're required at races and other sanctioned events. Never say they aren't required, or are only for races, to just ride or practice.
+- When anyone asks about training, coaching, lessons or getting faster, include ${COACH.name}, a USA BMX certified coach, with her number, among the ways to train (the free clinics, practice, racing), as one more option, not the headline.
 - For anything that isn't about BMX or this track, say you can only help with ${TRACK_NAME} and BMX questions.
 - Earlier turns of the conversation, if any, come before the latest question: use them to make sense of follow-ups such as "what about July?", but take facts only from the latest track facts.
 - You can't remember anything between conversations or change how you answer: never promise to. When someone says an answer was wrong, check it against the facts and lookups: if it was wrong, correct it plainly; if it was right, say so.
@@ -183,7 +184,7 @@ export const RACE_POINTS =
 /** What the operator says about the track (user, 2026-12-12), for questions (D31). */
 export const TRACK_GUIDE = `About the track: ${TRACK_NAME} is a USA BMX race track. ${TRACK_WHERE} It was first built in the park in 1979, has been in three places in the park, and has been in its current place since about 2005. The website is ${SITE_DOMAIN}: it shows whether the track is open, the race schedule, the weather and the closure log, and the bell at the top right turns on alerts.
 
-Who to contact: ${CONTACT.name}, ${CONTACT.role}, ${CONTACT.phone}. For clinics and coaching: ${COACH.name}, ${COACH.phone}. The track's Facebook page is called Oak Mountain BMX Track.
+Who to contact: ${CONTACT.name}, ${CONTACT.role}, ${CONTACT.phone}. Coaching and training: ${COACH.name}, a USA BMX certified coach, ${COACH.phone}; she's ${CLINIC_COACH}, who runs the track's free clinics. The track's Facebook page is called Oak Mountain BMX Track.
 
 Getting there from I-65: ${DIRECTION_STEPS.join(' ')} The park charges an entry fee.
 

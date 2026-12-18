@@ -889,8 +889,8 @@ describe('contact', () => {
     fakeSite()
     render(<HomePage />)
     const contact = await screen.findByRole('region', { name: 'Contact' })
-    expect(contact).toHaveTextContent('Coach Donna')
-    expect(contact).toHaveTextContent('Clinic Coach')
+    expect(contact).toHaveTextContent('Donna Loebler')
+    expect(contact).toHaveTextContent('USA BMX Certified Coach')
     expect(
       within(contact).getByRole('link', { name: 'Call 205-965-0009' }),
     ).toHaveAttribute('href', 'tel:+12059650009')
