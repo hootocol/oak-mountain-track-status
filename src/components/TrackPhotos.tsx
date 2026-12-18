@@ -4,7 +4,11 @@ import {
   isFreshPhoto,
   type TrackPhoto,
 } from '../../shared/cameras'
+import { AlertTopic } from '../../shared/alerts'
+import { fenceClipVideoPath, type FenceClip } from '../../shared/fence'
 import { api } from '../api'
+import { fenceClipSeen, seeFenceClip } from '../fenceClipSeen'
+import { topicsHere } from '../pushAlerts'
 import { useNow } from '../useNow'
 import { CameraIcon } from './icons'
 import { TrackPhotosWords } from './trackPhotosWords'
@@ -33,6 +37,40 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
   // The opening the last finished look was for: until it catches up, the
   // pane waits rather than asking for photos at their old addresses.
   const [looked, setLooked] = useState(0)
+  // Fence alert clips (D47), for a phone that gets fence alerts; one plays
+  // at a time, when tapped.
+  const [clips, setClips] = useState<FenceClip[]>([])
+  const [playing, setPlaying] = useState<number | null>(null)
+
+  // From the bottom, as the other panes, to drag down (user, 2026-12-18).
+  const open = () => {
+    setOpen(true)
+    setOpened((count) => count + 1)
+  }
+
+  useEffect(() => {
+    let live = true
+    void topicsHere().then(async (topics) => {
+      if (!live || !topics.includes(AlertTopic.FENCE)) return
+      const got = await api.fenceClips().catch(() => null)
+      if (!live || got === null) return
+      setClips(got.clips)
+      const newest = got.clips[0]
+      if (!newest) return
+      // A clip that came since this phone last looked opens by itself,
+      // once; the first time, earlier clips stay in the list.
+      const seen = fenceClipSeen()
+      seeFenceClip(newest.id)
+      if (seen !== null && newest.id > seen) {
+        setPlaying(newest.id)
+        setOpen(true)
+        setOpened((count) => count + 1)
+      }
+    })
+    return () => {
+      live = false
+    }
+  }, [hour, opened])
 
   useEffect(() => {
     let live = true
@@ -54,13 +92,7 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
   // Gone once too old, even before the next look; an open pane stays open
   // until closed, saying there's none.
   const photos = listed.filter((photo) => isFreshPhoto(photo.takenAt, now))
-  if (photos.length === 0 && !isOpen) return null
-
-  // From the bottom, as the other panes, to drag down (user, 2026-12-18).
-  const open = () => {
-    setOpen(true)
-    setOpened((count) => count + 1)
-  }
+  if (photos.length === 0 && clips.length === 0 && !isOpen) return null
 
   return (
     <>
@@ -101,6 +133,52 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
                 ))}
               </div>
               {photos.length === 0 && <p>{TrackPhotosWords.NONE}</p>}
+              {clips.length > 0 && (
+                <section className="fence-clips">
+                  <h3 className="fence-clips__heading">
+                    {TrackPhotosWords.CLIPS}
+                  </h3>
+                  <p className="fence-clips__about">
+                    {TrackPhotosWords.CLIPS_ABOUT}
+                  </p>
+                  <ul
+                    className="fence-clips__list"
+                    aria-label={TrackPhotosWords.CLIPS}
+                  >
+                    {clips.map((clip) => (
+                      <li key={clip.id} className="fence-clips__clip">
+                        <span>
+                          {TrackPhotosWords.clip(
+                            clip.camera,
+                            clip.recordedAt,
+                            now,
+                          )}
+                        </span>
+                        {playing === clip.id ? (
+                          <video
+                            className="fence-clips__video"
+                            aria-label={TrackPhotosWords.CLIP}
+                            src={fenceClipVideoPath(clip.id)}
+                            controls
+                            playsInline
+                            muted
+                            autoPlay
+                            preload="metadata"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            className="button button--quiet"
+                            onClick={() => setPlaying(clip.id)}
+                          >
+                            {TrackPhotosWords.PLAY}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </>
           )}
         </Sheet>

@@ -4,6 +4,8 @@ import { StrictMode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WHATS_NEW_URL } from '../../shared/releases'
+import { FENCE_CLIP_PARAM } from '../../shared/alerts'
+import { fenceClipVideoPath } from '../../shared/fence'
 import { ALERT_WORDS_CACHE, alertWordsKey } from '../tappedAlert'
 import { SheetWords } from './sheetWords'
 import { TappedAlert } from './TappedAlert'
@@ -51,6 +53,43 @@ afterEach(() => {
 
 const keep = (id: string, words: object) =>
   kept.set(alertWordsKey(id), JSON.stringify(words))
+
+describe('a tapped fence alert (D47)', () => {
+  const FENCE = {
+    title: "Someone's at the track",
+    body: 'The Gate camera recorded motion at 11:40 pm, after hours. Tap to see the clip.',
+  }
+
+  it('shows the camera clip with the alert, and takes it out of the address', async () => {
+    keep('k2', FENCE)
+    history.replaceState(null, '', `/?${FENCE_CLIP_PARAM}=7#alert=k2`)
+    render(<TappedAlert />)
+    const shown = await screen.findByRole('dialog', {
+      name: TappedAlertWords.ALERT,
+    })
+    expect(shown).toHaveTextContent(FENCE.title)
+    const clip = screen.getByLabelText(TappedAlertWords.CLIP)
+    expect(clip).toHaveAttribute('src', fenceClipVideoPath(7))
+    expect(location.search).toBe('')
+    expect(location.hash).toBe('')
+  })
+
+  it("shows the clip even when the alert's words were lost", async () => {
+    history.replaceState(null, '', `/?${FENCE_CLIP_PARAM}=8`)
+    render(<TappedAlert />)
+    await screen.findByRole('dialog', { name: TappedAlertWords.ALERT })
+    expect(screen.getByLabelText(TappedAlertWords.CLIP)).toHaveAttribute(
+      'src',
+      fenceClipVideoPath(8),
+    )
+  })
+
+  it('ignores a clip number that is not one', () => {
+    history.replaceState(null, '', `/?${FENCE_CLIP_PARAM}=x1`)
+    render(<TappedAlert />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
 
 describe('a tapped alert, whole (user, 2026-12-17)', () => {
   it('shows the whole alert a tap opened, and takes its name out of the address', async () => {

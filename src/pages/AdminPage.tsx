@@ -30,6 +30,7 @@ import { AdminWords } from './admin/adminWords'
 import { reloadPage } from '../appUpdate'
 import { RacesTab, type RaceSheetState } from './admin/RacesTab'
 import { TodayTab } from './admin/TodayTab'
+import { FenceStrip } from './admin/FenceAlerts'
 import { Trouble } from './admin/Trouble'
 import type { AdminTools, Notice, Problem } from './admin/tools'
 import { whileShown } from '../visit'
@@ -201,6 +202,8 @@ export function AdminPage() {
   return shell(
     <>
       <p className="muted admin__who">Signed in as {email}</p>
+      {/* On every tab: whether fence alerts are on now (D47). */}
+      <FenceStrip />
       {/* Pinned to the top of the screen, so a tap far down still shows. */}
       <div className="admin__messages">
         {problem && !sheet && <Trouble problem={problem} />}

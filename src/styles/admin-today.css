@@ -489,3 +489,61 @@
     transition: none;
   }
 }
+
+/* Fence alerts (D47): on or off now, on every tab. */
+.fence-strip {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 12px;
+  border-left: 6px solid var(--muted);
+  background: var(--mist);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.fence-strip--on {
+  border-left-color: var(--plate);
+  background: var(--pine);
+  color: var(--paper);
+}
+
+.now__fence {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+.now__fence input,
+.fence__camera input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--plate);
+}
+
+.fence .pills,
+.fence .switch-row,
+.fence .times {
+  margin-top: 0.75rem;
+}
+
+.fence .times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.fence__cameras {
+  margin: 0.9rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.fence__camera {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}

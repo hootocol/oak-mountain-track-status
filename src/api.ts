@@ -69,6 +69,7 @@ import {
   ADMIN_CAMERAS_PATH,
   CAMERAS_PATH,
   CameraAdminPath,
+  adminCameraFencePath,
   adminCameraPath,
   type BrowserSignIn,
   type BrowserSignInDone,
@@ -77,6 +78,14 @@ import {
   type CameraShown,
   type TrackPhotos,
 } from '../shared/cameras'
+import {
+  ADMIN_FENCE_PATH,
+  FENCE_CLIPS_PATH,
+  FENCE_PAUSE_PATH,
+  type AdminFence,
+  type FenceClip,
+  type FenceSettings,
+} from '../shared/fence'
 import {
   FILE_NAME_HEADER,
   MEDIA_PATH,
@@ -229,8 +238,26 @@ export const api = {
     call<{ url: string }>(FORECAST_CHANGE_PATH, send(Method.POST, { turns })),
   /** How the track forecast did, a year back (D36). */
   accuracy: () => call<AccuracyReply>(ACCURACY_PATH),
-  setStatus: (status: TrackStatus) =>
-    call<StatusChange>(AdminPath.STATUS, send(Method.POST, { status })),
+  /** Sets the status; closing carries the fence alerts box (D47). */
+  setStatus: (status: TrackStatus, fenceAlerts?: boolean) =>
+    call<StatusChange>(
+      AdminPath.STATUS,
+      send(Method.POST, { status, fenceAlerts }),
+    ),
+  /** Whether fence alerts are on now and why, and their settings (D47). */
+  fence: () => call<AdminFence>(ADMIN_FENCE_PATH),
+  saveFence: (settings: FenceSettings) =>
+    call<AdminFence>(ADMIN_FENCE_PATH, send(Method.PUT, settings)),
+  pauseFence: (hours: number) =>
+    call<AdminFence>(FENCE_PAUSE_PATH, send(Method.POST, { hours })),
+  /** A camera's fence alert, kept apart from where its photos show. */
+  setCameraFence: (id: number, isFenceAlert: boolean) =>
+    call<AdminFence>(
+      adminCameraFencePath(id),
+      send(Method.PUT, { isFenceAlert }),
+    ),
+  /** Riders' fence clips, the last 7 days. */
+  fenceClips: () => call<{ clips: FenceClip[] }>(FENCE_CLIPS_PATH),
   /** Puts races on the dates, or replaces what's set for them. */
   scheduleRaces: (dates: string[], setup: RaceSetup) =>
     call<{ races: Race[] }>(

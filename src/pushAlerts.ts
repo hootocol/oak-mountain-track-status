@@ -112,6 +112,22 @@ async function standing<T extends string>(
   return { mode: AlertsMode.OFF }
 }
 
+/**
+ * The topics this browser already gets, asking nothing of the rider: none
+ * when it can't take alerts or isn't subscribed (D47, for the fence clips).
+ */
+export async function topicsHere(): Promise<AlertTopic[]> {
+  try {
+    if (browserProblem()) return []
+    const subscription = await currentSubscription()
+    return subscription
+      ? (await api.alertTopics(subscription.endpoint)).topics
+      : []
+  } catch {
+    return []
+  }
+}
+
 /** Where this browser stands, for the panel to start from. */
 export const alertsNow = () =>
   standing(

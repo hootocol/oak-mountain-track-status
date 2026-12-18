@@ -25,6 +25,9 @@ import { nextRaceWhen, raceLine } from './raceLine'
 import { SiteErrorsFold } from './SiteErrorsFold'
 import type { AdminTools } from './tools'
 import { TrackCameras } from './TrackCameras'
+import { FenceAlerts } from './FenceAlerts'
+import { FenceWords } from './fenceWords'
+import { refreshFence, setFence, useFence } from './useFence'
 import { VisitorsCard } from './VisitorsCard'
 import { ActivityChart } from './ActivityChart'
 import { TodayWeather } from './TodayWeather'
@@ -93,17 +96,40 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
   const coming = nextRace(reply.races, today)
   // Asked again whenever the status changes: it may answer the question.
   const weather = useWeatherCheck(reply.status?.changedAt)
+  // The fence alerts box (D47): ticked for the next closing unless unticked;
+  // while closed, it's what this closure was set with.
+  const fence = useFence()
+  const [closeWithFence, setCloseWithFence] = useState(true)
+  const isClosed = status !== null && status !== TrackStatus.OPEN
+  const fenceBox = isClosed
+    ? (fence?.settings.isOnWhenClosed ?? true)
+    : closeWithFence
 
   const setStatus = async (choice: (typeof STATUS_CHOICES)[number]) => {
+    const closing = choice.status !== TrackStatus.OPEN
     const done = await change(async () => {
-      const changed = await api.setStatus(choice.status)
+      const changed = await api.setStatus(
+        choice.status,
+        fence && closing ? fenceBox : undefined,
+      )
       update((r) => ({ ...r, status: changed }))
+      if (fence) void refreshFence()
       return {
         text: `Saved: ${choice.label}, ${formatUpdated(changed.changedAt, new Date())}.`,
       }
     })
     // A failed save leaves any earlier change still to tell riders about.
     if (done) setTellRiders(true)
+  }
+
+  /** While closed, saved at once; while open, kept for the next closing. */
+  const tickFence = async () => {
+    const isOnWhenClosed = !fenceBox
+    if (!isClosed || !fence) return setCloseWithFence(isOnWhenClosed)
+    await change(async () => {
+      setFence(await api.saveFence({ ...fence.settings, isOnWhenClosed }))
+      return { text: FenceWords.closingSaved(isOnWhenClosed) }
+    })
   }
 
   /** The inputs follow what was saved again. */
@@ -182,6 +208,17 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
             </button>
           ))}
         </div>
+        {fence && (
+          <label className="now__fence">
+            <input
+              type="checkbox"
+              checked={fenceBox}
+              disabled={busy}
+              onChange={() => void tickFence()}
+            />
+            {FenceWords.CLOSING_BOX}
+          </label>
+        )}
         <TodayWeather tools={tools} weather={weather} />
       </section>
 
@@ -288,6 +325,7 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
 
       {/* The track photos (D45). */}
       <TrackCameras />
+      <FenceAlerts />
       <VisitorsCard />
       <ActivityChart />
     </>

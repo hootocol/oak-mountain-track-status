@@ -1,6 +1,7 @@
 import { CAMERAS_PATH, type TrackPhoto } from '../../shared/cameras'
 import { ACTIVITY_PATH, activityDays } from '../../shared/activity'
 import { AdminPath, ApiPath } from '../../shared/apiPaths'
+import { ADMIN_FENCE_PATH, type AdminFence } from '../../shared/fence'
 import { Method } from '../../shared/http'
 import {
   ACCURACY_PATH,
@@ -48,6 +49,8 @@ import {
 
 export interface FakeSite {
   status: StatusChange | null
+  /** The admin's fence alerts (D47); none answers as not found. */
+  fence: AdminFence | null
   races: Race[]
   /** Today's practice, if announced. */
   practice: Practice | null
@@ -112,6 +115,7 @@ export const PUSH_KEY =
 export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
   const site: FakeSite = {
     status: null,
+    fence: null,
     races: [],
     practice: null,
     closures: [],
@@ -326,7 +330,24 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           return reply(site.visits)
         case `${Method.GET} ${AdminPath.ME}`:
           return reply({ email: 'operator@example.com' })
+        case `${Method.GET} ${ADMIN_FENCE_PATH}`:
+          return site.fence
+            ? reply(site.fence)
+            : reply({ error: 'Nothing here.' }, 404)
+        case `${Method.PUT} ${ADMIN_FENCE_PATH}`:
+          if (!site.fence) return reply({ error: 'Nothing here.' }, 404)
+          site.fence = { ...site.fence, settings: body }
+          return reply(site.fence)
         case `${Method.POST} ${AdminPath.STATUS}`:
+          // Closing carries the fence alerts box, ticked unless sent unticked.
+          if (site.fence && body.status !== TrackStatus.OPEN)
+            site.fence = {
+              ...site.fence,
+              settings: {
+                ...site.fence.settings,
+                isOnWhenClosed: body.fenceAlerts !== false,
+              },
+            }
           site.status = {
             status: body.status,
             changedAt: new Date().toISOString(),

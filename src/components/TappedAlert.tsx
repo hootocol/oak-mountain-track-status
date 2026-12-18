@@ -1,4 +1,7 @@
 import { useEffect, useState, type MouseEvent } from 'react'
+import { FENCE_CLIP_PARAM } from '../../shared/alerts'
+import { fenceClipVideoPath } from '../../shared/fence'
+import { seeFenceClip } from '../fenceClipSeen'
 import { WHATS_NEW_PARAM, WHATS_NEW_URL } from '../../shared/releases'
 import { alertIdIn, tappedAlertWords, type AlertWords } from '../tappedAlert'
 import { Sheet } from './Sheet'
@@ -12,6 +15,12 @@ import { openWhatsNew } from './whatsNewWords'
  * screen, and closes with the X every popup has (user, 2026-12-18). A
  * release alert is a Feature alert, with a link to the release notes.
  */
+/** A fence alert's clip number in the address (D47), when it's one. */
+function fenceClipIn(search: string): number | null {
+  const asked = new URLSearchParams(search).get(FENCE_CLIP_PARAM)
+  return asked && /^[0-9]{1,15}$/.test(asked) ? Number(asked) : null
+}
+
 export function TappedAlert() {
   // The words, and whether they're a release alert's: each alert says.
   const [words, setWords] = useState<
@@ -22,6 +31,14 @@ export function TappedAlert() {
   const [isRelease] = useState(() =>
     new URLSearchParams(location.search).has(WHATS_NEW_PARAM),
   )
+  // A fence alert's camera clip (D47), shown with its words, or alone when
+  // they were lost.
+  const [clip, setClip] = useState(() => {
+    const asked = fenceClipIn(location.search)
+    // Seen here, so the photos pane doesn't open it again by itself.
+    if (asked !== null) seeFenceClip(asked)
+    return asked
+  })
 
   useEffect(() => {
     let gone = false
@@ -34,11 +51,14 @@ export function TappedAlert() {
       })
     // Opened by the tap: the name comes in the address, then leaves it, so
     // a link shared from here doesn't carry it.
-    if (alertIdIn(location.hash))
+    const search = new URLSearchParams(location.search)
+    const hasClip = search.has(FENCE_CLIP_PARAM)
+    search.delete(FENCE_CLIP_PARAM)
+    if (alertIdIn(location.hash) || hasClip)
       history.replaceState(
         history.state,
         '',
-        location.pathname + location.search,
+        location.pathname + (search.toString() ? `?${search}` : ''),
       )
     if (opened) show(opened, isRelease)
     // Already open when the alert was tapped. A release alert always opens
@@ -62,18 +82,33 @@ export function TappedAlert() {
     setWords(null)
   }
 
-  if (!words) return null
+  if (!words && clip === null) return null
   return (
     <Sheet
       heading={
-        words.release ? TappedAlertWords.FEATURE : TappedAlertWords.ALERT
+        words?.release ? TappedAlertWords.FEATURE : TappedAlertWords.ALERT
       }
-      onClose={() => setWords(null)}
+      onClose={() => {
+        setWords(null)
+        setClip(null)
+      }}
     >
       <div className="tapped-alert">
-        {words.title && <p className="tapped-alert__title">{words.title}</p>}
-        {words.body && <p className="tapped-alert__body">{words.body}</p>}
-        {words.release && (
+        {words?.title && <p className="tapped-alert__title">{words.title}</p>}
+        {words?.body && <p className="tapped-alert__body">{words.body}</p>}
+        {clip !== null && (
+          <video
+            className="tapped-alert__clip"
+            aria-label={TappedAlertWords.CLIP}
+            src={fenceClipVideoPath(clip)}
+            controls
+            playsInline
+            muted
+            autoPlay
+            preload="metadata"
+          />
+        )}
+        {words?.release && (
           <a
             className="tapped-alert__link"
             href={WHATS_NEW_URL}

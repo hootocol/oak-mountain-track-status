@@ -7,7 +7,18 @@ import {
   cameraPhotoPath,
   type TrackPhoto,
 } from '../../shared/cameras'
+import { AlertTopic } from '../../shared/alerts'
+import {
+  FENCE_CLIPS_PATH,
+  fenceClipVideoPath,
+  type FenceClip,
+} from '../../shared/fence'
+import { formatUpdated } from '../../shared/trackTime'
+import { topicsHere } from '../pushAlerts'
+import { FENCE_CLIP_SEEN } from '../fenceClipSeen'
 import { TrackPhotos } from './TrackPhotos'
+
+vi.mock('../pushAlerts', () => ({ topicsHere: vi.fn(async () => []) }))
 import { TrackPhotosWords } from './trackPhotosWords'
 
 const FIRST: TrackPhoto = {
@@ -22,15 +33,20 @@ const SECOND: TrackPhoto = {
 }
 
 let photos: TrackPhoto[] | null
+let clips: FenceClip[]
 let asked: number
 /** Holds the site's answers until let go, to see the pane in between. */
 let hold: Promise<void> | null
 
 beforeEach(() => {
   photos = [FIRST, SECOND]
+  clips = []
   asked = 0
   hold = null
+  localStorage.clear()
+  vi.mocked(topicsHere).mockResolvedValue([])
   vi.stubGlobal('fetch', async (path: string) => {
+    if (path === FENCE_CLIPS_PATH) return Response.json({ clips })
     asked++
     if (hold) await hold
     return path === CAMERAS_PATH && photos !== null
@@ -148,5 +164,92 @@ describe('Track photos (user, 2026-12-17)', () => {
       expect(within(pane).getAllByRole('img')).toHaveLength(2),
     )
     expect(within(pane).queryByText(TrackPhotosWords.NONE)).toBeNull()
+  })
+})
+
+describe('Fence alert clips (D47)', () => {
+  const NOW = new Date('2026-12-18T21:20:00Z')
+  const GATE: FenceClip = {
+    id: 7,
+    camera: 'Gate',
+    recordedAt: '2026-12-18T05:40:00.000Z',
+  }
+  const OLDER: FenceClip = {
+    id: 6,
+    camera: 'Gate',
+    recordedAt: '2026-12-16T06:10:00.000Z',
+  }
+
+  it('lists the clips for a phone that gets fence alerts, each played when tapped', async () => {
+    vi.mocked(topicsHere).mockResolvedValue([AlertTopic.FENCE])
+    localStorage.setItem(FENCE_CLIP_SEEN, '7')
+    clips = [GATE, OLDER]
+    photos = []
+    render(<TrackPhotos now={NOW} />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: TrackPhotosWords.SEE }),
+    )
+    const list = screen.getByRole('list', { name: TrackPhotosWords.CLIPS })
+    const items = within(list).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Gate camera, yesterday at 11:40 pm'),
+      expect.stringContaining(
+        `Gate camera, ${formatUpdated(OLDER.recordedAt, NOW)}`,
+      ),
+    ])
+    expect(screen.queryByLabelText(TrackPhotosWords.CLIP)).toBeNull()
+    await userEvent.click(
+      within(items[1]).getByRole('button', { name: TrackPhotosWords.PLAY }),
+    )
+    expect(screen.getByLabelText(TrackPhotosWords.CLIP)).toHaveAttribute(
+      'src',
+      fenceClipVideoPath(6),
+    )
+  })
+
+  it('opens by itself for a clip not seen yet, then not again', async () => {
+    vi.mocked(topicsHere).mockResolvedValue([AlertTopic.FENCE])
+    localStorage.setItem(FENCE_CLIP_SEEN, '6')
+    clips = [GATE, OLDER]
+    const { unmount } = render(<TrackPhotos now={NOW} />)
+    expect(
+      await screen.findByRole('dialog', { name: TrackPhotosWords.HEADING }),
+    ).toBeInTheDocument()
+    expect(await screen.findByLabelText(TrackPhotosWords.CLIP)).toHaveAttribute(
+      'src',
+      fenceClipVideoPath(7),
+    )
+    expect(localStorage.getItem(FENCE_CLIP_SEEN)).toBe('7')
+    unmount()
+    render(<TrackPhotos now={NOW} />)
+    await screen.findByRole('button', { name: TrackPhotosWords.SEE })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it("doesn't open by itself the first time, with clips from before", async () => {
+    vi.mocked(topicsHere).mockResolvedValue([AlertTopic.FENCE])
+    clips = [GATE]
+    render(<TrackPhotos now={NOW} />)
+    await screen.findByRole('button', { name: TrackPhotosWords.SEE })
+    await vi.waitFor(() =>
+      expect(localStorage.getItem(FENCE_CLIP_SEEN)).toBe('7'),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it("doesn't ask for clips on a phone without fence alerts", async () => {
+    clips = [GATE]
+    photos = []
+    let clipsAsked = false
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path === FENCE_CLIPS_PATH) clipsAsked = true
+      return Response.json({ photos: [], clips })
+    })
+    render(<TrackPhotos now={NOW} />)
+    await vi.waitFor(() => expect(topicsHere).toHaveBeenCalled())
+    expect(clipsAsked).toBe(false)
+    expect(
+      screen.queryByRole('button', { name: TrackPhotosWords.SEE }),
+    ).toBeNull()
   })
 })

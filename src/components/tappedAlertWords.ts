@@ -6,4 +6,6 @@ export const TappedAlertWords = {
   ALERT: 'Alert',
   /** At the foot of a release alert, to the release notes. */
   WHATS_NEW: "See what's new",
+  /** A fence alert's camera clip (D47). */
+  CLIP: "The camera's clip",
 } as const

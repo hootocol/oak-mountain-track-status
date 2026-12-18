@@ -32,6 +32,12 @@ import { FAKE_ENDPOINT, fakePush } from '../test/fakePush'
 import { api } from '../api'
 import { reloadPage } from '../appUpdate'
 import { AdminPage } from './AdminPage'
+import { resetFence } from './admin/useFence'
+import {
+  DEFAULT_FENCE_SETTINGS,
+  FenceReason,
+  type AdminFence,
+} from '../../shared/fence'
 import { AdminWords } from './admin/adminWords'
 import { SiteErrorsWords } from './admin/siteErrorsWords'
 
@@ -71,6 +77,7 @@ const RACE = {
 let site: FakeSite
 
 beforeEach(() => {
+  resetFence()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
 })
@@ -278,6 +285,44 @@ describe('today: setting the status', () => {
       'aria-pressed',
       'true',
     )
+  })
+
+  it('closes with fence alerts unless the box is unticked (D47)', async () => {
+    const fence: AdminFence = {
+      settings: DEFAULT_FENCE_SETTINGS,
+      state: {
+        isOn: false,
+        reason: FenceReason.OPEN,
+        status: null,
+        pausedUntil: null,
+        nightlyEnd: null,
+      },
+      pickedCameras: 1,
+      signedIn: true,
+    }
+    const user = await open({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-10T14:00:00Z' },
+      fence,
+    })
+    const box = await screen.findByRole('checkbox', {
+      name: 'Fence alerts and clips',
+    })
+    expect(box).toBeChecked()
+    await user.click(box)
+    await user.click(screen.getByRole('button', { name: 'Closed: work' }))
+    expect(site.calls).toContainEqual({
+      method: 'POST',
+      path: '/admin/api/status',
+      body: { status: TrackStatus.CLOSED_TRACK_WORK, fenceAlerts: false },
+    })
+    // Ticked again while closed: saved at once, for this closure.
+    await user.click(box)
+    expect(
+      await screen.findByText(
+        'Saved: fence alerts on while the track is closed.',
+      ),
+    ).toBeInTheDocument()
+    expect(site.fence?.settings.isOnWhenClosed).toBe(true)
   })
 
   it('refreshes the time when the current status is set again', async () => {

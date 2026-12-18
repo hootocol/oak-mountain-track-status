@@ -1,0 +1,208 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  ADMIN_CAMERAS_PATH,
+  adminCameraFencePath,
+} from '../../../shared/cameras'
+import {
+  ADMIN_FENCE_PATH,
+  DEFAULT_FENCE_SETTINGS,
+  FENCE_PAUSE_PATH,
+  FenceReason,
+  type AdminFence,
+} from '../../../shared/fence'
+import { TrackStatus } from '../../../shared/track'
+import { FenceAlerts, FenceStrip } from './FenceAlerts'
+import { resetFence } from './useFence'
+
+const ON: AdminFence = {
+  settings: DEFAULT_FENCE_SETTINGS,
+  state: {
+    isOn: true,
+    reason: FenceReason.CLOSED,
+    status: TrackStatus.CLOSED_WET,
+    pausedUntil: null,
+    nightlyEnd: null,
+  },
+  pickedCameras: 1,
+  signedIn: true,
+}
+const CAMERAS = {
+  signedIn: true,
+  needsCode: false,
+  refused: false,
+  readAt: null,
+  cameras: [
+    {
+      id: 11,
+      name: 'Gate',
+      shown: 'admin',
+      isFenceAlert: true,
+      hasPhoto: false,
+      takenAt: null,
+    },
+    {
+      id: 12,
+      name: 'First half',
+      shown: 'site',
+      isFenceAlert: false,
+      hasPhoto: false,
+      takenAt: null,
+    },
+  ],
+}
+
+let replies: Record<string, unknown>
+let calls: { method: string; path: string; body: unknown }[]
+
+beforeEach(() => {
+  resetFence()
+  calls = []
+  replies = {
+    [`GET ${ADMIN_FENCE_PATH}`]: ON,
+    [`GET ${ADMIN_CAMERAS_PATH}`]: CAMERAS,
+  }
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
+    const method = init.method ?? 'GET'
+    const body = init.body ? JSON.parse(String(init.body)) : undefined
+    calls.push({ method, path, body })
+    const reply = replies[`${method} ${path}`]
+    return reply
+      ? Response.json(reply)
+      : Response.json({ error: 'Nothing here.' }, { status: 404 })
+  })
+})
+
+const sent = (method: string, path: string) =>
+  calls.filter((c) => c.method === method && c.path === path).map((c) => c.body)
+
+describe('The fence alert strip, on every admin tab (D47)', () => {
+  it('says plainly that they are on, and why', async () => {
+    render(<FenceStrip />)
+    expect(
+      (await screen.findByRole('status', { name: 'Fence alerts' })).textContent,
+    ).toContain('Fence alerts are ON: the track is closed (Wet track).')
+  })
+
+  it('says when they are paused, and until when', async () => {
+    replies[`GET ${ADMIN_FENCE_PATH}`] = {
+      ...ON,
+      state: {
+        ...ON.state,
+        isOn: false,
+        reason: FenceReason.PAUSED,
+        pausedUntil: '2026-12-18T21:40:00.000Z',
+      },
+    }
+    render(<FenceStrip />)
+    expect(
+      (await screen.findByRole('status', { name: 'Fence alerts' })).textContent,
+    ).toContain('Fence alerts are OFF: paused until 3:40 pm.')
+  })
+
+  it("says when nothing can alert though they're on", async () => {
+    replies[`GET ${ADMIN_FENCE_PATH}`] = { ...ON, pickedCameras: 0 }
+    const { unmount } = render(<FenceStrip />)
+    expect(
+      (await screen.findByRole('status', { name: 'Fence alerts' })).textContent,
+    ).toContain('no camera is picked')
+    unmount()
+    resetFence()
+    replies[`GET ${ADMIN_FENCE_PATH}`] = { ...ON, signedIn: false }
+    render(<FenceStrip />)
+    expect(
+      (await screen.findByRole('status', { name: 'Fence alerts' })).textContent,
+    ).toContain('Blink is signed out')
+  })
+})
+
+describe('The fence alerts panel (D47)', () => {
+  it('pauses for the hours picked', async () => {
+    replies[`POST ${FENCE_PAUSE_PATH}`] = ON
+    render(<FenceAlerts />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Pause 2 h' }),
+    )
+    expect(sent('POST', FENCE_PAUSE_PATH)).toEqual([{ hours: 2 }])
+  })
+
+  it('turns them off until turned on, and on again', async () => {
+    replies[`PUT ${ADMIN_FENCE_PATH}`] = {
+      ...ON,
+      settings: { ...ON.settings, isTurnedOff: true },
+      state: { ...ON.state, isOn: false, reason: FenceReason.TURNED_OFF },
+    }
+    render(<FenceAlerts />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Turn off' }),
+    )
+    expect(sent('PUT', ADMIN_FENCE_PATH)).toEqual([
+      { ...DEFAULT_FENCE_SETTINGS, isTurnedOff: true },
+    ])
+    replies[`PUT ${ADMIN_FENCE_PATH}`] = ON
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Turn on' }),
+    )
+    expect(sent('PUT', ADMIN_FENCE_PATH)[1]).toEqual(DEFAULT_FENCE_SETTINGS)
+  })
+
+  it('resumes a pause at once', async () => {
+    const paused = {
+      ...ON,
+      settings: { ...ON.settings, pausedUntil: '2026-12-18T21:40:00.000Z' },
+      state: {
+        ...ON.state,
+        isOn: false,
+        reason: FenceReason.PAUSED,
+        pausedUntil: '2026-12-18T21:40:00.000Z',
+      },
+    }
+    replies[`GET ${ADMIN_FENCE_PATH}`] = paused
+    replies[`PUT ${ADMIN_FENCE_PATH}`] = ON
+    render(<FenceAlerts />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Resume now' }),
+    )
+    expect(sent('PUT', ADMIN_FENCE_PATH)).toEqual([DEFAULT_FENCE_SETTINGS])
+  })
+
+  it('switches on the nightly span, 10 PM to 4 AM to start, and saves new times', async () => {
+    replies[`PUT ${ADMIN_FENCE_PATH}`] = ON
+    render(<FenceAlerts />)
+    const nightly = await screen.findByRole('switch', { name: 'Every night' })
+    expect(nightly).not.toBeChecked()
+    expect(screen.getByLabelText('From')).toHaveValue('22:00')
+    expect(screen.getByLabelText('To')).toHaveValue('04:00')
+    await userEvent.click(nightly)
+    expect(sent('PUT', ADMIN_FENCE_PATH)).toEqual([
+      { ...DEFAULT_FENCE_SETTINGS, isNightly: true },
+    ])
+    fireEvent.change(screen.getByLabelText('From'), {
+      target: { value: '21:30' },
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Save times' }))
+    expect(sent('PUT', ADMIN_FENCE_PATH)[1]).toMatchObject({
+      nightlyStart: '21:30',
+      nightlyEnd: '04:00',
+    })
+  })
+
+  it("sets each camera's fence alert, kept until changed", async () => {
+    replies[`PUT ${adminCameraFencePath(12)}`] = { ...ON, pickedCameras: 2 }
+    render(<FenceAlerts />)
+    const cameras = await screen.findByRole('group', {
+      name: 'Cameras that alert',
+    })
+    expect(
+      await within(cameras).findByRole('checkbox', { name: 'Gate' }),
+    ).toBeChecked()
+    await userEvent.click(
+      within(cameras).getByRole('checkbox', { name: 'First half' }),
+    )
+    expect(sent('PUT', adminCameraFencePath(12))).toEqual([
+      { isFenceAlert: true },
+    ])
+  })
+})

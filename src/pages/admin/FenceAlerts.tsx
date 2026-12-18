@@ -1,0 +1,227 @@
+import { useEffect, useId, useState } from 'react'
+import type { AdminCamera } from '../../../shared/cameras'
+import {
+  FenceReason,
+  PAUSE_HOURS,
+  type AdminFence,
+  type FenceSettings,
+} from '../../../shared/fence'
+import { api, messageOf } from '../../api'
+import { FenceWords } from './fenceWords'
+import { setFence, useFence } from './useFence'
+
+/**
+ * On or off now, and why, on every admin tab (D47; user, 2026-12-18): the
+ * operator can't always look at a phone, so the page says it plainly.
+ */
+export function FenceStrip() {
+  const fence = useFence()
+  if (fence === null) return null
+  const on = fence.state.isOn && fence.signedIn && fence.pickedCameras > 0
+  return (
+    <p
+      role="status"
+      aria-label={FenceWords.HEADING}
+      className={`fence-strip fence-strip--${on ? 'on' : 'off'}`}
+    >
+      {FenceWords.line(fence)}
+    </p>
+  )
+}
+
+/**
+ * The fence alert controls (D47): pause, resume, turn off and on, the
+ * nightly span, and which cameras alert. Each camera's choice stays until
+ * changed here: closing, opening and pauses never touch it.
+ */
+export function FenceAlerts() {
+  const id = useId()
+  const fence = useFence()
+  const [cameras, setCameras] = useState<AdminCamera[] | null>(null)
+  const [from, setFrom] = useState<string | null>(null)
+  const [to, setTo] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  useEffect(() => {
+    let live = true
+    api
+      .cameras()
+      .then((account) => {
+        if (live) setCameras(account.cameras)
+      })
+      .catch(() => {
+        if (live) setCameras([])
+      })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  const act = async (work: () => Promise<AdminFence>) => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      setFence(await work())
+      return true
+    } catch (error) {
+      setProblem(messageOf(error))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (fence === null) return null
+  const { settings, state } = fence
+  const save = (change: Partial<FenceSettings>) =>
+    act(() => api.saveFence({ ...settings, ...change }))
+  const start = from ?? settings.nightlyStart
+  const end = to ?? settings.nightlyEnd
+
+  const pickCamera = async (camera: AdminCamera) => {
+    const isFenceAlert = !camera.isFenceAlert
+    const done = await act(() => api.setCameraFence(camera.id, isFenceAlert))
+    if (done)
+      setCameras(
+        (all) =>
+          all?.map((c) => (c.id === camera.id ? { ...c, isFenceAlert } : c)) ??
+          null,
+      )
+  }
+
+  return (
+    <section className="admin-card fence" aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`} className="admin-card__title">
+        {FenceWords.HEADING}
+      </h2>
+      <p className="admin-card__note">{FenceWords.ABOUT}</p>
+
+      <div className="pills">
+        {settings.isTurnedOff ? (
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={() => void save({ isTurnedOff: false })}
+          >
+            {FenceWords.TURN_ON}
+          </button>
+        ) : (
+          <>
+            {state.reason === FenceReason.PAUSED ? (
+              <button
+                type="button"
+                className="pill"
+                disabled={busy}
+                onClick={() => void save({ pausedUntil: null })}
+              >
+                {FenceWords.RESUME}
+              </button>
+            ) : (
+              PAUSE_HOURS.map((hours) => (
+                <button
+                  key={hours}
+                  type="button"
+                  className="pill"
+                  disabled={busy}
+                  onClick={() => void act(() => api.pauseFence(hours))}
+                >
+                  {FenceWords.pause(hours)}
+                </button>
+              ))
+            )}
+            <button
+              type="button"
+              className="pill pill--quiet"
+              disabled={busy}
+              onClick={() => void save({ isTurnedOff: true })}
+            >
+              {FenceWords.TURN_OFF}
+            </button>
+          </>
+        )}
+      </div>
+      {settings.isTurnedOff && (
+        <p className="admin-card__note">{FenceWords.TURNED_OFF_ABOUT}</p>
+      )}
+
+      <button
+        type="button"
+        role="switch"
+        className="switch-row"
+        aria-checked={settings.isNightly}
+        aria-labelledby={`${id}-nightly`}
+        aria-describedby={`${id}-nightly-about`}
+        disabled={busy}
+        onClick={() => void save({ isNightly: !settings.isNightly })}
+      >
+        <span className="switch-row__text">
+          <span id={`${id}-nightly`} className="switch-row__title">
+            {FenceWords.NIGHTLY}
+          </span>
+          <span id={`${id}-nightly-about`} className="race-form__hint">
+            {FenceWords.NIGHTLY_ABOUT}
+          </span>
+        </span>
+        <span className="switch-row__track" aria-hidden="true" />
+      </button>
+      <form
+        className="times"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save({ nightlyStart: start, nightlyEnd: end }).then((done) => {
+            if (done) {
+              setFrom(null)
+              setTo(null)
+            }
+          })
+        }}
+      >
+        <label>
+          {FenceWords.FROM}
+          <input
+            type="time"
+            value={start}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </label>
+        <label>
+          {FenceWords.TO}
+          <input
+            type="time"
+            value={end}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="button button--quiet" disabled={busy}>
+          {FenceWords.SAVE_TIMES}
+        </button>
+      </form>
+
+      <fieldset className="fence__cameras" aria-label={FenceWords.CAMERAS}>
+        <legend className="times__heading">{FenceWords.CAMERAS}</legend>
+        {cameras !== null && cameras.length === 0 && (
+          <p className="admin-card__note">{FenceWords.NO_CAMERAS}</p>
+        )}
+        {cameras?.map((camera) => (
+          <label key={camera.id} className="fence__camera">
+            <input
+              type="checkbox"
+              checked={camera.isFenceAlert}
+              disabled={busy}
+              onChange={() => void pickCamera(camera)}
+            />
+            {camera.name}
+          </label>
+        ))}
+      </fieldset>
+
+      {problem && (
+        <p role="alert" className="admin-card__problem">
+          {problem}
+        </p>
+      )}
+    </section>
+  )
+}
