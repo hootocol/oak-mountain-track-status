@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.18.2',
+    date: '2026-12-18',
+    title: 'Camera clip check, fixed',
+    fixed: [
+      {
+        what: "For track staff: Check motion clips listed only an old clip. It now reads Blink's current list of clips.",
+      },
+    ],
+  },
+  {
     version: '1.18.1',
     date: '2026-12-18',
     title: 'A check for camera clips',
