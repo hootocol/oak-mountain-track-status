@@ -1,6 +1,12 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { describe, expect, it, vi } from 'vitest'
-import { ASK_RULES, DECLINED, TRACK_GUIDE } from '../shared/ask'
+import {
+  ASK_RULES,
+  DECLINED,
+  FORECAST_RULES_TAG,
+  TRACK_GUIDE,
+} from '../shared/ask'
+import { RULES_IN_WORDS } from '../shared/trackDrying'
 import { BMX_GUIDE } from '../shared/bmxTracks'
 import {
   ASK_MODEL,
@@ -47,6 +53,13 @@ describe('asking Claude', () => {
     expect(system.text).toContain(ASK_RULES)
     expect(system.text).toContain(TRACK_GUIDE)
     expect(system.text).toContain(BMX_GUIDE)
+    // The track forecast's rules as the site runs them, so a change made
+    // from the admin page reaches Moto with its release (user, 2026-12-18).
+    expect(system.text).toContain(
+      `<${FORECAST_RULES_TAG}>
+${RULES_IN_WORDS}
+</${FORECAST_RULES_TAG}>`,
+    )
     expect(system.text).toContain(QUESTION.rulebook)
     const [message] = request.messages
     expect(message.role).toBe('user')

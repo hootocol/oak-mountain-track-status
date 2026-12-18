@@ -72,6 +72,11 @@ describe('the weather at the track', () => {
     // 2026-12-14: "It needs to read sunshine and wind").
     expect(url.searchParams.get('daily')).toContain('sunshine_duration')
     expect(url.searchParams.get('daily')).toContain('wind_speed_10m_max')
+    // And how much water each day takes up, for how fast the track dries:
+    // its sun, wind, warmth and dryness in one (user, 2026-12-18).
+    expect(url.searchParams.get('daily')).toContain(
+      'et0_fao_evapotranspiration',
+    )
     // And each day's top gusts, for Moto's wind forecast (user, 2026-12-17).
     expect(url.searchParams.get('daily')).toContain('wind_gusts_10m_max')
     // Three models, so one running dry doesn't hide rain (user, 2026-12-13).
@@ -251,6 +256,7 @@ describe('the weather at the track', () => {
   it("has no sunshine or wind for a day when the reply doesn't give them", () => {
     const days = readWeather(reply())!.rainDays
     expect(days[0]).toMatchObject({ sunHours: null, windMph: null })
+    expect(days[0].evaporation).toBeNull()
   })
 
   it('adds up the rain the night before each day, 7 PM to 8 AM', () => {
@@ -494,6 +500,36 @@ describe('the weather at the track', () => {
       expect(days[2]).toMatchObject({ sunHours: 8.8, windMph: 18 })
       // Only the main model goes that far.
       expect(days[6]).toMatchObject({ sunHours: 0, windMph: 8 })
+    })
+
+    it("averages the models' evaporation for each day", () => {
+      const asked = models() as any
+      asked.daily.et0_fao_evapotranspiration_best_match = [
+        0.06, 0.03, 0.2, 0, 0, 0, 0.07,
+      ]
+      asked.daily.et0_fao_evapotranspiration_ecmwf_ifs025 = [
+        0.08,
+        0.05,
+        0.1,
+        0,
+        0,
+        0,
+        null,
+      ]
+      asked.daily.et0_fao_evapotranspiration_icon_seamless = [
+        0.07,
+        0.04,
+        0.12,
+        0,
+        0,
+        null,
+        null,
+      ]
+      const days = readWeather(asked)!.rainDays
+      expect(days[0].evaporation).toBe(0.07)
+      expect(days[2].evaporation).toBe(0.14)
+      // Only the main model goes that far.
+      expect(days[6].evaporation).toBe(0.07)
     })
 
     // A wind forecast Moto can give (user, 2026-12-17).

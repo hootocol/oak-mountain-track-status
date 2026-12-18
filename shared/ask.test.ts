@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ASK_RULES,
   BARRY_NOBLES,
+  FORECAST_RULES_TAG,
   AskProblem,
   BIKE_SHOP,
   MAX_QUESTION,
@@ -81,6 +82,18 @@ describe('what the track guide says', () => {
     expect(ASK_RULES).not.toContain('read aloud')
     // Riders still often speak their questions, with the keyboard's microphone.
     expect(ASK_RULES).toContain('They often speak the question into a phone')
+  })
+
+  // "Make sure moto knows exactly how the forecast is calculated. When asked
+  // he should explain in detail" (user, 2026-12-18).
+  it('explains in detail how the track forecast is worked out, from the rules as they are', () => {
+    expect(ASK_RULES).toContain(`<${FORECAST_RULES_TAG}>`)
+    expect(ASK_RULES).toMatch(/explain it in detail/)
+    // It has no meter levels or rain amounts to work from (second review).
+    expect(ASK_RULES).toContain(
+      "Don't work out the meter's level or a day's rain yourself",
+    )
+    expect(ASK_RULES).toContain('unless a rule below allows more')
   })
 
   // Moto must never tell a rider the gear isn't needed just to ride (user,
@@ -760,6 +773,7 @@ describe('the facts sent with a question', () => {
       nightRain: 0,
       sunHours: null,
       windMph: null,
+      evaporation: null,
     }))
     const text = facts({
       weather: {
@@ -792,6 +806,7 @@ describe('the facts sent with a question', () => {
       nightRain: 0,
       sunHours: null,
       windMph: null,
+      evaporation: null,
     }))
     const text = facts({
       weather: {

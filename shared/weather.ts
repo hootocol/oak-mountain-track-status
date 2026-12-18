@@ -33,7 +33,7 @@ export function weatherUrl(): string {
     current: 'temperature_2m,weather_code,wind_speed_10m,is_day',
     hourly: 'precipitation,precipitation_probability',
     daily:
-      'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunshine_duration,wind_speed_10m_max,wind_gusts_10m_max',
+      'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunshine_duration,wind_speed_10m_max,wind_gusts_10m_max,et0_fao_evapotranspiration',
     temperature_unit: 'fahrenheit',
     wind_speed_unit: 'mph',
     precipitation_unit: 'inch',
@@ -102,6 +102,12 @@ export interface RainDay {
    */
   sunHours: number | null
   windMph: number | null
+  /**
+   * Inches of water the day takes up (reference evaporation), averaged over
+   * the models: its sun, wind, warmth and dryness in one, for how fast the
+   * track dries (user, 2026-12-18); null when not given.
+   */
+  evaporation: number | null
 }
 
 export interface Weather {
@@ -221,6 +227,7 @@ export function readWeather(
   const sunSeconds = averaged(daily, 'sunshine_duration', 0) ?? []
   const winds = averaged(daily, 'wind_speed_10m_max', 0) ?? []
   const gusts = averaged(daily, 'wind_gusts_10m_max', 0) ?? []
+  const evaporation = averaged(daily, 'et0_fao_evapotranspiration', 3) ?? []
   // Rain measured nearby, in place of any forecast for the hours it covers,
   // matched by the forecast's one offset from UTC.
   const { utc_offset_seconds: replyOffset } = reply as Record<string, unknown>
@@ -272,6 +279,7 @@ export function readWeather(
         ? rounded(sunSeconds[i] / 3600, 1)
         : null,
       windMph: winds[i] ?? null,
+      evaporation: evaporation[i] ?? null,
     })),
   }
 }

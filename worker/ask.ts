@@ -1,5 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { ASK_RULES, DECLINED, TRACK_GUIDE, type Turn } from '../shared/ask'
+import {
+  ASK_RULES,
+  DECLINED,
+  FORECAST_RULES_TAG,
+  TRACK_GUIDE,
+  type Turn,
+} from '../shared/ask'
+import { RULES_IN_WORDS } from '../shared/trackDrying'
 import { BMX_GUIDE } from '../shared/bmxTracks'
 
 /** Small and quick: questions are lookups in a short schedule and a rulebook (D31). */
@@ -184,6 +191,9 @@ export function claudeAsker(claude: Claude): Asker {
               text: [
                 ASK_RULES,
                 `<track_guide>\n${TRACK_GUIDE}\n</track_guide>`,
+                // The rules the site runs, so a change from the admin page
+                // reaches Moto with its release (user, 2026-12-18).
+                `<${FORECAST_RULES_TAG}>\n${RULES_IN_WORDS}\n</${FORECAST_RULES_TAG}>`,
                 `<other_tracks_and_nationals>\n${BMX_GUIDE}\n</other_tracks_and_nationals>`,
                 rulebook === null
                   ? "The rulebook isn't loaded. For rules questions, point to usabmx.com."

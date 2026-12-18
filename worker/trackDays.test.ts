@@ -77,6 +77,7 @@ const weather = async (): Promise<Weather | null> => {
       nightRain: 0,
       sunHours: 6,
       windMph: 8,
+      evaporation: null,
       ...rain[i - 7],
     })),
   }
@@ -146,10 +147,10 @@ describe('the morning weather check (D32)', () => {
   })
 
   it("keeps yesterday's rain and today's estimate, once a day", async () => {
-    rain = { [-1]: { rain: 0.7, high: 61.4, nightRain: 0.05 } }
+    rain = { [-1]: { rain: 1, high: 61.4, nightRain: 0.05 } }
     await run(at('06:00'))
     expect(await day(dayFrom(-1))).toMatchObject({
-      rain_in: 0.7,
+      rain_in: 1,
       high_f: 61.4,
       night_rain_in: 0.05,
     })
@@ -157,7 +158,7 @@ describe('the morning weather check (D32)', () => {
       chance: OpenChance.LIKELY_CLOSED,
       answer: null,
     })
-    expect((await day(TODAY))?.why).toContain('0.7 in of rain')
+    expect((await day(TODAY))?.why).toContain('1 in of rain')
     await run(at('06:01'))
     await run(at('11:30'))
     expect(fetched).toBe(1)

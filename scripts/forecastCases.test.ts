@@ -72,12 +72,46 @@ describe("the forecast's answers on a fixed set of weather", () => {
     ],
     ['the hot limit', 'high >= HOT_F', 'high > HOT_F'],
     ['the cold limit', 'high < COLD_F', 'high <= COLD_F'],
-    ['moderate rain', 'inches >= MODERATE_IN', 'inches > MODERATE_IN'],
-    ['heavy rain', 'inches > HEAVY_IN', 'inches >= HEAVY_IN'],
     [
-      'the drying days',
-      /HEAVY\]: \{ hot: (\d+),/,
-      (_, n) => `HEAVY]: { hot: ${Number(n) + 1},`,
+      'the daily drain',
+      /DRAIN_PER_DAY = ([\d.]+)/,
+      (_, n) => `DRAIN_PER_DAY = ${Number(n) + 0.1}`,
+    ],
+    [
+      'the pull of evaporation',
+      /PULL_PER_INCH = ([\d.]+)/,
+      (_, n) => `PULL_PER_INCH = ${Number(n) + 1}`,
+    ],
+    [
+      "a mild day's typical evaporation",
+      /mild: (0\.1\d\d),/,
+      (_, n) => `mild: ${Number(n) + 0.05},`,
+    ],
+    [
+      'the forecast evaporation',
+      '(day.evaporation ?? TYPICAL_EVAPORATION',
+      '(TYPICAL_EVAPORATION',
+    ],
+    [
+      'the closed level',
+      /CLOSED_IN = ([\d.]+)/,
+      (_, n) => `CLOSED_IN = ${Number(n) + 0.1}`,
+    ],
+    [
+      'the either-way level',
+      /EITHER_WAY_IN = ([\d.]+)/,
+      (_, n) => `EITHER_WAY_IN = ${Number(n) + 0.1}`,
+    ],
+    [
+      'rain counted in full',
+      /FULL_RAIN_PERCENT = (\d+)/,
+      (_, n) => `FULL_RAIN_PERCENT = ${Number(n) + 20}`,
+    ],
+    ['rain fallen today', 'day.date === today ? Math.min', 'false ? Math.min'],
+    [
+      "a day's own doubtful rain",
+      'const ownDoubt = doubted ? likely + maybe : 0',
+      'const ownDoubt = 0',
     ],
     ['rain today', 'day.date < today ||', 'day.date <= today ||'],
     [
@@ -90,26 +124,21 @@ describe("the forecast's answers on a fixed set of weather", () => {
     ['a fair chance', 'likely >= FAIR_RAIN_PERCENT', 'likely > 100'],
     [
       'an amount not known',
-      '(day.rain === null || day.rain >= wettingIn(day))',
-      '(false || day.rain >= wettingIn(day))',
+      '(day.rain === null || day.rain >= wetting)',
+      '(false || day.rain >= wetting)',
     ],
     [
       'a night not known',
-      'day.nightRain !== null && day.nightRain >= wettingIn(day)',
-      '(day.nightRain ?? 9) >= wettingIn(day)',
+      'day.nightRain !== null && day.nightRain >= wetting',
+      '(day.nightRain ?? 9) >= wetting',
     ],
     [
       'a missing high',
       'high === null\n    ? Warmth.MILD',
       'high === null\n    ? Warmth.COLD',
     ],
-    ['drying starting over', 'dried: 0 }', 'dried: wet?.dried ?? 0 }'],
+    ['rain left from before', 'const kept = keeps(day)', 'const kept = 0'],
     ['rain not known', 'addDays(date, -LONGEST_DRYING)', 'addDays(date, -1)'],
-    [
-      'nearly dry',
-      /const NEARLY_DRY = ([\d.]+)/,
-      (_, n) => `const NEARLY_DRY = ${Number(n) - 0.1}`,
-    ],
     [
       'a chance not known',
       'day.chance !== null && day.chance < FAIR_RAIN_PERCENT',
@@ -126,8 +155,9 @@ describe("the forecast's answers on a fixed set of weather", () => {
     '\n',
   )
   // The edited copy goes outside the repo, so one left by a run cut short
-  // can't be shipped; its one import of code is pointed back at shared/.
+  // can't be shipped; its imports of code are pointed back at shared/.
   const trackTime = pathToFileURL(resolve('shared/trackTime.ts')).href
+  const weather = pathToFileURL(resolve('shared/weather.ts')).href
   const scratch = mkdtempSync(join(tmpdir(), 'forecast-cases-'))
   afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
@@ -140,6 +170,7 @@ describe("the forecast's answers on a fixed set of weather", () => {
     const edited = rules
       .replace(from, to as string)
       .replace("from './trackTime'", `from '${trackTime}'`)
+      .replace("from './weather'", `from '${weather}'`)
     expect(edited).not.toBe(rules)
     const copy = join(scratch, `${EDITS.findIndex(([w]) => w === what)}.ts`)
     writeFileSync(copy, edited)

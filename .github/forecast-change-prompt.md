@@ -25,7 +25,7 @@ Work the way this repo does (read CLAUDE.md and docs/PLAN.md first):
   null. If the change needs something the site doesn't read yet (humidity),
   add it to the weather reading in `shared/weather.ts` (and the
   Open-Meteo request in `weatherUrl`) with tests.
-- Keep `RULES_IN_WORDS` in `shared/trackDrying.ts` true to the new rules.
+- Keep `RULES_IN_WORDS` in `shared/trackDrying.ts` true to the new rules: Moto explains the track forecast to riders from it, and the forecast review reads it, so it must say every rule `openChances` runs, with its numbers, in the order it runs them.
 - Record the decision in `docs/PLAN.md` (D32), and add a ticked item to the
   section 5 checklist, before the line starting `- [ ] Refresh Moto`.
 - Add a release at the top of `RELEASES` in `shared/releases.ts`: today's

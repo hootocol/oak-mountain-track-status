@@ -47,15 +47,19 @@ const IN_A_ROW_IN = [0.1, 0.2, 0.3, 0.5]
 const WARMING_IN = [0.3, 0.6, 1.2]
 const WARMING_F = [45, 65, 85]
 
-/** Sunshine and wind on every day of a case. */
+/**
+ * Sunshine, wind and the forecast's evaporation on every day of a case; the
+ * plain sky has no evaporation, so its days dry at the typical day's for
+ * their warmth.
+ */
 const SKIES = [
-  { name: 'cloudy and calm', sunHours: 1, windMph: 5 },
-  { name: 'sunny and calm', sunHours: 9, windMph: 5 },
-  { name: 'cloudy and windy', sunHours: 1, windMph: 20 },
-  { name: 'sunny and windy', sunHours: 9, windMph: 20 },
+  { name: 'cloudy and calm', sunHours: 1, windMph: 5, evaporation: 0.03 },
+  { name: 'sunny and calm', sunHours: 9, windMph: 5, evaporation: 0.08 },
+  { name: 'cloudy and windy', sunHours: 1, windMph: 20, evaporation: 0.05 },
+  { name: 'sunny and windy', sunHours: 9, windMph: 20, evaporation: 0.12 },
 ]
-const PLAIN_SKY: Sky = { sunHours: 5, windMph: 8 }
-type Sky = Pick<RainDay, 'sunHours' | 'windMph'>
+const PLAIN_SKY: Sky = { sunHours: 5, windMph: 8, evaporation: null }
+type Sky = Pick<RainDay, 'sunHours' | 'windMph' | 'evaporation'>
 
 /** What each case is about, for counting what moved. */
 export const CaseKind = {
@@ -97,6 +101,7 @@ function days(
       nightRain: 0,
       sunHours: sky.sunHours,
       windMph: sky.windMph,
+      evaporation: sky.evaporation,
       ...over[n],
     }
   })
@@ -162,6 +167,22 @@ export function forecastCases(): ForecastCase[] {
           `${rain} in at a ${chance}% chance today, ${at}`,
           days(high, { 0: { rain, chance } }),
         )
+    // Rain already fallen overnight counts in full, whatever its chance was.
+    for (const nightRain of [0.3, 0.6])
+      for (const chance of [20, 45])
+        add(
+          CaseKind.TODAY,
+          `${nightRain} in fallen overnight before today at a ${chance}% chance, ${at}`,
+          days(high, { 0: { nightRain, rain: nightRain, chance } }),
+        )
+    // A day's own doubtful rain, on top of rain the day before.
+    for (const rain of [0.3, 0.6])
+      for (const chance of [20, 45, 55])
+        add(
+          CaseKind.AHEAD,
+          `1 in of rain 1 day ago, then ${rain} in at a ${chance}% chance tomorrow, ${at}`,
+          days(high, { [-1]: { rain: 1 }, 1: { rain, chance } }),
+        )
     for (const first of IN_A_ROW_IN)
       for (const second of IN_A_ROW_IN)
         add(
@@ -178,7 +199,11 @@ export function forecastCases(): ForecastCase[] {
     add(
       CaseKind.NOT_KNOWN,
       `0.5 in of rain 1 day ago, sunshine and wind not known, ${at}`,
-      days(high, { [-1]: { rain: 0.5 } }, { sunHours: null, windMph: null }),
+      days(
+        high,
+        { [-1]: { rain: 0.5 } },
+        { sunHours: null, windMph: null, evaporation: null },
+      ),
     )
     for (const chance of [30, 60, 80])
       add(
