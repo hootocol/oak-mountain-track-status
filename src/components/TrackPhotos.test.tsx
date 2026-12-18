@@ -39,7 +39,7 @@ beforeEach(() => {
   })
 })
 
-describe('See the track (user, 2026-12-17)', () => {
+describe('Track photos (user, 2026-12-17)', () => {
   it("opens a pane with each camera's newest photo, named, with when it was taken", async () => {
     render(<TrackPhotos now={new Date('2026-12-18T21:20:00Z')} />)
     await userEvent.click(

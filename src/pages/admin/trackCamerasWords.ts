@@ -3,7 +3,7 @@ import { formatUpdated } from '../../../shared/trackTime'
 export const TrackCamerasWords = {
   HEADING: 'Track cameras',
   ABOUT:
-    'The newest photo from the Blink cameras you pick, read once an hour. Riders see the ones On the site, from See the track on the home page.',
+    'The newest photo from the Blink cameras you pick, read once an hour. Riders see the ones On the site, from Track photos on the home page.',
   FACES:
     'Keep a camera that shows faces, like the gate, on Admin only: riders can be recognized there.',
   LOADING: 'Loading…',

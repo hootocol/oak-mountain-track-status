@@ -40,11 +40,11 @@ export const RELEASES: readonly Release[] = [
   {
     version: '1.16.0',
     date: '2026-12-18',
-    title: 'See the track for yourself',
+    title: 'Photos of the track',
     newThings: [
       {
-        what: 'See photos of the track from its cameras, taken in the last few hours, so you can judge the track for yourself before you load up.',
-        how: 'On the home page, tap See the track under the status. Each photo says which camera took it and when.',
+        what: "See photos of the track from the track's cameras.",
+        how: 'On the home page, tap Track photos under the status. Each photo says which camera took it and when.',
       },
     ],
   },

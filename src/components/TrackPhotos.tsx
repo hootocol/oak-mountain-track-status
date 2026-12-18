@@ -12,7 +12,7 @@ import { Sheet, type RevealFrom } from './Sheet'
 const HOUR_MS = 3_600_000
 
 /**
- * See the track (user, 2026-12-17; PLAN D45): a button beside the status
+ * Track photos (user, 2026-12-17; PLAN D45): a button beside the status
  * that opens a pane with the newest photo from each camera the operator put
  * on the site, so riders can see the track for themselves. With no new
  * photo, there's no button.

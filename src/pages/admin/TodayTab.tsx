@@ -286,7 +286,7 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
         </Link>
       )}
 
-      {/* The track photos, to judge the status by (D45). */}
+      {/* The track photos (D45). */}
       <TrackCameras />
       <VisitorsCard />
       <ActivityChart />
