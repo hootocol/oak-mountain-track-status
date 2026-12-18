@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.16.4',
+    date: '2026-12-18',
+    title: 'Track cameras: why Blink says no',
+    improved: [
+      {
+        what: "For track staff: when Blink turns down a browser sign-in, the site keeps Blink's reason, so the cause can be found.",
+      },
+    ],
+  },
+  {
     version: '1.16.3',
     date: '2026-12-18',
     title: 'Track cameras: sign in with a browser',
