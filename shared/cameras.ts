@@ -126,7 +126,7 @@ export interface SignInCheck {
 /**
  * Whether Blink lets the site do what fence alerts need (D47), before they
  * are built: read the account's alert settings and save them (sent back
- * exactly as read), list a page of the last week's clips, and download the
+ * exactly as read), list the last week's clips, and download the
  * newest. Null steps didn't run.
  */
 export interface ClipCheck {

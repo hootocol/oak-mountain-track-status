@@ -573,7 +573,7 @@ describe("The account's cameras", () => {
 
 const SERVER = 'https://rest-u011.immedia-semi.com'
 const NOTIFICATIONS = `${SERVER}/api/v1/accounts/99/notifications/configuration`
-const CLIPS = `${SERVER}/api/v1/accounts/99/media/changed`
+const CLIPS = `${SERVER}/api/v4/accounts/99/media`
 
 describe("The account's motion clips and their alert setting (D47)", () => {
   it("reads the account's notification settings as Blink gives them", async () => {
@@ -675,7 +675,7 @@ describe("The account's motion clips and their alert setting (D47)", () => {
 
   it('lists the clips recorded since a time, with their camera, time and source', async () => {
     const { client, to } = blink({
-      [`GET ${CLIPS}`]: () =>
+      [`POST ${CLIPS}`]: () =>
         Response.json({
           media: [
             {
@@ -718,10 +718,35 @@ describe("The account's motion clips and their alert setting (D47)", () => {
         deleted: true,
       },
     ])
-    const [sent] = to(`GET ${CLIPS}`)
+    const [sent] = to(`POST ${CLIPS}`)
     // As Blink's own app writes the time.
-    expect(sent.url.searchParams.get('since')).toBe('2026-12-11T00:00:00+0000')
-    expect(sent.url.searchParams.get('page')).toBe('1')
+    expect(sent.url.searchParams.get('start_time')).toBe(
+      '2026-12-11T00:00:00+0000',
+    )
+    expect(sent.url.searchParams.has('pagination_key')).toBe(false)
+  })
+
+  it("follows Blink's pages of clips, and stops when it gives no new page", async () => {
+    const page = (id: number, key?: string) => () =>
+      Response.json({
+        media: [
+          {
+            id,
+            created_at: '2026-12-18T14:00:00+00:00',
+            media: `/api/v2/accounts/99/media/clip/${id}.mp4`,
+          },
+        ],
+        ...(key ? { pagination_key: key } : {}),
+      })
+    const { client, to } = blink({
+      [`POST ${CLIPS}`]: [page(1, 'next-1'), page(2, 'next-1'), page(3)],
+    })
+    const clips = await client.clips(SIGNED_IN, '2026-12-11T00:00:00.000Z')
+    // The second page gave back the key it was asked with: no further page.
+    expect(clips.map((c) => c.id)).toEqual([1, 2])
+    expect(
+      to(`POST ${CLIPS}`).map((s) => s.url.searchParams.get('pagination_key')),
+    ).toEqual([null, 'next-1'])
   })
 
   it('downloads a clip as the video it is, and turns down anything else', async () => {

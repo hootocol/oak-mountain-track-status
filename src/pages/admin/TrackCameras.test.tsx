@@ -269,9 +269,7 @@ describe('Track cameras on the admin page (user, 2026-12-17)', () => {
     expect(said).toContain('Reading the alert settings: worked')
     expect(said).toContain('motion: off, low_battery: on')
     expect(said).toContain('Saving them back unchanged: Blink blocked it')
-    expect(said).toContain(
-      "Listing the last week's clips (Blink's first page): worked, 4 clips",
-    )
+    expect(said).toContain("Listing the last week's clips: worked, 4 clips")
     expect(said).toContain('Gate')
     expect(said).toContain('pir')
     expect(said).toContain('Downloading the newest: worked, 2.4 MB')

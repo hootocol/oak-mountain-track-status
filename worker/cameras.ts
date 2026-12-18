@@ -377,7 +377,7 @@ const CLIPS_DESCRIBED = 5
 /**
  * Whether Blink lets the site do what fence alerts need (D47), checked
  * before they're built: reads the account's alert settings and sends them
- * back exactly as read, lists a page of the last week's clips, and downloads
+ * back exactly as read, lists the last week's clips, and downloads
  * the newest one not deleted, keeping only its size. Each step says how it
  * went; null when signed out. The sign-in is renewed first when due, and
  * once more if Blink ends a token early; a renewal Blink refuses ends the

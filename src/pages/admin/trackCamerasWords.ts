@@ -74,7 +74,7 @@ export const TrackCamerasWords = {
     `Saving them back unchanged: ${result === null ? 'skipped' : RESULT_WORDS[result]}.`,
   clipList: (result: CheckResult, count: number) =>
     result === CheckResult.WORKED
-      ? `Listing the last week's clips (Blink's first page): worked, ${count} ${count === 1 ? 'clip' : 'clips'}.`
+      ? `Listing the last week's clips: worked, ${count} ${count === 1 ? 'clip' : 'clips'}.`
       : `Listing the last week's clips: ${RESULT_WORDS[result]}.`,
   clipAbout: (clip: ClipCheck['newest'][number], now: Date) =>
     `${clip.camera || 'A camera'}: ${formatUpdated(clip.createdAt, now)}, made by ${clip.source ?? 'not said'}${clip.deleted ? ', deleted' : ''}.`,

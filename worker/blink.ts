@@ -39,6 +39,8 @@ const PICTURES = new Set(['image/jpeg', 'image/png'])
 const VIDEOS = new Set(['video/mp4'])
 /** More than a Worker should hold at once: a photo or clip this big is turned down. */
 const MOST_MEDIA_BYTES = 50_000_000
+/** The most pages of clips read at once, as blinkpy does: a week's are far fewer. */
+const MOST_CLIP_PAGES = 9
 const JSON_TYPE = 'application/json'
 
 /** What a sign-in gives, and all reading the cameras needs. */
@@ -471,7 +473,7 @@ export function blinkClient(
   const read = async (
     tokens: BlinkTokens,
     address: string,
-    sent?: { method: string; json: unknown },
+    sent?: { method: string; json?: unknown },
   ) => {
     const url = new URL(address, server(tokens))
     // The sign-in goes to the account's Blink server and nowhere else.
@@ -486,9 +488,11 @@ export function blinkClient(
       headers: {
         [Header.AUTHORIZATION]: bearer(tokens.accessToken),
         [Header.USER_AGENT]: APP,
-        ...(sent ? { [Header.CONTENT_TYPE]: JSON_TYPE } : {}),
+        ...(sent?.json !== undefined
+          ? { [Header.CONTENT_TYPE]: JSON_TYPE }
+          : {}),
       },
-      body: sent ? JSON.stringify(sent.json) : undefined,
+      body: sent?.json !== undefined ? JSON.stringify(sent.json) : undefined,
     })
     if (REFUSED.has(response.status))
       throw new SignInRefused('Blink no longer takes the sign-in.')
@@ -720,34 +724,52 @@ export function blinkClient(
     },
 
     async clips(tokens, since) {
-      const given = await (
-        await read(
-          tokens,
-          `/api/v1/accounts/${tokens.accountId}/media/changed?${new URLSearchParams({ since: blinkTime(since), page: '1' })}`,
-        )
-      ).json<{ media?: unknown }>()
-      if (!Array.isArray(given.media)) return []
+      // Blink's current list (the app's, and blinkpy's): a page at a time,
+      // each giving the key to the next.
       const clips: BlinkClip[] = []
-      for (const one of given.media as Record<string, unknown>[]) {
-        const id = numberOf(one.id)
-        const created =
-          typeof one.created_at === 'string' ? Date.parse(one.created_at) : NaN
-        if (id === null || Number.isNaN(created)) continue
-        if (typeof one.media !== 'string' || !one.media.startsWith('/'))
-          continue
-        clips.push({
-          id,
-          cameraId: numberOf(one.device_id),
-          camera: typeof one.device_name === 'string' ? one.device_name : '',
-          createdAt: new Date(created).toISOString(),
-          source: typeof one.source === 'string' ? one.source : null,
-          address: one.media,
-          deleted: one.deleted === true,
-        })
+      let key: string | null = null
+      for (let page = 0; page < MOST_CLIP_PAGES; page++) {
+        const query = new URLSearchParams({ start_time: blinkTime(since) })
+        if (key !== null) query.set('pagination_key', key)
+        const given = await (
+          await read(
+            tokens,
+            `/api/v4/accounts/${tokens.accountId}/media?${query}`,
+            { method: Method.POST },
+          )
+        ).json<{ media?: unknown; pagination_key?: unknown }>()
+        if (Array.isArray(given.media)) clips.push(...clipsOf(given.media))
+        const next =
+          typeof given.pagination_key === 'string' ? given.pagination_key : null
+        // No key, or the same one again: there's no further page.
+        if (next === null || next === key) break
+        key = next
       }
       return clips
     },
 
     clip: (tokens, address) => media(tokens, address, VIDEOS, 'a clip'),
   }
+}
+
+/** The clips in one page of Blink's list; anything not a clip is left out. */
+function clipsOf(media: unknown[]): BlinkClip[] {
+  const clips: BlinkClip[] = []
+  for (const one of media as Record<string, unknown>[]) {
+    const id = numberOf(one.id)
+    const created =
+      typeof one.created_at === 'string' ? Date.parse(one.created_at) : NaN
+    if (id === null || Number.isNaN(created)) continue
+    if (typeof one.media !== 'string' || !one.media.startsWith('/')) continue
+    clips.push({
+      id,
+      cameraId: numberOf(one.device_id),
+      camera: typeof one.device_name === 'string' ? one.device_name : '',
+      createdAt: new Date(created).toISOString(),
+      source: typeof one.source === 'string' ? one.source : null,
+      address: one.media,
+      deleted: one.deleted === true,
+    })
+  }
+  return clips
 }
