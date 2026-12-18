@@ -38,6 +38,28 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.17.0',
+    date: '2026-12-18',
+    title: 'Track photos at the top of every page',
+    improved: [
+      {
+        what: 'Photos of the track open from the camera at the top of every page, whenever the cameras have a recent one.',
+      },
+      {
+        what: 'Tapping a phone alert shows all of it, even when your phone cut it short.',
+      },
+      {
+        what: 'Send feedback is a small icon at the top of each page, and Let us know what you think is at the bottom.',
+      },
+      {
+        what: 'For track staff: each camera takes one line on the admin page, with Off, Admin and Site, and Check for new photos.',
+      },
+      {
+        what: "For track staff: the admin's problem list no longer shows a rain check that the next one made up for.",
+      },
+    ],
+  },
+  {
     version: '1.16.4',
     date: '2026-12-18',
     title: 'Track cameras: why Blink says no',
