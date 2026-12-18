@@ -38,6 +38,21 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.17.1',
+    date: '2026-12-18',
+    title: 'Track photos slide up',
+    improved: [
+      {
+        what: 'Track photos slide up from the bottom, like the other screens, and you can drag them down to close.',
+      },
+    ],
+    fixed: [
+      {
+        what: 'On some iPhones, a white strip showed under the photos.',
+      },
+    ],
+  },
+  {
     version: '1.17.0',
     date: '2026-12-18',
     title: 'Track photos at the top of every page',
