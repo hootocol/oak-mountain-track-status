@@ -66,10 +66,32 @@ export interface PendingSignIn {
 
 export type SignInStep = { tokens: BlinkTokens } | { pending: PendingSignIn }
 
+/**
+ * The kinds of Blink camera, as the Blink app asks them for a new photo
+ * (blinkpy's request_new_image; user, 2026-12-18).
+ */
+export const CameraKind = {
+  /** An Outdoor or Indoor camera, on a sync module. */
+  CAMERA: 'camera',
+  /** A Mini (Blink calls them owls). */
+  MINI: 'mini',
+  /** A Video Doorbell (Blink calls them lotus). */
+  DOORBELL: 'doorbell',
+} as const
+export type CameraKind = (typeof CameraKind)[keyof typeof CameraKind]
+
+/** What asking a camera for a new photo needs. */
+export interface PhotoAsk {
+  id: number
+  networkId: number
+  kind: CameraKind
+}
+
 /** One camera, as Blink lists it. */
 export interface BlinkCamera {
   id: number
   networkId: number
+  kind: CameraKind
   name: string
   /** Its latest photo's address on the account's Blink server; null with none. */
   photo: string | null
@@ -140,14 +162,33 @@ export interface Blink {
   /** The clips recorded since `since` (an ISO time), newest first as Blink lists them. */
   clips(tokens: BlinkTokens, since: string): Promise<BlinkClip[]>
   clip(tokens: BlinkTokens, address: string): Promise<BlinkPhoto>
+  /**
+   * Asks a camera to take a new photo; the next read of the cameras gets
+   * it. Blink answers at once, and the camera takes it soon after.
+   */
+  askForPhoto(tokens: BlinkTokens, camera: PhotoAsk): Promise<void>
 }
 
 /** The kinds of camera on Blink's home screen, and what each is called in a photo's address. */
 const KINDS = [
-  { key: 'cameras', type: 'catalina' },
-  { key: 'owls', type: 'owl' },
-  { key: 'doorbells', type: 'lotus' },
+  { key: 'cameras', type: 'catalina', kind: CameraKind.CAMERA },
+  { key: 'owls', type: 'owl', kind: CameraKind.MINI },
+  { key: 'doorbells', type: 'lotus', kind: CameraKind.DOORBELL },
 ] as const
+
+/** Where a camera is asked for a new photo, by its kind (blinkpy's). */
+function photoAskAddress(accountId: number, camera: PhotoAsk): string {
+  const { id, networkId, kind } = camera
+  const network = `/api/v1/accounts/${accountId}/networks/${networkId}`
+  switch (kind) {
+    case CameraKind.MINI:
+      return `${network}/owls/${id}/thumbnail`
+    case CameraKind.DOORBELL:
+      return `${network}/doorbells/${id}/thumbnail`
+    case CameraKind.CAMERA:
+      return `/network/${networkId}/camera/${id}/thumbnail`
+  }
+}
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const REFUSED = new Set([401, 403])
@@ -669,7 +710,7 @@ export function blinkClient(
         await read(tokens, `/api/v3/accounts/${tokens.accountId}/homescreen`)
       ).json<Record<string, unknown>>()
       const cameras: BlinkCamera[] = []
-      for (const { key, type } of KINDS) {
+      for (const { key, type, kind } of KINDS) {
         const listed = home[key]
         if (!Array.isArray(listed)) continue
         for (const device of listed as Record<string, unknown>[]) {
@@ -688,6 +729,7 @@ export function blinkClient(
           cameras.push({
             id,
             networkId,
+            kind,
             name:
               typeof device.name === 'string' && device.name.trim() !== ''
                 ? device.name.trim()
@@ -749,6 +791,16 @@ export function blinkClient(
     },
 
     clip: (tokens, address) => media(tokens, address, VIDEOS, 'a clip'),
+
+    async askForPhoto(tokens, camera) {
+      const answer = await read(
+        tokens,
+        photoAskAddress(tokens.accountId, camera),
+        { method: Method.POST },
+      )
+      // Nothing in it is needed; read, the connection is freed for the next.
+      await answer.body?.cancel()
+    },
   }
 }
 

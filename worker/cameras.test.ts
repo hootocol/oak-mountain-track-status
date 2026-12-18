@@ -14,6 +14,7 @@ import {
 import { handle, type Deps, type Env } from './api'
 import {
   CodeRefused,
+  CameraKind,
   SignInBlocked,
   SignInRefused,
   type Blink,
@@ -55,6 +56,7 @@ const tokensFor = (hardwareId: string, n = 1): BlinkTokens => ({
 const GATE: BlinkCamera = {
   id: 11,
   networkId: 5,
+  kind: CameraKind.CAMERA,
   name: 'Gate',
   photo: '/gate/1.jpg',
   takenAt: '2026-12-18T15:00:00.000Z',
@@ -62,6 +64,7 @@ const GATE: BlinkCamera = {
 const FIRST_HALF: BlinkCamera = {
   id: 12,
   networkId: 5,
+  kind: CameraKind.CAMERA,
   name: 'First half',
   photo: '/first/1.jpg',
   takenAt: '2026-12-18T15:00:00.000Z',
@@ -69,6 +72,7 @@ const FIRST_HALF: BlinkCamera = {
 const SECOND_HALF: BlinkCamera = {
   id: 13,
   networkId: 5,
+  kind: CameraKind.MINI,
   name: 'Second half',
   photo: '/second/1.jpg',
   takenAt: null,
@@ -92,6 +96,8 @@ function fakeBlink() {
     settingsSent: [] as BlinkNotifications[],
     clipsSince: [] as string[],
     clipsFetched: [] as string[],
+    /** Cameras asked for a new photo, as `id kind`. */
+    photoAsks: [] as string[],
   }
   const state = {
     needsCode: false,
@@ -114,6 +120,8 @@ function fakeBlink() {
     >,
     /** Run as a renewal starts: another read renewing at the same moment. */
     duringRefresh: async () => {},
+    /** Cameras that don't answer a photo request, and how. */
+    failingAsks: new Map<number, Error>(),
   }
   const client: Blink = {
     async signIn(email, password, hardwareId) {
@@ -153,6 +161,11 @@ function fakeBlink() {
       asked.tokensUsed.push(tokens.accessToken)
       if (state.refuseReads) throw new SignInRefused('no')
       return state.cameras
+    },
+    async askForPhoto(_tokens, camera) {
+      asked.photoAsks.push(`${camera.id} ${camera.kind}`)
+      const failure = state.failingAsks.get(camera.id)
+      if (failure) throw failure
     },
     async photo(_tokens, address) {
       asked.photos.push(address)
@@ -926,6 +939,129 @@ describe('The photos on the site', () => {
     expect((await call(cameraPhotoPath(12, FIRST_HALF.takenAt!))).status).toBe(
       404,
     )
+  })
+})
+
+describe('Asking cameras for a new photo (user, 2026-12-18)', () => {
+  const at = (hours: number, minutes = 0) =>
+    new Date(Date.UTC(2026, 11, 18, 15 + hours, minutes))
+  const tick = (when: Date) =>
+    runCameraReads(env, { blink: blink.client, now: when })
+
+  it('asks each camera not off once its newest photo is 3 hours old, then reads it 5 minutes later', async () => {
+    await signIn()
+    await show(11, CameraShown.ADMIN)
+    await show(12, CameraShown.SITE)
+    // Photos taken at 3:00 pm, read at 3:10.
+    await readNow()
+    await tick(at(2, 55))
+    expect(blink.asked.photoAsks).toEqual([])
+    await tick(at(3))
+    // Second half is off: never asked.
+    expect(blink.asked.photoAsks).toEqual([
+      `11 ${CameraKind.CAMERA}`,
+      `12 ${CameraKind.CAMERA}`,
+    ])
+    const reads = blink.asked.tokensUsed.length
+    await tick(at(3, 4))
+    expect(blink.asked.tokensUsed).toHaveLength(reads)
+    await tick(at(3, 5))
+    expect(blink.asked.tokensUsed).toHaveLength(reads + 1)
+    // Read once for it, not again each minute after.
+    await tick(at(3, 6))
+    expect(blink.asked.tokensUsed).toHaveLength(reads + 1)
+  })
+
+  it('asks again only every 3 hours while no new photo comes', async () => {
+    await signIn()
+    await show(12, CameraShown.SITE)
+    await readNow()
+    await tick(at(3))
+    await tick(at(3, 10))
+    await tick(at(5, 55))
+    expect(blink.asked.photoAsks).toEqual([`12 ${CameraKind.CAMERA}`])
+    await tick(at(6))
+    expect(blink.asked.photoAsks).toEqual([
+      `12 ${CameraKind.CAMERA}`,
+      `12 ${CameraKind.CAMERA}`,
+    ])
+  })
+
+  it('asks no camera whose photo came in the last 3 hours', async () => {
+    await signIn()
+    await show(12, CameraShown.SITE)
+    await readNow()
+    // A new photo at 5:00 pm, read at 5:10: not asked at 6:00.
+    blink.state.cameras = [
+      GATE,
+      { ...FIRST_HALF, photo: '/first/2.jpg', takenAt: at(2).toISOString() },
+      SECOND_HALF,
+    ]
+    await tick(at(2, 10))
+    await tick(at(3))
+    expect(blink.asked.photoAsks).toEqual([])
+  })
+
+  it('asks a camera with no photo it can show, at once', async () => {
+    await signIn()
+    // Second half's first photo has no time from Blink: riders don't see it.
+    await show(13, CameraShown.SITE)
+    await readNow()
+    await tick(at(0, 15))
+    expect(blink.asked.photoAsks).toEqual([`13 ${CameraKind.MINI}`])
+  })
+
+  it("notes a camera that doesn't answer, and still asks the rest", async () => {
+    await signIn()
+    await show(11, CameraShown.ADMIN)
+    await show(12, CameraShown.SITE)
+    await readNow()
+    blink.state.failingAsks.set(11, new Error('Camera is busy'))
+    await tick(at(3))
+    expect(blink.asked.photoAsks).toHaveLength(2)
+    // Asked again in 3 hours, not at the next check.
+    await tick(at(3, 5))
+    expect(blink.asked.photoAsks).toHaveLength(2)
+    const noted = await env.DB.prepare('SELECT what FROM site_error').all<{
+      what: string
+    }>()
+    expect(noted.results.map((r) => r.what)).toEqual([
+      "The Gate camera wasn't asked for a new photo:",
+    ])
+  })
+
+  it('asks nothing while signed out', async () => {
+    await signIn()
+    await show(12, CameraShown.SITE)
+    await readNow()
+    await send(CameraAdminPath.SIGN_OUT, {})
+    await tick(at(3))
+    expect(blink.asked.photoAsks).toEqual([])
+  })
+
+  it("doesn't end the sign-in, or ask a camera twice, when Blink refuses one camera (review)", async () => {
+    await signIn()
+    await show(11, CameraShown.ADMIN)
+    await show(12, CameraShown.SITE)
+    await readNow()
+    blink.state.failingAsks.set(12, new SignInRefused('no'))
+    await tick(at(3))
+    expect(blink.asked.photoAsks).toEqual([
+      `11 ${CameraKind.CAMERA}`,
+      `12 ${CameraKind.CAMERA}`,
+    ])
+    expect((await account()).refused).toBe(false)
+    expect(await alerts()).toEqual([])
+  })
+
+  it('stops asking when Blink turns the site away (review)', async () => {
+    await signIn()
+    await show(11, CameraShown.ADMIN)
+    await show(12, CameraShown.SITE)
+    await readNow()
+    blink.state.failingAsks.set(11, new SignInBlocked('slow down'))
+    await tick(at(3))
+    expect(blink.asked.photoAsks).toEqual([`11 ${CameraKind.CAMERA}`])
   })
 })
 

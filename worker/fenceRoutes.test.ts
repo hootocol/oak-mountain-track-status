@@ -38,6 +38,7 @@ const blink = (): Blink => ({
   cameras: unused,
   photo: unused,
   notifications: unused,
+  askForPhoto: unused,
   setNotifications: unused,
   clips: unused,
   async clip(_tokens, address) {

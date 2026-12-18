@@ -2,6 +2,7 @@ import { AdminAlertTopic, AlertTag } from '../shared/alerts'
 import {
   CameraShown,
   CheckResult,
+  FRESH_PHOTO_HOURS,
   isFreshPhoto,
   type AdminCamera,
   type CameraAccount,
@@ -20,6 +21,7 @@ import {
   type BlinkCamera,
   type BlinkNotifications,
   type BlinkTokens,
+  type CameraKind,
   type PendingSignIn,
   type SignInStep,
 } from './blink'
@@ -31,14 +33,17 @@ import {
 
 /** The cameras are read at this many minutes past each hour (UTC), from the every-minute run. */
 export const CAMERA_READ_MINUTE = 10
+const MINUTE_MS = 60_000
+const HOUR_MS = 60 * MINUTE_MS
+const DAY_MS = 24 * HOUR_MS
+
 /** A sign-in waiting for its code longer than this has to start again. */
 export const CODE_WAIT_MINUTES = 15
 /** A token this close to running out is renewed first. */
-const RENEW_BEFORE_MS = 5 * 60_000
+const RENEW_BEFORE_MS = 5 * MINUTE_MS
 /** D1 keeps at most 2 MB a value; a bigger photo isn't kept. */
 const MOST_PHOTO_BYTES = 1_900_000
 /** A camera Blink hasn't listed for this long is gone. */
-const DAY_MS = 24 * 3_600_000
 const CAMERA_GONE_MS = DAY_MS
 
 interface AccountRow {
@@ -149,7 +154,10 @@ export async function cameraAccount(
 /** A sign-in waiting for its code, unless it has timed out. */
 function pendingOf(row: AccountRow | null, now: Date): PendingSignIn | null {
   if (!row?.pending || !row.pending_at) return null
-  if (now.getTime() - Date.parse(row.pending_at) > CODE_WAIT_MINUTES * 60_000)
+  if (
+    now.getTime() - Date.parse(row.pending_at) >
+    CODE_WAIT_MINUTES * MINUTE_MS
+  )
     return null
   return JSON.parse(row.pending) as PendingSignIn
 }
@@ -257,7 +265,10 @@ export async function finishBrowserSignIn(
 ): Promise<SignInCheck | BrowserWait> {
   const row = await accountRow(env)
   if (!row?.browser_verifier || !row.browser_at) return BrowserWait.NONE
-  if (now.getTime() - Date.parse(row.browser_at) > CODE_WAIT_MINUTES * 60_000)
+  if (
+    now.getTime() - Date.parse(row.browser_at) >
+    CODE_WAIT_MINUTES * MINUTE_MS
+  )
     return BrowserWait.LATE
   const tokens = await blink
     .finishBrowserSignIn(code, row.browser_verifier, row.hardware_id)
@@ -575,10 +586,12 @@ export async function readCameras(env: Env, blink: Blink, now: Date) {
     await env.DB.batch([
       ...listed.map((camera) =>
         env.DB.prepare(
-          `INSERT INTO camera (id, network_id, name, seen_at) VALUES (?, ?, ?, ?)
+          `INSERT INTO camera (id, network_id, name, seen_at, kind)
+           VALUES (?, ?, ?, ?, ?)
            ON CONFLICT (id) DO UPDATE SET network_id = excluded.network_id,
-             name = excluded.name, seen_at = excluded.seen_at`,
-        ).bind(camera.id, camera.networkId, camera.name, seen),
+             name = excluded.name, seen_at = excluded.seen_at,
+             kind = excluded.kind`,
+        ).bind(camera.id, camera.networkId, camera.name, seen, camera.kind),
       ),
       // A camera Blink hasn't listed for a day goes, with its photo and
       // setting. One read leaving cameras out is more likely Blink's hiccup
@@ -649,17 +662,89 @@ export async function readCameras(env: Env, blink: Blink, now: Date) {
   }
 }
 
+/** How often cameras with an old photo are looked for, to ask for a new one. */
+const ASK_EVERY_MINUTES = 5
+/** How long after asking the cameras are read again, for the new photos. */
+const READ_AFTER_ASK_MINUTES = 5
+
 /**
- * The every-minute run's part: at CAMERA_READ_MINUTE past each hour, the
- * cameras are read, when signed in.
+ * Asks each camera not off for a new photo once its newest is
+ * FRESH_PHOTO_HOURS old (or it has none riders can see), at most once in
+ * that time while none comes (user, 2026-12-18: a photo from 2 o'clock is
+ * asked for again at 5).
+ */
+async function askForNewPhotos(env: Env, blink: Blink, now: Date) {
+  const old = new Date(
+    now.getTime() - FRESH_PHOTO_HOURS * HOUR_MS,
+  ).toISOString()
+  const { results: due } = await env.DB.prepare(
+    `SELECT id, network_id AS networkId, kind, name FROM camera
+     WHERE shown != ? AND kind IS NOT NULL
+       AND (taken_at IS NULL OR taken_at <= ?)
+       AND (photo_asked_at IS NULL OR photo_asked_at <= ?)`,
+  )
+    .bind(CameraShown.OFF, old, old)
+    .all<{ id: number; networkId: number; kind: CameraKind; name: string }>()
+  if (due.length === 0) return
+  await withBlink(env, blink, now, async (tokens) => {
+    for (const camera of due) {
+      // One camera not answering (asleep, offline, or refused) leaves the
+      // others and the sign-in be: only the camera list speaks for the
+      // sign-in, at the read after. It's asked again in 3 hours either way.
+      let blocked = false
+      try {
+        await blink.askForPhoto(tokens, camera)
+      } catch (error) {
+        blocked = error instanceof SignInBlocked
+        await noteError(
+          env,
+          `The ${camera.name} camera wasn't asked for a new photo:`,
+          error,
+        )
+      }
+      await env.DB.prepare('UPDATE camera SET photo_asked_at = ? WHERE id = ?')
+        .bind(now.toISOString(), camera.id)
+        .run()
+      // Blink turning the site away: the rest wait for the next check.
+      if (blocked) return
+    }
+  })
+}
+
+/**
+ * A camera was asked for a photo READ_AFTER_ASK_MINUTES ago: the cameras
+ * are read once then for it. A read that fails isn't tried again each
+ * minute; the hourly read gets the photo instead.
+ */
+async function askedJustBefore(env: Env, now: Date): Promise<boolean> {
+  const at = (minutes: number) =>
+    new Date(now.getTime() - minutes * MINUTE_MS).toISOString()
+  const asked = await env.DB.prepare(
+    `SELECT 1 FROM camera
+     WHERE photo_asked_at <= ? AND photo_asked_at > ? LIMIT 1`,
+  )
+    .bind(at(READ_AFTER_ASK_MINUTES), at(READ_AFTER_ASK_MINUTES + 1))
+    .first()
+  return asked !== null
+}
+
+/**
+ * The every-minute run's part, when signed in: at CAMERA_READ_MINUTE past
+ * each hour, the cameras are read; every ASK_EVERY_MINUTES, a camera with
+ * an old photo is asked for a new one, and read again a few minutes later.
  */
 export async function runCameraReads(
   env: Env,
   { blink, now }: { blink: Blink; now: Date },
 ) {
-  if (now.getUTCMinutes() !== CAMERA_READ_MINUTE) return
   try {
-    await readCameras(env, blink, now)
+    if (
+      now.getUTCMinutes() === CAMERA_READ_MINUTE ||
+      (await askedJustBefore(env, now))
+    )
+      await readCameras(env, blink, now)
+    if (now.getUTCMinutes() % ASK_EVERY_MINUTES === 0)
+      await askForNewPhotos(env, blink, now)
   } catch (error) {
     // Already noted, and the operator alerted: nothing more to say.
     if (error instanceof SignInRefused) return

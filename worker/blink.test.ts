@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BLINK_OAUTH,
   BLINK_TIER_INFO,
+  CameraKind,
   CodeRefused,
   SignInBlocked,
   SignInRefused,
@@ -503,6 +504,7 @@ describe("The account's cameras", () => {
         photo:
           '/api/v3/media/accounts/99/networks/5/catalina/11/thumbnail/thumbnail.jpg?ts=1797606000&ext=',
         takenAt: '2026-12-18T15:00:00.000Z',
+        kind: CameraKind.CAMERA,
       },
       {
         id: 12,
@@ -511,6 +513,7 @@ describe("The account's cameras", () => {
         photo:
           '/api/v3/media/accounts/99/networks/5/sedona/12/thumbnail/thumbnail.jpg?ts=1797609600&ext=',
         takenAt: '2026-12-18T16:00:00.000Z',
+        kind: CameraKind.CAMERA,
       },
       {
         id: 21,
@@ -518,10 +521,65 @@ describe("The account's cameras", () => {
         name: 'Second half',
         photo: '/media/production/account/99/network/6/owl/21/thumb_1.jpg',
         takenAt: null,
+        kind: CameraKind.MINI,
       },
-      { id: 22, networkId: 6, name: 'Shed', photo: null, takenAt: null },
+      {
+        id: 22,
+        networkId: 6,
+        name: 'Shed',
+        photo: null,
+        takenAt: null,
+        kind: CameraKind.MINI,
+      },
     ])
     expect(to(HOME)[0].headers.get('Authorization')).toBe('Bearer access-1')
+  })
+
+  it('asks each kind of camera for a new photo at its own address, as the Blink app does (user, 2026-12-18)', async () => {
+    const BASE = 'POST https://rest-u011.immedia-semi.com'
+    const CAMERA = `${BASE}/network/5/camera/11/thumbnail`
+    const MINI = `${BASE}/api/v1/accounts/99/networks/6/owls/21/thumbnail`
+    const DOORBELL = `${BASE}/api/v1/accounts/99/networks/7/doorbells/31/thumbnail`
+    const { client, to } = blink({
+      [CAMERA]: () => Response.json({ id: 1, network_id: 5 }),
+      [MINI]: () => Response.json({ id: 2, network_id: 6 }),
+      [DOORBELL]: () => Response.json({ id: 3, network_id: 7 }),
+    })
+    await client.askForPhoto(SIGNED_IN, {
+      id: 11,
+      networkId: 5,
+      kind: CameraKind.CAMERA,
+    })
+    await client.askForPhoto(SIGNED_IN, {
+      id: 21,
+      networkId: 6,
+      kind: CameraKind.MINI,
+    })
+    await client.askForPhoto(SIGNED_IN, {
+      id: 31,
+      networkId: 7,
+      kind: CameraKind.DOORBELL,
+    })
+    for (const address of [CAMERA, MINI, DOORBELL]) {
+      expect(to(address)).toHaveLength(1)
+      expect(to(address)[0].headers.get('Authorization')).toBe(
+        'Bearer access-1',
+      )
+    }
+  })
+
+  it('says the sign-in is over when Blink refuses a photo request', async () => {
+    const { client } = blink({
+      'POST https://rest-u011.immedia-semi.com/network/5/camera/11/thumbnail':
+        () => new Response(null, { status: 401 }),
+    })
+    await expect(
+      client.askForPhoto(SIGNED_IN, {
+        id: 11,
+        networkId: 5,
+        kind: CameraKind.CAMERA,
+      }),
+    ).rejects.toBeInstanceOf(SignInRefused)
   })
 
   it('reads a photo from Blink with the sign-in', async () => {

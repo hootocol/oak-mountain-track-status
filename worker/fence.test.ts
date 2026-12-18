@@ -61,6 +61,7 @@ function fakeBlink() {
     notifications: unused,
     setNotifications: unused,
     clip: unused,
+    askForPhoto: unused,
     async refresh(tokens) {
       asked.refreshes++
       if (state.refuseRenewal) throw new SignInRefused('no')

@@ -79,8 +79,9 @@ export default {
           forgetOldQuestions(env, new Date()).catch((error: unknown) =>
             noteError(env, "Old questions weren't deleted:", error),
           ),
-          // Once an hour: the track cameras' newest photos (D45), by the
-          // minute this run was due, so a run that starts late still reads.
+          // Once an hour: the track cameras' newest photos (D45); every 5
+          // minutes, cameras with a 3-hour-old photo are asked for a new
+          // one (D48). By the minute this run was due, so a late run still reads.
           runCameraReads(env, {
             blink: blinkClient(),
             now: new Date(controller.scheduledTime),
