@@ -46,6 +46,10 @@ describe('Track photos (user, 2026-12-17)', () => {
       await screen.findByRole('button', { name: TrackPhotosWords.SEE }),
     )
     const pane = screen.getByRole('dialog', { name: TrackPhotosWords.HEADING })
+    // Nothing under the heading: not every camera is on the site, and each
+    // photo's time says how recent it is (user, 2026-12-18).
+    expect(pane).not.toHaveAttribute('aria-describedby')
+    expect(pane.querySelector('.sheet__date')).toBeNull()
     const shown = within(pane).getAllByRole('img')
     expect(shown.map((img) => img.getAttribute('src'))).toEqual([
       cameraPhotoPath(12, FIRST.takenAt),

@@ -5,7 +5,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WHATS_NEW_URL } from '../../shared/releases'
 import { ALERT_WORDS_CACHE, alertWordsKey } from '../tappedAlert'
+import { SheetWords } from './sheetWords'
 import { TappedAlert } from './TappedAlert'
+import { OPEN_WHATS_NEW_EVENT } from './whatsNewWords'
 import { TappedAlertWords } from './tappedAlertWords'
 
 const LONG = {
@@ -55,13 +57,17 @@ describe('a tapped alert, whole (user, 2026-12-17)', () => {
     keep('k1', LONG)
     history.replaceState(null, '', '/schedule#alert=k1')
     render(<TappedAlert />)
-    const shown = await screen.findByRole('region', {
-      name: TappedAlertWords.LABEL,
+    // In a popup over the page, sized to its words (user, 2026-12-18).
+    const shown = await screen.findByRole('dialog', {
+      name: TappedAlertWords.ALERT,
     })
     expect(shown).toHaveTextContent(LONG.title)
     expect(shown).toHaveTextContent(LONG.body)
     expect(location.pathname).toBe('/schedule')
     expect(location.hash).toBe('')
+    expect(
+      screen.queryByRole('link', { name: TappedAlertWords.WHATS_NEW }),
+    ).not.toBeInTheDocument()
   })
 
   it("shows it when its effects run twice, as React's StrictMode does", async () => {
@@ -75,13 +81,61 @@ describe('a tapped alert, whole (user, 2026-12-17)', () => {
     expect(await screen.findByText(LONG.body)).toBeInTheDocument()
   })
 
-  it('leaves a release alert to the release notes it opens, which show all of it', async () => {
+  it("shows a release alert as a Feature alert, with a link to what's new (user, 2026-12-18)", async () => {
     keep('k1', LONG)
     history.replaceState(null, '', `${WHATS_NEW_URL}#alert=k1`)
     render(<TappedAlert />)
-    await act(async () => {})
-    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    const shown = await screen.findByRole('dialog', {
+      name: TappedAlertWords.FEATURE,
+    })
+    expect(shown).toHaveTextContent(LONG.body)
+    const link = screen.getByRole('link', { name: TappedAlertWords.WHATS_NEW })
+    expect(link).toHaveAttribute('href', WHATS_NEW_URL)
     expect(location.hash).toBe('')
+  })
+
+  it('heads a later alert by what it is, not by the one that opened the page', async () => {
+    keep('k1', LONG)
+    keep('k2', { title: 'The track is closed', body: "It's wet." })
+    history.replaceState(null, '', `${WHATS_NEW_URL}#alert=k1`)
+    render(<TappedAlert />)
+    await screen.findByRole('dialog', { name: TappedAlertWords.FEATURE })
+    await userEvent.click(
+      screen.getByRole('button', { name: SheetWords.CLOSE }),
+    )
+    await act(async () => hear?.({ data: { type: 'alert', id: 'k2' } }))
+    const later = await screen.findByRole('dialog', {
+      name: TappedAlertWords.ALERT,
+    })
+    expect(later).toHaveTextContent("It's wet.")
+    expect(
+      screen.queryByRole('link', { name: TappedAlertWords.WHATS_NEW }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("opens what's new in its place from the link, without leaving the page", async () => {
+    keep('k1', LONG)
+    history.replaceState(null, '', `${WHATS_NEW_URL}#alert=k1`)
+    const asked = vi.fn((event: Event) => event.preventDefault())
+    window.addEventListener(OPEN_WHATS_NEW_EVENT, asked)
+    render(<TappedAlert />)
+    await userEvent.click(
+      await screen.findByRole('link', { name: TappedAlertWords.WHATS_NEW }),
+    )
+    window.removeEventListener(OPEN_WHATS_NEW_EVENT, asked)
+    expect(asked).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it("opens what's new when a release alert's words can't be found", async () => {
+    history.replaceState(null, '', `${WHATS_NEW_URL}#alert=gone`)
+    const asked = vi.fn()
+    window.addEventListener(OPEN_WHATS_NEW_EVENT, asked)
+    render(<TappedAlert />)
+    await act(async () => {})
+    window.removeEventListener(OPEN_WHATS_NEW_EVENT, asked)
+    expect(asked).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('goes when dismissed', async () => {
@@ -89,8 +143,9 @@ describe('a tapped alert, whole (user, 2026-12-17)', () => {
     history.replaceState(null, '', '/#alert=k1')
     render(<TappedAlert />)
     await screen.findByText(LONG.body)
+    // The X every popup on the site closes with.
     await userEvent.click(
-      screen.getByRole('button', { name: TappedAlertWords.DISMISS }),
+      screen.getByRole('button', { name: SheetWords.CLOSE }),
     )
     expect(screen.queryByText(LONG.body)).not.toBeInTheDocument()
   })
@@ -106,7 +161,7 @@ describe('a tapped alert, whole (user, 2026-12-17)', () => {
     history.replaceState(null, '', '/#alert=made-up')
     render(<TappedAlert />)
     await act(async () => {})
-    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows nothing, and breaks nothing, where the browser keeps no caches', async () => {
@@ -114,6 +169,6 @@ describe('a tapped alert, whole (user, 2026-12-17)', () => {
     history.replaceState(null, '', '/#alert=k1')
     render(<TappedAlert />)
     await act(async () => {})
-    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

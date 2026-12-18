@@ -75,7 +75,6 @@ export function TrackPhotos({ now }: { now: Date }) {
       {revealFrom && (
         <Sheet
           heading={TrackPhotosWords.HEADING}
-          subheading={TrackPhotosWords.ABOUT}
           revealFrom={revealFrom}
           returnFocus={button}
           onClose={() => setRevealFrom(null)}

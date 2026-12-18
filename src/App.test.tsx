@@ -14,6 +14,7 @@ import { TrackStatus } from '../shared/track'
 import { formatTrackDate } from '../shared/trackTime'
 import { App } from './App'
 import { RELEASE_SEEN_KEY, WhatsNewWords } from './components/whatsNewWords'
+import { TappedAlertWords } from './components/tappedAlertWords'
 import { CLINIC_DATES, Path, navigate } from './navigation'
 import { ScheduleWords } from './pages/scheduleWords'
 import { MOTO_MET_KEY } from './ask'
@@ -296,6 +297,37 @@ describe("what's new (user, 2026-12-13)", () => {
     // Opening it counts as seen.
     await userEvent.click(within(pane).getByRole('button', { name: 'Close' }))
     expect(notice()).toBeNull()
+  })
+
+  it("shows a tapped release alert whole, then what's new from its link (user, 2026-12-18)", async () => {
+    localStorage.setItem(RELEASE_SEEN_KEY, newest.version)
+    vi.stubGlobal('caches', {
+      open: async () => ({
+        match: async () =>
+          new Response(
+            JSON.stringify({ title: 'Something new', body: 'All of it.' }),
+          ),
+      }),
+    })
+    history.pushState({}, '', `${WHATS_NEW_URL}#alert=k1`)
+    start()
+    const alert = await screen.findByRole('dialog', {
+      name: TappedAlertWords.FEATURE,
+    })
+    expect(alert).toHaveTextContent('All of it.')
+    expect(
+      screen.queryByRole('dialog', { name: WhatsNewWords.HEADING }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      within(alert).getByRole('link', { name: TappedAlertWords.WHATS_NEW }),
+    )
+    expect(
+      await screen.findByRole('dialog', { name: WhatsNewWords.HEADING }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('dialog', { name: TappedAlertWords.FEATURE }),
+    ).not.toBeInTheDocument()
+    expect(location.pathname).toBe(Path.HOME)
   })
 
   it('shows the release notes at once when a release alert opens the site (user, 2026-12-17)', () => {

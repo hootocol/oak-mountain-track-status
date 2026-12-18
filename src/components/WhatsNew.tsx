@@ -9,7 +9,12 @@ import {
 import { formatTrackDate } from '../../shared/trackTime'
 import { SparkleIcon } from './icons'
 import { Sheet } from './Sheet'
-import { RELEASE_SEEN_KEY, WhatsNewWords } from './whatsNewWords'
+import {
+  OPEN_WHATS_NEW_EVENT,
+  RELEASE_SEEN_KEY,
+  WhatsNewWords,
+} from './whatsNewWords'
+import { alertIdIn } from '../tappedAlert'
 
 const NEWEST = RELEASES[0]
 const KINDS = Object.keys(
@@ -43,6 +48,13 @@ function markSeen() {
 /** Whether a release alert opened the site, to show its notes. */
 const openedByAlert = () =>
   new URLSearchParams(location.search).has(WHATS_NEW_PARAM)
+
+/**
+ * The notes open at once only when the tapped alert's words didn't come
+ * with it: when they did, the alert shows first, with a link here (user,
+ * 2026-12-18).
+ */
+const openAtOnce = () => openedByAlert() && !alertIdIn(location.hash)
 
 function ReleaseNotes({ release }: { release: Release }) {
   return (
@@ -101,7 +113,7 @@ export function WhatsNew({
   // Not while Moto's hello is up: it would sit over the notice.
   const [metMoto, setMetMoto] = useState(hasMetMoto)
   // Open at once when a release alert opened the site (user, 2026-12-17).
-  const [isOpen, setOpen] = useState(openedByAlert)
+  const [isOpen, setOpen] = useState(openAtOnce)
   // Where focus goes back to when the notice that opened the notes is gone.
   const spot = useRef<HTMLDivElement>(null)
 
@@ -118,6 +130,17 @@ export function WhatsNew({
       '',
       `${location.pathname}${rest && `?${rest}`}${location.hash}`,
     )
+  }, [])
+
+  // Asked from a tapped release alert's link (user, 2026-12-18).
+  useEffect(() => {
+    const asked = (event: Event) => {
+      event.preventDefault()
+      markSeen()
+      setOpen(true)
+    }
+    window.addEventListener(OPEN_WHATS_NEW_EVENT, asked)
+    return () => window.removeEventListener(OPEN_WHATS_NEW_EVENT, asked)
   }, [])
 
   useEffect(() => {
