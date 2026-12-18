@@ -299,6 +299,7 @@ describe('today: setting the status', () => {
       },
       pickedCameras: 1,
       signedIn: true,
+      alertsHeldUntil: null,
     }
     const user = await open({
       status: { status: TrackStatus.OPEN, changedAt: '2026-12-10T14:00:00Z' },

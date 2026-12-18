@@ -15,7 +15,7 @@ import {
 } from '../../../shared/fence'
 import { TrackStatus } from '../../../shared/track'
 import { FenceAlerts, FenceStrip } from './FenceAlerts'
-import { resetFence, setFence } from './useFence'
+import { refreshFence, resetFence, setFence } from './useFence'
 
 const ON: AdminFence = {
   settings: DEFAULT_FENCE_SETTINGS,
@@ -28,6 +28,7 @@ const ON: AdminFence = {
   },
   pickedCameras: 1,
   signedIn: true,
+  alertsHeldUntil: null,
 }
 const CAMERAS = {
   signedIn: true,
@@ -102,6 +103,19 @@ describe('The fence alert strip, on every admin tab (D47)', () => {
     ).toContain('Fence alerts are OFF: paused until 3:40 pm.')
   })
 
+  it('says when the next alert can go, in the 12 hours after one', async () => {
+    replies[`GET ${ADMIN_FENCE_PATH}`] = {
+      ...ON,
+      alertsHeldUntil: '2026-12-18T21:55:00.000Z',
+    }
+    render(<FenceStrip />)
+    expect(
+      (await screen.findByRole('status', { name: 'Fence alerts' })).textContent,
+    ).toBe(
+      'Fence alerts are ON: the track is closed (Wet track). One went in the last 12 hours: clips are kept, and the next alert can go after 3:55 pm.',
+    )
+  })
+
   it("says when nothing can alert though they're on", async () => {
     replies[`GET ${ADMIN_FENCE_PATH}`] = { ...ON, pickedCameras: 0 }
     const { unmount } = render(<FenceStrip />)
@@ -119,6 +133,39 @@ describe('The fence alert strip, on every admin tab (D47)', () => {
 })
 
 describe('Keeping up with the server (D47)', () => {
+  it('shows the newer of two reads, whichever answers first', async () => {
+    const answers: ((value: AdminFence) => void)[] = []
+    vi.stubGlobal(
+      'fetch',
+      () =>
+        new Promise<Response>((resolve) =>
+          answers.push((value) => resolve(Response.json(value))),
+        ),
+    )
+    const OFF = {
+      ...ON,
+      state: { ...ON.state, isOn: false, reason: FenceReason.OPEN },
+    }
+    const strip = () => screen.getByRole('status', { name: 'Fence alerts' })
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+    render(<FenceStrip />)
+    // The older read answers first, then the newer: the newer shows.
+    void refreshFence()
+    answers[0](OFF)
+    await settle()
+    answers[1](ON)
+    await settle()
+    expect(strip()).toHaveTextContent('Fence alerts are ON')
+    // The newer answers first: the older, after, is dropped.
+    void refreshFence()
+    void refreshFence()
+    answers[3](OFF)
+    await settle()
+    answers[2](ON)
+    await settle()
+    expect(strip()).toHaveTextContent('Fence alerts are OFF')
+  })
+
   it("doesn't let a slow read overwrite a change made since", async () => {
     let answer: (() => void) | null = null
     const held = new Promise<void>((resolve) => (answer = resolve))

@@ -95,7 +95,21 @@ describe("The admin's fence alerts (D47)", () => {
       },
       pickedCameras: 0,
       signedIn: true,
+      alertsHeldUntil: null,
     })
+  })
+
+  it('says until when alerts are held after one went (12 hours)', async () => {
+    await env.DB.prepare('UPDATE fence_setting SET alerted_at = ?')
+      .bind(new Date(NOW.getTime() - HOUR).toISOString())
+      .run()
+    expect((await fence()).alertsHeldUntil).toBe(
+      new Date(NOW.getTime() + 11 * HOUR).toISOString(),
+    )
+    await env.DB.prepare('UPDATE fence_setting SET alerted_at = ?')
+      .bind(new Date(NOW.getTime() - 13 * HOUR).toISOString())
+      .run()
+    expect((await fence()).alertsHeldUntil).toBeNull()
   })
 
   it('turns on with a closure, and off with the box unticked when closing', async () => {
@@ -150,6 +164,18 @@ describe("The admin's fence alerts (D47)", () => {
       400,
     )
     expect((await send(ADMIN_FENCE_PATH, [true])).status).toBe(400)
+    // Nothing, a name it doesn't know, or a pause of its own choosing.
+    expect((await send(ADMIN_FENCE_PATH, {})).status).toBe(400)
+    expect(
+      (await send(ADMIN_FENCE_PATH, { nightlyStrat: '21:00' })).status,
+    ).toBe(400)
+    expect(
+      (await send(ADMIN_FENCE_PATH, { pausedUntil: '2027-01-01T00:00:00Z' }))
+        .status,
+    ).toBe(400)
+    expect((await send(ADMIN_FENCE_PATH, { pausedUntil: null })).status).toBe(
+      200,
+    )
   })
 
   it('pauses for 1 to 4 hours from now, and only those', async () => {
@@ -170,6 +196,11 @@ describe("The admin's fence alerts (D47)", () => {
     expect(
       (await send(adminCameraFencePath(11), { isFenceAlert: true })).status,
     ).toBe(200)
+    // From when it's picked: clips from before never alert.
+    const camera = await env.DB.prepare(
+      'SELECT fence_since FROM camera WHERE id = 11',
+    ).first<{ fence_since: string }>()
+    expect(camera?.fence_since).toBe(NOW.toISOString())
     expect((await fence()).pickedCameras).toBe(1)
     const cameras = (await json(await call(ADMIN_CAMERAS_PATH))).cameras
     expect(cameras[0]).toMatchObject({ isFenceAlert: true, shown: 'off' })
@@ -208,7 +239,11 @@ describe("Riders' fence clips (D47)", () => {
     await keep(1, new Date(NOW.getTime() - 8 * 24 * HOUR))
     await keep(2, new Date(NOW.getTime() - 2 * HOUR))
     await keep(3, new Date(NOW.getTime() - HOUR))
-    const listed = await json(await call(FENCE_CLIPS_PATH))
+    const response = await call(FENCE_CLIPS_PATH)
+    // Always the latest: a phone mustn't think the clip it just tapped
+    // isn't there yet.
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    const listed = await json(response)
     expect(listed).toEqual({
       clips: [
         {

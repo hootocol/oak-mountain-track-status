@@ -4,6 +4,8 @@
 -- Each camera's own choice, kept until the admin changes it: separate from
 -- where its photos show. Off until picked.
 ALTER TABLE camera ADD COLUMN is_fence_alert INTEGER NOT NULL DEFAULT 0;
+-- When it was picked: its clips from before never alert.
+ALTER TABLE camera ADD COLUMN fence_since TEXT;
 
 -- When they're on: one row. Times are the track's HH:MM.
 CREATE TABLE fence_setting (

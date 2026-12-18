@@ -24,7 +24,7 @@ const DAY_MS = 24 * 3_600_000
  * Each read goes back this far before the last one: Blink may list a clip
  * a little after it was recorded. Clips already kept are skipped.
  */
-const OVERLAP_MS = 10 * 60_000
+const OVERLAP_MS = 30 * 60_000
 /** At most one fence alert in this long (user, 2026-12-18). */
 const ALERT_EVERY_MS = 12 * 3_600_000
 
@@ -63,11 +63,34 @@ function settingsOf(row: SettingRow | null): FenceSettings {
 export async function readFence(
   env: Env,
   now: Date,
-): Promise<{ settings: FenceSettings; state: FenceState }> {
+): Promise<{
+  settings: FenceSettings
+  state: FenceState
+  alertsHeldUntil: string | null
+}> {
   const [row, status] = await Promise.all([settingRow(env), latestStatus(env)])
   const settings = settingsOf(row)
-  return { settings, state: fenceState(settings, status, now) }
+  return {
+    settings,
+    state: fenceState(settings, status, now),
+    alertsHeldUntil: heldUntil(row?.alerted_at ?? null, now),
+  }
 }
+
+/** When the next alert may go, while one went in the last 12 hours. */
+function heldUntil(alertedAt: string | null, now: Date): string | null {
+  if (alertedAt === null) return null
+  const until = Date.parse(alertedAt) + ALERT_EVERY_MS
+  return until > now.getTime() ? new Date(until).toISOString() : null
+}
+
+/**
+ * Renews the Blink sign-in when it's about to run out, with nothing else
+ * to read: riders' clip plays never renew it (D47 review), so this does,
+ * each minute, whether or not fence alerts are on.
+ */
+const keepSignedIn = (env: Env, blink: Blink, now: Date) =>
+  withBlink(env, blink, now, async () => null)
 
 /** Keeps the admin's settings. */
 export async function saveFenceSettings(env: Env, settings: FenceSettings) {
@@ -108,6 +131,7 @@ export async function runFenceWatch(
       await env.DB.prepare(
         'UPDATE fence_setting SET on_since = NULL WHERE id = 1',
       ).run()
+    await keepSignedIn(env, blink, now)
     return
   }
   const onSince = row?.on_since ?? now.toISOString()
@@ -116,18 +140,21 @@ export async function runFenceWatch(
       .bind(onSince)
       .run()
   const { results: picked } = await env.DB.prepare(
-    'SELECT id FROM camera WHERE is_fence_alert = 1',
-  ).all<{ id: number }>()
+    'SELECT id, fence_since FROM camera WHERE is_fence_alert = 1',
+  ).all<{ id: number; fence_since: string | null }>()
   const checked = env.DB.prepare(
     'UPDATE fence_setting SET checked_at = ? WHERE id = 1',
   ).bind(now.toISOString())
-  // With none picked, nothing is read; a camera picked later starts from
-  // then, so clips from before it was picked never alert.
   if (picked.length === 0) {
     await checked.run()
+    await keepSignedIn(env, blink, now)
     return
   }
-  const pickedIds = new Set(picked.map((camera) => camera.id))
+  // Each camera counts from when it was picked: the admin's own walk-up
+  // clip, picking it at the gate, never alerts.
+  const pickedSince = new Map(
+    picked.map((camera) => [camera.id, camera.fence_since ?? ''] as const),
+  )
   const lastRead = row?.checked_at
     ? new Date(Date.parse(row.checked_at) - OVERLAP_MS).toISOString()
     : onSince
@@ -150,16 +177,28 @@ export async function runFenceWatch(
         !clip.deleted &&
         isMotionClip(clip.source) &&
         clip.cameraId !== null &&
-        pickedIds.has(clip.cameraId) &&
+        pickedSince.has(clip.cameraId) &&
+        clip.createdAt >= (pickedSince.get(clip.cameraId) ?? '') &&
         clip.createdAt >= since &&
         !seenIds.has(clip.id),
     )
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-  // The newest alerts, unless one went in the last 12 hours.
-  const isQuiet =
-    row?.alerted_at != null &&
-    now.getTime() - Date.parse(row.alerted_at) < ALERT_EVERY_MS
-  const newest = isQuiet ? undefined : found.at(-1)
+  // The newest alerts, unless one went in the last 12 hours. Claimed
+  // first, so two reads that overlap can't both send one.
+  const claimed =
+    found.length > 0 &&
+    (
+      await env.DB.prepare(
+        `UPDATE fence_setting SET alerted_at = ?
+         WHERE id = 1 AND (alerted_at IS NULL OR alerted_at <= ?)`,
+      )
+        .bind(
+          now.toISOString(),
+          new Date(now.getTime() - ALERT_EVERY_MS).toISOString(),
+        )
+        .run()
+    ).meta.changes > 0
+  const newest = claimed ? found.at(-1) : undefined
   await env.DB.batch([
     ...found.map((clip) =>
       env.DB.prepare(
@@ -184,9 +223,6 @@ export async function runFenceWatch(
             isNightly: state.reason === FenceReason.NIGHTLY,
           })
           return [
-            env.DB.prepare(
-              'UPDATE fence_setting SET alerted_at = ? WHERE id = 1',
-            ).bind(now.toISOString()),
             ...adminAlert(
               env,
               now,

@@ -33,6 +33,11 @@ export interface AdminFence {
   pickedCameras: number
   /** Signed in to Blink: without it, nothing can. */
   signedIn: boolean
+  /**
+   * When the next alert may go, while one went in the last 12 hours (user,
+   * 2026-12-18); clips until then are kept without one. Null otherwise.
+   */
+  alertsHeldUntil: string | null
 }
 
 /** What the admin sets; one row. Times are the track's `HH:MM`. */
@@ -152,8 +157,10 @@ export function fenceSettingsProblem(value: unknown): string | null {
 
 /**
  * The settings with only the fields sent changed, so a page a minute
- * behind can't undo a change made since (a pause, say); null when what was
- * sent isn't a change at all. Check the result with fenceSettingsProblem.
+ * behind can't undo a change made since (a pause, say). Null when what was
+ * sent changes nothing, names a field there isn't, or sets a pause (only
+ * the pause address does, for 1-4 hours; this only ends one, with null).
+ * Check the result with fenceSettingsProblem.
  */
 export function changedFenceSettings(
   settings: FenceSettings,
@@ -162,14 +169,16 @@ export function changedFenceSettings(
   if (typeof value !== 'object' || value === null || Array.isArray(value))
     return null
   const sent = value as Record<string, unknown>
-  const changed: Record<string, unknown> = { ...settings }
-  for (const key of Object.keys(DEFAULT_FENCE_SETTINGS))
-    if (key in sent) changed[key] = sent[key]
-  return changed as unknown as FenceSettings
+  const fields = Object.keys(sent)
+  const known = new Set(Object.keys(DEFAULT_FENCE_SETTINGS))
+  if (fields.length === 0 || fields.some((field) => !known.has(field)))
+    return null
+  if ('pausedUntil' in sent && sent.pausedUntil !== null) return null
+  return { ...settings, ...sent } as FenceSettings
 }
 
 export const FenceProblem = {
-  SETTINGS: "Those fence alert settings weren't complete.",
+  SETTINGS: "Those fence alert settings weren't right.",
   TIMES: 'Pick a start and an end time for the nightly span, not the same.',
   PAUSE: 'Pause for 1, 2, 3 or 4 hours.',
   CAMERA: 'Turn the fence alert on or off.',
@@ -177,10 +186,10 @@ export const FenceProblem = {
   CLIP: "That clip couldn't be read from Blink. Try again later.",
 } as const
 
-/** The pauses offered, in hours (user, 2026-12-18). */
 /** How long a clip that alerted is kept, and shown (user, 2026-12-18). */
 export const FENCE_CLIP_DAYS = 7
 
+/** The pauses offered, in hours (user, 2026-12-18). */
 export const PAUSE_HOURS = [1, 2, 3, 4] as const
 
 /**

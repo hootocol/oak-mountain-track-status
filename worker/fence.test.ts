@@ -174,11 +174,82 @@ describe('Watching for someone at the locked track (D47)', () => {
     await setStatus(TrackStatus.CLOSED_WET)
     await env.DB.prepare('UPDATE camera SET is_fence_alert = 0').run()
     await run(NOW)
-    blink.state.clips = [clip(3, later(1))]
+    blink.state.clips = [clip(3, later(1)), clip(4, later(29))]
     await run(later(30))
-    await env.DB.prepare('UPDATE camera SET is_fence_alert = 1').run()
-    await run(later(31))
+    // Picked at the gate, as the admin page picks it: its own walk-up
+    // clip a minute before doesn't alert.
+    await env.DB.prepare(
+      'UPDATE camera SET is_fence_alert = 1, fence_since = ?',
+    )
+      .bind(later(30).toISOString())
+      .run()
+    blink.state.clips.push(clip(5, later(31)))
+    await run(later(32))
+    expect((await kept()).map((c) => c.id)).toEqual([5])
+  })
+
+  it('keeps the Blink sign-in renewed while off, so clips still play', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
+      .bind(later(2).toISOString())
+      .run()
+    await run(NOW)
+    expect(blink.asked.refreshes).toBe(1)
+    expect(blink.asked.since).toEqual([])
+  })
+
+  it('sends one alert when two reads overlap', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [clip(30, later(1))]
+    // Another read, started a moment before, sends its alert while this one
+    // is still reading Blink: this one's claim then finds it taken.
+    const db = env.DB
+    let racing = true
+    env = {
+      ...env,
+      DB: new Proxy(db, {
+        get(target, key) {
+          if (key !== 'prepare') return Reflect.get(target, key)
+          return (sql: string) => {
+            if (racing && sql.includes('SET alerted_at')) {
+              racing = false
+              return {
+                bind: (...values: unknown[]) => ({
+                  run: async () => {
+                    await db
+                      .prepare('UPDATE fence_setting SET alerted_at = ?')
+                      .bind(later(2).toISOString())
+                      .run()
+                    return db
+                      .prepare(sql)
+                      .bind(...values)
+                      .run()
+                  },
+                }),
+              }
+            }
+            return target.prepare(sql)
+          }
+        },
+      }),
+    }
+    await run(later(2))
     expect(await alerts()).toEqual([])
+    expect((await kept()).map((c) => c.id)).toEqual([30])
+  })
+
+  it(`never keeps a clip older than ${FENCE_CLIP_DAYS} days, after a week unread`, async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    const weekAgo = later(-8 * 24 * 60)
+    await env.DB.prepare(
+      'UPDATE fence_setting SET on_since = ?, checked_at = ?',
+    )
+      .bind(weekAgo.toISOString(), weekAgo.toISOString())
+      .run()
+    blink.state.clips = [clip(31, later(-7.5 * 24 * 60))]
+    await run(NOW)
+    expect(await kept()).toEqual([])
   })
 
   it('reads only back to a little before the last read, not the whole time on', async () => {
@@ -189,7 +260,7 @@ describe('Watching for someone at the locked track (D47)', () => {
     expect(blink.asked.since).toEqual([
       NOW.toISOString(),
       NOW.toISOString(),
-      later(50).toISOString(),
+      later(30).toISOString(),
     ])
   })
 

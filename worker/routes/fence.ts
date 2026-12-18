@@ -11,7 +11,7 @@ import {
   type AdminFence,
   type FenceClip,
 } from '../../shared/fence'
-import { ContentType, Header, Method } from '../../shared/http'
+import { ContentType, Header, Method, NO_STORE } from '../../shared/http'
 import type { Env } from '../api'
 import type { Blink, BlinkPhoto } from '../blink'
 import { blinkSignedIn, withCurrentBlink } from '../cameras'
@@ -26,22 +26,29 @@ const CAMERA_FENCE = new RegExp(
 )
 const CLIP_VIDEO = new RegExp(`^${FENCE_CLIPS_PATH}/([0-9]{1,15})/video$`)
 const HOUR_MS = 3_600_000
-/** Riders' list changes as clips come: a minute is fresh enough. */
-const LIST_CACHE = 'public, max-age=60'
+/** Riders' list, always the latest: a phone mustn't miss the clip it was alerted to. */
+const LIST_CACHE = NO_STORE
 /** A clip never changes; kept at the edge so Blink is read about once. */
 const VIDEO_CACHE = 'public, max-age=3600'
 
 /** The admin's view of fence alerts now. */
 async function adminFence(env: Env, now: Date): Promise<AdminFence> {
-  const [{ settings, state }, picked, signedIn] = await Promise.all([
-    readFence(env, now),
-    env.DB.prepare(
-      'SELECT COUNT(*) AS count FROM camera WHERE is_fence_alert = 1',
-    ).first<{ count: number }>(),
-    // As the watch reads it, so the line never says ON when it can't read.
-    blinkSignedIn(env),
-  ])
-  return { settings, state, pickedCameras: picked?.count ?? 0, signedIn }
+  const [{ settings, state, alertsHeldUntil }, picked, signedIn] =
+    await Promise.all([
+      readFence(env, now),
+      env.DB.prepare(
+        'SELECT COUNT(*) AS count FROM camera WHERE is_fence_alert = 1',
+      ).first<{ count: number }>(),
+      // As the watch reads it, so the line never says ON when it can't read.
+      blinkSignedIn(env),
+    ])
+  return {
+    settings,
+    state,
+    pickedCameras: picked?.count ?? 0,
+    signedIn,
+    alertsHeldUntil,
+  }
 }
 
 /**
@@ -89,9 +96,14 @@ export async function fenceAdmin(
   if (typeof isFenceAlert !== 'boolean')
     throw new Problem(400, FenceProblem.CAMERA)
   const { meta } = await env.DB.prepare(
-    'UPDATE camera SET is_fence_alert = ? WHERE id = ?',
+    // From when it's picked: its clips from before never alert.
+    'UPDATE camera SET is_fence_alert = ?, fence_since = ? WHERE id = ?',
   )
-    .bind(isFenceAlert ? 1 : 0, Number(camera[1]))
+    .bind(
+      isFenceAlert ? 1 : 0,
+      isFenceAlert ? now.toISOString() : null,
+      Number(camera[1]),
+    )
     .run()
   if (meta.changes === 0) throw new Problem(404, ApiProblem.NOT_FOUND)
   return reply(await adminFence(env, now))

@@ -52,6 +52,8 @@ export const FenceWords = {
       return `${now} But Blink is signed out, so none can come.`
     if (fence.pickedCameras === 0)
       return `${now} But no camera is picked, so none can come.`
+    if (fence.alertsHeldUntil)
+      return `${now} One went in the last 12 hours: clips are kept, and the next alert can go after ${formatClock(trackTimeOfDay(new Date(fence.alertsHeldUntil)))}.`
     return now
   },
 }

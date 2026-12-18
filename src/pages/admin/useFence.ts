@@ -11,25 +11,35 @@ import { api } from '../../api'
 const ASK_EVERY_MS = 60_000
 
 let fence: AdminFence | null = null
-/** Counts what's set, so a read that started before a change can't undo it. */
-let version = 0
+/** Counts changes saved here, so a read started before one can't undo it. */
+let changes = 0
+/** Numbers each read, and the newest shown: an older one answering late is dropped. */
+let reads = 0
+let shownRead = 0
 let watchers = 0
 let timer: ReturnType<typeof setInterval> | null = null
 const listeners = new Set<() => void>()
 
-/** What the server sent back after a change, or a fresh read. */
-export function setFence(next: AdminFence) {
-  version += 1
+function show(next: AdminFence | null) {
   fence = next
   for (const listener of listeners) listener()
 }
 
+/** What the server sent back after a change saved here. */
+export function setFence(next: AdminFence) {
+  changes += 1
+  show(next)
+}
+
 /** Reads it again; a failed read keeps what was shown. */
 export async function refreshFence() {
-  const asked = version
+  const asked = changes
+  const read = ++reads
   try {
-    const read = await api.fence()
-    if (version === asked) setFence(read)
+    const got = await api.fence()
+    if (changes !== asked || read < shownRead) return
+    shownRead = read
+    show(got)
   } catch {
     // The next minute tries again.
   }
@@ -38,7 +48,8 @@ export async function refreshFence() {
 /** For tests: forgets everything between them. */
 export function resetFence() {
   fence = null
-  version = 0
+  // Not back to 0: a read still on its way from before is then dropped.
+  changes += 1
   watchers = 0
   if (timer) clearInterval(timer)
   timer = null
