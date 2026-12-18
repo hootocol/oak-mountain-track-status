@@ -67,6 +67,19 @@ sets the hours, not us, so the site shows no opening hours.
 - ~~**Q1.**~~ Answered by D27: the operator marks a rained-out race postponed or
   cancelled, and the site says so.
 
+- **Q2. iPhone Home Screen app: tab bar mid-screen (user, 2026-12-18; left
+  for now by the user's choice).** iOS 26's WebKit bug (Apple forums thread
+  800154, WebKit 297779): after the keyboard closes, or coming back to the app,
+  a Home Screen app's viewport can stay short, so `position: fixed; bottom: 0`
+  (the phone tab bar, Moto in the corner) sits too high and drifts as the page
+  scrolls, hiding what's under it. Closing and reopening the app resets it. If
+  it's to be fixed: first a nudge (with no text field focused and the app's
+  height short of the screen's, make iOS measure again, after blur and on
+  return to the app; unproven, test on the phone), else an app shell where
+  only an inner part scrolls and the bar isn't fixed (reported immune, but it
+  touches every page's scrolling). 1.17.1 already stopped panes using the short
+  height when nothing is being typed.
+
 ## 4. Architecture
 
 ```
