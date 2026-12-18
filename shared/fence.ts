@@ -4,8 +4,36 @@
  * Whether they're on is worked out here, once, for the alerts and for the
  * admin page's indicator alike, so the indicator says what really happens.
  */
+import { ADMIN_API, API } from './adminApp'
 import { isClockTime, trackTimeOfDay } from './trackTime'
 import { TrackStatus, type ClosedStatus } from './track'
+
+/** Riders' list of the clips that alerted, the last 7 days. */
+export const FENCE_CLIPS_PATH = `${API}/fence-clips`
+/** One of those clips' video. */
+export const fenceClipVideoPath = (id: number) =>
+  `${FENCE_CLIPS_PATH}/${id}/video`
+/** The admin's fence alerts: whether on now, and the settings. */
+export const ADMIN_FENCE_PATH = `${ADMIN_API}/fence`
+/** Pauses them for some hours from now. */
+export const FENCE_PAUSE_PATH = `${ADMIN_FENCE_PATH}/pause`
+
+/** A clip that alerted, as riders see it. */
+export interface FenceClip {
+  id: number
+  camera: string
+  recordedAt: string
+}
+
+/** The admin's view: the settings, whether on now and why, and what it needs. */
+export interface AdminFence {
+  settings: FenceSettings
+  state: FenceState
+  /** How many cameras alert: with none, nothing can. */
+  pickedCameras: number
+  /** Signed in to Blink: without it, nothing can. */
+  signedIn: boolean
+}
 
 /** What the admin sets; one row. Times are the track's `HH:MM`. */
 export interface FenceSettings {
@@ -126,6 +154,9 @@ export const FenceProblem = {
   SETTINGS: "Those fence alert settings weren't complete.",
   TIMES: 'Pick a start and an end time for the nightly span, not the same.',
   PAUSE: 'Pause for 1, 2, 3 or 4 hours.',
+  CAMERA: 'Turn the fence alert on or off.',
+  CLOSING: 'Tick or untick the fence alerts box.',
+  CLIP: "That clip couldn't be read from Blink. Try again later.",
 } as const
 
 /** The pauses offered, in hours (user, 2026-12-18). */

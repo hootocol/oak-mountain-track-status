@@ -31,6 +31,9 @@ export const CameraAdminPath = {
   CHECK_CLIPS: `${ADMIN_CAMERAS_PATH}/check-clips`,
 } as const
 export const adminCameraPath = (id: number) => `${ADMIN_CAMERAS_PATH}/${id}`
+/** A camera's fence alert choice (D47), kept apart from where it shows. */
+export const adminCameraFencePath = (id: number) =>
+  `${adminCameraPath(id)}/fence`
 export const adminCameraPhotoPath = (id: number, takenAt: string | null) =>
   `${adminCameraPath(id)}/photo?${PHOTO_AT}=${encodeURIComponent(takenAt ?? '')}`
 /** The time asked for in a photo's address. */
@@ -74,6 +77,8 @@ export interface AdminCamera {
   id: number
   name: string
   shown: CameraShown
+  /** Its motion clips send fence alerts (D47). */
+  isFenceAlert: boolean
   /** A photo of it is kept. */
   hasPhoto: boolean
   /**

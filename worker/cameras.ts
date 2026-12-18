@@ -125,9 +125,14 @@ export async function cameraAccount(
   const row = await accountRow(env)
   const { results } = await env.DB.prepare(
     `SELECT id, name, shown, taken_at AS takenAt,
-       photo IS NOT NULL AS hasPhoto
+       photo IS NOT NULL AS hasPhoto, is_fence_alert AS isFenceAlert
      FROM camera ORDER BY name COLLATE NOCASE, id`,
-  ).all<Omit<AdminCamera, 'hasPhoto'> & { hasPhoto: number }>()
+  ).all<
+    Omit<AdminCamera, 'hasPhoto' | 'isFenceAlert'> & {
+      hasPhoto: number
+      isFenceAlert: number
+    }
+  >()
   return {
     signedIn: tokensOf(row) !== null && row?.is_refused === 0,
     needsCode: pendingOf(row, now) !== null,
@@ -136,6 +141,7 @@ export async function cameraAccount(
     cameras: results.map((camera) => ({
       ...camera,
       hasPhoto: camera.hasPhoto === 1,
+      isFenceAlert: camera.isFenceAlert === 1,
     })),
   }
 }

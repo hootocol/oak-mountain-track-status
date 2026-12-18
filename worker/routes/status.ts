@@ -2,10 +2,11 @@ import { AlertTag, AlertTopic, trackAlert } from '../../shared/alerts'
 import { AdminPath, ApiPath, adminRoute } from '../../shared/apiPaths'
 import { closureLog } from '../../shared/closures'
 import { Method } from '../../shared/http'
+import { FenceProblem } from '../../shared/fence'
 import {
+  TrackStatus,
   isTrackStatus,
   type StatusChange,
-  type TrackStatus,
 } from '../../shared/track'
 import { addDays, trackDate } from '../../shared/trackTime'
 import { alertStatements } from '../alerts'
@@ -83,14 +84,25 @@ export async function statusAdmin(
 ): Promise<Response | null> {
   if (route !== STATUS_ROUTE) return null
   allow(request, Method.POST)
-  const { status } = await body(request)
+  const { status, fenceAlerts } = await body(request)
   if (!isTrackStatus(status)) throw new Problem(400, ApiProblem.STATUS)
+  // Closing carries the fence alerts box (D47): ticked unless sent unticked.
+  if (fenceAlerts !== undefined && typeof fenceAlerts !== 'boolean')
+    throw new Problem(400, FenceProblem.CLOSING)
+  const closing = status !== TrackStatus.OPEN
   const changedAt = now.toISOString()
   const was = await latestStatus(env)
   await env.DB.batch([
     env.DB.prepare(
       'INSERT INTO status_change (status, changed_at, changed_by) VALUES (?, ?, ?)',
     ).bind(status, changedAt, email),
+    ...(closing
+      ? [
+          env.DB.prepare(
+            'UPDATE fence_setting SET is_on_when_closed = ? WHERE id = 1',
+          ).bind(fenceAlerts === false ? 0 : 1),
+        ]
+      : []),
     ...(await alertStatements(
       env,
       {

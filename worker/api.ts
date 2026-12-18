@@ -18,6 +18,7 @@ import { motoRoute } from './routes/moto'
 import { pushRoute } from './routes/push'
 import { ridersRoute } from './routes/riders'
 import { camerasRoute } from './routes/cameras'
+import { fenceRoute } from './routes/fence'
 import { calendar } from './routes/schedule'
 import { statusRoute } from './routes/status'
 import { visitRoute } from './routes/visits'
@@ -136,6 +137,7 @@ export async function handle(
       (await forecastRoute(request, env, pathname, at)) ??
       (await ridersRoute(request, env, pathname, at)) ??
       (await camerasRoute(request, env, pathname, at)) ??
+      (await fenceRoute(request, env, pathname, at, blink ?? blinkClient())) ??
       (await statusRoute(request, env, pathname, at))
     if (answered) return answered
     throw new Problem(404, ApiProblem.NOT_FOUND)

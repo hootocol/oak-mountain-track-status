@@ -7,6 +7,7 @@ import type { Env } from '../api'
 import { activityAdmin } from './activity'
 import type { Blink } from '../blink'
 import { camerasAdmin } from './cameras'
+import { fenceAdmin } from './fence'
 import { lessonsAdmin } from '../motoLessons'
 import { errorsAdmin } from '../siteErrors'
 import { motoUse } from '../motoUse'
@@ -95,6 +96,8 @@ export async function admin(
     (await statusAdmin(request, env, email, now, route)) ??
     (await usaBmxAdmin(request, env, now, route, helpers.usaBmx)) ??
     (await activityAdmin(request, now, route, helpers.github)) ??
+    // Before the cameras': a camera's fence choice is under its address.
+    (await fenceAdmin(request, env, now, route)) ??
     (await camerasAdmin(request, env, now, route, helpers.blink)) ??
     (await scheduleAdmin(request, env, email, now, route))
   if (answered) return answered
