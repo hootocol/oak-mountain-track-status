@@ -173,6 +173,12 @@ export interface Blink {
   clips(tokens: BlinkTokens, since: string): Promise<BlinkClip[]>
   clip(tokens: BlinkTokens, address: string): Promise<BlinkPhoto>
   /**
+   * The first page of Blink's list of clips since `since`, described by its
+   * fields' names and kinds alone (never their values), for working out why
+   * no clip was read (user, 2026-12-18).
+   */
+  clipListing(tokens: BlinkTokens, since: string): Promise<string>
+  /**
    * Asks a camera to take a new photo; the next read of the cameras gets
    * it. Blink answers at once, and the camera takes it soon after.
    */
@@ -605,6 +611,25 @@ export function blinkClient(
     return { bytes, contentType }
   }
 
+  /** One page of Blink's list of clips since `since`, as Blink sends it. */
+  const clipPage = async (
+    tokens: BlinkTokens,
+    since: string,
+    key: string | null,
+  ) => {
+    const query = new URLSearchParams({ start_time: blinkTime(since) })
+    if (key !== null) query.set('pagination_key', key)
+    return (
+      await read(
+        tokens,
+        `/api/v4/accounts/${tokens.accountId}/media?${query}`,
+        {
+          method: Method.POST,
+        },
+      )
+    ).json<Record<string, unknown>>()
+  }
+
   /** A time as Blink's own app writes it: `2026-12-11T00:00:00+0000`. */
   const blinkTime = (iso: string) =>
     `${new Date(iso).toISOString().slice(0, 19)}+0000`
@@ -784,15 +809,7 @@ export function blinkClient(
       const clips: BlinkClip[] = []
       let key: string | null = null
       for (let page = 0; page < MOST_CLIP_PAGES; page++) {
-        const query = new URLSearchParams({ start_time: blinkTime(since) })
-        if (key !== null) query.set('pagination_key', key)
-        const given = await (
-          await read(
-            tokens,
-            `/api/v4/accounts/${tokens.accountId}/media?${query}`,
-            { method: Method.POST },
-          )
-        ).json<{ media?: unknown; pagination_key?: unknown }>()
+        const given = await clipPage(tokens, since, key)
         if (Array.isArray(given.media)) clips.push(...clipsOf(given.media))
         const next =
           typeof given.pagination_key === 'string' ? given.pagination_key : null
@@ -805,6 +822,22 @@ export function blinkClient(
 
     clip: (tokens, address) => media(tokens, address, VIDEOS, 'a clip'),
 
+    async clipListing(tokens, since) {
+      const given = await clipPage(tokens, since, null)
+      const entries = Array.isArray(given.media) ? given.media : []
+      const sent = Object.entries(given)
+        .map(([name, value]) => `${name}: ${kindOf(value)}`)
+        .join(', ')
+      const [first] = entries
+      const firstSaid =
+        typeof first === 'object' && first !== null && !Array.isArray(first)
+          ? ` The first entry: ${Object.entries(first)
+              .map(([name, value]) => `${name}: ${kindOf(value)}`)
+              .join(', ')}.`
+          : ''
+      return `Read ${clipsOf(entries).length} of ${entries.length} entries. Blink sent ${sent || 'nothing'}.${firstSaid}`
+    },
+
     async askForPhoto(tokens, camera) {
       const answer = await read(
         tokens,
@@ -815,6 +848,23 @@ export function blinkClient(
       await answer.body?.cancel()
     },
   }
+}
+
+/** What kind of value something is, never the value itself. */
+function kindOf(value: unknown): string {
+  if (value === null || value === undefined) return 'empty'
+  if (Array.isArray(value)) return `list of ${value.length}`
+  if (typeof value === 'boolean') return 'true/false'
+  if (typeof value === 'number') return 'number'
+  if (typeof value === 'object') return 'object'
+  if (typeof value !== 'string') return typeof value
+  if (value.startsWith('/')) return 'path'
+  // Only a web address is named: any other "word:" is text, said as such.
+  if (/^https?:\/\//.test(value) && URL.canParse(value))
+    return value.startsWith('https:') ? 'https address' : 'http address'
+  if (/^\d{4}-\d{2}-\d{2}/.test(value) && !Number.isNaN(Date.parse(value)))
+    return 'date'
+  return 'text'
 }
 
 /**

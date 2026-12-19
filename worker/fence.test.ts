@@ -61,6 +61,7 @@ function fakeBlink() {
     notifications: unused,
     setNotifications: unused,
     clip: unused,
+    clipListing: unused,
     askForPhoto: unused,
     async refresh(tokens) {
       asked.refreshes++

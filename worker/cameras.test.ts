@@ -194,6 +194,9 @@ function fakeBlink() {
       if (state.failing.clips) throw state.failing.clips
       return state.clips
     },
+    async clipListing() {
+      throw new Error('not used')
+    },
     async clip(_tokens, address) {
       asked.clipsFetched.push(address)
       if (state.failing.clip) throw state.failing.clip

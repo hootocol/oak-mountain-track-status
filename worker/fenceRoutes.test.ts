@@ -64,6 +64,9 @@ const blink = (): Blink => ({
   notifications: unused,
   askForPhoto: unused,
   setNotifications: unused,
+  async clipListing() {
+    return 'Read 0 of 0 entries. Blink sent media: list of 0.'
+  },
   async clips(_tokens, since) {
     listedSince.push(since)
     if (listed === null) throw new Error('Blink answered 500.')
@@ -528,6 +531,16 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
   it('says whether Blink listed clips at all, when none is from a ticked camera', async () => {
     listed = []
     expect((await json(await test())).error).toBe(FenceProblem.TEST_NO_CLIPS)
+    // What Blink sent, by its fields' kinds, is kept for working out why.
+    const noted = await env.DB.prepare(
+      'SELECT what, reason FROM site_error',
+    ).all<{ what: string; reason: string }>()
+    expect(noted.results).toEqual([
+      {
+        what: "A test fence alert found no clips. Blink's list:",
+        reason: 'Read 0 of 0 entries. Blink sent media: list of 0.',
+      },
+    ])
     listed = [clip(3, 12, DAY)]
     expect((await json(await test())).error).toBe(FenceProblem.TEST_CLIP)
   })

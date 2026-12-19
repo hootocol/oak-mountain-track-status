@@ -834,6 +834,51 @@ describe("The account's motion clips and their alert setting (D47)", () => {
     ])
   })
 
+  it("describes Blink's list by its fields' names and kinds alone, never their values (user, 2026-12-18)", async () => {
+    const { client, to } = blink({
+      [`POST ${CLIPS}`]: () =>
+        Response.json({
+          limit: 25,
+          pagination_key: 'secret-key-abc',
+          media: [
+            {
+              id: 503,
+              created_at: '2026-12-18T14:03:11+00:00',
+              deleted: false,
+              // A colon in it isn't an address: none of it is said.
+              device_name: 'Smith:Gate',
+              media: 'https://rest-u011.immedia-semi.com/clip/503.mp4?sig=xyz',
+              thumbnail: '/api/v3/thumb/503',
+              tags: ['a'],
+              extra: null,
+            },
+            { id: 'not a clip' },
+          ],
+        }),
+    })
+    const said = await client.clipListing(SIGNED_IN, '2026-12-11T00:00:00.000Z')
+    expect(said).toBe(
+      'Read 1 of 2 entries. Blink sent limit: number, pagination_key: text, media: list of 2. The first entry: id: number, created_at: date, deleted: true/false, device_name: text, media: https address, thumbnail: path, tags: list of 1, extra: empty.',
+    )
+    // Nothing Blink sent is in it: no address, key or name.
+    for (const value of ['sig=xyz', 'secret-key-abc', 'mith', 'Gate', '503'])
+      expect(said).not.toContain(value)
+    // Asked as the list is: one page, from the same time.
+    const [sent] = to(`POST ${CLIPS}`)
+    expect(sent.url.searchParams.get('start_time')).toBe(
+      '2026-12-11T00:00:00+0000',
+    )
+  })
+
+  it("says what Blink sent when it isn't a list of clips", async () => {
+    const { client } = blink({
+      [`POST ${CLIPS}`]: () => Response.json({ clips: [], next: 'x' }),
+    })
+    expect(
+      await client.clipListing(SIGNED_IN, '2026-12-11T00:00:00.000Z'),
+    ).toBe('Read 0 of 0 entries. Blink sent clips: list of 0, next: text.')
+  })
+
   it("follows Blink's pages of clips, and stops when it gives no new page", async () => {
     const page = (id: number, key?: string) => () =>
       Response.json({

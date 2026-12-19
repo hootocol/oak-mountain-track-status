@@ -115,7 +115,19 @@ async function sendTest(
         : FenceProblem.TEST_SIGNED_OUT,
     )
   const kept = clips.filter((clip) => !clip.deleted)
-  if (kept.length === 0) throw new Problem(404, FenceProblem.TEST_NO_CLIPS)
+  if (kept.length === 0) {
+    // What Blink sent, by its fields' kinds alone, kept for working out why
+    // (user, 2026-12-18: clips the cameras recorded weren't found).
+    const listing = await withCurrentBlink(env, now, (tokens) =>
+      blink.clipListing(tokens, since.toISOString()),
+    ).catch((error: unknown) => error)
+    await noteError(
+      env,
+      "A test fence alert found no clips. Blink's list:",
+      listing ?? 'Signed out before it could be read again.',
+    )
+    throw new Problem(404, FenceProblem.TEST_NO_CLIPS)
+  }
   // Named as the site names it: Blink may leave a clip's camera name out.
   const newest = kept
     .flatMap((clip) => {
