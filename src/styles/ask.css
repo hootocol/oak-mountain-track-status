@@ -601,6 +601,10 @@
   object-position: top;
 }
 
+/* The line moves by top, a share of the photo, worked out each frame: a
+   translate by its own height is fixed by Safari when the animation starts,
+   while the photo is still loading and the line 0 tall, so it never moved
+   on iPhones (user, 2026-12-19). */
 .sheet-reading__scan {
   position: absolute;
   inset: 0 0 auto;
@@ -616,11 +620,11 @@
 
 @keyframes sheet-scan {
   from {
-    transform: translateY(-100%);
+    top: -18%;
   }
 
   to {
-    transform: translateY(460%);
+    top: 82%;
   }
 }
 
