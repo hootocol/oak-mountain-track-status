@@ -38,6 +38,22 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.7',
+    date: '2026-12-19',
+    title: 'Track photos at night',
+    improved: [
+      {
+        what: "The camera button is always there now. At night the evening's last photos stay up, each saying when it was taken, until the cameras take new ones after 6 am.",
+      },
+      {
+        what: 'Fence alerts are shorter, so the whole alert fits on your phone.',
+      },
+      {
+        what: 'For track staff: Send me a test fence alert now reads like a real one, and tapping it shows the clip.',
+      },
+    ],
+  },
+  {
     version: '1.19.6',
     date: '2026-12-18',
     title: 'Fence alerts find the clips, really',
