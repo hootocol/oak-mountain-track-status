@@ -71,10 +71,11 @@ async function adminFence(env: Env, now: Date): Promise<AdminFence> {
 
 /**
  * A test fence alert (D49; user, 2026-12-18: "I just want to experience
- * that"): the newest clip in Blink from a camera that alerts, whatever its
- * age or kind, goes to the phone that asked, and no other. Its clip plays
- * from the alert; it's never listed for riders, and the 12-hour hold and
- * the clips real alerts skip are left as they were.
+ * that"): the newest whole clip in Blink from a camera that alerts,
+ * whatever its age or kind, goes to every phone with fence alerts, as a real
+ * one does (user, 2026-12-19). Its clip plays from the alert and is listed,
+ * marked as a test; the 12-hour hold and the clips real alerts skip are
+ * left as they were.
  */
 async function sendTest(
   env: Env,
@@ -119,7 +120,8 @@ async function sendTest(
         ? FenceProblem.TEST_BLINK
         : FenceProblem.TEST_SIGNED_OUT,
     )
-  const kept = clips.filter((clip) => !clip.deleted)
+  // Never one Blink is still uploading, so it plays whole (user, 2026-12-19).
+  const kept = clips.filter((clip) => !clip.deleted && !clip.partial)
   if (kept.length === 0) {
     // What Blink sent, by its fields' kinds alone, kept for working out why
     // (user, 2026-12-18: clips the cameras recorded weren't found).
@@ -158,8 +160,16 @@ async function sendTest(
   await env.DB.batch([
     env.DB.prepare(
       `UPDATE fence_setting
-       SET test_clip_id = ?, test_clip_address = ?, test_sent_at = ? WHERE id = 1`,
-    ).bind(newest.id, newest.address, now.toISOString()),
+       SET test_clip_id = ?, test_clip_address = ?, test_sent_at = ?,
+         test_clip_camera = ?, test_clip_recorded_at = ?
+       WHERE id = 1`,
+    ).bind(
+      newest.id,
+      newest.address,
+      now.toISOString(),
+      newest.camera,
+      newest.createdAt,
+    ),
     ...adminAlert(
       env,
       now,
@@ -242,12 +252,22 @@ export async function fenceAdmin(
 async function fenceClips(env: Env, now: Date): Promise<FenceClip[]> {
   const { results } = await env.DB.prepare(
     // As digits: Blink's numbers are too long for a JavaScript number.
-    `SELECT CAST(id AS TEXT) AS id, camera_name AS camera, recorded_at AS recordedAt
-     FROM fence_clip WHERE recorded_at >= ? ORDER BY recorded_at DESC`,
+    // The last test's clip too, for 7 days after the test, unless it's
+    // kept as a real one (user, 2026-12-19).
+    `SELECT CAST(id AS TEXT) AS id, camera_name AS camera,
+       recorded_at AS recordedAt, 0 AS isTest
+     FROM fence_clip WHERE recorded_at >= ?1
+     UNION ALL
+     SELECT CAST(test_clip_id AS TEXT), test_clip_camera, test_clip_recorded_at, 1
+     FROM fence_setting
+     WHERE id = 1 AND test_sent_at >= ?1 AND test_clip_camera IS NOT NULL
+       AND test_clip_recorded_at IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM fence_clip WHERE fence_clip.id = test_clip_id)
+     ORDER BY recordedAt DESC`,
   )
     .bind(clipCutoff(now))
-    .all<FenceClip>()
-  return results
+    .all<Omit<FenceClip, 'isTest'> & { isTest: number }>()
+  return results.map((clip) => ({ ...clip, isTest: clip.isTest === 1 }))
 }
 
 /** A byte range a player asked for, within `size`; null for the whole. */
@@ -307,8 +327,9 @@ const edgeCache = (): Cache | null =>
 
 /**
  * Riders' fence clips (D47): the list, and each kept clip's video, read
- * from Blink with the site's sign-in (kept at the edge after). The last
- * test alert's clip (D49) plays too, but is never listed. Null for any
+ * from Blink with the site's sign-in (kept at the edge after, when Blink
+ * had it whole). The last test alert's clip (D49) is listed and plays
+ * too. Null for any
  * other address.
  */
 export async function fenceRoute(
@@ -343,14 +364,14 @@ export async function fenceRoute(
     )
   // A kept clip, or the last test's (D49), each within its 7 days.
   const kept = await env.DB.prepare(
-    `SELECT address FROM fence_clip WHERE id = ?1 AND recorded_at >= ?2
+    `SELECT address, is_partial FROM fence_clip WHERE id = ?1 AND recorded_at >= ?2
      UNION ALL
-     SELECT test_clip_address FROM fence_setting
+     SELECT test_clip_address, 0 FROM fence_setting
      WHERE id = 1 AND test_clip_id = ?1 AND test_sent_at >= ?2
      LIMIT 1`,
   )
     .bind(asked[1], clipCutoff(now))
-    .first<{ address: string }>()
+    .first<{ address: string; is_partial: number }>()
   if (kept === null) throw new Problem(404, ApiProblem.NOT_FOUND)
   let video: BlinkPhoto | null
   try {
@@ -363,6 +384,8 @@ export async function fenceRoute(
   }
   // Signed out, run out or refused: later, once the sign-in is renewed.
   if (video === null) throw new Problem(503, FenceProblem.CLIP)
-  await cache?.put(whole, videoReply(video, null))
+  // One Blink hadn't whole when it alerted may be cut short: read again
+  // each time, never kept so (user, 2026-12-19).
+  if (kept.is_partial === 0) await cache?.put(whole, videoReply(video, null))
   return videoReply(video, range)
 }

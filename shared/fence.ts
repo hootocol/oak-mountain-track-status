@@ -48,6 +48,8 @@ export interface FenceClip {
   id: string
   camera: string
   recordedAt: string
+  /** The last test alert's clip (D49), listed too (user, 2026-12-19). */
+  isTest: boolean
 }
 
 /** The admin's view: the settings, whether on now and why, and what it needs. */

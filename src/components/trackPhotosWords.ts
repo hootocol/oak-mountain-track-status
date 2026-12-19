@@ -13,5 +13,7 @@ export const TrackPhotosWords = {
   /** A fence clip's line: its camera, and when (D47). */
   clip: (camera: string, at: string, now: Date) =>
     `${camera} camera, ${formatUpdated(at, now)}`,
+  /** The test alert's clip, listed too (user, 2026-12-19). */
+  testClip: (line: string) => `Test alert: ${line}`,
   ...FenceClipWords,
 } as const

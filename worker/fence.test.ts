@@ -37,6 +37,7 @@ const clip = (
   source: 'cv_motion',
   address: `/api/v2/accounts/99/media/clip/${id}.mp4`,
   deleted: false,
+  partial: false,
   ...over,
 })
 
@@ -112,6 +113,13 @@ const kept = async () =>
     ).all<{ id: number; camera_name: string; recorded_at: string }>()
   ).results
 
+const partials = async () =>
+  (
+    await env.DB.prepare('SELECT is_partial FROM fence_clip ORDER BY id').all<{
+      is_partial: number
+    }>()
+  ).results.map((row) => row.is_partial)
+
 beforeEach(async () => {
   env = { DB: fakeD1(), VAPID_KEY: JSON.stringify(siteKey) }
   blink = fakeBlink()
@@ -164,6 +172,35 @@ describe('Watching for someone at the locked track (D47)', () => {
     // The next minute: the same clip doesn't alert again.
     await run(later(3))
     expect(await alerts()).toHaveLength(1)
+  })
+
+  // A clip still uploading may not play yet (user, 2026-12-19).
+  it('waits for Blink to have the whole clip before it alerts', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [clip(2, later(1), { partial: true })]
+    await run(later(2))
+    expect(await kept()).toEqual([])
+    expect(await alerts()).toEqual([])
+    // Whole the next minute: kept, and it alerts.
+    blink.state.clips = [clip(2, later(1))]
+    await run(later(3))
+    expect(await kept()).toHaveLength(1)
+    expect(await alerts()).toHaveLength(1)
+    expect(await partials()).toEqual([0])
+  })
+
+  it('alerts anyway for a clip still not whole 3 minutes after it was recorded', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [clip(2, later(1), { partial: true })]
+    await run(later(3.5))
+    expect(await alerts()).toEqual([])
+    await run(later(4))
+    expect(await kept()).toHaveLength(1)
+    expect(await alerts()).toHaveLength(1)
+    // Marked, so its video isn't kept at the edge cut short.
+    expect(await partials()).toEqual([1])
   })
 
   it("matches a clip to its camera by name when Blink's number for it is another (user, 2026-12-18)", async () => {

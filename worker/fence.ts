@@ -27,6 +27,12 @@ export const DAY_MS = 24 * 3_600_000
 const OVERLAP_MS = 30 * 60_000
 /** At most one fence alert in this long (user, 2026-12-18). */
 const ALERT_EVERY_MS = 12 * 3_600_000
+/**
+ * A clip Blink is still uploading waits, so the alert's clip plays whole
+ * (user, 2026-12-19); one still not whole this long after it was recorded
+ * alerts anyway, so someone at the track is never missed.
+ */
+const PARTIAL_WAIT_MS = 3 * 60_000
 
 /** A camera as the site keeps it. */
 export interface KnownCamera {
@@ -220,6 +226,8 @@ export async function runFenceWatch(
     .filter(
       (clip) =>
         !clip.deleted &&
+        (!clip.partial ||
+          now.getTime() - Date.parse(clip.createdAt) >= PARTIAL_WAIT_MS) &&
         isMotionClip(clip.source) &&
         clip.createdAt >= (pickedSince.get(clip.cameraId) ?? '') &&
         clip.createdAt >= since &&
@@ -250,8 +258,8 @@ export async function runFenceWatch(
       ...found.map((clip) =>
         env.DB.prepare(
           `INSERT OR IGNORE INTO fence_clip
-             (id, camera_id, camera_name, address, recorded_at, found_at)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+             (id, camera_id, camera_name, address, recorded_at, found_at, is_partial)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
         ).bind(
           clip.id,
           clip.cameraId,
@@ -259,6 +267,7 @@ export async function runFenceWatch(
           clip.address,
           clip.createdAt,
           now.toISOString(),
+          clip.partial ? 1 : 0,
         ),
       ),
       ...(newest

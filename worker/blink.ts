@@ -128,6 +128,8 @@ export interface BlinkClip {
   /** The video's address on the account's Blink server. */
   address: string
   deleted: boolean
+  /** Blink is still uploading it, so it may not play whole yet. */
+  partial: boolean
 }
 
 /** Blink turned down the password, or no longer takes the sign-in. */
@@ -930,6 +932,7 @@ function clipsOf(media: unknown[]): BlinkClip[] {
       source: typeof one.source === 'string' ? one.source : null,
       address,
       deleted: one.deleted === true,
+      partial: one.partial === true,
     })
   }
   return clips

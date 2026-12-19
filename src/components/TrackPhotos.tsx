@@ -160,11 +160,19 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
                     {clips.map((clip) => (
                       <li key={clip.id} className="fence-clips__clip">
                         <span>
-                          {TrackPhotosWords.clip(
-                            clip.camera,
-                            clip.recordedAt,
-                            now,
-                          )}
+                          {clip.isTest
+                            ? TrackPhotosWords.testClip(
+                                TrackPhotosWords.clip(
+                                  clip.camera,
+                                  clip.recordedAt,
+                                  now,
+                                ),
+                              )
+                            : TrackPhotosWords.clip(
+                                clip.camera,
+                                clip.recordedAt,
+                                now,
+                              )}
                         </span>
                         {playing === clip.id ? (
                           <FenceClipVideo

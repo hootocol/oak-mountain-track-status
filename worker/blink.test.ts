@@ -764,6 +764,7 @@ describe("The account's motion clips and their alert setting (D47)", () => {
               id: 502,
               created_at: '2026-12-18T15:00:00+00:00',
               deleted: true,
+              partial: true,
               device_name: 'Shed',
               media: '/api/v2/accounts/99/media/clip/502.mp4',
             },
@@ -780,6 +781,7 @@ describe("The account's motion clips and their alert setting (D47)", () => {
         source: 'pir',
         address: '/api/v2/accounts/99/media/clip/501.mp4',
         deleted: false,
+        partial: false,
       },
       {
         id: '502',
@@ -789,6 +791,7 @@ describe("The account's motion clips and their alert setting (D47)", () => {
         source: null,
         address: '/api/v2/accounts/99/media/clip/502.mp4',
         deleted: true,
+        partial: true,
       },
     ])
     const [sent] = to(`POST ${CLIPS}`)

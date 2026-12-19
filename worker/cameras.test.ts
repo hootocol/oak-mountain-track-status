@@ -582,6 +582,7 @@ describe('Checking motion clips and their alert setting (D47)', () => {
     source,
     address: `/clip/${id}.mp4`,
     deleted: false,
+    partial: false,
   })
   const check = () => send(CameraAdminPath.CHECK_CLIPS, {})
 

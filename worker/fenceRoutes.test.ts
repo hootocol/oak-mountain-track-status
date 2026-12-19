@@ -253,16 +253,17 @@ describe("The admin's fence alerts (D47)", () => {
 })
 
 describe("Riders' fence clips (D47)", () => {
-  const keep = (id: number, recordedAt: Date) =>
+  const keep = (id: number, recordedAt: Date, isPartial = false) =>
     env.DB.prepare(
-      `INSERT INTO fence_clip (id, camera_id, camera_name, address, recorded_at, found_at)
-       VALUES (?, 11, 'Gate', ?, ?, ?)`,
+      `INSERT INTO fence_clip (id, camera_id, camera_name, address, recorded_at, found_at, is_partial)
+       VALUES (?, 11, 'Gate', ?, ?, ?, ?)`,
     )
       .bind(
         id,
         `/api/v2/accounts/99/media/clip/${id}.mp4`,
         recordedAt.toISOString(),
         recordedAt.toISOString(),
+        isPartial ? 1 : 0,
       )
       .run()
 
@@ -281,11 +282,13 @@ describe("Riders' fence clips (D47)", () => {
           id: '3',
           camera: 'Gate',
           recordedAt: new Date(NOW.getTime() - HOUR).toISOString(),
+          isTest: false,
         },
         {
           id: '2',
           camera: 'Gate',
           recordedAt: new Date(NOW.getTime() - 2 * HOUR).toISOString(),
+          isTest: false,
         },
       ],
     })
@@ -320,6 +323,30 @@ describe("Riders' fence clips (D47)", () => {
       headers: { Range: 'bytes=200-300' },
     })
     expect(beyond.status).toBe(416)
+  })
+
+  // A clip alerted before Blink had it whole (user, 2026-12-19) may be
+  // cut short: it's read from Blink each time, never kept short.
+  it("keeps a clip's video at the edge only when Blink had it whole", async () => {
+    const saved = new Map<string, Response>()
+    const edge = {
+      match: async (request: Request) => saved.get(request.url)?.clone(),
+      put: async (request: Request, response: Response) => {
+        saved.set(request.url, response)
+      },
+    }
+    ;(globalThis as { caches?: unknown }).caches = { default: edge }
+    try {
+      await keep(4, new Date(NOW.getTime() - HOUR))
+      await keep(5, new Date(NOW.getTime() - HOUR), true)
+      expect((await call(fenceClipVideoPath('4'))).status).toBe(200)
+      expect((await call(fenceClipVideoPath('5'))).status).toBe(200)
+      expect([...saved.keys()].map((url) => new URL(url).pathname)).toEqual([
+        fenceClipVideoPath('4'),
+      ])
+    } finally {
+      delete (globalThis as { caches?: unknown }).caches
+    }
   })
 
   it('plays with the sign-in as it is, never renewing or ending it for a rider', async () => {
@@ -391,6 +418,7 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     source: 'pir',
     address: `/api/v2/accounts/99/media/clip/${id}.mp4`,
     deleted: false,
+    partial: false,
     ...more,
   })
   const subscribe = async (endpoint: string, topic: string) => {
@@ -487,6 +515,12 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     ])
   })
 
+  it('never picks a clip Blink is still uploading (user, 2026-12-19)', async () => {
+    listed = [clip(2, 11, 2 * DAY), clip(5, 11, HOUR, { partial: true })]
+    await test()
+    expect((await testAlerts())[0].url).toBe('/?fence-clip=2')
+  })
+
   it('names the camera as the site does, when Blink leaves its name out', async () => {
     listed = [clip(2, 11, 2 * DAY, { camera: '' })]
     expect((await json(await test())).camera).toBe('Gate')
@@ -511,13 +545,23 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     ).toEqual(['7'])
   })
 
-  it('plays its clip from the alert, but never lists it for riders or starts the 12-hour hold', async () => {
+  // Listed too, so it can be watched again once closed (user, 2026-12-19).
+  it('plays its clip from the alert and lists it, marked as a test, without starting the 12-hour hold', async () => {
     listed = [clip(2, 11, 2 * DAY)]
     await test()
     const played = await call(fenceClipVideoPath('2'))
     expect(played.status).toBe(200)
     expect(fetched).toEqual(['/api/v2/accounts/99/media/clip/2.mp4'])
-    expect(await json(await call(FENCE_CLIPS_PATH))).toEqual({ clips: [] })
+    expect(await json(await call(FENCE_CLIPS_PATH))).toEqual({
+      clips: [
+        {
+          id: '2',
+          camera: 'Gate',
+          recordedAt: new Date(NOW.getTime() - 2 * DAY).toISOString(),
+          isTest: true,
+        },
+      ],
+    })
     expect((await fence()).alertsHeldUntil).toBeNull()
   })
 
@@ -528,6 +572,11 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     await test()
     expect((await call(fenceClipVideoPath('2'))).status).toBe(404)
     expect((await call(fenceClipVideoPath('5'))).status).toBe(200)
+    const listedIds = async () =>
+      (await json(await call(FENCE_CLIPS_PATH))).clips.map(
+        (kept: { id: string }) => kept.id,
+      )
+    expect(await listedIds()).toEqual(['5'])
     // A sign-in the every-minute job kept renewing.
     await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
       .bind(new Date(NOW.getTime() + 9 * DAY).toISOString())
@@ -536,6 +585,7 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     expect((await call(fenceClipVideoPath('5'))).status).toBe(200)
     now = new Date(NOW.getTime() + 8 * DAY)
     expect((await call(fenceClipVideoPath('5'))).status).toBe(404)
+    expect(await listedIds()).toEqual([])
   })
 
   it("finds a ticked camera's clip by name when Blink's number for it is another", async () => {

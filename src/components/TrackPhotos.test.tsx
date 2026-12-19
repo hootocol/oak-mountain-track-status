@@ -219,11 +219,13 @@ describe('Fence alert clips (D47)', () => {
     id: '7',
     camera: 'Gate',
     recordedAt: '2026-12-18T05:40:00.000Z',
+    isTest: false,
   }
   const OLDER: FenceClip = {
     id: '6',
     camera: 'Gate',
     recordedAt: '2026-12-16T06:10:00.000Z',
+    isTest: false,
   }
 
   it('lists the clips for a phone that gets fence alerts, each played when tapped', async () => {
@@ -250,6 +252,22 @@ describe('Fence alert clips (D47)', () => {
     expect(screen.getByLabelText(TrackPhotosWords.CLIP)).toHaveAttribute(
       'src',
       fenceClipVideoPath('6'),
+    )
+  })
+
+  // The test alert's clip, to watch again once closed (user, 2026-12-19).
+  it("lists a test alert's clip, marked as a test", async () => {
+    vi.mocked(topicsHere).mockResolvedValue([AlertTopic.FENCE])
+    localStorage.setItem(FENCE_CLIP_SEEN, '7')
+    clips = [{ ...GATE, isTest: true }]
+    photos = []
+    render(<TrackPhotos now={NOW} />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: TrackPhotosWords.SEE }),
+    )
+    const list = screen.getByRole('list', { name: TrackPhotosWords.CLIPS })
+    expect(within(list).getByRole('listitem').textContent).toContain(
+      'Test alert: Gate camera, yesterday at 11:40 pm',
     )
   })
 
