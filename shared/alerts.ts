@@ -1,4 +1,4 @@
-import { API } from './adminApp'
+import { ADMIN_PATH, API } from './adminApp'
 import { fromBase64Url } from './base64url'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import { MakeupWords, isMakeup, raceDayLines, raceName } from './races'
@@ -7,7 +7,6 @@ import { RaceState, TrackStatus, type Practice, type Race } from './track'
 import {
   clockWindow,
   formatClock,
-  formatInstant,
   formatTrackDate,
   shiftClock,
   trackTimeOfDay,
@@ -172,8 +171,12 @@ export function fenceAlert(clip: {
 }
 
 /**
- * A test fence alert (D49), for the admin's own phone: as a real one looks,
- * marked a test, with a clip already in Blink.
+ * A test fence alert (D49), for the admin's own phone: word for word as
+ * riders get one, marked a test, with a clip already in Blink (user,
+ * 2026-12-18: it should say someone was there). It opens the admin page,
+ * which shows the clip as the riders' page does: the test is sent to the
+ * phone's admin app, which can't open the riders' page (user, 2026-12-18:
+ * tapped, it opened nothing).
  */
 export function fenceTestAlert(clip: {
   id: string
@@ -183,8 +186,8 @@ export function fenceTestAlert(clip: {
   const real = fenceAlert({ ...clip, isNightly: true })
   return {
     title: `Test: ${real.title}`,
-    body: `The ${clip.camera} camera's clip from ${formatInstant(clip.recordedAt)}. Riders who ticked fence alerts get one like this when a camera records motion while the track is locked up. Tap to see the clip.`,
-    url: real.url,
+    body: real.body,
+    url: `${ADMIN_PATH}?${FENCE_CLIP_PARAM}=${clip.id}`,
     tag: AlertTag.fenceTest(),
   }
 }

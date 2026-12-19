@@ -18,7 +18,7 @@ import {
   AlertTopic,
   PushProblem,
 } from '../shared/alerts'
-import { formatInstant } from '../shared/trackTime'
+import { formatClock, trackTimeOfDay } from '../shared/trackTime'
 import { TrackStatus } from '../shared/track'
 import { handle, type Env } from './api'
 import type { Push } from './alerts'
@@ -479,9 +479,14 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     expect(pushed).toEqual([
       {
         to: PHONE,
+        // As riders get it, word for word (user, 2026-12-18: it should say
+        // someone was there when they shouldn't be).
         title: "Test: Someone's at the track",
-        body: `The Gate camera's clip from ${formatInstant(recordedAt)}. Riders who ticked fence alerts get one like this when a camera records motion while the track is locked up. Tap to see the clip.`,
-        url: '/?fence-clip=2',
+        body: `The Gate camera recorded motion at ${formatClock(trackTimeOfDay(new Date(recordedAt)))}, after hours. Tap to see the clip.`,
+        // Opened in the admin app the test was sent from: a phone's admin
+        // app can't open the riders' page (user, 2026-12-18: tapped, it
+        // opened nothing).
+        url: '/admin?fence-clip=2',
         tag: AlertTag.fenceTest(),
       },
     ])
@@ -492,7 +497,7 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
   it('names the camera as the site does, when Blink leaves its name out', async () => {
     listed = [clip(2, 11, 2 * DAY, { camera: '' })]
     expect((await json(await test())).camera).toBe('Gate')
-    expect(pushed[0].body).toMatch(/^The Gate camera's clip/)
+    expect(pushed[0].body).toMatch(/^The Gate camera recorded motion/)
   })
 
   it('leaves a real alert for the same clip to go later', async () => {
@@ -543,7 +548,7 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
   it("finds a ticked camera's clip by name when Blink's number for it is another", async () => {
     listed = [clip(9, 11, HOUR, { cameraId: 987654 })]
     expect((await json(await test())).camera).toBe('Gate')
-    expect(pushed.map((alert) => alert.url)).toEqual(['/?fence-clip=9'])
+    expect(pushed.map((alert) => alert.url)).toEqual(['/admin?fence-clip=9'])
   })
 
   it('says whether Blink listed clips at all, when none is from a ticked camera', async () => {
@@ -566,7 +571,7 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
   it('takes a Live View save too, so a clip can be made from the Blink app', async () => {
     listed = [clip(2, 11, 2 * DAY), clip(6, 11, HOUR, { source: 'liveview' })]
     await test()
-    expect(pushed.map((alert) => alert.url)).toEqual(['/?fence-clip=6'])
+    expect(pushed.map((alert) => alert.url)).toEqual(['/admin?fence-clip=6'])
   })
 
   it("says what's missing when it can't send one", async () => {

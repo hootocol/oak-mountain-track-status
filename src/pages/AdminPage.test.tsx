@@ -49,7 +49,9 @@ import {
   USA_BMX_CANCEL_PATH,
   USA_BMX_RACES_PATH,
 } from '../../shared/usaBmxRequests'
-import { AdminAlertTopic } from '../../shared/alerts'
+import { AdminAlertTopic, FENCE_CLIP_PARAM } from '../../shared/alerts'
+import { fenceClipVideoPath } from '../../shared/fence'
+import { FenceClipWords } from '../components/fenceClipWords'
 import { ALERTS_FIRST_MS } from '../components/bubbles'
 import { AlertsWords } from '../components/alertsWords'
 
@@ -147,6 +149,14 @@ describe('the admin section', () => {
     await screen.findByRole('heading', { name: 'Races' })
     expect(screen.queryByText(SiteErrorsWords.NONE)).not.toBeInTheDocument()
     expect(screen.queryByText(SiteErrorsWords.LOADING)).not.toBeInTheDocument()
+  })
+
+  it("shows a tapped test fence alert's clip, as riders see one (user, 2026-12-18)", async () => {
+    await open({}, `${Path.ADMIN}?${FENCE_CLIP_PARAM}=7`)
+    expect(await screen.findByLabelText(FenceClipWords.CLIP)).toHaveAttribute(
+      'src',
+      fenceClipVideoPath('7'),
+    )
   })
 
   it('keeps the page as the admin app’s, as the Worker sends it', async () => {
