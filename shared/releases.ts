@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.12',
+    date: '2026-12-19',
+    title: 'Moto sheet reading on iPhones',
+    fixed: [
+      {
+        what: "While Moto reads a moto sheet photo, the yellow line now sweeps down the photo on iPhones too, so it's clear Moto is working.",
+      },
+    ],
+  },
+  {
     version: '1.19.11',
     date: '2026-12-19',
     title: 'Clearer fence alerts box',
