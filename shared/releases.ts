@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.9',
+    date: '2026-12-19',
+    title: 'Fence alerts, sooner',
+    improved: [
+      {
+        what: 'Fence alerts come about a minute sooner after a camera catches someone at the locked-up track.',
+      },
+    ],
+  },
+  {
     version: '1.19.8',
     date: '2026-12-19',
     title: 'Fence alerts, tested for real',
