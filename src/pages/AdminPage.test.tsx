@@ -316,7 +316,7 @@ describe('today: setting the status', () => {
       fence,
     })
     const box = await screen.findByRole('checkbox', {
-      name: 'Fence alerts and clips',
+      name: 'Fence alerts and clips while closed',
     })
     expect(box).toBeChecked()
     await user.click(box)

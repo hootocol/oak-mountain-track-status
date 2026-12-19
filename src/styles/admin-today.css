@@ -517,6 +517,7 @@
 
 .now__fence input,
 .fence__camera input {
+  flex: none;
   width: 1.2rem;
   height: 1.2rem;
   accent-color: var(--plate);

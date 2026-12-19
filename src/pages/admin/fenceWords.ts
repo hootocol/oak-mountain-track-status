@@ -44,7 +44,7 @@ export const FenceWords = {
   TURN_ON: 'Turn on',
   TURNED_OFF_ABOUT: 'Off until you tap Turn on, whatever the track is set to.',
   RESUME: 'Resume now',
-  CLOSING_BOX: 'Fence alerts and clips',
+  CLOSING_BOX: 'Fence alerts and clips while closed',
   closingSaved: (isOn: boolean) =>
     `Saved: fence alerts ${isOn ? 'on' : 'off'} while the track is closed.`,
   pause: (hours: number) => `Pause ${hours} h`,
