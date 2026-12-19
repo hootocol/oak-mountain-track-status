@@ -164,6 +164,40 @@ describe('Watching for someone at the locked track (D47)', () => {
     expect(await alerts()).toHaveLength(1)
   })
 
+  it("matches a clip to its camera by name when Blink's number for it is another (user, 2026-12-18)", async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [
+      clip(6, later(1), { cameraId: 987654 }),
+      clip(7, later(1), { cameraId: null }),
+      // Neither its number nor its name is a picked camera's.
+      clip(8, later(1), { cameraId: 987654, camera: 'First half' }),
+    ]
+    await run(later(2))
+    expect((await kept()).map((c) => c.id)).toEqual([6, 7])
+    expect(await alerts()).toHaveLength(1)
+  })
+
+  it("never credits an unticked camera's clip to a ticked camera of the same name", async () => {
+    // A second camera called Gate, not ticked.
+    await env.DB.prepare(
+      `INSERT INTO camera (id, network_id, name, seen_at) VALUES (13, 5, 'Gate', ?)`,
+    )
+      .bind(NOW.toISOString())
+      .run()
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [
+      // Its own number: the unticked Gate's.
+      clip(6, later(1), { cameraId: 13 }),
+      // An unknown number, and a name two cameras have: can't tell which.
+      clip(7, later(1), { cameraId: 987654 }),
+    ]
+    await run(later(2))
+    expect(await kept()).toEqual([])
+    expect(await alerts()).toEqual([])
+  })
+
   it('never alerts again for a clip Blink lists again later', async () => {
     await setStatus(TrackStatus.CLOSED_WET)
     await run(NOW)

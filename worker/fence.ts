@@ -15,7 +15,7 @@ import {
 } from '../shared/fence'
 import { adminAlert, siteKey } from './alerts'
 import type { Env } from './api'
-import { SignInRefused, type Blink } from './blink'
+import { SignInRefused, type Blink, type BlinkClip } from './blink'
 import { withBlink } from './cameras'
 import { latestStatus } from './trackDays'
 
@@ -27,6 +27,29 @@ export const DAY_MS = 24 * 3_600_000
 const OVERLAP_MS = 30 * 60_000
 /** At most one fence alert in this long (user, 2026-12-18). */
 const ALERT_EVERY_MS = 12 * 3_600_000
+
+/** A camera as the site keeps it. */
+export interface KnownCamera {
+  id: number
+  name: string
+}
+
+/**
+ * Which of all the site's cameras a clip is from: by Blink's number for its
+ * camera, else, when that number is no camera's, by its camera's name, as
+ * blinkpy matches them (user, 2026-12-18: clips the cameras recorded
+ * weren't found), and only when one camera has that name. Null otherwise.
+ */
+export function cameraOf<T extends KnownCamera>(
+  clip: BlinkClip,
+  cameras: readonly T[],
+): T | null {
+  const numbered = cameras.find((camera) => camera.id === clip.cameraId)
+  if (numbered) return numbered
+  if (clip.camera === '') return null
+  const named = cameras.filter((camera) => camera.name === clip.camera)
+  return named.length === 1 ? named[0] : null
+}
 
 /** The oldest a kept clip can be: older ones are deleted, and not shown. */
 export const clipCutoff = (now: Date) =>
@@ -151,9 +174,12 @@ export async function runFenceWatch(
     await env.DB.prepare('UPDATE fence_setting SET on_since = ? WHERE id = 1')
       .bind(onSince)
       .run()
-  const { results: picked } = await env.DB.prepare(
-    'SELECT id, fence_since FROM camera WHERE is_fence_alert = 1',
-  ).all<{ id: number; fence_since: string | null }>()
+  // Every camera, so a clip is matched to the right one before its pick is
+  // checked.
+  const { results: cameras } = await env.DB.prepare(
+    'SELECT id, name, is_fence_alert, fence_since FROM camera',
+  ).all<KnownCamera & { is_fence_alert: number; fence_since: string | null }>()
+  const picked = cameras.filter((camera) => camera.is_fence_alert === 1)
   const checked = env.DB.prepare(
     'UPDATE fence_setting SET checked_at = ? WHERE id = 1',
   ).bind(now.toISOString())
@@ -184,12 +210,16 @@ export async function runFenceWatch(
   ).all<{ id: number }>()
   const seenIds = new Set(seen.map((clip) => clip.id))
   const found = clips
+    .flatMap((clip) => {
+      const camera = cameraOf(clip, cameras)
+      return camera?.is_fence_alert === 1
+        ? [{ ...clip, cameraId: camera.id, camera: camera.name }]
+        : []
+    })
     .filter(
       (clip) =>
         !clip.deleted &&
         isMotionClip(clip.source) &&
-        clip.cameraId !== null &&
-        pickedSince.has(clip.cameraId) &&
         clip.createdAt >= (pickedSince.get(clip.cameraId) ?? '') &&
         clip.createdAt >= since &&
         !seenIds.has(clip.id),

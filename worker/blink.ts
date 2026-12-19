@@ -817,6 +817,21 @@ export function blinkClient(
   }
 }
 
+/**
+ * A clip's video address on the account's own Blink server: Blink's current
+ * list gives a full web address, as blinkpy reads it (user, 2026-12-18: no
+ * clip was found while only a path was taken, likely why). As blinkpy does,
+ * only its path is kept, so
+ * the sign-in is only ever sent to the account's server. Null if neither.
+ */
+function mediaPathOf(media: unknown): string | null {
+  if (typeof media !== 'string') return null
+  if (media.startsWith('/')) return media
+  if (!URL.canParse(media)) return null
+  const url = new URL(media)
+  return url.protocol === 'https:' ? `${url.pathname}${url.search}` : null
+}
+
 /** The clips in one page of Blink's list; anything not a clip is left out. */
 function clipsOf(media: unknown[]): BlinkClip[] {
   const clips: BlinkClip[] = []
@@ -825,14 +840,15 @@ function clipsOf(media: unknown[]): BlinkClip[] {
     const created =
       typeof one.created_at === 'string' ? Date.parse(one.created_at) : NaN
     if (id === null || Number.isNaN(created)) continue
-    if (typeof one.media !== 'string' || !one.media.startsWith('/')) continue
+    const address = mediaPathOf(one.media)
+    if (address === null) continue
     clips.push({
       id,
       cameraId: numberOf(one.device_id),
       camera: typeof one.device_name === 'string' ? one.device_name : '',
       createdAt: new Date(created).toISOString(),
       source: typeof one.source === 'string' ? one.source : null,
-      address: one.media,
+      address,
       deleted: one.deleted === true,
     })
   }

@@ -799,6 +799,41 @@ describe("The account's motion clips and their alert setting (D47)", () => {
     expect(sent.url.searchParams.has('pagination_key')).toBe(false)
   })
 
+  it("takes a clip's video as a full web address too, as Blink's current list gives it (user, 2026-12-18)", async () => {
+    const { client } = blink({
+      [`POST ${CLIPS}`]: () =>
+        Response.json({
+          media: [
+            {
+              id: 503,
+              created_at: '2026-12-18T14:03:11+00:00',
+              device_id: 11,
+              device_name: 'Gate',
+              media:
+                'https://rest-u011.immedia-semi.com/api/v2/accounts/99/media/clip/503.mp4?sig=abc',
+            },
+            // Not a secure web address, or not one at all: left out.
+            {
+              id: 505,
+              created_at: '2026-12-18T14:03:11+00:00',
+              media: 'http://rest-u011.immedia-semi.com/clip/505.mp4',
+            },
+            {
+              id: 504,
+              created_at: '2026-12-18T14:03:11+00:00',
+              media: 'clip/504.mp4',
+            },
+          ],
+        }),
+    })
+    const clips = await client.clips(SIGNED_IN, '2026-12-11T00:00:00.000Z')
+    // Read from the account's own Blink server, as blinkpy does: the
+    // sign-in never goes to another host.
+    expect(clips.map((c) => [c.id, c.address])).toEqual([
+      [503, '/api/v2/accounts/99/media/clip/503.mp4?sig=abc'],
+    ])
+  })
+
   it("follows Blink's pages of clips, and stops when it gives no new page", async () => {
     const page = (id: number, key?: string) => () =>
       Response.json({

@@ -18,10 +18,17 @@ import {
 import { ContentType, Header, Method, NO_STORE } from '../../shared/http'
 import type { Push } from '../alerts'
 import type { Env } from '../api'
-import type { Blink, BlinkPhoto } from '../blink'
+import type { Blink, BlinkClip, BlinkPhoto } from '../blink'
 import type { PushTarget } from '../webPush'
 import { blinkSignedIn, withCurrentBlink } from '../cameras'
-import { DAY_MS, clipCutoff, readFence, saveFenceSettings } from '../fence'
+import {
+  DAY_MS,
+  cameraOf,
+  clipCutoff,
+  readFence,
+  saveFenceSettings,
+  type KnownCamera,
+} from '../fence'
 import { noteError } from '../siteErrors'
 import { ApiProblem, Problem, allow, body, reply } from './http'
 
@@ -81,12 +88,13 @@ async function sendTest(
           .first<PushTarget>()
       : null
   if (target === null) throw new Problem(400, FenceProblem.TEST_PHONE)
-  const { results: picked } = await env.DB.prepare(
-    'SELECT id, name FROM camera WHERE is_fence_alert = 1',
-  ).all<{ id: number; name: string }>()
-  if (picked.length === 0) throw new Problem(400, FenceProblem.TEST_CAMERAS)
-  // Named as the site names it: Blink may leave a clip's camera name out.
-  const alerting = new Map(picked.map((camera) => [camera.id, camera.name]))
+  // Every camera, so a clip is matched to the right one before its pick is
+  // checked.
+  const { results: cameras } = await env.DB.prepare(
+    'SELECT id, name, is_fence_alert FROM camera',
+  ).all<KnownCamera & { is_fence_alert: number }>()
+  if (!cameras.some((camera) => camera.is_fence_alert === 1))
+    throw new Problem(400, FenceProblem.TEST_CAMERAS)
   const since = new Date(now.getTime() - FENCE_TEST_DAYS * DAY_MS)
   let clips
   try {
@@ -106,12 +114,17 @@ async function sendTest(
         ? FenceProblem.TEST_BLINK
         : FenceProblem.TEST_SIGNED_OUT,
     )
-  const newest = clips
-    .filter(
-      (clip) =>
-        !clip.deleted && clip.cameraId !== null && alerting.has(clip.cameraId),
-    )
-    .reduce<(typeof clips)[number] | null>(
+  const kept = clips.filter((clip) => !clip.deleted)
+  if (kept.length === 0) throw new Problem(404, FenceProblem.TEST_NO_CLIPS)
+  // Named as the site names it: Blink may leave a clip's camera name out.
+  const newest = kept
+    .flatMap((clip) => {
+      const camera = cameraOf(clip, cameras)
+      return camera?.is_fence_alert === 1
+        ? [{ ...clip, camera: camera.name }]
+        : []
+    })
+    .reduce<(BlinkClip & { camera: string }) | null>(
       (best, clip) =>
         best === null || clip.createdAt > best.createdAt ? clip : best,
       null,
@@ -124,10 +137,9 @@ async function sendTest(
   )
     .bind(newest.id, newest.address, now.toISOString())
     .run()
-  const camera = alerting.get(newest.cameraId ?? 0) ?? newest.camera
   const alert = fenceTestAlert({
     id: newest.id,
-    camera,
+    camera: newest.camera,
     recordedAt: newest.createdAt,
   })
   let answer: number
@@ -139,7 +151,7 @@ async function sendTest(
   }
   if (answer < 200 || answer >= 300)
     throw new Problem(502, FenceProblem.TEST_NOT_SENT)
-  return { camera, recordedAt: newest.createdAt }
+  return { camera: newest.camera, recordedAt: newest.createdAt }
 }
 
 /**

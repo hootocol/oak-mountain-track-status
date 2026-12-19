@@ -197,7 +197,8 @@ export const FenceProblem = {
   TEST_PHONE:
     "This phone doesn't have alerts on. Turn them on with the bell at the top of the page, then try again.",
   TEST_CAMERAS: 'Tick a camera that alerts first.',
-  TEST_CLIP: `None of the ticked cameras has a clip in Blink from the last ${FENCE_TEST_DAYS} days. Record one (walk past a camera, or save a Live View in the Blink app), then try again.`,
+  TEST_NO_CLIPS: `No clips the site could read came from Blink for the last ${FENCE_TEST_DAYS} days. Record one (walk past a camera, or save a Live View in the Blink app), then try again. If it says this again, the site can't read Blink's clips.`,
+  TEST_CLIP: `Blink listed clips, but none from a ticked camera in the last ${FENCE_TEST_DAYS} days. Tick the camera that recorded one, then try again.`,
   TEST_SIGNED_OUT:
     'Blink is signed out, so no clip can be read. Sign in under Track cameras, then try again.',
   TEST_BLINK: "Blink's clips couldn't be read. Try again in a few minutes.",

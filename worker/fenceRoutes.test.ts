@@ -519,6 +519,19 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     expect((await call(fenceClipVideoPath(5))).status).toBe(404)
   })
 
+  it("finds a ticked camera's clip by name when Blink's number for it is another", async () => {
+    listed = [clip(9, 11, HOUR, { cameraId: 987654 })]
+    expect((await json(await test())).camera).toBe('Gate')
+    expect(pushed.map((alert) => alert.url)).toEqual(['/?fence-clip=9'])
+  })
+
+  it('says whether Blink listed clips at all, when none is from a ticked camera', async () => {
+    listed = []
+    expect((await json(await test())).error).toBe(FenceProblem.TEST_NO_CLIPS)
+    listed = [clip(3, 12, DAY)]
+    expect((await json(await test())).error).toBe(FenceProblem.TEST_CLIP)
+  })
+
   it('takes a Live View save too, so a clip can be made from the Blink app', async () => {
     listed = [clip(2, 11, 2 * DAY), clip(6, 11, HOUR, { source: 'liveview' })]
     await test()
