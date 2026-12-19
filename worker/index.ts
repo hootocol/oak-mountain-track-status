@@ -60,47 +60,53 @@ export default {
           noteError(env, "USA BMX's standings weren't read:", error),
         ),
       )
-    else if (controller.cron === EVERY_MINUTE_CRON)
+    else if (controller.cron === EVERY_MINUTE_CRON) {
+      const sendAlerts = () =>
+        runAlerts(env).catch((error: unknown) =>
+          noteError(env, "Alerts weren't sent:", error),
+        )
+      // The newest forecast run kept first, so the check reads it too.
+      const checked = rememberForecast(env, new Date(), weatherReply)
+        .catch((error: unknown) =>
+          noteError(env, "The forecast run wasn't kept:", error),
+        )
+        .then(() => runTrackDays(env, { weather: () => forecast(env) }))
+        .catch((error: unknown) =>
+          noteError(env, 'Weather check failed:', error),
+        )
+        .then(sendAlerts)
+      // Once an hour: the track cameras' newest photos (D45); every 5
+      // minutes, cameras with a 3-hour-old photo are asked for a new
+      // one (D48). By the minute this run was due, so a late run still reads.
+      const watched = runCameraReads(env, {
+        blink: blinkClient(),
+        now: new Date(controller.scheduledTime),
+      })
+        .catch((error: unknown) =>
+          noteError(env, "The track cameras weren't read:", error),
+        )
+        // Fence alerts (D47): while on, Blink's newest clips each
+        // minute. After the camera read, so the two never renew the
+        // Blink sign-in at once.
+        .then(() =>
+          runFenceWatch(env, {
+            blink: blinkClient(),
+            now: new Date(controller.scheduledTime),
+          }),
+        )
+        .catch((error: unknown) =>
+          noteError(env, "The fence cameras weren't read:", error),
+        )
       context.waitUntil(
         Promise.all([
-          // The newest forecast run kept first, so the check reads it too.
-          rememberForecast(env, new Date(), weatherReply)
-            .catch((error: unknown) =>
-              noteError(env, "The forecast run wasn't kept:", error),
-            )
-            .then(() => runTrackDays(env, { weather: () => forecast(env) }))
-            .catch((error: unknown) =>
-              noteError(env, 'Weather check failed:', error),
-            )
-            .then(() => runAlerts(env))
-            .catch((error: unknown) =>
-              noteError(env, "Alerts weren't sent:", error),
-            ),
+          // Alerts again once the cameras are read, so a fence alert goes
+          // this minute, not the next (user, 2026-12-19). Never while the
+          // first send runs, so one alert can't go twice; and the first
+          // never waits on Blink, so a slow camera can't hold up a status.
+          Promise.all([checked, watched]).then(sendAlerts),
           forgetOldQuestions(env, new Date()).catch((error: unknown) =>
             noteError(env, "Old questions weren't deleted:", error),
           ),
-          // Once an hour: the track cameras' newest photos (D45); every 5
-          // minutes, cameras with a 3-hour-old photo are asked for a new
-          // one (D48). By the minute this run was due, so a late run still reads.
-          runCameraReads(env, {
-            blink: blinkClient(),
-            now: new Date(controller.scheduledTime),
-          })
-            .catch((error: unknown) =>
-              noteError(env, "The track cameras weren't read:", error),
-            )
-            // Fence alerts (D47): while on, Blink's newest clips each
-            // minute. After the camera read, so the two never renew the
-            // Blink sign-in at once.
-            .then(() =>
-              runFenceWatch(env, {
-                blink: blinkClient(),
-                now: new Date(controller.scheduledTime),
-              }),
-            )
-            .catch((error: unknown) =>
-              noteError(env, "The fence cameras weren't read:", error),
-            ),
           // Not waited on by the check: a slow Weather Service mustn't hold
           // up the status or alerts, and its rain is read next minute.
           rememberMeasured(env, new Date()).catch((error: unknown) =>
@@ -108,6 +114,7 @@ export default {
           ),
         ]),
       )
+    }
     // A schedule this doesn't know runs nothing, so alerts never go twice.
     else
       context.waitUntil(
