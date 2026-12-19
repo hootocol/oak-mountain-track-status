@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.3',
+    date: '2026-12-18',
+    title: 'Fence alerts, tried out',
+    improved: [
+      {
+        what: "For track staff: Send me a test fence alert, on the Fence alerts card, sends your own phone a fence alert with a camera's clip, so you can see what riders will. Nobody else gets it.",
+      },
+    ],
+  },
+  {
     version: '1.19.2',
     date: '2026-12-18',
     title: 'Fresher track photos, more reliably',
