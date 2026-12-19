@@ -1,14 +1,12 @@
 import { useEffect, useId, useState } from 'react'
 import type { AdminCamera } from '../../../shared/cameras'
 import {
-  FenceProblem,
   FenceReason,
   PAUSE_HOURS,
   type AdminFence,
   type FenceSettings,
 } from '../../../shared/fence'
 import { api, messageOf } from '../../api'
-import { thisPhoneEndpoint } from '../../pushAlerts'
 import { FenceWords } from './fenceWords'
 import { setFence, useFence } from './useFence'
 
@@ -90,13 +88,11 @@ export function FenceAlerts() {
   const end = to ?? settings.nightlyEnd
 
   const sendTest = async () => {
-    const sent = await run(async () => {
-      const endpoint = await thisPhoneEndpoint()
-      if (endpoint !== null) return api.testFence(endpoint)
-      setProblem(FenceProblem.TEST_PHONE)
-      return null
-    })
-    if (sent) setTestSent(FenceWords.testSent(sent.camera, sent.recordedAt))
+    const sent = await run(() => api.testFence())
+    if (sent)
+      setTestSent(
+        FenceWords.testSent(sent.camera, sent.recordedAt, sent.phones),
+      )
   }
 
   const pickCamera = async (camera: AdminCamera) => {

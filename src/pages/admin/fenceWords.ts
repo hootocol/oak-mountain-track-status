@@ -48,11 +48,11 @@ export const FenceWords = {
   closingSaved: (isOn: boolean) =>
     `Saved: fence alerts ${isOn ? 'on' : 'off'} while the track is closed.`,
   pause: (hours: number) => `Pause ${hours} h`,
-  TEST: 'Send me a test fence alert',
+  TEST: 'Send a test fence alert',
   TEST_ABOUT:
-    "Sends this phone a fence alert with the newest clip from a ticked camera, so you can see what riders will. Nobody else gets it, and it doesn't hold back a real alert.",
-  testSent: (camera: string, recordedAt: string) =>
-    `Sent to this phone: the ${camera} camera's clip from ${formatInstant(recordedAt)}. Tap the alert to see what riders will see.`,
+    "Sends a fence alert, marked a test, to every phone with fence alerts ticked, as a real one goes: the newest clip from a ticked camera, which may show riders. Tapped, it opens the site. It doesn't hold back a real alert.",
+  testSent: (camera: string, recordedAt: string, phones: number) =>
+    `Sent to the ${phones} ${phones === 1 ? 'phone' : 'phones'} with fence alerts: the ${camera} camera's clip from ${formatInstant(recordedAt)}. It comes within a minute.`,
   /** The strip's line: on or off now, and why. */
   line(fence: AdminFence): string {
     const now = `Fence alerts are ${fence.state.isOn ? 'ON' : 'OFF'}: ${why(fence)}.`

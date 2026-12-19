@@ -1,4 +1,4 @@
-import { ADMIN_PATH, API } from './adminApp'
+import { API } from './adminApp'
 import { fromBase64Url } from './base64url'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import { MakeupWords, isMakeup, raceDayLines, raceName } from './races'
@@ -172,12 +172,10 @@ export function fenceAlert(clip: {
 }
 
 /**
- * A test fence alert (D49), for the admin's own phone: word for word as
- * riders get one, marked a test, with a clip already in Blink (user,
- * 2026-12-18: it should say someone was there). It opens the admin page,
- * which shows the clip as the riders' page does: the test is sent to the
- * phone's admin app, which can't open the riders' page (user, 2026-12-18:
- * tapped, it opened nothing).
+ * A test fence alert (D49): word for word as riders get one, marked a
+ * test, with a clip already in Blink (user, 2026-12-18: it should say
+ * someone was there), opening the riders' site as a real one does (user,
+ * 2026-12-19: "I want an actual test").
  */
 export function fenceTestAlert(clip: {
   id: string
@@ -188,7 +186,7 @@ export function fenceTestAlert(clip: {
   return {
     title: `Test: ${real.title}`,
     body: real.body,
-    url: `${ADMIN_PATH}?${FENCE_CLIP_PARAM}=${clip.id}`,
+    url: real.url,
     tag: AlertTag.fenceTest(),
   }
 }

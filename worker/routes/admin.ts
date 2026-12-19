@@ -5,7 +5,6 @@ import { QUESTIONS_PATH } from '../../shared/questionLog'
 import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import { activityAdmin } from './activity'
-import type { Push } from '../alerts'
 import type { Blink } from '../blink'
 import { camerasAdmin } from './cameras'
 import { fenceAdmin } from './fence'
@@ -44,8 +43,6 @@ export interface AdminHelpers extends ReviewHelpers {
   usaBmx: UsaBmxAdmin | null
   /** The track's Blink cameras (D45). */
   blink: Blink
-  /** Delivers an alert to one phone; null until the site's key is set. */
-  push: Push | null
 }
 
 /**

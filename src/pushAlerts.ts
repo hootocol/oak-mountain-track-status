@@ -50,12 +50,6 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   return (await registration?.pushManager.getSubscription()) ?? null
 }
 
-/** This phone's alert address, if it has alerts on; null otherwise. */
-export async function thisPhoneEndpoint(): Promise<string | null> {
-  if (!isSupported()) return null
-  return (await currentSubscription())?.endpoint ?? null
-}
-
 /** Why this browser can't take alerts, if it can't. */
 function browserProblem(): AlertsMode | null {
   // An iPhone shows alerts only from the Home Screen, so that comes first,

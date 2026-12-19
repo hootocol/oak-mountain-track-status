@@ -260,8 +260,7 @@ export const api = {
       send(Method.PUT, { isFenceAlert }),
     ),
   /** A test fence alert to this phone's alerts (D49). */
-  testFence: (endpoint: string) =>
-    call<FenceTestSent>(FENCE_TEST_PATH, send(Method.POST, { endpoint })),
+  testFence: () => call<FenceTestSent>(FENCE_TEST_PATH, send(Method.POST, {})),
   /** Riders' fence clips, the last 7 days. */
   fenceClips: () => call<{ clips: FenceClip[] }>(FENCE_CLIPS_PATH),
   /** Puts races on the dates, or replaces what's set for them. */

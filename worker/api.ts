@@ -2,7 +2,6 @@ import { ADMIN_API } from '../shared/adminApp'
 import { adminRoute } from '../shared/apiPaths'
 import { CALENDAR_PATH, raceCalendarDate } from '../shared/calendarFeed'
 import type { Weather } from '../shared/weather'
-import { sitePush, type Push } from './alerts'
 import { claudeClient, type Asker } from './ask'
 import { blinkClient, type Blink } from './blink'
 import type { SheetReader } from './motoSheets'
@@ -72,8 +71,6 @@ export interface Deps {
   usaBmx?: UsaBmxAdmin
   /** The track's Blink cameras (D45); Blink's own, by default. */
   blink?: Blink
-  /** Delivers an alert straight to one phone; the push services', by default. */
-  push?: Push
 }
 
 export async function handle(
@@ -89,7 +86,6 @@ export async function handle(
     github,
     usaBmx,
     blink,
-    push,
   }: Deps = {},
 ): Promise<Response> {
   try {
@@ -118,7 +114,6 @@ export async function handle(
           usaBmx:
             usaBmx ?? (env.USABMX_TOKEN ? usaBmxAdmin(env.USABMX_TOKEN) : null),
           blink: blink ?? blinkClient(),
-          push: push ?? sitePush(env, now()),
         },
       )
     }

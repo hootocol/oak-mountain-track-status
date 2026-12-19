@@ -1,4 +1,9 @@
-import { PushProblem, fenceTestAlert } from '../../shared/alerts'
+import {
+  AlertTag,
+  AlertTopic,
+  PushProblem,
+  fenceTestAlert,
+} from '../../shared/alerts'
 import { adminRoute } from '../../shared/apiPaths'
 import { ADMIN_CAMERAS_PATH } from '../../shared/cameras'
 import {
@@ -16,10 +21,9 @@ import {
   type FenceTestSent,
 } from '../../shared/fence'
 import { ContentType, Header, Method, NO_STORE } from '../../shared/http'
-import type { Push } from '../alerts'
+import { adminAlert, siteKey } from '../alerts'
 import type { Env } from '../api'
 import type { Blink, BlinkClip, BlinkPhoto } from '../blink'
-import type { PushTarget } from '../webPush'
 import { blinkSignedIn, withCurrentBlink } from '../cameras'
 import {
   DAY_MS,
@@ -75,19 +79,20 @@ async function adminFence(env: Env, now: Date): Promise<AdminFence> {
 async function sendTest(
   env: Env,
   now: Date,
-  endpoint: unknown,
-  { blink, push }: { blink: Blink; push: Push | null },
+  { blink }: { blink: Blink },
 ): Promise<FenceTestSent> {
-  if (push === null) throw new Problem(503, PushProblem.NOT_SET_UP)
-  const target =
-    typeof endpoint === 'string'
-      ? await env.DB.prepare(
-          'SELECT endpoint, p256dh, auth FROM push_subscription WHERE endpoint = ?',
-        )
-          .bind(endpoint)
-          .first<PushTarget>()
-      : null
-  if (target === null) throw new Problem(400, FenceProblem.TEST_PHONE)
+  if (siteKey(env) === null) throw new Problem(503, PushProblem.NOT_SET_UP)
+  // Every phone with fence alerts ticked, as a real one goes (user,
+  // 2026-12-19: "I want an actual test").
+  const phones =
+    (
+      await env.DB.prepare(
+        'SELECT COUNT(*) AS n FROM push_topic WHERE topic = ?',
+      )
+        .bind(AlertTopic.FENCE)
+        .first<{ n: number }>()
+    )?.n ?? 0
+  if (phones === 0) throw new Problem(400, FenceProblem.TEST_NO_PHONES)
   // Every camera, so a clip is matched to the right one before its pick is
   // checked.
   const { results: cameras } = await env.DB.prepare(
@@ -142,28 +147,30 @@ async function sendTest(
       null,
     )
   if (newest === null) throw new Problem(404, FenceProblem.TEST_CLIP)
-  // Kept before it goes, so the clip plays as soon as the alert is tapped.
-  await env.DB.prepare(
-    `UPDATE fence_setting
-     SET test_clip_id = ?, test_clip_address = ?, test_sent_at = ? WHERE id = 1`,
-  )
-    .bind(newest.id, newest.address, now.toISOString())
-    .run()
   const alert = fenceTestAlert({
     id: newest.id,
     camera: newest.camera,
     recordedAt: newest.createdAt,
   })
-  let answer: number
-  try {
-    answer = await push(target, JSON.stringify(alert))
-  } catch (error) {
-    await noteError(env, "A test fence alert wasn't sent:", error)
-    throw new Problem(502, FenceProblem.TEST_NOT_SENT)
-  }
-  if (answer < 200 || answer >= 300)
-    throw new Problem(502, FenceProblem.TEST_NOT_SENT)
-  return { camera: newest.camera, recordedAt: newest.createdAt }
+  // The clip kept with the alert, so it plays as soon as it's tapped; the
+  // alert queued for the riders' topic, sent by the every-minute job as a
+  // real one is. Its own tag: it never stands in for a real one.
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE fence_setting
+       SET test_clip_id = ?, test_clip_address = ?, test_sent_at = ? WHERE id = 1`,
+    ).bind(newest.id, newest.address, now.toISOString()),
+    ...adminAlert(
+      env,
+      now,
+      AlertTopic.FENCE,
+      AlertTag.fenceTest(),
+      alert.title,
+      alert.body,
+      { url: alert.url },
+    ),
+  ])
+  return { camera: newest.camera, recordedAt: newest.createdAt, phones }
 }
 
 /**
@@ -175,12 +182,11 @@ export async function fenceAdmin(
   env: Env,
   now: Date,
   route: string,
-  helpers: { blink: Blink; push: Push | null },
+  helpers: { blink: Blink },
 ): Promise<Response | null> {
   if (route === TEST_ROUTE) {
     allow(request, Method.POST)
-    const { endpoint } = await body(request)
-    return reply(await sendTest(env, now, endpoint, helpers))
+    return reply(await sendTest(env, now, helpers))
   }
   if (route === FENCE_ROUTE) {
     allow(request, Method.GET, Method.PUT)
