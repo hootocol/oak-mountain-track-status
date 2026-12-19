@@ -1,3 +1,4 @@
+import { isClipId } from '../shared/fence'
 import { ContentType, Header, Method, bearer } from '../shared/http'
 
 /**
@@ -116,7 +117,8 @@ export type BlinkNotifications = Record<string, unknown>
 
 /** One clip a camera recorded, as Blink lists it (D47). */
 export interface BlinkClip {
-  id: number
+  /** Blink's number for it, as its digits (isClipId): it can be too long for a number. */
+  id: string
   /** The camera's id, as on the home screen; null when Blink doesn't say. */
   cameraId: number | null
   camera: string
@@ -619,15 +621,15 @@ export function blinkClient(
   ) => {
     const query = new URLSearchParams({ start_time: blinkTime(since) })
     if (key !== null) query.set('pagination_key', key)
-    return (
-      await read(
-        tokens,
-        `/api/v4/accounts/${tokens.accountId}/media?${query}`,
-        {
-          method: Method.POST,
-        },
-      )
-    ).json<Record<string, unknown>>()
+    const response = await read(
+      tokens,
+      `/api/v4/accounts/${tokens.accountId}/media?${query}`,
+      { method: Method.POST },
+    )
+    return JSON.parse(await response.text(), exactWholeNumbers) as Record<
+      string,
+      unknown
+    >
   }
 
   /** A time as Blink's own app writes it: `2026-12-11T00:00:00+0000`. */
@@ -811,8 +813,12 @@ export function blinkClient(
       for (let page = 0; page < MOST_CLIP_PAGES; page++) {
         const given = await clipPage(tokens, since, key)
         if (Array.isArray(given.media)) clips.push(...clipsOf(given.media))
+        // Text or a number, as Blink gives it.
         const next =
-          typeof given.pagination_key === 'string' ? given.pagination_key : null
+          typeof given.pagination_key === 'string' ||
+          typeof given.pagination_key === 'number'
+            ? String(given.pagination_key)
+            : null
         // No key, or the same one again: there's no further page.
         if (next === null || next === key) break
         key = next
@@ -848,6 +854,30 @@ export function blinkClient(
       await answer.body?.cancel()
     },
   }
+}
+
+/**
+ * Reads a whole number too long for a JavaScript number as its digits, from
+ * the text Blink sent: as a number it comes out wrong (user, 2026-12-18:
+ * Blink's clip numbers are that long).
+ */
+function exactWholeNumbers(
+  _key: string,
+  value: unknown,
+  context?: { source?: string },
+): unknown {
+  return typeof value === 'number' &&
+    !Number.isSafeInteger(value) &&
+    /^[0-9]+$/.test(context?.source ?? '')
+    ? context?.source
+    : value
+}
+
+/** A clip's number as its digits; null if it isn't a whole number. */
+function clipIdOf(value: unknown): string | null {
+  if (typeof value === 'number')
+    return Number.isSafeInteger(value) && value >= 0 ? String(value) : null
+  return typeof value === 'string' && isClipId(value) ? value : null
 }
 
 /** What kind of value something is, never the value itself. */
@@ -886,7 +916,7 @@ function mediaPathOf(media: unknown): string | null {
 function clipsOf(media: unknown[]): BlinkClip[] {
   const clips: BlinkClip[] = []
   for (const one of media as Record<string, unknown>[]) {
-    const id = numberOf(one.id)
+    const id = clipIdOf(one.id)
     const created =
       typeof one.created_at === 'string' ? Date.parse(one.created_at) : NaN
     if (id === null || Number.isNaN(created)) continue

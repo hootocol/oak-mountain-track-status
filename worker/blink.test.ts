@@ -773,7 +773,7 @@ describe("The account's motion clips and their alert setting (D47)", () => {
     })
     expect(await client.clips(SIGNED_IN, '2026-12-11T00:00:00.000Z')).toEqual([
       {
-        id: 501,
+        id: '501',
         cameraId: 11,
         camera: 'Gate',
         createdAt: '2026-12-18T14:03:11.000Z',
@@ -782,7 +782,7 @@ describe("The account's motion clips and their alert setting (D47)", () => {
         deleted: false,
       },
       {
-        id: 502,
+        id: '502',
         cameraId: null,
         camera: 'Shed',
         createdAt: '2026-12-18T15:00:00.000Z',
@@ -830,7 +830,7 @@ describe("The account's motion clips and their alert setting (D47)", () => {
     // Read from the account's own Blink server, as blinkpy does: the
     // sign-in never goes to another host.
     expect(clips.map((c) => [c.id, c.address])).toEqual([
-      [503, '/api/v2/accounts/99/media/clip/503.mp4?sig=abc'],
+      ['503', '/api/v2/accounts/99/media/clip/503.mp4?sig=abc'],
     ])
   })
 
@@ -879,6 +879,54 @@ describe("The account's motion clips and their alert setting (D47)", () => {
     ).toBe('Read 0 of 0 entries. Blink sent clips: list of 0, next: text.')
   })
 
+  it("keeps Blink's clip numbers exactly, however long (user, 2026-12-18)", async () => {
+    // Too big for a JavaScript number: read as one, it comes out wrong.
+    const { client } = blink({
+      [`POST ${CLIPS}`]: () =>
+        new Response(
+          '{"media":[{"id":1739213827381239812,"created_at":"2026-12-18T14:03:11+00:00","device_id":11,"device_name":"Gate","media":"/clip/1.mp4"},{"id":"77","created_at":"2026-12-18T14:03:11+00:00","media":"/clip/2.mp4"},{"id":1.5,"created_at":"2026-12-18T14:03:11+00:00","media":"/clip/3.mp4"}]}',
+          { headers: { 'Content-Type': 'application/json' } },
+        ),
+    })
+    const clips = await client.clips(SIGNED_IN, '2026-12-11T00:00:00.000Z')
+    expect(clips.map((c) => c.id)).toEqual(['1739213827381239812', '77'])
+    expect(clips[0].cameraId).toBe(11)
+  })
+
+  it('leaves out a clip number the site could not keep: past the largest, or written with a leading 0', async () => {
+    const entry = (id: string) =>
+      `{"id":${id},"created_at":"2026-12-18T14:03:11+00:00","media":"/clip/${id.length}.mp4"}`
+    const { client } = blink({
+      [`POST ${CLIPS}`]: () =>
+        new Response(
+          `{"media":[${entry('9223372036854775807')},${entry('9223372036854775808')},${entry('"0123"')},${entry('0')}]}`,
+          { headers: { 'Content-Type': 'application/json' } },
+        ),
+    })
+    const clips = await client.clips(SIGNED_IN, '2026-12-11T00:00:00.000Z')
+    expect(clips.map((c) => c.id)).toEqual(['9223372036854775807', '0'])
+  })
+
+  it('follows a page key Blink gives as a number', async () => {
+    const page = (id: number, key?: number) => () =>
+      Response.json({
+        media: [
+          {
+            id,
+            created_at: '2026-12-18T14:00:00+00:00',
+            media: `/clip/${id}.mp4`,
+          },
+        ],
+        ...(key ? { pagination_key: key } : {}),
+      })
+    const { client, to } = blink({ [`POST ${CLIPS}`]: [page(1, 42), page(2)] })
+    const clips = await client.clips(SIGNED_IN, '2026-12-11T00:00:00.000Z')
+    expect(clips.map((c) => c.id)).toEqual(['1', '2'])
+    expect(
+      to(`POST ${CLIPS}`).map((s) => s.url.searchParams.get('pagination_key')),
+    ).toEqual([null, '42'])
+  })
+
   it("follows Blink's pages of clips, and stops when it gives no new page", async () => {
     const page = (id: number, key?: string) => () =>
       Response.json({
@@ -896,7 +944,7 @@ describe("The account's motion clips and their alert setting (D47)", () => {
     })
     const clips = await client.clips(SIGNED_IN, '2026-12-11T00:00:00.000Z')
     // The second page gave back the key it was asked with: no further page.
-    expect(clips.map((c) => c.id)).toEqual([1, 2])
+    expect(clips.map((c) => c.id)).toEqual(['1', '2'])
     expect(
       to(`POST ${CLIPS}`).map((s) => s.url.searchParams.get('pagination_key')),
     ).toEqual([null, 'next-1'])

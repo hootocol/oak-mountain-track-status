@@ -30,7 +30,7 @@ const clip = (
   createdAt: Date,
   over: Partial<BlinkClip> = {},
 ): BlinkClip => ({
-  id,
+  id: String(id),
   cameraId: 11,
   camera: 'Gate',
   createdAt: createdAt.toISOString(),
@@ -197,6 +197,27 @@ describe('Watching for someone at the locked track (D47)', () => {
     await run(later(2))
     expect(await kept()).toEqual([])
     expect(await alerts()).toEqual([])
+  })
+
+  it("keeps and alerts with Blink's clip number exactly, too long for a JavaScript number", async () => {
+    const BIG = '1739213827381239812'
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [{ ...clip(1, later(1)), id: BIG }]
+    await run(later(2))
+    // Listed again a minute on, with the 12-hour hold out of the way: still
+    // the same clip, so no second alert.
+    await env.DB.prepare(
+      'UPDATE fence_setting SET alerted_at = NULL WHERE id = 1',
+    ).run()
+    await run(later(3))
+    const sent = await alerts()
+    expect(sent).toHaveLength(1)
+    expect(JSON.parse(sent[0].message).url).toBe(`/?fence-clip=${BIG}`)
+    const stored = await env.DB.prepare(
+      'SELECT CAST(id AS TEXT) AS id FROM fence_clip',
+    ).all<{ id: string }>()
+    expect(stored.results).toEqual([{ id: BIG }])
   })
 
   it('never alerts again for a clip Blink lists again later', async () => {

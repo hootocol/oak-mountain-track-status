@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { FENCE_CLIP_PARAM } from '../../shared/alerts'
+import { isClipId } from '../../shared/fence'
 import { seeFenceClip } from '../fenceClipSeen'
 import { WHATS_NEW_PARAM, WHATS_NEW_URL } from '../../shared/releases'
 import { alertIdIn, tappedAlertWords, type AlertWords } from '../tappedAlert'
@@ -16,9 +17,9 @@ import { openWhatsNew } from './whatsNewWords'
  * release alert is a Feature alert, with a link to the release notes.
  */
 /** A fence alert's clip number in the address (D47), when it's one. */
-function fenceClipIn(search: string): number | null {
+function fenceClipIn(search: string): string | null {
   const asked = new URLSearchParams(search).get(FENCE_CLIP_PARAM)
-  return asked && /^[0-9]{1,15}$/.test(asked) ? Number(asked) : null
+  return asked && isClipId(asked) ? asked : null
 }
 
 export function TappedAlert() {

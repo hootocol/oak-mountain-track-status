@@ -575,7 +575,7 @@ describe('Signing in with your own browser (user, 2026-12-18)', () => {
 
 describe('Checking motion clips and their alert setting (D47)', () => {
   const clip = (id: number, createdAt: string, source = 'pir'): BlinkClip => ({
-    id,
+    id: String(id),
     cameraId: 11,
     camera: 'Gate',
     createdAt,

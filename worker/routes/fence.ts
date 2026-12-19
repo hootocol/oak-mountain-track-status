@@ -38,7 +38,7 @@ const TEST_ROUTE = adminRoute(FENCE_TEST_PATH)
 const CAMERA_FENCE = new RegExp(
   `^${adminRoute(ADMIN_CAMERAS_PATH)}/([0-9]{1,15})/fence$`,
 )
-const CLIP_VIDEO = new RegExp(`^${FENCE_CLIPS_PATH}/([0-9]{1,15})/video$`)
+const CLIP_VIDEO = new RegExp(`^${FENCE_CLIPS_PATH}/([0-9]{1,19})/video$`)
 const HOUR_MS = 3_600_000
 /** Riders' list, always the latest: a phone mustn't miss the clip it was alerted to. */
 const LIST_CACHE = NO_STORE
@@ -235,7 +235,8 @@ export async function fenceAdmin(
 /** The clips that alerted, the last FENCE_CLIP_DAYS, newest first. */
 async function fenceClips(env: Env, now: Date): Promise<FenceClip[]> {
   const { results } = await env.DB.prepare(
-    `SELECT id, camera_name AS camera, recorded_at AS recordedAt
+    // As digits: Blink's numbers are too long for a JavaScript number.
+    `SELECT CAST(id AS TEXT) AS id, camera_name AS camera, recorded_at AS recordedAt
      FROM fence_clip WHERE recorded_at >= ? ORDER BY recorded_at DESC`,
   )
     .bind(clipCutoff(now))
@@ -342,7 +343,7 @@ export async function fenceRoute(
      WHERE id = 1 AND test_clip_id = ?1 AND test_sent_at >= ?2
      LIMIT 1`,
   )
-    .bind(Number(asked[1]), clipCutoff(now))
+    .bind(asked[1], clipCutoff(now))
     .first<{ address: string }>()
   if (kept === null) throw new Problem(404, ApiProblem.NOT_FOUND)
   let video: BlinkPhoto | null

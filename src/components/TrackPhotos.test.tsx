@@ -170,12 +170,12 @@ describe('Track photos (user, 2026-12-17)', () => {
 describe('Fence alert clips (D47)', () => {
   const NOW = new Date('2026-12-18T21:20:00Z')
   const GATE: FenceClip = {
-    id: 7,
+    id: '7',
     camera: 'Gate',
     recordedAt: '2026-12-18T05:40:00.000Z',
   }
   const OLDER: FenceClip = {
-    id: 6,
+    id: '6',
     camera: 'Gate',
     recordedAt: '2026-12-16T06:10:00.000Z',
   }
@@ -203,7 +203,7 @@ describe('Fence alert clips (D47)', () => {
     )
     expect(screen.getByLabelText(TrackPhotosWords.CLIP)).toHaveAttribute(
       'src',
-      fenceClipVideoPath(6),
+      fenceClipVideoPath('6'),
     )
   })
 
@@ -217,7 +217,7 @@ describe('Fence alert clips (D47)', () => {
     ).toBeInTheDocument()
     expect(await screen.findByLabelText(TrackPhotosWords.CLIP)).toHaveAttribute(
       'src',
-      fenceClipVideoPath(7),
+      fenceClipVideoPath('7'),
     )
     expect(localStorage.getItem(FENCE_CLIP_SEEN)).toBe('7')
     unmount()
@@ -248,7 +248,7 @@ describe('Fence alert clips (D47)', () => {
     render(<TrackPhotos now={NOW} />)
     expect(await screen.findByLabelText(TrackPhotosWords.CLIP)).toHaveAttribute(
       'src',
-      fenceClipVideoPath(7),
+      fenceClipVideoPath('7'),
     )
   })
 

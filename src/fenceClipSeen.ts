@@ -1,26 +1,29 @@
+import { isClipId, isLaterClip } from '../shared/fence'
+
 /**
  * The newest fence clip this phone has seen (D47), so a clip that came
- * while the site was closed opens once, by itself, and only once. 0 means
- * the phone looked and there was none yet.
+ * while the site was closed opens once, by itself, and only once. '0' means
+ * the phone looked and there was none yet. Blink's numbers are kept as
+ * their digits: too long for a JavaScript number.
  */
 const SEEN_KEY = 'fence-clip-seen'
 
 /** The newest clip seen here; null before the phone first looked. */
-export function fenceClipSeen(): number | null {
+export function fenceClipSeen(): string | null {
   try {
     const kept = localStorage.getItem(SEEN_KEY)
-    const seen = Number(kept)
-    return kept !== null && Number.isInteger(seen) && seen >= 0 ? seen : null
+    return kept !== null && isClipId(kept) ? kept : null
   } catch {
     return null
   }
 }
 
 /** Notes what's seen; `exactly` sets it even lower (one never listed). */
-export function seeFenceClip(id: number, { exactly = false } = {}) {
+export function seeFenceClip(id: string, { exactly = false } = {}) {
   try {
-    if (exactly || id > (fenceClipSeen() ?? -1))
-      localStorage.setItem(SEEN_KEY, String(id))
+    const seen = fenceClipSeen()
+    if (exactly || seen === null || isLaterClip(id, seen))
+      localStorage.setItem(SEEN_KEY, id)
   } catch {
     // Without storage, the page itself stops a clip opening twice.
   }

@@ -6,7 +6,7 @@ export function FenceClipVideo({
   id,
   className,
 }: {
-  id: number
+  id: string
   className: string
 }) {
   return (

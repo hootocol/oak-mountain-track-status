@@ -205,9 +205,10 @@ export async function runFenceWatch(
   if (clips === null) return
   // Every clip kept, whenever recorded: Blink lists a clip again when it
   // changes (watched, say), and that must never alert twice.
+  // As digits: Blink's numbers are too long for a JavaScript number.
   const { results: seen } = await env.DB.prepare(
-    'SELECT id FROM fence_clip',
-  ).all<{ id: number }>()
+    'SELECT CAST(id AS TEXT) AS id FROM fence_clip',
+  ).all<{ id: string }>()
   const seenIds = new Set(seen.map((clip) => clip.id))
   const found = clips
     .flatMap((clip) => {

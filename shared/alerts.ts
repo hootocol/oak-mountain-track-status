@@ -157,7 +157,7 @@ export const FENCE_CLIP_PARAM = 'fence-clip'
  * why they're on, closed or the nightly span.
  */
 export function fenceAlert(clip: {
-  id: number
+  id: string
   camera: string
   recordedAt: string
   isNightly: boolean
@@ -176,7 +176,7 @@ export function fenceAlert(clip: {
  * marked a test, with a clip already in Blink.
  */
 export function fenceTestAlert(clip: {
-  id: number
+  id: string
   camera: string
   recordedAt: string
 }): Alert {

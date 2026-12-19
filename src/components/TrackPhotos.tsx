@@ -5,7 +5,7 @@ import {
   type TrackPhoto,
 } from '../../shared/cameras'
 import { AlertTopic } from '../../shared/alerts'
-import type { FenceClip } from '../../shared/fence'
+import { isLaterClip, type FenceClip } from '../../shared/fence'
 import { api } from '../api'
 import { fenceClipSeen, seeFenceClip } from '../fenceClipSeen'
 import { topicsHere } from '../pushAlerts'
@@ -41,8 +41,8 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
   // Fence alert clips (D47), for a phone that gets fence alerts; one plays
   // at a time, when tapped.
   const [clips, setClips] = useState<FenceClip[]>([])
-  const [playing, setPlaying] = useState<number | null>(null)
-  const autoOpened = useRef<number | null>(null)
+  const [playing, setPlaying] = useState<string | null>(null)
+  const autoOpened = useRef<string | null>(null)
 
   // From the bottom, as the other panes, to drag down (user, 2026-12-18).
   const open = () => {
@@ -57,13 +57,19 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
       const got = await api.fenceClips().catch(() => null)
       if (!live || got === null) return
       setClips(got.clips)
-      const newest = got.clips[0]?.id ?? 0
+      const newest = got.clips[0]?.id ?? '0'
       // A clip that came since this phone last looked opens by itself,
       // once; the first time, earlier clips stay in the list. A seen clip
       // newer than any listed came from a made-up link: it's set right.
       const seen = fenceClipSeen()
-      seeFenceClip(newest, { exactly: seen !== null && seen > newest })
-      if (seen === null || newest <= seen || autoOpened.current === newest)
+      seeFenceClip(newest, {
+        exactly: seen !== null && isLaterClip(seen, newest),
+      })
+      if (
+        seen === null ||
+        !isLaterClip(newest, seen) ||
+        autoOpened.current === newest
+      )
         return
       // Remembered here too, where the phone can't keep it.
       autoOpened.current = newest

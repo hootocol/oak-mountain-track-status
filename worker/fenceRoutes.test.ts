@@ -296,12 +296,12 @@ describe("Riders' fence clips (D47)", () => {
     expect(listed).toEqual({
       clips: [
         {
-          id: 3,
+          id: '3',
           camera: 'Gate',
           recordedAt: new Date(NOW.getTime() - HOUR).toISOString(),
         },
         {
-          id: 2,
+          id: '2',
           camera: 'Gate',
           recordedAt: new Date(NOW.getTime() - 2 * HOUR).toISOString(),
         },
@@ -311,13 +311,13 @@ describe("Riders' fence clips (D47)", () => {
 
   it("plays a kept clip from Blink, in parts as a phone's player asks", async () => {
     await keep(4, new Date(NOW.getTime() - HOUR))
-    const whole = await call(fenceClipVideoPath(4))
+    const whole = await call(fenceClipVideoPath('4'))
     expect(whole.status).toBe(200)
     expect(whole.headers.get('Content-Type')).toBe('video/mp4')
     expect(whole.headers.get('Accept-Ranges')).toBe('bytes')
     expect(new Uint8Array(await whole.arrayBuffer())).toEqual(VIDEO)
     expect(fetched).toEqual(['/api/v2/accounts/99/media/clip/4.mp4'])
-    const part = await call(fenceClipVideoPath(4), {
+    const part = await call(fenceClipVideoPath('4'), {
       headers: { Range: 'bytes=10-19' },
     })
     expect(part.status).toBe(206)
@@ -325,16 +325,16 @@ describe("Riders' fence clips (D47)", () => {
     expect([...new Uint8Array(await part.arrayBuffer())]).toEqual([
       10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
     ])
-    const rest = await call(fenceClipVideoPath(4), {
+    const rest = await call(fenceClipVideoPath('4'), {
       headers: { Range: 'bytes=95-' },
     })
     expect(rest.headers.get('Content-Range')).toBe('bytes 95-99/100')
     // Backwards, it's ignored, as the standard says: the whole clip.
-    const backwards = await call(fenceClipVideoPath(4), {
+    const backwards = await call(fenceClipVideoPath('4'), {
       headers: { Range: 'bytes=5-3' },
     })
     expect(backwards.status).toBe(200)
-    const beyond = await call(fenceClipVideoPath(4), {
+    const beyond = await call(fenceClipVideoPath('4'), {
       headers: { Range: 'bytes=200-300' },
     })
     expect(beyond.status).toBe(416)
@@ -346,10 +346,10 @@ describe("Riders' fence clips (D47)", () => {
     await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
       .bind(new Date(NOW.getTime() + 2 * 60_000).toISOString())
       .run()
-    expect((await call(fenceClipVideoPath(4))).status).toBe(200)
+    expect((await call(fenceClipVideoPath('4'))).status).toBe(200)
     // Blink refusing it: no clip now, and the sign-in isn't ended by it.
     refuse = true
-    const refused = await call(fenceClipVideoPath(4))
+    const refused = await call(fenceClipVideoPath('4'))
     expect(refused.status).toBe(503)
     expect((await json(refused)).error).toBe(FenceProblem.CLIP)
     const account = await env.DB.prepare(
@@ -362,14 +362,32 @@ describe("Riders' fence clips (D47)", () => {
     await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
       .bind(new Date(NOW.getTime() - 60_000).toISOString())
       .run()
-    expect((await call(fenceClipVideoPath(4))).status).toBe(503)
+    expect((await call(fenceClipVideoPath('4'))).status).toBe(503)
     expect(fetched).toEqual([])
+  })
+
+  it("lists and plays a clip by Blink's number exactly, too long for a JavaScript number", async () => {
+    const BIG = '1739213827381239812'
+    await env.DB.prepare(
+      `INSERT INTO fence_clip (id, camera_id, camera_name, address, recorded_at, found_at)
+       VALUES (?, 11, 'Gate', '/clip/big.mp4', ?, ?)`,
+    )
+      .bind(BIG, NOW.toISOString(), NOW.toISOString())
+      .run()
+    const listed = await json(await call(FENCE_CLIPS_PATH))
+    expect(listed.clips.map((kept: { id: string }) => kept.id)).toEqual([BIG])
+    expect((await call(fenceClipVideoPath(BIG))).status).toBe(200)
+    expect(fetched).toEqual(['/clip/big.mp4'])
+    // One off in its last digit is another clip.
+    expect((await call(fenceClipVideoPath('1739213827381239813'))).status).toBe(
+      404,
+    )
   })
 
   it('plays only a kept clip still within its 7 days', async () => {
     await keep(5, new Date(NOW.getTime() - 8 * 24 * HOUR))
-    expect((await call(fenceClipVideoPath(5))).status).toBe(404)
-    expect((await call(fenceClipVideoPath(6))).status).toBe(404)
+    expect((await call(fenceClipVideoPath('5'))).status).toBe(404)
+    expect((await call(fenceClipVideoPath('6'))).status).toBe(404)
     expect(fetched).toEqual([])
   })
 })
@@ -384,7 +402,7 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     ago: number,
     more: Partial<BlinkClip> = {},
   ): BlinkClip => ({
-    id,
+    id: String(id),
     cameraId,
     camera: cameraId === 11 ? 'Gate' : 'Tower 2',
     createdAt: new Date(NOW.getTime() - ago).toISOString(),
@@ -492,13 +510,13 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
       (await json(await call(FENCE_CLIPS_PATH))).clips.map(
         (kept: { id: number }) => kept.id,
       ),
-    ).toEqual([7])
+    ).toEqual(['7'])
   })
 
   it('plays its clip from the alert, but never lists it for riders or starts the 12-hour hold', async () => {
     listed = [clip(2, 11, 2 * DAY)]
     await test()
-    const played = await call(fenceClipVideoPath(2))
+    const played = await call(fenceClipVideoPath('2'))
     expect(played.status).toBe(200)
     expect(fetched).toEqual(['/api/v2/accounts/99/media/clip/2.mp4'])
     expect(await json(await call(FENCE_CLIPS_PATH))).toEqual({ clips: [] })
@@ -510,16 +528,16 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     await test()
     listed = [clip(5, 11, DAY)]
     await test()
-    expect((await call(fenceClipVideoPath(2))).status).toBe(404)
-    expect((await call(fenceClipVideoPath(5))).status).toBe(200)
+    expect((await call(fenceClipVideoPath('2'))).status).toBe(404)
+    expect((await call(fenceClipVideoPath('5'))).status).toBe(200)
     // A sign-in the every-minute job kept renewing.
     await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
       .bind(new Date(NOW.getTime() + 9 * DAY).toISOString())
       .run()
     now = new Date(NOW.getTime() + 6.5 * DAY)
-    expect((await call(fenceClipVideoPath(5))).status).toBe(200)
+    expect((await call(fenceClipVideoPath('5'))).status).toBe(200)
     now = new Date(NOW.getTime() + 8 * DAY)
-    expect((await call(fenceClipVideoPath(5))).status).toBe(404)
+    expect((await call(fenceClipVideoPath('5'))).status).toBe(404)
   })
 
   it("finds a ticked camera's clip by name when Blink's number for it is another", async () => {

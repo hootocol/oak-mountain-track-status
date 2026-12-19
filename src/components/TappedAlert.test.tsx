@@ -70,7 +70,7 @@ describe('a tapped fence alert (D47)', () => {
     })
     expect(shown).toHaveTextContent(FENCE.title)
     const clip = screen.getByLabelText(FenceClipWords.CLIP)
-    expect(clip).toHaveAttribute('src', fenceClipVideoPath(7))
+    expect(clip).toHaveAttribute('src', fenceClipVideoPath('7'))
     expect(location.search).toBe('')
     expect(location.hash).toBe('')
   })
@@ -81,7 +81,7 @@ describe('a tapped fence alert (D47)', () => {
     await screen.findByRole('dialog', { name: TappedAlertWords.ALERT })
     expect(screen.getByLabelText(FenceClipWords.CLIP)).toHaveAttribute(
       'src',
-      fenceClipVideoPath(8),
+      fenceClipVideoPath('8'),
     )
   })
 

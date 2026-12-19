@@ -11,8 +11,21 @@ import { TrackStatus, type ClosedStatus } from './track'
 /** Riders' list of the clips that alerted, the last 7 days. */
 export const FENCE_CLIPS_PATH = `${API}/fence-clips`
 /** One of those clips' video. */
-export const fenceClipVideoPath = (id: number) =>
+export const fenceClipVideoPath = (id: string) =>
   `${FENCE_CLIPS_PATH}/${id}/video`
+/** The largest number the database keeps as a whole number. */
+const MOST_CLIP_ID = 9223372036854775807n
+/**
+ * Whether something is Blink's number for a clip, as its digits: too long
+ * for a JavaScript number, which would come out wrong (user, 2026-12-18:
+ * every clip was left out). Written as the database gives it back (no
+ * leading 0), and one it can keep: a larger one couldn't be stored, and
+ * would hold up every other clip found with it.
+ */
+export const isClipId = (id: string) =>
+  /^(0|[1-9][0-9]{0,18})$/.test(id) && BigInt(id) <= MOST_CLIP_ID
+/** Whether one clip's number is after another's, however long they are. */
+export const isLaterClip = (a: string, b: string) => BigInt(a) > BigInt(b)
 /** The admin's fence alerts: whether on now, and the settings. */
 export const ADMIN_FENCE_PATH = `${ADMIN_API}/fence`
 /** Pauses them for some hours from now. */
@@ -30,7 +43,7 @@ export interface FenceTestSent {
 
 /** A clip that alerted, as riders see it. */
 export interface FenceClip {
-  id: number
+  id: string
   camera: string
   recordedAt: string
 }
