@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.11',
+    date: '2026-12-19',
+    title: 'Clearer fence alerts box',
+    improved: [
+      {
+        what: 'For track staff: the box under the track status now reads "Fence alerts and clips while closed", since it turns them on only when the track is closed.',
+      },
+    ],
+  },
+  {
     version: '1.19.10',
     date: '2026-12-19',
     title: 'Fence clips you can watch',
