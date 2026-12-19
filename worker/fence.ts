@@ -19,7 +19,7 @@ import { SignInRefused, type Blink } from './blink'
 import { withBlink } from './cameras'
 import { latestStatus } from './trackDays'
 
-const DAY_MS = 24 * 3_600_000
+export const DAY_MS = 24 * 3_600_000
 /**
  * Each read goes back this far before the last one: Blink may list a clip
  * a little after it was recorded. Clips already kept are skipped.

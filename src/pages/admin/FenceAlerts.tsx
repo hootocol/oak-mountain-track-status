@@ -1,12 +1,14 @@
 import { useEffect, useId, useState } from 'react'
 import type { AdminCamera } from '../../../shared/cameras'
 import {
+  FenceProblem,
   FenceReason,
   PAUSE_HOURS,
   type AdminFence,
   type FenceSettings,
 } from '../../../shared/fence'
 import { api, messageOf } from '../../api'
+import { thisPhoneEndpoint } from '../../pushAlerts'
 import { FenceWords } from './fenceWords'
 import { setFence, useFence } from './useFence'
 
@@ -42,6 +44,7 @@ export function FenceAlerts() {
   const [to, setTo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [testSent, setTestSent] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -58,18 +61,25 @@ export function FenceAlerts() {
     }
   }, [])
 
-  const act = async (work: () => Promise<AdminFence>) => {
+  /** One tap's work, with the card busy, and its problem (or null) shown. */
+  const run = async <T,>(work: () => Promise<T | null>): Promise<T | null> => {
     setBusy(true)
     setProblem(null)
+    setTestSent(null)
     try {
-      setFence(await work())
-      return true
+      return await work()
     } catch (error) {
       setProblem(messageOf(error))
-      return false
+      return null
     } finally {
       setBusy(false)
     }
+  }
+
+  const act = async (work: () => Promise<AdminFence>) => {
+    const changed = await run(work)
+    if (changed !== null) setFence(changed)
+    return changed !== null
   }
 
   if (fence === null) return null
@@ -78,6 +88,16 @@ export function FenceAlerts() {
     act(() => api.saveFence(change))
   const start = from ?? settings.nightlyStart
   const end = to ?? settings.nightlyEnd
+
+  const sendTest = async () => {
+    const sent = await run(async () => {
+      const endpoint = await thisPhoneEndpoint()
+      if (endpoint !== null) return api.testFence(endpoint)
+      setProblem(FenceProblem.TEST_PHONE)
+      return null
+    })
+    if (sent) setTestSent(FenceWords.testSent(sent.camera, sent.recordedAt))
+  }
 
   const pickCamera = async (camera: AdminCamera) => {
     const isFenceAlert = !camera.isFenceAlert
@@ -216,6 +236,21 @@ export function FenceAlerts() {
           </label>
         ))}
       </fieldset>
+
+      <p className="admin-card__note">{FenceWords.TEST_ABOUT}</p>
+      <button
+        type="button"
+        className="button button--quiet"
+        disabled={busy}
+        onClick={() => void sendTest()}
+      >
+        {FenceWords.TEST}
+      </button>
+      {testSent && (
+        <p role="status" className="admin-card__note">
+          {testSent}
+        </p>
+      )}
 
       {problem && (
         <p role="alert" className="admin-card__problem">

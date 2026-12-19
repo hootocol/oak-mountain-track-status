@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { AdminPath } from '../shared/apiPaths'
 import { ADMIN_CAMERAS_PATH, adminCameraFencePath } from '../shared/cameras'
 import {
@@ -6,13 +6,24 @@ import {
   DEFAULT_FENCE_SETTINGS,
   FENCE_CLIPS_PATH,
   FENCE_PAUSE_PATH,
+  FENCE_TEST_DAYS,
+  FENCE_TEST_PATH,
   FenceProblem,
   FenceReason,
   fenceClipVideoPath,
 } from '../shared/fence'
+import {
+  AdminAlertTopic,
+  AlertTag,
+  AlertTopic,
+  PushProblem,
+} from '../shared/alerts'
+import { formatInstant } from '../shared/trackTime'
 import { TrackStatus } from '../shared/track'
 import { handle, type Env } from './api'
-import { SignInRefused, type Blink } from './blink'
+import type { Push } from './alerts'
+import { SignInRefused, type Blink, type BlinkClip } from './blink'
+import { runFenceWatch } from './fence'
 import { fakeD1 } from './testing/fakeD1'
 
 const SITE = 'http://localhost:5173'
@@ -25,6 +36,19 @@ let env: Env
 let now: Date
 let fetched: string[]
 let refuse: boolean
+/** Blink's clips, as its list gives them, and the times it was asked from. */
+let listed: BlinkClip[]
+let listedSince: string[]
+/** Alerts pushed straight to a phone, and the push service's answer. */
+let pushed: {
+  to: string
+  title: string
+  body: string
+  url: string
+  tag: string
+}[]
+let pushAnswer: number
+let pushing: Push | undefined
 
 const unused = async (): Promise<never> => {
   throw new Error('not used')
@@ -40,7 +64,11 @@ const blink = (): Blink => ({
   notifications: unused,
   askForPhoto: unused,
   setNotifications: unused,
-  clips: unused,
+  async clips(_tokens, since) {
+    listedSince.push(since)
+    if (listed === null) throw new Error('Blink answered 500.')
+    return listed
+  },
   async clip(_tokens, address) {
     fetched.push(address)
     if (refuse) throw new SignInRefused('no')
@@ -53,6 +81,7 @@ const call = (path: string, init: RequestInit = {}) =>
     now: () => now,
     weather: async () => null,
     blink: blink(),
+    push: pushing,
   })
 const send = (path: string, body: unknown, method = 'PUT') =>
   call(path, {
@@ -69,6 +98,14 @@ beforeEach(async () => {
   now = NOW
   fetched = []
   refuse = false
+  listed = []
+  listedSince = []
+  pushed = []
+  pushAnswer = 201
+  pushing = async (target, message) => {
+    pushed.push({ to: target.endpoint, ...JSON.parse(message) })
+    return pushAnswer
+  }
   await env.DB.prepare(
     `INSERT INTO blink_account (id, hardware_id, access_token, refresh_token,
        expires_at, account_id, region)
@@ -331,5 +368,227 @@ describe("Riders' fence clips (D47)", () => {
     expect((await call(fenceClipVideoPath(5))).status).toBe(404)
     expect((await call(fenceClipVideoPath(6))).status).toBe(404)
     expect(fetched).toEqual([])
+  })
+})
+
+describe('A test fence alert (D49; user, 2026-12-18)', () => {
+  const PHONE = 'https://web.push.apple.com/phone-1'
+  const RIDER = 'https://web.push.apple.com/rider-1'
+  const DAY = 24 * HOUR
+  const clip = (
+    id: number,
+    cameraId: number,
+    ago: number,
+    more: Partial<BlinkClip> = {},
+  ): BlinkClip => ({
+    id,
+    cameraId,
+    camera: cameraId === 11 ? 'Gate' : 'Tower 2',
+    createdAt: new Date(NOW.getTime() - ago).toISOString(),
+    source: 'pir',
+    address: `/api/v2/accounts/99/media/clip/${id}.mp4`,
+    deleted: false,
+    ...more,
+  })
+  const subscribe = async (endpoint: string, topic: string) => {
+    await env.DB.prepare(
+      `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
+       VALUES (?, 'key', 'auth', ?)`,
+    )
+      .bind(endpoint, NOW.toISOString())
+      .run()
+    await env.DB.prepare(
+      'INSERT INTO push_topic (topic, endpoint) VALUES (?, ?)',
+    )
+      .bind(topic, endpoint)
+      .run()
+  }
+  const test = (endpoint: unknown = PHONE) =>
+    send(FENCE_TEST_PATH, { endpoint }, 'POST')
+  const queued = async () =>
+    (
+      await env.DB.prepare('SELECT topic, tag FROM push_alert').all<{
+        topic: string
+        tag: string
+      }>()
+    ).results
+  /** The site's own alert key, so queued alerts (riders') would be kept. */
+  let alertKey: string
+
+  beforeAll(async () => {
+    const pair = (await crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      true,
+      ['sign'],
+    )) as CryptoKeyPair
+    alertKey = JSON.stringify(
+      await crypto.subtle.exportKey('jwk', pair.privateKey),
+    )
+  })
+
+  beforeEach(async () => {
+    env.VAPID_KEY = alertKey
+    await env.DB.prepare(
+      `INSERT INTO camera (id, network_id, name, seen_at) VALUES (12, 5, 'Tower 2', ?)`,
+    )
+      .bind(NOW.toISOString())
+      .run()
+    // Gate alerts; Tower 2 doesn't.
+    await send(adminCameraFencePath(11), { isFenceAlert: true })
+    await subscribe(PHONE, AdminAlertTopic.WEATHER)
+    await subscribe(RIDER, AlertTopic.FENCE)
+  })
+
+  it("sends a ticked camera's newest clip to this phone alone, as riders would see it", async () => {
+    listed = [
+      clip(1, 11, 3 * DAY),
+      clip(2, 11, 2 * DAY),
+      // Newer, but from a camera that doesn't alert, or deleted.
+      clip(3, 12, DAY),
+      clip(4, 11, HOUR, { deleted: true }),
+    ]
+    const response = await test()
+    expect(response.status).toBe(200)
+    const recordedAt = new Date(NOW.getTime() - 2 * DAY).toISOString()
+    expect(await json(response)).toEqual({ camera: 'Gate', recordedAt })
+    // Old clips too: it reads back FENCE_TEST_DAYS, whatever was picked when.
+    expect(listedSince).toEqual([
+      new Date(NOW.getTime() - FENCE_TEST_DAYS * DAY).toISOString(),
+    ])
+    expect(pushed).toEqual([
+      {
+        to: PHONE,
+        title: "Test: Someone's at the track",
+        body: `The Gate camera's clip from ${formatInstant(recordedAt)}. Riders who ticked fence alerts get one like this when a camera records motion while the track is locked up. Tap to see the clip.`,
+        url: '/?fence-clip=2',
+        tag: AlertTag.fenceTest(),
+      },
+    ])
+    // Nothing queued for riders who ticked fence alerts.
+    expect(await queued()).toEqual([])
+  })
+
+  it('names the camera as the site does, when Blink leaves its name out', async () => {
+    listed = [clip(2, 11, 2 * DAY, { camera: '' })]
+    expect((await json(await test())).camera).toBe('Gate')
+    expect(pushed[0].body).toMatch(/^The Gate camera's clip/)
+  })
+
+  it('leaves a real alert for the same clip to go later', async () => {
+    await send(AdminPath.STATUS, { status: TrackStatus.CLOSED_WET }, 'POST')
+    await runFenceWatch(env, { blink: blink(), now: NOW })
+    now = new Date(NOW.getTime() + 10 * 60_000)
+    listed = [clip(7, 11, -5 * 60_000)]
+    await test()
+    await runFenceWatch(env, { blink: blink(), now })
+    expect(await queued()).toContainEqual({
+      topic: AlertTopic.FENCE,
+      tag: AlertTag.fence(),
+    })
+    expect(
+      (await json(await call(FENCE_CLIPS_PATH))).clips.map(
+        (kept: { id: number }) => kept.id,
+      ),
+    ).toEqual([7])
+  })
+
+  it('plays its clip from the alert, but never lists it for riders or starts the 12-hour hold', async () => {
+    listed = [clip(2, 11, 2 * DAY)]
+    await test()
+    const played = await call(fenceClipVideoPath(2))
+    expect(played.status).toBe(200)
+    expect(fetched).toEqual(['/api/v2/accounts/99/media/clip/2.mp4'])
+    expect(await json(await call(FENCE_CLIPS_PATH))).toEqual({ clips: [] })
+    expect((await fence()).alertsHeldUntil).toBeNull()
+  })
+
+  it('plays only the last test clip, for 7 days after the test', async () => {
+    listed = [clip(2, 11, 2 * DAY)]
+    await test()
+    listed = [clip(5, 11, DAY)]
+    await test()
+    expect((await call(fenceClipVideoPath(2))).status).toBe(404)
+    expect((await call(fenceClipVideoPath(5))).status).toBe(200)
+    // A sign-in the every-minute job kept renewing.
+    await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
+      .bind(new Date(NOW.getTime() + 9 * DAY).toISOString())
+      .run()
+    now = new Date(NOW.getTime() + 6.5 * DAY)
+    expect((await call(fenceClipVideoPath(5))).status).toBe(200)
+    now = new Date(NOW.getTime() + 8 * DAY)
+    expect((await call(fenceClipVideoPath(5))).status).toBe(404)
+  })
+
+  it('takes a Live View save too, so a clip can be made from the Blink app', async () => {
+    listed = [clip(2, 11, 2 * DAY), clip(6, 11, HOUR, { source: 'liveview' })]
+    await test()
+    expect(pushed.map((alert) => alert.url)).toEqual(['/?fence-clip=6'])
+  })
+
+  it("says what's missing when it can't send one", async () => {
+    listed = [clip(2, 11, 2 * DAY)]
+    const problem = async (response: Response) => [
+      response.status,
+      (await json(response)).error,
+    ]
+    // This phone has no alerts, or the request doesn't say which phone.
+    expect(
+      await problem(await test('https://web.push.apple.com/other')),
+    ).toEqual([400, FenceProblem.TEST_PHONE])
+    expect(await problem(await test(7))).toEqual([400, FenceProblem.TEST_PHONE])
+    // No clip from a ticked camera.
+    listed = [clip(3, 12, DAY)]
+    expect(await problem(await test())).toEqual([404, FenceProblem.TEST_CLIP])
+    // No camera ticked: Blink isn't asked.
+    await send(adminCameraFencePath(11), { isFenceAlert: false })
+    listedSince = []
+    expect(await problem(await test())).toEqual([
+      400,
+      FenceProblem.TEST_CAMERAS,
+    ])
+    expect(listedSince).toEqual([])
+    expect(pushed).toEqual([])
+  })
+
+  it('says when Blink is signed out, or the alert was not taken', async () => {
+    listed = [clip(2, 11, 2 * DAY)]
+    const problem = async () => {
+      const response = await test()
+      return [response.status, (await json(response)).error]
+    }
+    // Run out, but still signed in: the every-minute job renews it soon.
+    await env.DB.prepare('UPDATE blink_account SET expires_at = ?')
+      .bind(new Date(NOW.getTime() - 60_000).toISOString())
+      .run()
+    expect(await problem()).toEqual([503, FenceProblem.TEST_BLINK])
+    // Signed out: sign in again.
+    await env.DB.prepare('UPDATE blink_account SET is_refused = 1').run()
+    expect(await problem()).toEqual([503, FenceProblem.TEST_SIGNED_OUT])
+    await env.DB.prepare(
+      'UPDATE blink_account SET is_refused = 0, expires_at = ?',
+    )
+      .bind(new Date(NOW.getTime() + HOUR).toISOString())
+      .run()
+    // Blink's list failing, or the push service failing outright.
+    const clips = listed
+    listed = null as unknown as BlinkClip[]
+    expect(await problem()).toEqual([502, FenceProblem.TEST_BLINK])
+    listed = clips
+    const pushingBefore = pushing
+    pushing = async () => {
+      throw new Error('no network')
+    }
+    expect(await problem()).toEqual([502, FenceProblem.TEST_NOT_SENT])
+    pushing = pushingBefore
+    pushAnswer = 410
+    const refused = await test()
+    expect(refused.status).toBe(502)
+    expect((await json(refused)).error).toBe(FenceProblem.TEST_NOT_SENT)
+    // Alerts not set up on the site: nothing can go.
+    pushing = undefined
+    delete env.VAPID_KEY
+    const notSetUp = await test()
+    expect(notSetUp.status).toBe(503)
+    expect((await json(notSetUp)).error).toBe(PushProblem.NOT_SET_UP)
   })
 })

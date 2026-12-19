@@ -1,26 +1,33 @@
+import { PushProblem, fenceTestAlert } from '../../shared/alerts'
 import { adminRoute } from '../../shared/apiPaths'
 import { ADMIN_CAMERAS_PATH } from '../../shared/cameras'
 import {
   ADMIN_FENCE_PATH,
   FENCE_CLIPS_PATH,
   FENCE_PAUSE_PATH,
+  FENCE_TEST_DAYS,
+  FENCE_TEST_PATH,
   FenceProblem,
   PAUSE_HOURS,
   changedFenceSettings,
   fenceSettingsProblem,
   type AdminFence,
   type FenceClip,
+  type FenceTestSent,
 } from '../../shared/fence'
 import { ContentType, Header, Method, NO_STORE } from '../../shared/http'
+import type { Push } from '../alerts'
 import type { Env } from '../api'
 import type { Blink, BlinkPhoto } from '../blink'
+import type { PushTarget } from '../webPush'
 import { blinkSignedIn, withCurrentBlink } from '../cameras'
-import { clipCutoff, readFence, saveFenceSettings } from '../fence'
+import { DAY_MS, clipCutoff, readFence, saveFenceSettings } from '../fence'
 import { noteError } from '../siteErrors'
 import { ApiProblem, Problem, allow, body, reply } from './http'
 
 const FENCE_ROUTE = adminRoute(ADMIN_FENCE_PATH)
 const PAUSE_ROUTE = adminRoute(FENCE_PAUSE_PATH)
+const TEST_ROUTE = adminRoute(FENCE_TEST_PATH)
 const CAMERA_FENCE = new RegExp(
   `^${adminRoute(ADMIN_CAMERAS_PATH)}/([0-9]{1,15})/fence$`,
 )
@@ -52,15 +59,105 @@ async function adminFence(env: Env, now: Date): Promise<AdminFence> {
 }
 
 /**
+ * A test fence alert (D49; user, 2026-12-18: "I just want to experience
+ * that"): the newest clip in Blink from a camera that alerts, whatever its
+ * age or kind, goes to the phone that asked, and no other. Its clip plays
+ * from the alert; it's never listed for riders, and the 12-hour hold and
+ * the clips real alerts skip are left as they were.
+ */
+async function sendTest(
+  env: Env,
+  now: Date,
+  endpoint: unknown,
+  { blink, push }: { blink: Blink; push: Push | null },
+): Promise<FenceTestSent> {
+  if (push === null) throw new Problem(503, PushProblem.NOT_SET_UP)
+  const target =
+    typeof endpoint === 'string'
+      ? await env.DB.prepare(
+          'SELECT endpoint, p256dh, auth FROM push_subscription WHERE endpoint = ?',
+        )
+          .bind(endpoint)
+          .first<PushTarget>()
+      : null
+  if (target === null) throw new Problem(400, FenceProblem.TEST_PHONE)
+  const { results: picked } = await env.DB.prepare(
+    'SELECT id, name FROM camera WHERE is_fence_alert = 1',
+  ).all<{ id: number; name: string }>()
+  if (picked.length === 0) throw new Problem(400, FenceProblem.TEST_CAMERAS)
+  // Named as the site names it: Blink may leave a clip's camera name out.
+  const alerting = new Map(picked.map((camera) => [camera.id, camera.name]))
+  const since = new Date(now.getTime() - FENCE_TEST_DAYS * DAY_MS)
+  let clips
+  try {
+    // The sign-in as it is: the every-minute job alone renews or ends it.
+    clips = await withCurrentBlink(env, now, (tokens) =>
+      blink.clips(tokens, since.toISOString()),
+    )
+  } catch (error) {
+    await noteError(env, "A test fence alert's clips weren't read:", error)
+    throw new Problem(502, FenceProblem.TEST_BLINK)
+  }
+  // Not read: signed out, or a sign-in the every-minute job renews soon.
+  if (clips === null)
+    throw new Problem(
+      503,
+      (await blinkSignedIn(env))
+        ? FenceProblem.TEST_BLINK
+        : FenceProblem.TEST_SIGNED_OUT,
+    )
+  const newest = clips
+    .filter(
+      (clip) =>
+        !clip.deleted && clip.cameraId !== null && alerting.has(clip.cameraId),
+    )
+    .reduce<(typeof clips)[number] | null>(
+      (best, clip) =>
+        best === null || clip.createdAt > best.createdAt ? clip : best,
+      null,
+    )
+  if (newest === null) throw new Problem(404, FenceProblem.TEST_CLIP)
+  // Kept before it goes, so the clip plays as soon as the alert is tapped.
+  await env.DB.prepare(
+    `UPDATE fence_setting
+     SET test_clip_id = ?, test_clip_address = ?, test_sent_at = ? WHERE id = 1`,
+  )
+    .bind(newest.id, newest.address, now.toISOString())
+    .run()
+  const camera = alerting.get(newest.cameraId ?? 0) ?? newest.camera
+  const alert = fenceTestAlert({
+    id: newest.id,
+    camera,
+    recordedAt: newest.createdAt,
+  })
+  let answer: number
+  try {
+    answer = await push(target, JSON.stringify(alert))
+  } catch (error) {
+    await noteError(env, "A test fence alert wasn't sent:", error)
+    throw new Problem(502, FenceProblem.TEST_NOT_SENT)
+  }
+  if (answer < 200 || answer >= 300)
+    throw new Problem(502, FenceProblem.TEST_NOT_SENT)
+  return { camera, recordedAt: newest.createdAt }
+}
+
+/**
  * The admin's fence alerts (D47): whether on now, the settings, a pause,
- * and each camera's choice. Null for any other address.
+ * each camera's choice, and a test alert (D49). Null for any other address.
  */
 export async function fenceAdmin(
   request: Request,
   env: Env,
   now: Date,
   route: string,
+  helpers: { blink: Blink; push: Push | null },
 ): Promise<Response | null> {
+  if (route === TEST_ROUTE) {
+    allow(request, Method.POST)
+    const { endpoint } = await body(request)
+    return reply(await sendTest(env, now, endpoint, helpers))
+  }
   if (route === FENCE_ROUTE) {
     allow(request, Method.GET, Method.PUT)
     if (request.method === Method.PUT) {
@@ -179,8 +276,9 @@ const edgeCache = (): Cache | null =>
 
 /**
  * Riders' fence clips (D47): the list, and each kept clip's video, read
- * from Blink with the site's sign-in (kept at the edge after). Null for
- * any other address.
+ * from Blink with the site's sign-in (kept at the edge after). The last
+ * test alert's clip (D49) plays too, but is never listed. Null for any
+ * other address.
  */
 export async function fenceRoute(
   request: Request,
@@ -212,8 +310,13 @@ export async function fenceRoute(
       },
       range,
     )
+  // A kept clip, or the last test's (D49), each within its 7 days.
   const kept = await env.DB.prepare(
-    'SELECT address FROM fence_clip WHERE id = ? AND recorded_at >= ?',
+    `SELECT address FROM fence_clip WHERE id = ?1 AND recorded_at >= ?2
+     UNION ALL
+     SELECT test_clip_address FROM fence_setting
+     WHERE id = 1 AND test_clip_id = ?1 AND test_sent_at >= ?2
+     LIMIT 1`,
   )
     .bind(Number(asked[1]), clipCutoff(now))
     .first<{ address: string }>()

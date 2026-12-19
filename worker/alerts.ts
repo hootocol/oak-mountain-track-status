@@ -162,6 +162,12 @@ export async function alertStatements(
 /** Delivers one message; gives back the push service's answer. */
 export type Push = (target: PushTarget, message: string) => Promise<number>
 
+/** Delivery straight to one phone (D49); null until the site's key is set. */
+export function sitePush(env: Env, now: Date): Push | null {
+  const key = siteKey(env)
+  return key === null ? null : pushByFetch(key, now)
+}
+
 /** Delivery by fetch, signing once per push service for the run. */
 function pushByFetch(siteKey: JsonWebKey, now: Date): Push {
   const signed = new Map<string, Promise<string>>()

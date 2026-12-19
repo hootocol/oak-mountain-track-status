@@ -39,7 +39,11 @@ const PICTURES = new Set(['image/jpeg', 'image/png'])
 const VIDEOS = new Set<string>([ContentType.MP4])
 /** More than a Worker should hold at once: a photo or clip this big is turned down. */
 const MOST_MEDIA_BYTES = 50_000_000
-/** The most pages of clips read at once, as blinkpy does: a week's are far fewer. */
+/**
+ * The most pages of clips read at once, as blinkpy does: a week's are far
+ * fewer. A test fence alert reads 30 days: past these pages, some of those
+ * clips may be left out.
+ */
 const MOST_CLIP_PAGES = 9
 const JSON_TYPE = 'application/json'
 

@@ -1,6 +1,10 @@
 import { FenceReason, type AdminFence } from '../../../shared/fence'
 import { CLOSURE_REASON } from '../../../shared/track'
-import { formatClock, trackTimeOfDay } from '../../../shared/trackTime'
+import {
+  formatClock,
+  formatInstant,
+  trackTimeOfDay,
+} from '../../../shared/trackTime'
 
 /** Why fence alerts are on or off now, as the strip says it (D47). */
 function why(fence: AdminFence): string {
@@ -44,6 +48,11 @@ export const FenceWords = {
   closingSaved: (isOn: boolean) =>
     `Saved: fence alerts ${isOn ? 'on' : 'off'} while the track is closed.`,
   pause: (hours: number) => `Pause ${hours} h`,
+  TEST: 'Send me a test fence alert',
+  TEST_ABOUT:
+    "Sends this phone a fence alert with the newest clip from a ticked camera, so you can see what riders will. Nobody else gets it, and it doesn't hold back a real alert.",
+  testSent: (camera: string, recordedAt: string) =>
+    `Sent to this phone: the ${camera} camera's clip from ${formatInstant(recordedAt)}. Tap the alert to see what riders will see.`,
   /** The strip's line: on or off now, and why. */
   line(fence: AdminFence): string {
     const now = `Fence alerts are ${fence.state.isOn ? 'ON' : 'OFF'}: ${why(fence)}.`

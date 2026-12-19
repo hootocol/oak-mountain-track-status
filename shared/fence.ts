@@ -17,6 +17,16 @@ export const fenceClipVideoPath = (id: number) =>
 export const ADMIN_FENCE_PATH = `${ADMIN_API}/fence`
 /** Pauses them for some hours from now. */
 export const FENCE_PAUSE_PATH = `${ADMIN_FENCE_PATH}/pause`
+/** Sends the admin's own phone a test fence alert (D49). */
+export const FENCE_TEST_PATH = `${ADMIN_FENCE_PATH}/test`
+/** How far back a test looks for a clip in Blink: any clip will do. */
+export const FENCE_TEST_DAYS = 30
+
+/** What a test fence alert sent: the clip it carries. */
+export interface FenceTestSent {
+  camera: string
+  recordedAt: string
+}
 
 /** A clip that alerted, as riders see it. */
 export interface FenceClip {
@@ -184,6 +194,15 @@ export const FenceProblem = {
   CAMERA: 'Turn the fence alert on or off.',
   CLOSING: 'Tick or untick the fence alerts box.',
   CLIP: "That clip couldn't be read from Blink. Try again later.",
+  TEST_PHONE:
+    "This phone doesn't have alerts on. Turn them on with the bell at the top of the page, then try again.",
+  TEST_CAMERAS: 'Tick a camera that alerts first.',
+  TEST_CLIP: `None of the ticked cameras has a clip in Blink from the last ${FENCE_TEST_DAYS} days. Record one (walk past a camera, or save a Live View in the Blink app), then try again.`,
+  TEST_SIGNED_OUT:
+    'Blink is signed out, so no clip can be read. Sign in under Track cameras, then try again.',
+  TEST_BLINK: "Blink's clips couldn't be read. Try again in a few minutes.",
+  TEST_NOT_SENT:
+    "This phone's alert service didn't take the alert. Turn alerts off and on with the bell, then try again.",
 } as const
 
 /** How long a clip that alerted is kept, and shown (user, 2026-12-18). */

@@ -82,9 +82,11 @@ import {
   ADMIN_FENCE_PATH,
   FENCE_CLIPS_PATH,
   FENCE_PAUSE_PATH,
+  FENCE_TEST_PATH,
   type AdminFence,
   type FenceClip,
   type FenceSettings,
+  type FenceTestSent,
 } from '../shared/fence'
 import {
   FILE_NAME_HEADER,
@@ -257,6 +259,9 @@ export const api = {
       adminCameraFencePath(id),
       send(Method.PUT, { isFenceAlert }),
     ),
+  /** A test fence alert to this phone's alerts (D49). */
+  testFence: (endpoint: string) =>
+    call<FenceTestSent>(FENCE_TEST_PATH, send(Method.POST, { endpoint })),
   /** Riders' fence clips, the last 7 days. */
   fenceClips: () => call<{ clips: FenceClip[] }>(FENCE_CLIPS_PATH),
   /** Puts races on the dates, or replaces what's set for them. */

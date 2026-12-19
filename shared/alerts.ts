@@ -7,6 +7,7 @@ import { RaceState, TrackStatus, type Practice, type Race } from './track'
 import {
   clockWindow,
   formatClock,
+  formatInstant,
   formatTrackDate,
   shiftClock,
   trackTimeOfDay,
@@ -110,6 +111,8 @@ export const AlertTag = {
   cameras: () => 'cameras',
   /** One tag for fence alerts: a newer clip replaces an older one unread. */
   fence: () => 'fence',
+  /** A test fence alert (D49): never replaces a real one. */
+  fenceTest: () => 'fence-test',
 } as const
 
 export const PushProblem = {
@@ -165,6 +168,24 @@ export function fenceAlert(clip: {
     body: `The ${clip.camera} camera recorded motion at ${at}, ${clip.isNightly ? 'after hours' : 'while the track is closed'}. Tap to see the clip.`,
     url: `/?${FENCE_CLIP_PARAM}=${clip.id}`,
     tag: AlertTag.fence(),
+  }
+}
+
+/**
+ * A test fence alert (D49), for the admin's own phone: as a real one looks,
+ * marked a test, with a clip already in Blink.
+ */
+export function fenceTestAlert(clip: {
+  id: number
+  camera: string
+  recordedAt: string
+}): Alert {
+  const real = fenceAlert({ ...clip, isNightly: true })
+  return {
+    title: `Test: ${real.title}`,
+    body: `The ${clip.camera} camera's clip from ${formatInstant(clip.recordedAt)}. Riders who ticked fence alerts get one like this when a camera records motion while the track is locked up. Tap to see the clip.`,
+    url: real.url,
+    tag: AlertTag.fenceTest(),
   }
 }
 

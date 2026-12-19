@@ -10,9 +10,13 @@ import {
   ADMIN_FENCE_PATH,
   DEFAULT_FENCE_SETTINGS,
   FENCE_PAUSE_PATH,
+  FENCE_TEST_PATH,
+  FenceProblem,
   FenceReason,
   type AdminFence,
 } from '../../../shared/fence'
+import { formatInstant } from '../../../shared/trackTime'
+import { FAKE_ENDPOINT, fakePush } from '../../test/fakePush'
 import { TrackStatus } from '../../../shared/track'
 import { FenceAlerts, FenceStrip } from './FenceAlerts'
 import { refreshFence, resetFence, setFence } from './useFence'
@@ -55,6 +59,8 @@ const CAMERAS = {
   ],
 }
 
+/** What the stubbed server says to anything it has no reply for. */
+const NOT_FOUND = 'Nothing here.'
 let replies: Record<string, unknown>
 let calls: { method: string; path: string; body: unknown }[]
 
@@ -72,7 +78,7 @@ beforeEach(() => {
     const reply = replies[`${method} ${path}`]
     return reply
       ? Response.json(reply)
-      : Response.json({ error: 'Nothing here.' }, { status: 404 })
+      : Response.json({ error: NOT_FOUND }, { status: 404 })
   })
 })
 
@@ -276,5 +282,63 @@ describe('The fence alerts panel (D47)', () => {
     expect(sent('PUT', adminCameraFencePath(12))).toEqual([
       { isFenceAlert: true },
     ])
+  })
+})
+
+describe('A test fence alert, to this phone (D49)', () => {
+  const TEST = 'Send me a test fence alert'
+  const RECORDED = '2026-12-16T21:12:00.000Z'
+
+  it("sends one to this phone's alerts, and says which clip it carries", async () => {
+    fakePush({
+      subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array() },
+    })
+    replies[`POST ${FENCE_TEST_PATH}`] = {
+      camera: 'Gate',
+      recordedAt: RECORDED,
+    }
+    render(<FenceAlerts />)
+    await userEvent.click(await screen.findByRole('button', { name: TEST }))
+    expect(
+      await screen.findByText(
+        `Sent to this phone: the Gate camera's clip from ${formatInstant(RECORDED)}. Tap the alert to see what riders will see.`,
+      ),
+    ).toBeTruthy()
+    expect(sent('POST', FENCE_TEST_PATH)).toEqual([{ endpoint: FAKE_ENDPOINT }])
+  })
+
+  it('says to turn on alerts first on a phone without them, asking nothing', async () => {
+    fakePush()
+    render(<FenceAlerts />)
+    await userEvent.click(await screen.findByRole('button', { name: TEST }))
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      FenceProblem.TEST_PHONE,
+    )
+    expect(sent('POST', FENCE_TEST_PATH)).toEqual([])
+  })
+
+  it("says why the site couldn't send one", async () => {
+    fakePush({
+      subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array() },
+    })
+    render(<FenceAlerts />)
+    await userEvent.click(await screen.findByRole('button', { name: TEST }))
+    expect((await screen.findByRole('alert')).textContent).toBe(NOT_FOUND)
+  })
+
+  it('clears what was sent once something else is tapped', async () => {
+    fakePush({
+      subscription: { endpoint: FAKE_ENDPOINT, key: new Uint8Array() },
+    })
+    replies[`POST ${FENCE_TEST_PATH}`] = {
+      camera: 'Gate',
+      recordedAt: RECORDED,
+    }
+    render(<FenceAlerts />)
+    await userEvent.click(await screen.findByRole('button', { name: TEST }))
+    await screen.findByText(/^Sent to this phone/)
+    await userEvent.click(screen.getByRole('button', { name: 'Pause 1 h' }))
+    await screen.findByRole('alert')
+    expect(screen.queryByText(/^Sent to this phone/)).toBeNull()
   })
 })
