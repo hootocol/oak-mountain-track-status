@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.5',
+    date: '2026-12-18',
+    title: 'Fence alerts, looked into',
+    improved: [
+      {
+        what: "For track staff: when Send me a test fence alert finds no clip, the site notes what Blink's clip list held, without its contents, to find why.",
+      },
+    ],
+  },
+  {
     version: '1.19.4',
     date: '2026-12-18',
     title: 'Fence alerts find the clips',
