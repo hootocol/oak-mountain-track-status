@@ -80,20 +80,37 @@ describe('Track photos (user, 2026-12-17)', () => {
     expect(within(pane).getAllByText('Taken today at 3:00 pm')).toHaveLength(2)
   })
 
-  it('has no button when no camera has a new photo', async () => {
+  // Never hidden (user, 2026-12-18: "Never hide the camera button").
+  it('keeps the button when no camera has a new photo, the pane saying so', async () => {
     photos = []
     render(<TrackPhotos now={new Date('2026-12-18T21:20:00Z')} />)
     await vi.waitFor(() => expect(asked).toBe(1))
-    await new Promise((done) => setTimeout(done, 20))
-    expect(screen.queryByRole('button')).toBeNull()
+    await userEvent.click(
+      screen.getByRole('button', { name: TrackPhotosWords.SEE }),
+    )
+    const pane = screen.getByRole('dialog', { name: TrackPhotosWords.HEADING })
+    expect(await within(pane).findByText(TrackPhotosWords.NONE)).toBeTruthy()
   })
 
-  it("has no button when the photos can't be reached", async () => {
+  it("keeps the button when the photos can't be reached", async () => {
     photos = null
     render(<TrackPhotos now={new Date('2026-12-18T21:20:00Z')} />)
     await vi.waitFor(() => expect(asked).toBe(1))
     await new Promise((done) => setTimeout(done, 20))
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: TrackPhotosWords.SEE }),
+    ).toBeTruthy()
+  })
+
+  it('at night with no photo, the pane says the cameras rest', async () => {
+    photos = []
+    render(<TrackPhotos now={new Date('2026-12-19T05:30:00Z')} />)
+    await userEvent.click(
+      screen.getByRole('button', { name: TrackPhotosWords.SEE }),
+    )
+    const pane = screen.getByRole('dialog', { name: TrackPhotosWords.HEADING })
+    expect(await within(pane).findByText(TrackPhotosWords.NIGHT)).toBeTruthy()
+    expect(within(pane).queryByText(TrackPhotosWords.NONE)).toBeNull()
   })
 
   it('on a page left open, drops photos as they get old and looks again each hour', async () => {
@@ -102,10 +119,12 @@ describe('Track photos (user, 2026-12-17)', () => {
     )
     await screen.findByRole('button', { name: TrackPhotosWords.SEE })
     expect(asked).toBe(1)
-    // Past three hours old, with nothing newer: no button.
+    // Past three hours old, with nothing newer: the button stays.
     photos = []
     rerender(<TrackPhotos now={new Date('2026-12-19T00:01:00Z')} />)
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: TrackPhotosWords.SEE }),
+    ).toBeTruthy()
     await vi.waitFor(() => expect(asked).toBe(2))
     // Within the same hour, it doesn't look again.
     rerender(<TrackPhotos now={new Date('2026-12-19T00:30:00Z')} />)
@@ -138,6 +157,33 @@ describe('Track photos (user, 2026-12-17)', () => {
           .map((img) => img.getAttribute('src')),
       ).toEqual([cameraPhotoPath(12, newer.takenAt)]),
     )
+  })
+
+  it("at night, shows the evening's last photos with when each was taken, saying the cameras rest (user, 2026-12-18)", async () => {
+    const evening = { ...FIRST, takenAt: '2026-12-19T01:10:00.000Z' } // 7:10 pm
+    photos = [evening]
+    const night = new Date('2026-12-19T05:30:00Z') // 11:30 pm
+    render(<TrackPhotos now={night} />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: TrackPhotosWords.SEE }),
+    )
+    const pane = screen.getByRole('dialog', { name: TrackPhotosWords.HEADING })
+    await within(pane).findByRole('img')
+    expect(within(pane).getByText('Taken today at 7:10 pm')).toBeTruthy()
+    expect(within(pane).getByText(TrackPhotosWords.NIGHT)).toBeTruthy()
+    expect(TrackPhotosWords.NIGHT).toBe(
+      'The cameras rest overnight. New photos come after 6:00 am.',
+    )
+  })
+
+  it('says nothing of the night by day', async () => {
+    render(<TrackPhotos now={new Date('2026-12-18T21:20:00Z')} />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: TrackPhotosWords.SEE }),
+    )
+    const pane = screen.getByRole('dialog', { name: TrackPhotosWords.HEADING })
+    await within(pane).findAllByRole('img')
+    expect(within(pane).queryByText(/rest overnight/)).toBeNull()
   })
 
   it('keeps an open pane open when its photos get old, saying so', async () => {
@@ -296,8 +342,10 @@ describe('Fence alert clips (D47)', () => {
     render(<TrackPhotos now={NOW} />)
     await vi.waitFor(() => expect(topicsHere).toHaveBeenCalled())
     expect(clipsAsked).toBe(false)
-    expect(
-      screen.queryByRole('button', { name: TrackPhotosWords.SEE }),
-    ).toBeNull()
+    await userEvent.click(
+      screen.getByRole('button', { name: TrackPhotosWords.SEE }),
+    )
+    const pane = screen.getByRole('dialog', { name: TrackPhotosWords.HEADING })
+    expect(within(pane).queryByText(TrackPhotosWords.CLIPS)).toBeNull()
   })
 })

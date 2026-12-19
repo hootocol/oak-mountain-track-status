@@ -482,7 +482,7 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
         // As riders get it, word for word (user, 2026-12-18: it should say
         // someone was there when they shouldn't be).
         title: "Test: Someone's at the track",
-        body: `The Gate camera recorded motion at ${formatClock(trackTimeOfDay(new Date(recordedAt)))}, after hours. Tap to see the clip.`,
+        body: `Gate camera, ${formatClock(trackTimeOfDay(new Date(recordedAt)))}, after hours. Tap to watch.`,
         // Opened in the admin app the test was sent from: a phone's admin
         // app can't open the riders' page (user, 2026-12-18: tapped, it
         // opened nothing).
@@ -497,7 +497,7 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
   it('names the camera as the site does, when Blink leaves its name out', async () => {
     listed = [clip(2, 11, 2 * DAY, { camera: '' })]
     expect((await json(await test())).camera).toBe('Gate')
-    expect(pushed[0].body).toMatch(/^The Gate camera recorded motion/)
+    expect(pushed[0].body).toMatch(/^Gate camera,/)
   })
 
   it('leaves a real alert for the same clip to go later', async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   cameraPhotoPath,
+  isCameraNight,
   isFreshPhoto,
   type TrackPhoto,
 } from '../../shared/cameras'
@@ -21,7 +22,8 @@ const HOUR_MS = 3_600_000
  * Track photos (user, 2026-12-17; PLAN D45): a camera in the header, on
  * every page (user, 2026-12-18), that opens a pane with the newest photo
  * from each camera the operator put on the site, so riders can see the
- * track for themselves. With no new photo, there's no camera.
+ * track for themselves. Always there, even with no photo to show (user,
+ * 2026-12-18: "Never hide the camera button"): the pane then says why.
  */
 export function TrackPhotos({ now: given }: { now?: Date } = {}) {
   const ticking = useNow()
@@ -98,10 +100,10 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
     }
   }, [hour, opened])
 
-  // Gone once too old, even before the next look; an open pane stays open
-  // until closed, saying there's none.
+  // Gone once too old, even before the next look; the pane then says
+  // there's none.
   const photos = listed.filter((photo) => isFreshPhoto(photo.takenAt, now))
-  if (photos.length === 0 && clips.length === 0 && !isOpen) return null
+  const night = isCameraNight(now)
 
   return (
     <>
@@ -127,6 +129,7 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
             <p>{TrackPhotosWords.LOOKING}</p>
           ) : (
             <>
+              {night && <p>{TrackPhotosWords.NIGHT}</p>}
               <div className="track-photos">
                 {photos.map((photo) => (
                   <figure key={photo.id} className="track-photos__photo">
@@ -141,7 +144,7 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
                   </figure>
                 ))}
               </div>
-              {photos.length === 0 && <p>{TrackPhotosWords.NONE}</p>}
+              {photos.length === 0 && !night && <p>{TrackPhotosWords.NONE}</p>}
               {clips.length > 0 && (
                 <section className="fence-clips">
                   <h3 className="fence-clips__heading">

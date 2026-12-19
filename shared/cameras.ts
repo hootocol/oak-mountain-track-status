@@ -1,4 +1,5 @@
 import { ADMIN_API, API } from './adminApp'
+import { addDays, shiftClock, trackDate, trackTimeOfDay } from './trackTime'
 
 /**
  * Track photos from the track's Blink cameras (user, 2026-12-17; PLAN D45).
@@ -53,13 +54,41 @@ export const isCameraShown = (value: unknown): value is CameraShown =>
 
 /**
  * A photo older than this isn't shown to riders: it could show a track
- * that has changed since (and at night, the cameras may take none).
+ * that has changed since.
  */
 export const FRESH_PHOTO_HOURS = 3
 
-/** Whether a photo taken `takenAt` (ISO) is new enough to show riders at `now`. */
-export const isFreshPhoto = (takenAt: string, now: Date) =>
-  now.getTime() - Date.parse(takenAt) <= FRESH_PHOTO_HOURS * 3_600_000
+/**
+ * Cameras are asked for photos only in these hours, track time (user,
+ * 2026-12-18): a night photo is mostly dark, and each one takes battery.
+ */
+export const PHOTO_ASK_FROM = '06:00'
+export const PHOTO_ASK_UNTIL = '20:00'
+
+/** Whether the cameras are resting for the night at `now`: none are asked. */
+export function isCameraNight(now: Date): boolean {
+  const time = trackTimeOfDay(now)
+  return time < PHOTO_ASK_FROM || time >= PHOTO_ASK_UNTIL
+}
+
+/**
+ * Whether a photo taken `takenAt` (ISO) is new enough to show riders at
+ * `now`: up to FRESH_PHOTO_HOURS old by day. At night the clock stops at
+ * 8 pm, so the evening's last photos stay up while the cameras rest, each
+ * saying when it was taken (user, 2026-12-18).
+ */
+export function isFreshPhoto(takenAt: string, now: Date): boolean {
+  if (now.getTime() - Date.parse(takenAt) <= FRESH_PHOTO_HOURS * 3_600_000)
+    return true
+  if (!isCameraNight(now)) return false
+  // In track time, from FRESH_PHOTO_HOURS before this night began.
+  const today = trackDate(now)
+  const nightBegan =
+    trackTimeOfDay(now) >= PHOTO_ASK_UNTIL ? today : addDays(today, -1)
+  const taken = new Date(takenAt)
+  const from = `${nightBegan} ${shiftClock(PHOTO_ASK_UNTIL, -FRESH_PHOTO_HOURS * 60)}`
+  return `${trackDate(taken)} ${trackTimeOfDay(taken)}` >= from
+}
 
 /** One camera's photo on the site. */
 export interface TrackPhoto {

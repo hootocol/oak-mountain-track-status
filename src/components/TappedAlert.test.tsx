@@ -58,7 +58,7 @@ const keep = (id: string, words: object) =>
 describe('a tapped fence alert (D47)', () => {
   const FENCE = {
     title: "Someone's at the track",
-    body: 'The Gate camera recorded motion at 11:40 pm, after hours. Tap to see the clip.',
+    body: 'Gate camera, 11:40 pm, after hours. Tap to watch.',
   }
 
   it('shows the camera clip with the alert, and takes it out of the address', async () => {

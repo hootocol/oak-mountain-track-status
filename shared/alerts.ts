@@ -164,7 +164,8 @@ export function fenceAlert(clip: {
   const at = formatClock(trackTimeOfDay(new Date(clip.recordedAt)))
   return {
     title: "Someone's at the track",
-    body: `The ${clip.camera} camera recorded motion at ${at}, ${clip.isNightly ? 'after hours' : 'while the track is closed'}. Tap to see the clip.`,
+    // Short enough to read whole on a phone (user, 2026-12-18).
+    body: `${clip.camera} camera, ${at}, ${clip.isNightly ? 'after hours' : 'track closed'}. Tap to watch.`,
     url: `/?${FENCE_CLIP_PARAM}=${clip.id}`,
     tag: AlertTag.fence(),
   }

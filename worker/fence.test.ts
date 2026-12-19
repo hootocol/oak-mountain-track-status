@@ -157,7 +157,8 @@ describe('Watching for someone at the locked track (D47)', () => {
     const message = JSON.parse(sent[0].message)
     expect(message.title).toBe("Someone's at the track")
     expect(message.body).toBe(
-      'The Gate camera recorded motion at 3:11 pm, while the track is closed. Tap to see the clip.',
+      // Short enough to read whole on a phone (user, 2026-12-18).
+      'Gate camera, 3:11 pm, track closed. Tap to watch.',
     )
     expect(message.url).toBe('/?fence-clip=2')
     // The next minute: the same clip doesn't alert again.

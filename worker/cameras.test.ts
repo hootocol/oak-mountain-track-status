@@ -937,6 +937,20 @@ describe('The photos on the site', () => {
     )
   })
 
+  it("keeps the evening's last photo up overnight, as the cameras rest (user, 2026-12-18)", async () => {
+    const evening = '2026-12-19T01:10:00.000Z' // 7:10 pm
+    await env.DB.prepare('UPDATE camera SET taken_at = ? WHERE id = 12')
+      .bind(evening)
+      .run()
+    now = new Date('2026-12-19T05:30:00Z') // 11:30 pm
+    expect(
+      (await json(await call(CAMERAS_PATH))).photos.map(
+        (photo: { id: number }) => photo.id,
+      ),
+    ).toEqual([12])
+    expect((await call(cameraPhotoPath(12, evening))).status).toBe(200)
+  })
+
   it('stops showing a camera the moment it is turned off', async () => {
     await show(12, CameraShown.OFF)
     expect((await json(await call(CAMERAS_PATH))).photos).toEqual([])
