@@ -38,6 +38,19 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.4',
+    date: '2026-12-18',
+    title: 'Fence alerts find the clips',
+    fixed: [
+      {
+        what: "The site couldn't read the cameras' clips, so no fence alert would have gone. It reads them now, so an alert comes with its clip when someone's at the locked track.",
+      },
+      {
+        what: 'For track staff: Send me a test fence alert said no camera had a clip when they did. It finds them now.',
+      },
+    ],
+  },
+  {
     version: '1.19.3',
     date: '2026-12-18',
     title: 'Fence alerts, tried out',
