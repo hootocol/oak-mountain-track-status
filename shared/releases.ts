@@ -38,6 +38,19 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.10',
+    date: '2026-12-19',
+    title: 'Fence clips you can watch',
+    improved: [
+      {
+        what: 'A fence alert now waits until its clip is ready to watch, so tapping it plays the clip. It still comes within a few minutes if the clip is slow to arrive.',
+      },
+      {
+        what: "For track staff: the test fence alert's clip stays in the camera pane under Fence alert clips, marked as a test, so it can be watched again after it's closed.",
+      },
+    ],
+  },
+  {
     version: '1.19.9',
     date: '2026-12-19',
     title: 'Fence alerts, sooner',
