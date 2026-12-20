@@ -38,6 +38,17 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.20.0',
+    date: '2026-12-20',
+    title: 'Would a win count toward moving up?',
+    newThings: [
+      {
+        what: 'Ask Moto whether a win would count toward moving up: send a photo of the moto sheet, and Moto says for each Novice and Intermediate whether a win in that class would count, and why.',
+        how: 'Open Ask Moto, ask "Would a win in my class count toward moving up?" and send a photo of the moto sheet when Moto asks.',
+      },
+    ],
+  },
+  {
     version: '1.19.15',
     date: '2026-12-20',
     title: 'A shorter admin page',
