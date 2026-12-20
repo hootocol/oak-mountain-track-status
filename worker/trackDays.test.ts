@@ -351,6 +351,24 @@ describe("the admin page's weather card (D32)", () => {
     expect(shown.answer).toBeNull()
   })
 
+  it("gives each day's weather from today on, for why the forecast says what it does", async () => {
+    rain = { 2: { rain: 0.4, chance: 70, high: 48, sunHours: 2 } }
+    const shown = await card()
+    expect(shown.rainDays.map((d: { date: string }) => d.date)).toEqual(
+      Array.from({ length: 6 }, (_, i) => dayFrom(i)),
+    )
+    expect(shown.rainDays[2]).toEqual({
+      date: dayFrom(2),
+      rain: 0.4,
+      high: 48,
+      chance: 70,
+      nightRain: 0,
+      sunHours: 2,
+      windMph: 8,
+      evaporation: null,
+    })
+  })
+
   it('asks about reopening when it looks dry but is closed for wet', async () => {
     await setStatus(TrackStatus.CLOSED_WET)
     const shown = await card()
@@ -378,7 +396,7 @@ describe("the admin page's weather card (D32)", () => {
   it("says so when the weather can't be read", async () => {
     weatherFails = true
     const shown = await card()
-    expect(shown).toMatchObject({ chances: [], question: null })
+    expect(shown).toMatchObject({ chances: [], rainDays: [], question: null })
   })
 })
 

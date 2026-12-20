@@ -57,7 +57,11 @@ export function WeatherCheck({
         )
       )}
       {/* Set even when the weather can't be read: a work day is still a work day. */}
-      <ForecastDays tools={tools} chances={check?.chances ?? null} />
+      <ForecastDays
+        tools={tools}
+        chances={check?.chances ?? null}
+        rainDays={check?.rainDays ?? []}
+      />
     </section>
   )
 }

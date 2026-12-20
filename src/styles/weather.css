@@ -234,6 +234,64 @@
   color: var(--on-dark);
 }
 
+/* A day the operator set, on the admin page (user, 2026-12-20): a pencil
+   in its corner, so it's never taken for the weather's guess. */
+.outlook__day--set {
+  position: relative;
+}
+
+.outlook__set {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.3rem;
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border: 2px solid var(--paper);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--plate);
+}
+
+.outlook__set .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* The admin's row sits on a white card, not the dark band. */
+.forecast-days .outlook__days {
+  margin-top: 0.75rem;
+}
+
+.forecast-days .outlook__day--unknown {
+  border-color: var(--rule);
+  background: var(--paper);
+}
+
+.forecast-days .outlook__day--unknown .outlook__name,
+.forecast-days .outlook__day--unknown .outlook__date,
+.forecast-days .outlook__day--unknown .outlook__word {
+  color: var(--muted);
+}
+
+.forecast-days .outlook__day[aria-expanded='true'] {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--ink);
+}
+
+.forecast-days .outlook__why-pane {
+  border: 1.5px solid var(--rule);
+  background: var(--mist);
+}
+
+.forecast-days .outlook__why-pane .forecast-day {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
 /* Small phones: tighter, so "Closed" and "Maybe" fit their tile. */
 @media (max-width: 24rem) {
   .outlook__days {

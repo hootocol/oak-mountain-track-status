@@ -42,6 +42,16 @@ export const AdminOutlookWords = {
     [OutlookKind.UNKNOWN]: 'no guess yet',
   },
   NOT_READ: 'not read',
+  /** The day tiles, as riders see them (user, 2026-12-20). */
+  TAP: 'Tap a day to see why the weather says what it does, and to set it. A pencil marks a day you set.',
+  /** A day the operator set: on its tile, read out, and its pane. */
+  SET_BY_YOU: 'set by you',
+  YOU_SET: (words: string) => `You set this day: ${words.toLowerCase()}.`,
+  /** At the bottom of a day opened: what riders see. */
+  CHOICES: 'Forecast riders see',
+  /** Sun and wind change how much rain closes the track. */
+  SUN: (hours: number) => `Sun: about ${hours} h`,
+  WIND: (mph: number) => `Top wind: ${mph} mph`,
   NOT_READ_NOTE:
     "The weather can't be read here just now, so its guesses aren't shown. Riders' phones read it themselves, so they still see them.",
   SAVED: (day: string) => `Saved the forecast for ${day}.`,

@@ -142,7 +142,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     holdRiders: null,
     pushKey: PUSH_KEY,
     alerts: new Map(),
-    weatherCheck: { chances: [], question: null, answer: null },
+    weatherCheck: { chances: [], rainDays: [], question: null, answer: null },
     failWeatherCheck: false,
     adminAlerts: new Map(),
     questionLog: { days: [], questions: [] },

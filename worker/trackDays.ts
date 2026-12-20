@@ -214,6 +214,7 @@ export async function weatherCard(
   const todays = chances.find((c) => c.date === today)
   return {
     chances,
+    rainDays: (forecast?.rainDays ?? []).filter((day) => day.date >= today),
     question: answer ? null : questionFor(todays?.chance, status),
     answer,
   }

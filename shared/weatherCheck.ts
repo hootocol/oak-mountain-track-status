@@ -1,5 +1,6 @@
 import { ADMIN_API } from './adminApp'
 import type { DayChance } from './trackDrying'
+import type { RainDay } from './weather'
 
 /** The admin page's weather check (D32). */
 export const WEATHER_CHECK_PATH = `${ADMIN_API}/weather`
@@ -24,6 +25,11 @@ export const WeatherProblem = {
 
 export interface WeatherCard {
   chances: DayChance[]
+  /**
+   * Each day's weather from today on, as the rain rules read it: why each
+   * day of the forecast says what it does (user, 2026-12-20).
+   */
+  rainDays: RainDay[]
   question: WeatherQuestion | null
   answer: WeatherAnswer | null
 }

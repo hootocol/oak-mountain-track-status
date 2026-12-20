@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import {
   OutlookKind,
   PlannedForecast,
@@ -7,9 +7,11 @@ import {
   type PlannedDay,
 } from '../../../shared/outlook'
 import type { DayChance } from '../../../shared/trackDrying'
+import type { RainDay } from '../../../shared/weather'
 import { formatTrackDate } from '../../../shared/trackTime'
 import { api } from '../../api'
 import { AdminOutlookWords } from '../../components/outlookWords'
+import { DayWhy, OutlookRow } from '../../components/TrackOutlook'
 import type { AdminTools } from './tools'
 
 /** The choice that puts a day back to the weather's guess. */
@@ -31,25 +33,32 @@ function withDay(
 }
 
 /**
- * The 7-day track forecast in the admin (user, 2026-12-13): each of the
- * next 7 days a row of choices, the one picked being what riders see:
- * Weather (naming its guess, so a day left to it isn't taken for unset),
- * Open, Wet or Work. It never changes the track's status. The set days come
- * with the track status; a choice shows at once and is put back if it
- * can't be saved.
+ * The 7-day track forecast in the admin, laid out as riders see it (user,
+ * 2026-12-20): a row of day tiles, a day the operator set marked. A tile
+ * opens the day's why, as on the rider page, with its choices at the
+ * bottom, the one picked being what riders see: Weather (naming its guess,
+ * so a day left to it isn't taken for unset), Open, Wet or Work. It never
+ * changes the track's status. The set days come with the track status; a
+ * choice shows at once and is put back if it can't be saved.
  */
 export function ForecastDays({
   tools,
   chances,
+  rainDays,
 }: {
   tools: AdminTools
   /** The weather's chances; null while they can't be had. */
   chances: readonly DayChance[] | null
+  /** Each day's weather, as the chances were worked out from. */
+  rainDays: readonly RainDay[]
 }) {
   const { reply, today, busy, update, change } = tools
   const headingId = useId()
+  const paneId = useId()
+  const [open, setOpen] = useState<string | null>(null)
+  const days = outlookDays(today, chances ?? [], reply.planned)
   const weatherOnly = outlookDays(today, chances ?? [], [])
-  const shown = outlookDays(today, chances ?? [], reply.planned)
+  const shown = days.find((day) => day.date === open)
 
   const choose = (date: string, value: string) => {
     const forecast = isPlannedForecast(value) ? value : null
@@ -84,60 +93,106 @@ export function ForecastDays({
           {AdminOutlookWords.NOT_READ_NOTE}
         </p>
       )}
-      <ul className="forecast-days__list" aria-labelledby={headingId}>
-        {shown.map((day, i) => {
-          const name = formatTrackDate(day.date)
-          const picked = day.isSet ? day.kind : WEATHER
-          const guess = weatherOnly[i].kind
-          const options: { value: string; kind: string; label: ReactNode }[] = [
-            {
-              value: WEATHER,
-              kind: notRead ? OutlookKind.UNKNOWN : guess,
-              label: (
-                <>
-                  {AdminOutlookWords.CHOICE.WEATHER}{' '}
-                  <span className="forecast-day__says">
-                    {notRead
-                      ? AdminOutlookWords.NOT_READ
-                      : AdminOutlookWords.WEATHER_SAYS[guess]}
-                  </span>
-                </>
-              ),
-            },
-            ...SETTINGS.map((setting) => ({
-              value: setting,
-              kind: setting,
-              label: AdminOutlookWords.CHOICE[setting],
-            })),
-          ]
-          return (
-            <li key={day.date}>
-              <fieldset className="forecast-day" disabled={busy}>
-                <legend className="forecast-day__name">{name}</legend>
-                <div className="forecast-day__choices">
-                  {options.map((option) => (
-                    <label
-                      key={option.value}
-                      className={`forecast-day__choice forecast-day__choice--${option.kind}`}
-                    >
-                      <input
-                        type="radio"
-                        className="sr-only"
-                        name={`${headingId}-${day.date}`}
-                        value={option.value}
-                        checked={picked === option.value}
-                        onChange={() => choose(day.date, option.value)}
-                      />
-                      <span>{option.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            </li>
-          )
-        })}
-      </ul>
-      <p className="admin-card__note">{AdminOutlookWords.NOTE}</p>
+      <OutlookRow
+        days={days}
+        label={AdminOutlookWords.HEADING}
+        open={open}
+        paneId={paneId}
+        onToggle={(date) => setOpen(open === date ? null : date)}
+        forStaff
+      />
+      {shown && (
+        <DayWhy
+          id={paneId}
+          day={shown}
+          rain={rainDays.find((d) => d.date === shown.date)}
+          chance={chances?.find((c) => c.date === shown.date)}
+          onClose={() => setOpen(null)}
+          forStaff
+        >
+          <DayChoices
+            date={shown.date}
+            picked={shown.isSet ? shown.kind : WEATHER}
+            guess={
+              notRead
+                ? null
+                : (weatherOnly.find((d) => d.date === shown.date)?.kind ??
+                  OutlookKind.UNKNOWN)
+            }
+            busy={busy}
+            onChoose={(value) => choose(shown.date, value)}
+          />
+        </DayWhy>
+      )}
+      <p className="admin-card__note forecast-days__note">
+        {AdminOutlookWords.TAP} {AdminOutlookWords.NOTE}
+      </p>
     </div>
+  )
+}
+
+/**
+ * A day's choices, at the bottom of its pane: the one picked is what riders
+ * see. The weather's says its guess, or (null) that it wasn't read.
+ */
+function DayChoices({
+  date,
+  picked,
+  guess,
+  busy,
+  onChoose,
+}: {
+  date: string
+  picked: string
+  guess: OutlookKind | null
+  busy: boolean
+  onChoose: (value: string) => void
+}) {
+  const name = useId()
+  const options = [
+    {
+      value: WEATHER,
+      kind: guess ?? OutlookKind.UNKNOWN,
+      label: (
+        <>
+          {AdminOutlookWords.CHOICE.WEATHER}{' '}
+          <span className="forecast-day__says">
+            {guess === null
+              ? AdminOutlookWords.NOT_READ
+              : AdminOutlookWords.WEATHER_SAYS[guess]}
+          </span>
+        </>
+      ),
+    },
+    ...SETTINGS.map((setting) => ({
+      value: setting,
+      kind: setting,
+      label: <>{AdminOutlookWords.CHOICE[setting]}</>,
+    })),
+  ]
+  return (
+    <fieldset className="forecast-day" disabled={busy}>
+      <legend className="forecast-day__name">
+        {AdminOutlookWords.CHOICES}
+      </legend>
+      <div className="forecast-day__choices">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className={`forecast-day__choice forecast-day__choice--${option.kind}`}
+          >
+            <input
+              type="radio"
+              className="sr-only"
+              name={`${name}-${date}`}
+              value={option.value}
+              checked={picked === option.value}
+              onChange={() => onChoose(option.value)}
+            />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import {
   FROM_CHANCE,
   OUTLOOK_WORDS,
@@ -11,9 +11,9 @@ import { openChances, type DayChance } from '../../shared/trackDrying'
 import type { RainDay } from '../../shared/weather'
 import { datePlate, formatTrackDate } from '../../shared/trackTime'
 import type { WeatherState } from '../useWeather'
-import { CloseIcon } from './icons'
+import { CloseIcon, PencilIcon } from './icons'
 import { MotoBot } from './MotoBot'
-import { OutlookWords } from './outlookWords'
+import { AdminOutlookWords, OutlookWords } from './outlookWords'
 
 /**
  * Each kind in a word, to fit a day's tile, and why when it's closed; the
@@ -29,20 +29,28 @@ const SHORT: Record<OutlookKind, readonly [string, string?]> = {
 
 const inches = (n: number) => Math.round(n * 100) / 100
 
-/** What's behind one day's forecast (user, 2026-12-13): the weather, and
- * whether the track set it. */
-function DayWhy({
+/**
+ * What's behind one day's forecast (user, 2026-12-13): the weather, and
+ * whether the track set it. The admin's (user, 2026-12-20) also gives the
+ * sun and wind, which change how much rain closes the track, and its
+ * choices at the bottom.
+ */
+export function DayWhy({
   id,
   day,
   rain,
   chance,
   onClose,
+  forStaff = false,
+  children,
 }: {
   id: string
   day: OutlookDay
   rain: RainDay | undefined
   chance: DayChance | undefined
   onClose: () => void
+  forStaff?: boolean
+  children?: ReactNode
 }) {
   const name = OutlookWords.DAY(
     formatTrackDate(day.date),
@@ -56,6 +64,12 @@ function DayWhy({
           inches(rain.nightRain) > 0 &&
           OutlookWords.NIGHT(inches(rain.nightRain)),
         rain.high !== null && OutlookWords.HIGH(Math.round(rain.high)),
+        forStaff &&
+          rain.sunHours !== null &&
+          AdminOutlookWords.SUN(Math.round(rain.sunHours)),
+        forStaff &&
+          rain.windMph !== null &&
+          AdminOutlookWords.WIND(Math.round(rain.windMph)),
       ].filter((fact): fact is string => Boolean(fact))
     : []
   return (
@@ -83,7 +97,13 @@ function DayWhy({
           <CloseIcon />
         </button>
       </div>
-      {day.isSet && <p>{OutlookWords.SET(OUTLOOK_WORDS[day.kind])}</p>}
+      {day.isSet && (
+        <p>
+          {(forStaff ? AdminOutlookWords.YOU_SET : OutlookWords.SET)(
+            OUTLOOK_WORDS[day.kind],
+          )}
+        </p>
+      )}
       {day.isSet && chance && (
         <p>
           {OutlookWords.WEATHER_SAYS(OUTLOOK_WORDS[FROM_CHANCE[chance.chance]])}
@@ -103,7 +123,72 @@ function DayWhy({
       ) : (
         <p>{OutlookWords.NO_WEATHER}</p>
       )}
+      {children}
     </div>
+  )
+}
+
+/**
+ * The row of day tiles (user, 2026-12-13), one opened at a time. On the
+ * admin page a day the operator set is marked, so it's never taken for the
+ * weather's guess (user, 2026-12-20).
+ */
+export function OutlookRow({
+  days,
+  label,
+  open,
+  paneId,
+  onToggle,
+  forStaff = false,
+}: {
+  days: readonly OutlookDay[]
+  label: string
+  open: string | null
+  paneId: string
+  onToggle: (date: string) => void
+  forStaff?: boolean
+}) {
+  return (
+    <ol className="outlook__days" aria-label={label}>
+      {days.map(({ date, kind, isSet }) => {
+        const plate = datePlate(date)
+        const marked = forStaff && isSet
+        return (
+          <li key={date}>
+            <button
+              type="button"
+              className={`outlook__day outlook__day--${kind}${marked ? ' outlook__day--set' : ''}`}
+              aria-expanded={open === date}
+              aria-controls={open === date ? paneId : undefined}
+              onClick={() => onToggle(date)}
+            >
+              {marked && (
+                <span className="outlook__set" aria-hidden="true">
+                  <PencilIcon />
+                </span>
+              )}
+              <span className="outlook__name" aria-hidden="true">
+                {plate.weekday}
+              </span>
+              <span className="outlook__date" aria-hidden="true">
+                {plate.day}
+              </span>
+              <span className="outlook__word" aria-hidden="true">
+                {SHORT[kind][0]}
+              </span>
+              {SHORT[kind][1] && (
+                <span className="outlook__why" aria-hidden="true">
+                  {SHORT[kind][1]}
+                </span>
+              )}
+              <span className="sr-only">
+                {`${formatTrackDate(date)}: ${OUTLOOK_WORDS[kind]}${marked ? `, ${AdminOutlookWords.SET_BY_YOU}` : ''}`}
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -131,40 +216,13 @@ export function TrackOutlook({
   return (
     <section className="panel outlook" aria-labelledby="outlook-heading">
       <h2 id="outlook-heading">{OutlookWords.HEADING}</h2>
-      <ol className="outlook__days" aria-label={OutlookWords.LIST}>
-        {days.map(({ date, kind }) => {
-          const plate = datePlate(date)
-          return (
-            <li key={date}>
-              <button
-                type="button"
-                className={`outlook__day outlook__day--${kind}`}
-                aria-expanded={open === date}
-                aria-controls={open === date ? paneId : undefined}
-                onClick={() => setOpen(open === date ? null : date)}
-              >
-                <span className="outlook__name" aria-hidden="true">
-                  {plate.weekday}
-                </span>
-                <span className="outlook__date" aria-hidden="true">
-                  {plate.day}
-                </span>
-                <span className="outlook__word" aria-hidden="true">
-                  {SHORT[kind][0]}
-                </span>
-                {SHORT[kind][1] && (
-                  <span className="outlook__why" aria-hidden="true">
-                    {SHORT[kind][1]}
-                  </span>
-                )}
-                <span className="sr-only">
-                  {`${formatTrackDate(date)}: ${OUTLOOK_WORDS[kind]}`}
-                </span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
+      <OutlookRow
+        days={days}
+        label={OutlookWords.LIST}
+        open={open}
+        paneId={paneId}
+        onToggle={(date) => setOpen(open === date ? null : date)}
+      />
       {shown && (
         <DayWhy
           id={paneId}

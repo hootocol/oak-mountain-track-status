@@ -1854,7 +1854,9 @@ describe('the weather check (D32)', () => {
   ]
 
   it("gives today's weather under the status, and tomorrow's in the card (user, 2026-12-13)", async () => {
-    await open({ weatherCheck: { chances, question: null, answer: null } })
+    await open({
+      weatherCheck: { chances, rainDays: [], question: null, answer: null },
+    })
     expect(
       await statusArea().findByText(
         'Weather today: likely closed. 1.5 in of rain by Thu, Dec 10.',
@@ -1864,49 +1866,169 @@ describe('the weather check (D32)', () => {
       await inCard().findByText('Tomorrow: could go either way'),
     ).toBeVisible()
     expect(inCard().queryByText(/^Today:/)).toBeNull()
-    expect(inCard().queryByText('Dry.')).toBeNull()
   })
 
-  /** A day's choices in the Next 7 days list, by the day's name. */
-  const dayIn = (name: string) => within(inCard().getByRole('group', { name }))
-  const choice = (day: string, name: string) =>
-    dayIn(day).getByRole('radio', { name })
+  /**
+   * The Next 7 days as riders see them (user, 2026-12-20): a row of day
+   * tiles; a tile opens the day's why, with its choices at the bottom.
+   */
+  const row = () => within(inCard().getByRole('list', { name: 'Next 7 days' }))
+  const tile = (day: string) =>
+    row().getByRole('button', { name: new RegExp(`^${day}: `) })
+  const paneOf = (day: string) =>
+    within(inCard().getByRole('region', { name: new RegExp(`^${day}: `) }))
+  const openDay = async (
+    user: ReturnType<typeof userEvent.setup>,
+    day: string,
+  ) => {
+    await user.click(tile(day))
+    return paneOf(day)
+  }
+  const choice = (pane: ReturnType<typeof within>, name: string) =>
+    within(pane.getByRole('group', { name: 'Forecast riders see' })).getByRole(
+      'radio',
+      { name },
+    )
+  const rainDay = {
+    rain: 0,
+    high: 60,
+    chance: 0,
+    nightRain: 0,
+    sunHours: 6,
+    windMph: 8,
+    evaporation: null,
+  }
+  const rainDays = [
+    { ...rainDay, date: TODAY },
+    {
+      ...rainDay,
+      date: '2026-12-12',
+      rain: 0.304,
+      chance: 40,
+      high: 58.4,
+      nightRain: 0.1,
+      sunHours: 3.2,
+      windMph: 11.6,
+    },
+    { ...rainDay, date: '2026-12-13', chance: 5, sunHours: null },
+  ]
 
-  it('sets any of the next 7 days, or puts it back to the weather (user, 2026-12-13)', async () => {
-    const user = await open({
-      weatherCheck: { chances, question: null, answer: null },
+  it('lays the next 7 days out in one row, as riders see them, a day you set marked (user, 2026-12-20)', async () => {
+    await open({
+      weatherCheck: { chances, rainDays, question: null, answer: null },
       planned: [{ date: '2026-12-15', forecast: PlannedForecast.WORK }],
     })
-    const days = within(
-      await inCard().findByRole('list', { name: 'Next 7 days' }),
-    ).getAllByRole('group')
-    expect(days).toHaveLength(7)
     // Said up front: these change the forecast, never the status.
     expect(
-      inCard().getByText(
+      await inCard().findByText(
         "These change only the forecast riders see on the front page, never the track's status.",
       ),
     ).toBeVisible()
+    await waitFor(() =>
+      expect(tile('Tuesday, December 15')).toHaveAccessibleName(
+        'Tuesday, December 15: Closed for track work, set by you',
+      ),
+    )
     // Today is the real status: the days start tomorrow.
-    expect(days[0]).toBe(
-      inCard().getByRole('group', { name: 'Saturday, December 12' }),
+    expect(
+      row()
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toHaveLength(7)
+    expect(row().getAllByRole('button')[0]).toBe(tile('Saturday, December 12'))
+    // A day left to the weather says the weather's guess, unmarked.
+    expect(tile('Saturday, December 12')).toHaveAccessibleName(
+      'Saturday, December 12: Could go either way',
     )
-    await waitFor(() =>
-      expect(choice('Tuesday, December 15', 'Work')).toBeChecked(),
+    expect(tile('Monday, December 14')).toHaveAccessibleName(
+      'Monday, December 14: No forecast yet',
     )
-    // A day left to the weather says what the weather says, or that it has
-    // no guess that far ahead, so it isn't taken for unset.
-    expect(choice('Saturday, December 12', 'Weather says maybe')).toBeChecked()
-    expect(choice('Monday, December 14', 'Weather no guess yet')).toBeChecked()
+    expect(
+      row()
+        .getAllByRole('button')
+        .filter((b) => b.querySelector('.outlook__set')),
+    ).toEqual([tile('Tuesday, December 15')])
+    // No day open until one is tapped.
+    expect(inCard().queryByRole('region', { name: /^Saturday/ })).toBeNull()
+  })
 
-    await user.click(choice('Sunday, December 13', 'Work'))
-    await user.click(choice('Tuesday, December 15', 'Weather no guess yet'))
+  it('opens a day for why the weather says what it does, from the weather it read (user, 2026-12-20)', async () => {
+    const user = await open({
+      weatherCheck: { chances, rainDays, question: null, answer: null },
+    })
+    await inCard().findByRole('list', { name: 'Next 7 days' })
+    const saturday = await openDay(user, 'Saturday, December 12')
+    expect(tile('Saturday, December 12')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(
+      saturday.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual([
+      'Chance of rain: 40%',
+      'Rain, 7 PM the night before to 7 PM: about 0.3 in',
+      'Of that, overnight: about 0.1 in',
+      'High: 58°F',
+      // Sun and wind change how much rain closes the track.
+      'Sun: about 3 h',
+      'Top wind: 12 mph',
+    ])
+    expect(
+      saturday.getByText('A 40% chance of rain is forecast.'),
+    ).toBeVisible()
+    expect(choice(saturday, 'Weather says maybe')).toBeChecked()
+    // One day open at a time; what the weather doesn't give isn't said.
+    const sunday = await openDay(user, 'Sunday, December 13')
+    expect(inCard().queryByRole('region', { name: /^Saturday/ })).toBeNull()
+    expect(
+      sunday.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual([
+      'Chance of rain: 5%',
+      'Rain, 7 PM the night before to 7 PM: none forecast',
+      'High: 60°F',
+      'Top wind: 8 mph',
+    ])
+    // Tapped again, it closes.
+    await user.click(tile('Sunday, December 13'))
+    expect(inCard().queryByRole('region', { name: /^Sunday/ })).toBeNull()
+  })
+
+  it('sets a day from its pane, or puts it back to the weather, and the row shows it (user, 2026-12-13)', async () => {
+    const user = await open({
+      weatherCheck: { chances, rainDays, question: null, answer: null },
+      planned: [{ date: '2026-12-15', forecast: PlannedForecast.WORK }],
+    })
     await waitFor(() =>
-      expect(site.planned).toEqual([
+      expect(tile('Tuesday, December 15')).toHaveAccessibleName(/set by you$/),
+    )
+    const sunday = await openDay(user, 'Sunday, December 13')
+    await user.click(choice(sunday, 'Work'))
+    await waitFor(() =>
+      expect(
+        [...site.planned].sort((a, b) => a.date.localeCompare(b.date)),
+      ).toEqual([
         { date: '2026-12-13', forecast: PlannedForecast.WORK },
+        { date: '2026-12-15', forecast: PlannedForecast.WORK },
       ]),
     )
-    expect(choice('Sunday, December 13', 'Work')).toBeChecked()
+    // The row says it's yours, not the weather's, and so does the pane.
+    expect(tile('Sunday, December 13')).toHaveAccessibleName(
+      'Sunday, December 13: Closed for track work, set by you',
+    )
+    const set = paneOf('Sunday, December 13')
+    expect(
+      set.getByText('You set this day: closed for track work.'),
+    ).toBeVisible()
+    expect(set.getByText('The weather alone says: likely open.')).toBeVisible()
+    expect(choice(set, 'Work')).toBeChecked()
+
+    const tuesday = await openDay(user, 'Tuesday, December 15')
+    await user.click(choice(tuesday, 'Weather no guess yet'))
+    await waitFor(() =>
+      expect(tile('Tuesday, December 15')).toHaveAccessibleName(
+        'Tuesday, December 15: No forecast yet',
+      ),
+    )
     expect(
       site.calls.filter((c) => c.path === OutlookPath.ADMIN).map((c) => c.body),
     ).toEqual([
@@ -1917,32 +2039,42 @@ describe('the weather check (D32)', () => {
 
   it("puts a day back, and says so, when it can't be saved", async () => {
     const user = await open({
-      weatherCheck: { chances, question: null, answer: null },
+      weatherCheck: { chances, rainDays, question: null, answer: null },
       planned: [{ date: '2026-12-15', forecast: PlannedForecast.WORK }],
     })
     await waitFor(() =>
-      expect(choice('Tuesday, December 15', 'Work')).toBeChecked(),
+      expect(tile('Tuesday, December 15')).toHaveAccessibleName(/set by you$/),
     )
+    const tuesday = await openDay(user, 'Tuesday, December 15')
     site.failNext.set(OutlookPath.ADMIN, 'Something went wrong.')
-    await user.click(choice('Tuesday, December 15', 'Wet'))
+    await user.click(choice(tuesday, 'Wet'))
     expect(await screen.findByText('Something went wrong.')).toBeVisible()
-    expect(choice('Tuesday, December 15', 'Work')).toBeChecked()
+    expect(choice(paneOf('Tuesday, December 15'), 'Work')).toBeChecked()
+    expect(tile('Tuesday, December 15')).toHaveAccessibleName(
+      'Tuesday, December 15: Closed for track work, set by you',
+    )
   })
 
   it.each([
     ['the weather check fails to load', { failWeatherCheck: true }],
     [
       'the server reads no weather',
-      { weatherCheck: { chances: [], question: null, answer: null } },
+      {
+        weatherCheck: {
+          chances: [],
+          rainDays: [],
+          question: null,
+          answer: null,
+        },
+      },
     ],
   ])(
     "says the weather wasn't read, not that there's no forecast, when %s",
     async (_, given) => {
-      await open(given)
-      expect(
-        await inCard().findByRole('group', { name: 'Saturday, December 12' }),
-      ).toBeInTheDocument()
-      expect(choice('Saturday, December 12', 'Weather not read')).toBeChecked()
+      const user = await open(given)
+      await inCard().findByRole('list', { name: 'Next 7 days' })
+      const saturday = await openDay(user, 'Saturday, December 12')
+      expect(choice(saturday, 'Weather not read')).toBeChecked()
       expect(
         inCard().getByText(
           "The weather can't be read here just now, so its guesses aren't shown. Riders' phones read it themselves, so they still see them.",
@@ -1955,7 +2087,12 @@ describe('the weather check (D32)', () => {
   it("points to the status buttons when today looks wet but it isn't closed for wet", async () => {
     const user = await open({
       status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
-      weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
+      weatherCheck: {
+        chances,
+        rainDays: [],
+        question: WeatherQuestion.CLOSE,
+        answer: null,
+      },
     })
     expect(
       await statusArea().findByText(
@@ -1985,7 +2122,12 @@ describe('the weather check (D32)', () => {
   it('takes "leave it as it is" for an answer, changing nothing', async () => {
     const user = await open({
       status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
-      weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
+      weatherCheck: {
+        chances,
+        rainDays: [],
+        question: WeatherQuestion.CLOSE,
+        answer: null,
+      },
     })
     await user.click(
       await statusArea().findByRole('button', {
@@ -2007,7 +2149,12 @@ describe('the weather check (D32)', () => {
   it("says so, and keeps asking, when the answer can't be saved", async () => {
     const user = await open({
       status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
-      weatherCheck: { chances, question: WeatherQuestion.CLOSE, answer: null },
+      weatherCheck: {
+        chances,
+        rainDays: [],
+        question: WeatherQuestion.CLOSE,
+        answer: null,
+      },
     })
     // Loaded first: the load and the answer share a path, and the failure
     // is for the answer.
@@ -2028,6 +2175,7 @@ describe('the weather check (D32)', () => {
       status: { status: TrackStatus.CLOSED_WET, changedAt: NOW.toISOString() },
       weatherCheck: {
         chances: [{ ...chances[2], date: TODAY }],
+        rainDays: [],
         question: WeatherQuestion.REOPEN,
         answer: null,
       },
@@ -2054,6 +2202,7 @@ describe('the weather check (D32)', () => {
     await open({
       weatherCheck: {
         chances: chances.slice(1),
+        rainDays: [],
         question: null,
         answer: null,
       },
@@ -2065,7 +2214,9 @@ describe('the weather check (D32)', () => {
   })
 
   it("says so when the weather can't be had", async () => {
-    await open({ weatherCheck: { chances: [], question: null, answer: null } })
+    await open({
+      weatherCheck: { chances: [], rainDays: [], question: null, answer: null },
+    })
     expect(
       await inCard().findByText("The weather can't be had just now."),
     ).toBeVisible()
