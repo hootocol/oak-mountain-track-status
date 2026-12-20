@@ -1,4 +1,4 @@
-import { ADMIN_API } from './adminApp'
+import { ADMIN_API, ADMIN_PATH } from './adminApp'
 import type { AskedQuestion } from './questionLog'
 
 /**
@@ -9,17 +9,21 @@ import type { AskedQuestion } from './questionLog'
  */
 export const MOTO_USE_PATH = `${ADMIN_API}/moto-use`
 
+/** The admin page that shows it: the Questions tab. */
+export const MOTO_USE_PAGE = `${ADMIN_PATH}/questions`
+
 /**
- * Raises Moto's daily limits for today only, back to the usual at midnight
- * (user, 2026-12-20): POST `{ visitor, site }`.
+ * Sets Moto's daily limits (user, 2026-12-15): POST `{ visitor, site }` for
+ * today only, back to the usual at midnight, or with `fromNowOn: true` as the
+ * usual from now on. Gives `{ limits, usual }`.
  */
 export const MOTO_LIMITS_PATH = `${ADMIN_API}/moto-limits`
 
-/** A raised limit goes up to this many times the usual, to keep the bill small. */
+/** A limit goes up to this many times the site's own, to keep the bill small. */
 export const MOTO_LIMIT_TIMES = 5
 
 export const MotoLimitProblem = {
-  LIMIT: `Each limit is a whole number, from the usual up to ${MOTO_LIMIT_TIMES} times it.`,
+  LIMIT: `Each limit is a whole number, no lower than the usual and no more than ${MOTO_LIMIT_TIMES} times the site's own.`,
 } as const
 
 /** The most people the admin page shows, those who asked most first. */
@@ -49,6 +53,8 @@ export interface MotoUse {
   limits: MotoLimits
   /** The usual limits, for any day not raised. */
   usual: MotoLimits
+  /** The highest either can be set. */
+  most: MotoLimits
   /** Questions counted against the site's limit today. */
   siteAsks: number
   people: MotoPerson[]

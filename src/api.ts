@@ -204,9 +204,12 @@ export const api = {
   /** Moto's questions, the last 30 days (user, 2026-12-13). */
   questions: () => call<QuestionLog>(QUESTIONS_PATH),
   motoUse: () => call<MotoUse>(MOTO_USE_PATH),
-  /** Today's limits, raised or back to the usual (user, 2026-12-20). */
-  raiseMotoLimits: (limits: MotoLimits) =>
-    call<MotoLimits>(MOTO_LIMITS_PATH, send(Method.POST, limits)),
+  /** Moto's limits, for today only or from now on (user, 2026-12-15). */
+  setMotoLimits: (limits: MotoLimits, fromNowOn: boolean) =>
+    call<Pick<MotoUse, 'limits' | 'usual'>>(
+      MOTO_LIMITS_PATH,
+      send(Method.POST, fromNowOn ? { ...limits, fromNowOn } : limits),
+    ),
   /** What the operator taught Moto (user, 2026-12-16). */
   motoLessons: () => call<MotoLessons>(MOTO_LESSONS_PATH),
   teachMoto: (lesson: string) =>

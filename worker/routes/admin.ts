@@ -27,7 +27,7 @@ import { pushAdmin } from './push'
 import { reviewAdmin, type ReviewHelpers } from './review'
 import type { UsaBmxAdmin } from '../usaBmxAdmin'
 import { scheduleAdmin } from './schedule'
-import { raiseAskLimits } from '../motoLimits'
+import { setAskLimits } from '../motoLimits'
 import { statusAdmin } from './status'
 import { usaBmxAdmin } from './usaBmx'
 import { adminHere, visitCounts } from './visits'
@@ -90,7 +90,7 @@ export async function admin(
   }
   if (route === MOTO_LIMITS_ROUTE) {
     allow(request, Method.POST)
-    return reply(await raiseAskLimits(request, env, now))
+    return reply(await setAskLimits(request, env, now))
   }
   const answered =
     (await forecastAdmin(request, env, email, now, route, weather)) ??

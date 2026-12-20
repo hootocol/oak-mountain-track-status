@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { ADMIN_PATH, isAdminPath } from '../shared/adminApp'
 import { FEEDBACK_PAGE } from '../shared/feedback'
+import { MOTO_USE_PAGE } from '../shared/motoUse'
 import { SitePath } from '../shared/sitePages'
 
 export const Path = {
@@ -9,7 +10,7 @@ export const Path = {
   ADMIN_RACES: `${ADMIN_PATH}/races`,
   ADMIN_POSTS: `${ADMIN_PATH}/posts`,
   ADMIN_PHOTOS: `${ADMIN_PATH}/photos`,
-  ADMIN_QUESTIONS: `${ADMIN_PATH}/questions`,
+  ADMIN_QUESTIONS: MOTO_USE_PAGE,
   ADMIN_FORECAST: `${ADMIN_PATH}/forecast`,
   ADMIN_FEEDBACK: FEEDBACK_PAGE,
 } as const

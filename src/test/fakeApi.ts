@@ -153,6 +153,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     motoUse: {
       limits: { visitor: 20, site: 300 },
       usual: { visitor: 20, site: 300 },
+      most: { visitor: 100, site: 1500 },
       siteAsks: 0,
       people: [],
     },
@@ -294,9 +295,12 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         }
         case `${Method.GET} ${QUESTIONS_PATH}`:
           return reply(site.questionLog)
-        case `${Method.POST} ${MOTO_LIMITS_PATH}`:
-          site.motoUse = { ...site.motoUse, limits: body }
-          return reply(body)
+        case `${Method.POST} ${MOTO_LIMITS_PATH}`: {
+          const { fromNowOn, ...limits } = body
+          const usual = fromNowOn ? limits : site.motoUse.usual
+          site.motoUse = { ...site.motoUse, limits, usual }
+          return reply({ limits, usual })
+        }
         case `${Method.GET} ${MOTO_USE_PATH}`:
           return reply(site.motoUse)
         case `${Method.GET} ${MOTO_LESSONS_PATH}`:

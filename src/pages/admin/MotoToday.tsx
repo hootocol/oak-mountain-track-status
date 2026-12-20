@@ -59,10 +59,7 @@ export function MotoToday() {
           <p className="admin-card__note">
             {MotoTodayWords.each(use.limits.visitor)}
           </p>
-          <RaiseLimits
-            use={use}
-            onRaised={(limits) => setUse({ ...use, limits })}
-          />
+          <RaiseLimits use={use} onSet={(set) => setUse({ ...use, ...set })} />
           {use.people.length === 0 ? (
             <p className="admin-card__note">{MotoTodayWords.NOBODY}</p>
           ) : (
@@ -144,28 +141,30 @@ const sameLimits = (a: MotoLimits, b: MotoLimits) =>
 
 /**
  * Raises today's limits, the whole site's and each person's, back to the
- * usual at midnight (user, 2026-12-20); or puts them back now.
+ * usual at midnight (user, 2026-12-20), or sets them from now on; or puts
+ * today's back to the usual now.
  */
 function RaiseLimits({
   use,
-  onRaised,
+  onSet,
 }: {
   use: MotoUse
-  onRaised: (limits: MotoLimits) => void
+  onSet: (set: Pick<MotoUse, 'limits' | 'usual'>) => void
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const [site, setSite] = useState('')
   const [each, setEach] = useState('')
+  const [fromNowOn, setFromNowOn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const raised = !sameLimits(use.limits, use.usual)
 
-  const save = async (limits: MotoLimits) => {
+  const save = async (limits: MotoLimits, always = false) => {
     setBusy(true)
     setProblem(null)
     try {
-      onRaised(await api.raiseMotoLimits(limits))
+      onSet(await api.setMotoLimits(limits, always))
       setOpen(false)
     } catch (e) {
       setProblem(messageOf(e))
@@ -176,7 +175,7 @@ function RaiseLimits({
   const submit = (e: FormEvent) => {
     e.preventDefault()
     // Checked by the site: anything not a whole number is refused there.
-    void save({ visitor: Number(each), site: Number(site) })
+    void save({ visitor: Number(each), site: Number(site) }, fromNowOn)
   }
 
   return (
@@ -214,14 +213,24 @@ function RaiseLimits({
             value={each}
             onChange={(e) => setEach(e.target.value)}
           />
-          <p className="admin-card__note">{MotoTodayWords.range(use.usual)}</p>
+          <label className="moto-limits__always">
+            <input
+              type="checkbox"
+              checked={fromNowOn}
+              onChange={(e) => setFromNowOn(e.target.checked)}
+            />
+            {MotoTodayWords.FROM_NOW_ON}
+          </label>
+          <p className="admin-card__note">{MotoTodayWords.most(use.most)}</p>
           <div className="moto-limits__actions">
             <button
               type="submit"
               className="button button--plate"
               disabled={busy}
             >
-              {MotoTodayWords.SAVE_RAISE}
+              {fromNowOn
+                ? MotoTodayWords.SAVE_FROM_NOW_ON
+                : MotoTodayWords.SAVE_RAISE}
             </button>
             <button
               type="button"
@@ -240,6 +249,7 @@ function RaiseLimits({
           onClick={() => {
             setSite(String(use.limits.site))
             setEach(String(use.limits.visitor))
+            setFromNowOn(false)
             setProblem(null)
             setOpen(true)
           }}

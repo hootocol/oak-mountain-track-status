@@ -1042,6 +1042,18 @@
   border-radius: 10px;
 }
 
+.moto-limits__form .moto-limits__always {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+  margin-top: 0.25rem;
+}
+
+.moto-limits__always input {
+  accent-color: var(--pine);
+}
+
 .moto-limits__actions {
   display: flex;
   align-items: center;

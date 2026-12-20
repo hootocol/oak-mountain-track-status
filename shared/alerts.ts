@@ -36,6 +36,8 @@ export const AdminAlertTopic = {
   FEEDBACK: 'admin-feedback',
   /** Blink needs signing in again, for the track photos (D45). */
   CAMERAS: 'admin-cameras',
+  /** Moto nears its daily limits, the site's or a person's (user, 2026-12-15). */
+  MOTO_LIMITS: 'admin-moto-limits',
 } as const
 export type AdminAlertTopic =
   (typeof AdminAlertTopic)[keyof typeof AdminAlertTopic]
@@ -53,6 +55,10 @@ export const ADMIN_ALERT_TOPICS: readonly {
   {
     topic: AdminAlertTopic.CAMERAS,
     label: 'Blink needs signing in again, for the track photos',
+  },
+  {
+    topic: AdminAlertTopic.MOTO_LIMITS,
+    label: "Moto nears today's limit, the site's or one person's",
   },
 ]
 
@@ -106,6 +112,9 @@ export const AlertTag = {
   release: () => 'release',
   /** One tag for all feedback: a burst sends one alert (user, 2026-12-13). */
   feedback: () => 'feedback',
+  /** Moto near the site's daily limit, and near one person's: one each a day. */
+  motoSite: () => 'moto-site',
+  motoPerson: () => 'moto-person',
   /** The Blink sign-in for the track photos ended (D45). */
   cameras: () => 'cameras',
   /** One tag for fence alerts: a newer clip replaces an older one unread. */

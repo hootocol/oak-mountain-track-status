@@ -145,6 +145,7 @@ const lastChange = () => changes().at(-1)
 
 /** Moto's usual daily limits, as the site gives them. */
 const USUAL_LIMITS = { visitor: 20, site: 300 }
+const MOST_LIMITS = { visitor: 100, site: 1500 }
 
 /** Says yes when asked "Are you sure?" (user, 2026-12-15). */
 async function sayYes(user: ReturnType<typeof userEvent.setup>, yes: string) {
@@ -2392,6 +2393,7 @@ describe("the admin page's bell (user, 2026-12-15)", () => {
     'The weather may change the track (6 AM, and noon for tomorrow)'
   const FEEDBACK = 'Someone sends feedback'
   const CAMERAS = 'Blink needs signing in again, for the track photos'
+  const MOTO_LIMITS = "Moto nears today's limit, the site's or one person's"
 
   it('picks the kinds of admin alerts, like the riders’ bell', async () => {
     fakePush({ permission: 'granted' })
@@ -2402,12 +2404,14 @@ describe("the admin page's bell (user, 2026-12-15)", () => {
       alerts
         .getAllByRole('checkbox')
         .map((b) => b.closest('label')!.textContent),
-    ).toEqual([WEATHER, FEEDBACK, CAMERAS])
+    ).toEqual([WEATHER, FEEDBACK, CAMERAS, MOTO_LIMITS])
     expect(box(alerts, WEATHER)).toBeChecked()
     expect(box(alerts, FEEDBACK)).toBeChecked()
     expect(box(alerts, CAMERAS)).toBeChecked()
+    expect(box(alerts, MOTO_LIMITS)).toBeChecked()
     await user.click(box(alerts, FEEDBACK))
     await user.click(box(alerts, CAMERAS))
+    await user.click(box(alerts, MOTO_LIMITS))
     await user.click(alerts.getByRole('button', { name: 'Turn on alerts' }))
     expect(
       await alerts.findByText('Alerts are on for this phone.'),
@@ -2698,6 +2702,7 @@ describe("Moto's questions (user, 2026-12-13)", () => {
       motoUse: {
         limits: USUAL_LIMITS,
         usual: USUAL_LIMITS,
+        most: MOST_LIMITS,
         siteAsks: 23,
         people: [
           {
@@ -2757,6 +2762,7 @@ describe("Moto's questions (user, 2026-12-13)", () => {
       motoUse: {
         limits: USUAL_LIMITS,
         usual: USUAL_LIMITS,
+        most: MOST_LIMITS,
         siteAsks: 2,
         people: [
           {
@@ -2813,11 +2819,36 @@ describe("Moto's questions (user, 2026-12-13)", () => {
     })
   })
 
+  it('sets the limits from now on (user, 2026-12-15)', async () => {
+    const user = await openQuestions()
+    await user.click(
+      await screen.findByRole('button', { name: MotoTodayWords.RAISE }),
+    )
+    const each = screen.getByLabelText(MotoTodayWords.EACH_LIMIT)
+    await user.clear(each)
+    await user.type(each, '40')
+    await user.click(
+      screen.getByRole('checkbox', { name: MotoTodayWords.FROM_NOW_ON }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: MotoTodayWords.SAVE_FROM_NOW_ON }),
+    )
+    expect(await screen.findByText(MotoTodayWords.each(40))).toBeInTheDocument()
+    // The usual now, so not a raise for today.
+    expect(screen.queryByText(/Raised for today/)).toBeNull()
+    expect(lastChange()?.body).toEqual({
+      visitor: 40,
+      site: 300,
+      fromNowOn: true,
+    })
+  })
+
   it('puts raised limits back to the usual', async () => {
     const user = await openQuestions({
       motoUse: {
         limits: { visitor: 30, site: 400 },
         usual: USUAL_LIMITS,
+        most: MOST_LIMITS,
         siteAsks: 0,
         people: [],
       },

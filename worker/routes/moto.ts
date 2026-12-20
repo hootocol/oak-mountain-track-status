@@ -45,8 +45,8 @@ import { knownTracks } from '../usaBmxTracks'
 import { lessonsForMoto } from '../motoLessons'
 import { keepQuestion } from '../questions'
 import { otherRaces } from '../usaBmx'
-import { ASK_LIMITS, askLimits } from '../motoLimits'
-import { countUse, type DailyUse } from './dailyUse'
+import { ASK_LIMITS, countQuestion } from '../motoLimits'
+import { type DailyUse } from './dailyUse'
 import {
   MAX_BODY,
   Problem,
@@ -164,15 +164,7 @@ async function answered(
   { asked, turns, sheets, sheetJustSent, visitor: counted }: Asking,
 ): Promise<AskAnswer> {
   const today = trackDate(now)
-  const visitor =
-    counted ??
-    (await countUse(
-      QUESTIONS,
-      request,
-      env,
-      today,
-      await askLimits(env, today),
-    ))
+  const visitor = counted ?? (await countQuestion(QUESTIONS, request, env, now))
   // Every browser on the site adds its Origin; a careless script doesn't.
   const asker = {
     visitor,
@@ -362,13 +354,7 @@ async function sheetAnswer(
   if (withCare && !(await isMotosAnswer(env, today, inDoubt(photoCode))))
     throw new Problem(400, SheetProblem.NOT_ASKED)
   // Each reading counts as a question, so photos can't run up the bill.
-  const visitor = await countUse(
-    QUESTIONS,
-    request,
-    env,
-    today,
-    await askLimits(env, today),
-  )
+  const visitor = await countQuestion(QUESTIONS, request, env, now)
   let classes: SheetClass[]
   try {
     classes = await read(photo, withCare)
