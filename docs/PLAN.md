@@ -165,6 +165,8 @@ site can't make them on the operator's behalf.
 
 ## 5. Checklist
 
+Features talked about but not yet decided are in section 6, each with a line for its decision.
+
 - [x] Logo cleaned up and traced (D13)
 - [x] Project scaffold: Vite + React + TS, Worker, D1 migration, tests, lint, format
 - [x] Shared rules, test-first: statuses and race day, track dates and times, race
@@ -428,3 +430,39 @@ site can't make them on the operator's behalf.
   5. Rider privacy: the public page shouldn't show riders who can be recognized. Check a day of each camera's photos before it goes public: the first half is a wide shot, but the second half camera sits closer to the track. A switch on the admin page takes any camera off the public page at once.
 
 - [ ] The forecast review (D40) can't redo the meter for past days: `track_day` keeps no evaporation and `ReviewDay` doesn't send it (review, 2026-12-18). Keep each day's evaporation (a migration adding a column) and give it to the review.
+
+## 6. Features to decide
+
+Every feature talked about, each to be decided on its own (user, 2026-12-20: "we need to be recording all the features that we've talked about so that we can make decisions on each of them"). Each has its state and a **Decision** line: blank until the user decides; then build, later or no.
+
+### For riders and families
+
+1. **Ask Moto whether a win would count toward moving up, from a moto sheet photo.** State: **built, not released** (2026-12-20). Moto reads the sheet; the site checks each Novice's and Intermediate's win by the 2026 rulebook (beat two riders in reach: 16 and under their age group or older, 17 and over or younger, their skill or higher; a Girls Expert counts as an Intermediate; open and cruiser wins never count). Never a count of a rider's wins. **Decision:**
+2. **Points each place is worth, for a given rider in a given moto** (user, 2026-12-20). From a moto sheet: the highest skill on the gate and the number of riders set what 1st, 2nd, 3rd and so on are worth, from the rulebook's points tables (VII). Different riders in one race can earn different points (a boy racing a Girls Expert earns Intermediate points, she earns Girls Expert points), so Moto asks which rider. Checked by code like the move-up wins, not worked out by Moto. State: idea. **Decision:**
+3. **Oak Mountain results on the site the night of the race.** From the report the operator uploads to USA BMX, uploaded to the admin page too; USA BMX's own results come a day or two later and only confirm. State: idea; **waiting on a copy of a race report** to see what it holds. Items 4 to 8 build on it. **Decision:**
+4. **Follow your rider.** A parent picks their rider once: an alert with their finish the night of the race, and a season page with every race: Oak Mountain in full, other tracks' locals, state races and Gold Cup qualifiers from USA BMX (a day or two later, no class), nationals and Gold Cup Finals only when they made the main. State: idea; the data was tested 2026-12-17. **Decision:**
+5. **Each win marked as counting toward a move-up or not, on the results.** Like item 1, for every Novice and Intermediate win at Oak Mountain. Never a running count: one from Oak Mountain alone would be "very confusing and misleading" (user, 2026-12-20). Needs item 3. **Decision:**
+6. **Celebration images to share** (user, 2026-12-20: "really exciting looking and are consistent"). "Congratulations Harlan on a big win at Oak Mountain BMX", with the class and the race's date, in the track's colors and type, sized for Facebook and Instagram; a parent saves or shares it. Needs item 3 to know who won, and the visual system from the social media research. **Decision:**
+7. **Moto's race recap.** A few plain sentences after each race: class winners, first races, first wins, move-ups. Needs item 3. **Decision:**
+8. **Predicted moto results.** The model is built (oak-mountain-research), paused for the Nov 21 sheet photos. Advised against showing it publicly for kids' classes (a child's low chance on a public page); admin-only or adult classes only if built. **Decision:**
+9. **A rider's points from Moto** (2026-12-15): district, national and track points read from USA BMX. **Decision:**
+10. **Real drive times for Moto** from a routing service, in place of straight-line estimates. Needs a routing account and key. **Decision:**
+11. **The 2027 rulebook**, loaded when USA BMX posts it. **Decision:**
+
+### For the track's Facebook and Instagram
+
+12. **Social media run professionally** (on the back burner; research report "Sports social media for BMX track" done). Strategic, targeted posts with a consistent, professional look, never cheap text or bad images: branded images and the operator's photos, the week's posts drafted for the operator to approve, posted to the Facebook Page and Instagram from the admin page. Needs the operator to turn on Cloudflare R2 (photo library) and connect the Facebook Page (a Meta app). **Decision:**
+13. **Race results feeding the posts.** Saturday night results, a Sunday recap with a branded image, a welcome to first-time racers, and a beginner clinic invitation aimed at families who just saw it; every post approved by the operator. Needs items 3 and 12. **Decision:**
+14. **Post Oak Mountain's local races on USA BMX** (the track's Find Events listing), once the operator shows Claude the workflow. **Decision:**
+
+### For the admin page
+
+15. **One button style** (C): main action in plate yellow, others outlined, minor ones underlined words, ones that can't be undone with red words; each button fits its words. Image sent 2026-12-20. **Decision:**
+16. **A status band at the top** (B): the "Signed in as", fence and problems lines folded into one band. Not chosen 2026-12-20. **Decision:**
+17. **Take the Next race card off the Today tab**, since Races has its own tab (offered 2026-12-20). **Decision:**
+18. **Makeup races filter, sending races to USA BMX when added, Moto's daily limits on the admin page** (all 2026-12-15, in the checklist). **Decision:**
+
+### Checks waiting on someone
+
+- The one "Blink answered 400" when the fence cameras were read, 2026-12-20 04:00Z: not seen since; look into it if it comes back.
+- On a real iPhone: Moto's question box with the keyboard up (1.14.0), and that a sheet photo sends (1.13.0).
