@@ -29,7 +29,7 @@ Give only a JSON array, one object per class block, with:
 track, class, date, time, groups, qualifiers, riders_count, moto, main_gates,
 riders: [{ plate, type, name, serial, age_prof, hometown, sponsor, lane_1st, lane_2nd, lane_3rd, main }]
 
-Every value is a string or null. age_prof is the age and proficiency letter printed after the serial number (for example "13I"). Each rider's serial line is printed just above or beside their name: pair each with its own rider, counting rows from the top of the block. Give a block's header fields as null when its top is cut off.
+Every value is a string or null. age_prof is the age and proficiency letter printed after the serial number (for example "13I", or "12G" for a Girls Expert). Each rider's serial line is printed just above or beside their name: pair each with its own rider, counting rows from the top of the block. Give a block's header fields as null when its top is cut off.
 Use null for anything you cannot read clearly. Never guess a letter or digit.`
 
 export function claudeReader(claude: Claude): SheetReader {

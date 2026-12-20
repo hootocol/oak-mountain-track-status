@@ -109,6 +109,8 @@ const CRUISER_RANGES: [number, number][] = [
  * is 46-50 Expert: user, 2026-12-16); null for a letter it doesn't know.
  */
 export function ownGroup(ageProf: string | null | undefined): string | null {
+  const girl = readRider(ageProf)
+  if (girl?.letter === GIRLS_EXPERT) return girlsExpertGroup(girl.age)
   const read = readAgeProf(ageProf)
   if (!read) return null
   const group = ageGroup(read.age, read.letter === 'C')
@@ -119,6 +121,36 @@ export function ownGroup(ageProf: string | null | undefined): string | null {
 function readAgeProf(ageProf: string | null | undefined) {
   const found = /^(\d{1,2})\s*([A-Z])$/.exec(ageProf?.trim() ?? '')
   if (!found || !SKILL[found[2]]) return null
+  return { age: Number(found[1]), letter: found[2] }
+}
+
+/** A Girls Expert's letter on a sheet ("12G": user, 2026-12-20). */
+const GIRLS_EXPERT = 'G'
+
+/** Girls Expert classes from 17 up (2026 rulebook, II): Women Expert. */
+const WOMEN_EXPERT_RANGES: [number, number][] = [
+  [17, 20],
+  [21, 30],
+  [31, 40],
+  [41, 50],
+]
+
+/** A Girls Expert's own class by age, from the rulebook's list. */
+function girlsExpertGroup(age: number): string | null {
+  if (age <= 5) return '5 & Under Girls Expert'
+  if (age <= 14) return `${age} Girls Expert`
+  if (age <= 16) return '15-16 Girls Expert'
+  if (age >= 51) return '51 & Over Women Expert'
+  const range = WOMEN_EXPERT_RANGES.find(
+    ([low, high]) => age >= low && age <= high,
+  )
+  return range ? `${range[0]}-${range[1]} Women Expert` : null
+}
+
+/** The age and letter a sheet prints, a Girls Expert's G included. */
+function readRider(ageProf: string | null | undefined) {
+  const found = /^(\d{1,2})\s*([A-Z])$/.exec(ageProf?.trim() ?? '')
+  if (!found || !(SKILL[found[2]] || found[2] === GIRLS_EXPERT)) return null
   return { age: Number(found[1]), letter: found[2] }
 }
 
@@ -164,7 +196,7 @@ export interface MoveUpWin {
  * 2026-12-20; III.A Step 3); a Novice or Intermediate win needs only the
  * winner's skill or higher, so she's in reach whether printed I or E.
  */
-const RANK: Record<string, number> = { N: 1, I: 2, E: 3 }
+const RANK: Record<string, number> = { N: 1, I: 2, [GIRLS_EXPERT]: 2, E: 3 }
 /** Riders in reach a win must beat (2026 rulebook, Proficiency Advancement). */
 const MOVE_UP_BEATS = 2
 /** The first age the 17 and over rule covers: 17-20, the fastest group. */
@@ -182,7 +214,7 @@ const ADULT_AGE = 17
 export function moveUpWins(sheet: SheetClass): MoveUpWin[] {
   const never = /\b(open|cruiser)\b/i.test(sheet.class ?? '')
   const riders = (sheet.riders ?? []).map((rider) => {
-    const read = readAgeProf(rider.age_prof)
+    const read = readRider(rider.age_prof)
     return {
       who: plain(rider.name) ?? `#${shown(rider.plate)}`,
       ageProf: rider.age_prof?.trim() ?? '',
@@ -232,6 +264,127 @@ export function moveUpWins(sheet: SheetClass): MoveUpWin[] {
       },
     ]
   })
+}
+
+/** The district points table's columns (2026 rulebook, VII). */
+export const PointsColumn = {
+  NOVICE: 'Novice',
+  INTERMEDIATE: 'Intermediate',
+  EXPERT: 'Expert',
+  GIRLS_EXPERT: 'Girls Expert',
+  CRUISER: 'Cruiser',
+} as const
+export type PointsColumn = (typeof PointsColumn)[keyof typeof PointsColumn]
+
+/** District points for 1st to 8th in a main, by column (VII). */
+const DISTRICT_POINTS: Record<PointsColumn, readonly number[]> = {
+  [PointsColumn.NOVICE]: [25, 20, 15, 12, 10, 7, 5, 3],
+  [PointsColumn.INTERMEDIATE]: [50, 40, 30, 25, 20, 15, 10, 5],
+  [PointsColumn.EXPERT]: [100, 80, 60, 50, 40, 30, 20, 10],
+  [PointsColumn.GIRLS_EXPERT]: [100, 80, 60, 50, 40, 30, 20, 10],
+  [PointsColumn.CRUISER]: [100, 80, 60, 50, 40, 30, 20, 10],
+}
+const BY_RANK: Record<number, PointsColumn> = {
+  1: PointsColumn.NOVICE,
+  2: PointsColumn.INTERMEDIATE,
+  3: PointsColumn.EXPERT,
+}
+const OPEN = /\bopen\b/i
+const CRUISER_CLASS = /\bcruiser\b/i
+const GIRLS_EXPERT_CLASS = /\b(girls?|women'?s?)\s+expert\b/i
+
+/** What each place is worth to one rider on the sheet. */
+export interface PlacePoints {
+  who: string
+  ageProf: string
+  /** Their points column; null when a rider not read or not shown could raise it. */
+  column: PointsColumn | null
+  /** 1st to 8th; empty when the column isn't known. */
+  places: readonly number[]
+  /** One for each rider in the class, from the count the sheet prints; null without one. */
+  riderPoints: number | null
+}
+
+/**
+ * What each place in this class is worth to every rider on the sheet, in
+ * district points at a single-point race (2026 rulebook, VII; user,
+ * 2026-12-20). Everyone gets the column of the highest skill on the gate
+ * (rule 8), a Girls Expert counting as an Intermediate for the others; a
+ * Girls Expert gets Girls Expert points (rule 9), and so does every rider
+ * in a Girls Expert class ("whichever class they end up in"). Cruisers get
+ * cruiser points; an open class earns none (rule 7). Every rider also gets
+ * a point for each rider in the class. Worked out here, not left to Moto.
+ */
+export function placePoints(sheet: SheetClass): PlacePoints[] {
+  const name = sheet.class ?? ''
+  if (OPEN.test(name)) return []
+  const riders = (sheet.riders ?? []).map((rider) => ({
+    who: plain(rider.name) ?? `#${shown(rider.plate)}`,
+    ageProf: rider.age_prof?.trim() ?? '',
+    read: readRider(rider.age_prof),
+  }))
+  const total = Number.parseInt(sheet.riders_count ?? '', 10)
+  const riderPoints = Number.isFinite(total) ? total : null
+  const unseen =
+    riders.some((rider) => !rider.read) ||
+    (riderPoints !== null && riderPoints > riders.length)
+  const top = Math.max(
+    0,
+    ...riders.map((r) => (r.read && RANK[r.read.letter]) || 0),
+  )
+  const columnOf = (letter: string | undefined): PointsColumn | null => {
+    if (CRUISER_CLASS.test(name) || letter === 'C') return PointsColumn.CRUISER
+    if (GIRLS_EXPERT_CLASS.test(name) || letter === GIRLS_EXPERT)
+      return PointsColumn.GIRLS_EXPERT
+    const rank = Math.max(top, (letter && RANK[letter]) || 0)
+    if (rank < RANK.E && unseen) return null
+    return BY_RANK[rank] ?? null
+  }
+  return riders.map((rider) => {
+    const column = columnOf(rider.read?.letter)
+    return {
+      who: rider.who,
+      ageProf: rider.ageProf,
+      column,
+      places: column ? DISTRICT_POINTS[column] : [],
+      riderPoints,
+    }
+  })
+}
+
+const PLACE_NAMES = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th']
+
+/** Moto's line for a class: what each place is worth to each rider. */
+function pointsLine(sheet: SheetClass): string | null {
+  if (OPEN.test(sheet.class ?? ''))
+    return 'An open class earns no points (rulebook VII, rule 7).'
+  const all = placePoints(sheet)
+  if (all.length === 0) return null
+  const named = (list: PlacePoints[]) => {
+    const names = list.map(
+      (p) => `${p.who}${p.ageProf ? ` (${p.ageProf})` : ''}`,
+    )
+    return names.length < 2
+      ? names.join('')
+      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  }
+  const columns = [...new Set(all.map((p) => p.column))]
+  const parts = columns.map((column) => {
+    const list = all.filter((p) => p.column === column)
+    const earn = list.length === 1 ? 'earns' : 'earn'
+    if (!column)
+      return `${named(list)}: can't tell, as a rider not read or not on this sheet could be of a higher skill`
+    const places = DISTRICT_POINTS[column]
+      .map((points, index) => `${PLACE_NAMES[index]} ${points}`)
+      .join(', ')
+    return `${named(list)} ${earn} ${column} points, ${places}`
+  })
+  const riderPoints = all[0].riderPoints
+  const each =
+    riderPoints === null
+      ? 'each also earns one point for each rider in the class'
+      : `each also earns ${riderPoints} ${riderPoints === 1 ? 'rider point' : 'rider points'}, one for each rider in the class`
+  return `Points by place (district points at a single-point race, rulebook VII; a double-point race doubles them): ${parts.join('; ')}; ${each}.`
 }
 
 const riderCount = (count: number) =>
@@ -422,10 +575,12 @@ export function describeSheet(classes: SheetClass[]): string {
       ].join(', ')
       const moved = movedLine(sheet)
       const moveUp = moveUpLine(sheet)
+      const points = pointsLine(sheet)
       return [
         head,
         ...(moved ? [moved] : []),
         ...(moveUp ? [moveUp] : []),
+        ...(points ? [points] : []),
         ...(sheet.riders ?? []).map(riderLine),
       ].join('\n')
     })

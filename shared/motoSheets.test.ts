@@ -5,6 +5,8 @@ import {
   moveUpWins,
   ownGroup,
   parseSheetReading,
+  PointsColumn,
+  placePoints,
   raceOfSheet,
   sheetDoubts,
   sentSheet,
@@ -82,7 +84,7 @@ describe("a rider's own age group, from the age on the sheet (user, 2026-12-16)"
   })
 
   it("leaves a letter it doesn't know, or an age it can't read, to Moto", () => {
-    expect(ownGroup('15G')).toBeNull()
+    expect(ownGroup('15X')).toBeNull()
     expect(ownGroup(null)).toBeNull()
     expect(ownGroup('E')).toBeNull()
   })
@@ -420,6 +422,219 @@ describe('whether a win in a class would count toward moving up', () => {
     )
     expect(text).toContain(
       'Eli Ross (13I) would not, beating 0 riders 13 or older at Intermediate or higher.',
+    )
+  })
+})
+
+describe('a Girls Expert on a sheet (G, as "12G": user, 2026-12-20)', () => {
+  const rider = (name: string, ageProf: string | null) => ({
+    name,
+    age_prof: ageProf,
+  })
+
+  it('counts her as an Intermediate a Novice or Intermediate win can beat', () => {
+    const sheet: SheetClass = {
+      class: '12 Intermediate',
+      riders: [rider('ADA', '12I'), rider('BEA', '12G'), rider('CY', '13I')],
+    }
+    expect(moveUpWins(sheet).find((win) => win.who === 'Ada')).toMatchObject({
+      counts: MoveUp.COUNTS,
+      beats: 2,
+    })
+  })
+
+  it("gives her own group from the rulebook's Girls Expert classes", () => {
+    expect(ownGroup('4G')).toBe('5 & Under Girls Expert')
+    expect(ownGroup('12G')).toBe('12 Girls Expert')
+    expect(ownGroup('14G')).toBe('14 Girls Expert')
+    expect(ownGroup('15G')).toBe('15-16 Girls Expert')
+    expect(ownGroup('17G')).toBe('17-20 Women Expert')
+    expect(ownGroup('33G')).toBe('31-40 Women Expert')
+    expect(ownGroup('50G')).toBe('41-50 Women Expert')
+    expect(ownGroup('55G')).toBe('51 & Over Women Expert')
+  })
+
+  it('tells Moto she is out of her own group, not that she was not read', () => {
+    const text = describeSheet([
+      {
+        class: '12 Intermediate',
+        riders: [rider('AL ADAMS', '12I'), rider('BEA BELL', '12G')],
+      },
+    ])
+    expect(text).toContain(
+      'Not in their own group: Bea Bell (own group 12 Girls Expert).',
+    )
+    expect(text).not.toContain('Not read')
+  })
+
+  it('gives her no move-up verdict: Girls Experts have no move-up wins', () => {
+    const sheet: SheetClass = {
+      class: '12 Intermediate',
+      riders: [rider('ADA', '12I'), rider('BEA', '12G'), rider('CY', '13I')],
+    }
+    expect(moveUpWins(sheet).map((win) => win.who)).toEqual(['Ada', 'Cy'])
+  })
+})
+
+describe('what each place is worth, for each rider (district points, VII)', () => {
+  const rider = (name: string, ageProf: string | null) => ({
+    name,
+    age_prof: ageProf,
+  })
+  const NOVICE = [25, 20, 15, 12, 10, 7, 5, 3]
+  const INTERMEDIATE = [50, 40, 30, 25, 20, 15, 10, 5]
+  const EXPERT = [100, 80, 60, 50, 40, 30, 20, 10]
+  const of = (sheet: SheetClass, name: string) =>
+    placePoints(sheet).find((points) => points.who === name)
+
+  it('gives Novices in a Novice class Novice points, plus a point for each rider', () => {
+    const sheet: SheetClass = {
+      class: '8 Novice',
+      riders_count: '3',
+      riders: [rider('AL', '8N'), rider('BO', '8N'), rider('CY', '7N')],
+    }
+    expect(of(sheet, 'Al')).toMatchObject({
+      column: PointsColumn.NOVICE,
+      places: NOVICE,
+      riderPoints: 3,
+    })
+  })
+
+  it('gives everyone the highest skill on the gate: a Novice with Intermediates gets Intermediate points', () => {
+    const sheet: SheetClass = {
+      class: '12 Intermediate',
+      riders_count: '3',
+      riders: [rider('AL', '12N'), rider('BO', '12I'), rider('CY', '13I')],
+    }
+    expect(of(sheet, 'Al')).toMatchObject({
+      column: PointsColumn.INTERMEDIATE,
+      places: INTERMEDIATE,
+    })
+  })
+
+  it('gives everyone Expert points when an Expert is on the gate', () => {
+    const sheet: SheetClass = {
+      class: '13 Intermediate',
+      riders: [rider('AL', '13N'), rider('BO', '13I'), rider('CY', '12E')],
+    }
+    expect(of(sheet, 'Al')).toMatchObject({
+      column: PointsColumn.EXPERT,
+      places: EXPERT,
+    })
+  })
+
+  it("gives a Girls Expert her own points, without raising the boys' (rule 9)", () => {
+    const sheet: SheetClass = {
+      class: '12 Intermediate',
+      riders_count: '4',
+      riders: [
+        rider('AL', '12N'),
+        rider('BO', '12I'),
+        rider('BEA', '12G'),
+        rider('CY', '13I'),
+      ],
+    }
+    expect(of(sheet, 'Al')).toMatchObject({
+      column: PointsColumn.INTERMEDIATE,
+      places: INTERMEDIATE,
+      riderPoints: 4,
+    })
+    expect(of(sheet, 'Bea')).toMatchObject({
+      column: PointsColumn.GIRLS_EXPERT,
+      places: EXPERT,
+      riderPoints: 4,
+    })
+  })
+
+  it('gives a Novice boy racing only a Girls Expert Intermediate points (user, 2026-12-20)', () => {
+    const sheet: SheetClass = {
+      class: '9 Intermediate',
+      riders: [rider('AL', '9N'), rider('BO', '9N'), rider('BEA', '9G')],
+    }
+    expect(of(sheet, 'Al')?.column).toBe(PointsColumn.INTERMEDIATE)
+  })
+
+  it('gives every rider in a Girls Expert class Girls Expert points, the Novice girls too', () => {
+    const sheet: SheetClass = {
+      class: '13-14 Girls Expert',
+      riders: [rider('ANN', '13G'), rider('BEA', '14G'), rider('CAT', '13N')],
+    }
+    expect(of(sheet, 'Cat')).toMatchObject({
+      column: PointsColumn.GIRLS_EXPERT,
+      places: EXPERT,
+    })
+  })
+
+  it('gives cruiser riders cruiser points', () => {
+    const sheet: SheetClass = {
+      class: '41-45 Cruiser',
+      riders: [rider('AL', '42C'), rider('BO', '44C'), rider('CY', '41C')],
+    }
+    expect(of(sheet, 'Al')).toMatchObject({
+      column: PointsColumn.CRUISER,
+      places: EXPERT,
+    })
+  })
+
+  it('gives no points in an open class (rule 7)', () => {
+    const sheet: SheetClass = {
+      class: '13-14 Open',
+      riders: [rider('AL', '13N'), rider('BO', '14I'), rider('CY', '13E')],
+    }
+    expect(placePoints(sheet)).toEqual([])
+  })
+
+  it("can't tell a Novice's or Intermediate's points when a rider not read or not shown could be higher", () => {
+    const unread: SheetClass = {
+      class: '12 Intermediate',
+      riders: [rider('AL', '12N'), rider('BO', '12I'), rider('CY', null)],
+    }
+    expect(of(unread, 'Al')?.column).toBeNull()
+    const partial: SheetClass = {
+      class: '12 Intermediate',
+      riders_count: '9',
+      riders: [rider('AL', '12N'), rider('BO', '12I'), rider('CY', '13I')],
+    }
+    expect(of(partial, 'Al')).toMatchObject({ column: null, riderPoints: 9 })
+    // An Expert shown settles it: no one can be higher.
+    const expert: SheetClass = {
+      ...partial,
+      riders: [...(partial.riders ?? []), rider('DI', '12E')],
+    }
+    expect(of(expert, 'Al')?.column).toBe(PointsColumn.EXPERT)
+  })
+
+  it('says rider points only from the class count the sheet prints', () => {
+    const sheet: SheetClass = {
+      class: '8 Novice',
+      riders: [rider('AL', '8N'), rider('BO', '8N'), rider('CY', '7N')],
+    }
+    expect(of(sheet, 'Al')?.riderPoints).toBeNull()
+  })
+
+  it("tells Moto each rider's points by place", () => {
+    const text = describeSheet([
+      {
+        class: '12 Intermediate',
+        riders_count: '3',
+        riders: [
+          rider('AL ADAMS', '12N'),
+          rider('BEA BELL', '12G'),
+          rider('CY COX', '13I'),
+        ],
+      },
+    ])
+    expect(text).toContain(
+      'Points by place (district points at a single-point race, rulebook VII; a double-point race doubles them): Al Adams (12N) and Cy Cox (13I) earn Intermediate points, 1st 50, 2nd 40, 3rd 30, 4th 25, 5th 20, 6th 15, 7th 10, 8th 5; Bea Bell (12G) earns Girls Expert points, 1st 100, 2nd 80, 3rd 60, 4th 50, 5th 40, 6th 30, 7th 20, 8th 10; each also earns 3 rider points, one for each rider in the class.',
+    )
+  })
+
+  it('tells Moto an open class earns no points', () => {
+    const text = describeSheet([
+      { class: '13-14 Open', riders: [rider('AL', '13N')] },
+    ])
+    expect(text).toContain(
+      'An open class earns no points (rulebook VII, rule 7).',
     )
   })
 })
