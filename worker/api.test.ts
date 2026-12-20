@@ -1546,8 +1546,8 @@ describe("answering riders' questions", () => {
     const over = await ask('Me?', { ip: '198.51.100.2' })
     expect(over.status).toBe(429)
     expect(await over.json()).toEqual({ error: AskProblem.SITE_LIMIT })
-    // Hundreds of requests: slower than most when the whole suite runs at once.
-  }, 20_000)
+    // Hundreds of requests: under the suite's 30 s limit (vitest.config.ts).
+  })
 
   it('says so when no answer comes back', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})

@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -124,12 +130,13 @@ describe('suggestions for the forecast (user, 2026-12-14)', () => {
     await start()
     await screen.findByText('More.')
     for (let turn = 2; turn <= REVIEW_TURNS; turn += 2) {
-      // Pasted, not typed key by key: ten replies typed are slow.
-      await userEvent.click(screen.getByLabelText(ReviewWords.REPLY))
-      await userEvent.paste('Go on')
-      await userEvent.click(
-        screen.getByRole('button', { name: ReviewWords.SEND }),
-      )
+      // Set and sent straight, not typed: this is about the length, and
+      // ten replies through user-event take seconds on a busy machine.
+      // First, as the operator would, wait for the last answer to be in.
+      const box = screen.getByLabelText(ReviewWords.REPLY)
+      await vi.waitFor(() => expect(box).not.toHaveAttribute('readonly'))
+      fireEvent.change(box, { target: { value: 'Go on' } })
+      fireEvent.click(screen.getByRole('button', { name: ReviewWords.SEND }))
       await vi.waitFor(() => expect(asked).toHaveLength(turn / 2 + 1))
     }
     await screen.findAllByText('More.')
@@ -142,8 +149,7 @@ describe('suggestions for the forecast (user, 2026-12-14)', () => {
     expect(
       screen.getByRole('button', { name: ReviewWords.SUGGEST }),
     ).toBeTruthy()
-    // Ten turns: slow when the whole suite runs at once.
-  }, 15_000)
+  })
 
   // The running list of changes, deployed when it looks right to the
   // operator (user, 2026-12-14).
