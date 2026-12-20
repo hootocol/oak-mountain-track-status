@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.14',
+    date: '2026-12-20',
+    title: 'Why each forecast day says what it does',
+    improved: [
+      {
+        what: 'For track staff: the admin Next 7 days are a row of days like the front page. Tap one to see why Moto predicts it, with the rain, warmth, sun and wind, and to set it. A pencil marks a day you set.',
+      },
+    ],
+  },
+  {
     version: '1.19.13',
     date: '2026-12-20',
     title: 'Longer fence alert pauses',
