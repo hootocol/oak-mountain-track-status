@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   describeSheet,
+  MoveUp,
+  moveUpWins,
   ownGroup,
   parseSheetReading,
   raceOfSheet,
@@ -257,5 +259,143 @@ describe('what the rider is shown sending', () => {
       "Here's the 14 Intermediate sheet.",
     )
     expect(sentSheet(null)).toBe("Here's the moto sheet.")
+  })
+})
+
+// Whether a win would count toward moving up, by the 2026 rulebook's
+// Proficiency Advancement (page 5), worked out from the roster alone: the
+// winner beats everyone else in the class (user, 2026-12-20).
+describe('whether a win in a class would count toward moving up', () => {
+  const rider = (name: string, ageProf: string | null) => ({
+    name,
+    age_prof: ageProf,
+  })
+  const novices: SheetClass = {
+    class: '13 Novice',
+    riders_count: '5',
+    riders: [
+      rider('ADA AYERS', '13N'),
+      rider('BEN BOND', '14N'),
+      rider('CAL COX', '12N'),
+      rider('DEV DUNN', '12N'),
+      rider('ELI ROSS', '13I'),
+    ],
+  }
+  const verdict = (sheet: SheetClass, name: string) =>
+    moveUpWins(sheet).find((win) => win.who === name)
+
+  it('counts a win that beats at least two riders their age or older, at their skill or higher', () => {
+    // Ada (13N) would beat Ben (14N, older) and Eli (13I, same age, higher).
+    expect(verdict(novices, 'Ada Ayers')).toMatchObject({
+      counts: MoveUp.COUNTS,
+      beats: 2,
+    })
+  })
+
+  it("doesn't count a win over younger riders moved up into the class", () => {
+    // Ben (14N) is the oldest: no one 14 or older to beat.
+    expect(verdict(novices, 'Ben Bond')).toMatchObject({
+      counts: MoveUp.DOES_NOT,
+      beats: 0,
+    })
+  })
+
+  it("doesn't count riders below the winner's skill", () => {
+    // Eli (13I) beats only Novices.
+    expect(verdict(novices, 'Eli Ross')).toMatchObject({
+      counts: MoveUp.DOES_NOT,
+      beats: 0,
+    })
+  })
+
+  it('counts riders in the same age group as the winner, the youngest group included', () => {
+    const youngest: SheetClass = {
+      class: '5 & Under Novice',
+      riders: [rider('AMY', '4N'), rider('BO', '5N'), rider('CY', '3N')],
+    }
+    expect(verdict(youngest, 'Amy')).toMatchObject({
+      counts: MoveUp.COUNTS,
+      beats: 2,
+    })
+  })
+
+  it('from 17 up, counts riders their age group or younger instead', () => {
+    const adults: SheetClass = {
+      class: '21-25 Intermediate',
+      riders: [
+        rider('ADAM', '23I'),
+        rider('BART', '19I'),
+        rider('CARL', '25I'),
+        rider('DALE', '30I'),
+        rider('EARL', '40E'),
+      ],
+    }
+    // Adam (21-25) beats Bart (17-20) and Carl (21-25), not the older two.
+    expect(verdict(adults, 'Adam')).toMatchObject({
+      counts: MoveUp.COUNTS,
+      beats: 2,
+    })
+    // Dale (26-35) beats all three younger ones; Earl, older, doesn't count.
+    expect(verdict(adults, 'Dale')).toMatchObject({
+      counts: MoveUp.COUNTS,
+      beats: 3,
+    })
+  })
+
+  it('treats 17 as the first adult age', () => {
+    const seventeen: SheetClass = {
+      class: '17-20 Novice',
+      riders: [rider('AL', '17N'), rider('BO', '16N'), rider('CY', '15N')],
+    }
+    // Al (17-20) beats two younger riders: counts from 17 up.
+    expect(verdict(seventeen, 'Al')?.counts).toBe(MoveUp.COUNTS)
+  })
+
+  it('gives no verdict for Experts or cruiser riders: they have no move-up wins', () => {
+    const mixed: SheetClass = {
+      class: '13 Expert',
+      riders: [rider('ABE', '13E'), rider('BEA', '13I'), rider('CAT', '14C')],
+    }
+    expect(moveUpWins(mixed).map((win) => win.who)).toEqual(['Bea'])
+  })
+
+  it('never counts a win in an open or cruiser class', () => {
+    for (const name of ['13-14 Open', '13-14 Cruiser'])
+      expect(
+        moveUpWins({ ...novices, class: name }).every(
+          (win) => win.counts === MoveUp.DOES_NOT,
+        ),
+      ).toBe(true)
+  })
+
+  it("can't tell when an unread rider could make the difference, but counts when it can't", () => {
+    const unread: SheetClass = {
+      ...novices,
+      riders: [...novices.riders!.slice(0, 4), rider('ELI ROSS', null)],
+    }
+    // Ada beats Ben; Eli unread could be the second.
+    expect(verdict(unread, 'Ada Ayers')?.counts).toBe(MoveUp.CANT_TELL)
+    // Cal (12N) beats Ada, Ben and Dev already: Eli doesn't matter.
+    expect(verdict(unread, 'Cal Cox')).toMatchObject({
+      counts: MoveUp.COUNTS,
+      beats: 3,
+    })
+  })
+
+  it("can't tell from a sheet showing only part of a class", () => {
+    const part: SheetClass = { ...novices, groups: '2', riders_count: '9' }
+    expect(
+      moveUpWins(part).every((win) => win.counts === MoveUp.CANT_TELL),
+    ).toBe(true)
+  })
+
+  it('gives Moto a line for the class saying, for each rider, whether a win would count and why', () => {
+    const text = describeSheet([novices])
+    expect(text).toContain(
+      'If they won this class (Proficiency Advancement): Ada Ayers (13N) would count toward moving up, beating 2 riders 13 or older at Novice or higher; Ben Bond (14N) would not, beating 0 riders 14 or older at Novice or higher;',
+    )
+    expect(text).toContain(
+      'Eli Ross (13I) would not, beating 0 riders 13 or older at Intermediate or higher.',
+    )
   })
 })

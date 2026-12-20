@@ -109,21 +109,147 @@ const CRUISER_RANGES: [number, number][] = [
  * is 46-50 Expert: user, 2026-12-16); null for a letter it doesn't know.
  */
 export function ownGroup(ageProf: string | null | undefined): string | null {
+  const read = readAgeProf(ageProf)
+  if (!read) return null
+  const group = ageGroup(read.age, read.letter === 'C')
+  return group && `${group.name} ${SKILL[read.letter]}`
+}
+
+/** The age and skill letter a sheet prints ("13I"); null if unread or unknown. */
+function readAgeProf(ageProf: string | null | undefined) {
   const found = /^(\d{1,2})\s*([A-Z])$/.exec(ageProf?.trim() ?? '')
-  if (!found) return null
-  const age = Number(found[1])
-  const skill = SKILL[found[2]]
-  if (!skill) return null
-  const cruiser = found[2] === 'C'
+  if (!found || !SKILL[found[2]]) return null
+  return { age: Number(found[1]), letter: found[2] }
+}
+
+/**
+ * An age's group ("13", "5 & Under", "46-50"), with the youngest age in it
+ * to put groups in order; null for an age in no group.
+ */
+function ageGroup(age: number, cruiser: boolean) {
   const youngest = cruiser ? 7 : 5
   const oldest = cruiser ? 66 : 56
-  if (age <= youngest) return `${youngest} & Under ${skill}`
-  if (age <= 16) return `${age} ${skill}`
-  if (age >= oldest) return `${oldest} & Over ${skill}`
+  if (age <= youngest) return { name: `${youngest} & Under`, from: 0 }
+  if (age <= 16) return { name: `${age}`, from: age }
+  if (age >= oldest) return { name: `${oldest} & Over`, from: oldest }
   const range = (cruiser ? CRUISER_RANGES : TWENTY_INCH_RANGES).find(
     ([low, high]) => age >= low && age <= high,
   )
-  return range ? `${range[0]}-${range[1]} ${skill}` : null
+  return range ? { name: `${range[0]}-${range[1]}`, from: range[0] } : null
+}
+
+/** Whether a win would count toward moving up. */
+export const MoveUp = {
+  COUNTS: 'counts',
+  DOES_NOT: 'does not',
+  CANT_TELL: "can't tell",
+} as const
+export type MoveUp = (typeof MoveUp)[keyof typeof MoveUp]
+
+/** A Novice's or Intermediate's verdict, were they to win the class. */
+export interface MoveUpWin {
+  who: string
+  ageProf: string
+  counts: MoveUp
+  /** The riders beaten who are in reach: their age group, their skill or higher. */
+  beats: number
+  /** Who's in reach, in words: "13 or older at Novice or higher". */
+  reach: string
+  /** Riders whose age and skill weren't read. */
+  unread: number
+}
+
+/**
+ * Skill in order. A Girls Expert races as an Intermediate (user,
+ * 2026-12-20; III.A Step 3); a Novice or Intermediate win needs only the
+ * winner's skill or higher, so she's in reach whether printed I or E.
+ */
+const RANK: Record<string, number> = { N: 1, I: 2, E: 3 }
+/** Riders in reach a win must beat (2026 rulebook, Proficiency Advancement). */
+const MOVE_UP_BEATS = 2
+
+/**
+ * Whether each Novice's and Intermediate's win in this class would count
+ * toward moving up, by the 2026 rulebook's Proficiency Advancement (user,
+ * 2026-12-20), from the roster alone: the winner beats everyone else.
+ * 16 and under, they must beat two riders their age group or older at
+ * their skill or higher; 17 and over, their age group or younger. Open and
+ * cruiser wins never count. Worked out here, not left to Moto.
+ */
+export function moveUpWins(sheet: SheetClass): MoveUpWin[] {
+  const never = /\b(open|cruiser)\b/i.test(sheet.class ?? '')
+  const riders = (sheet.riders ?? []).map((rider) => {
+    const read = readAgeProf(rider.age_prof)
+    return {
+      who: plain(rider.name) ?? `#${shown(rider.plate)}`,
+      ageProf: rider.age_prof?.trim() ?? '',
+      read,
+      group: read && ageGroup(read.age, read.letter === 'C'),
+    }
+  })
+  const total = Number.parseInt(sheet.riders_count ?? '', 10)
+  const partial = Number.isFinite(total) && total > riders.length
+  return riders.flatMap((rider, index) => {
+    const { read, group } = rider
+    if (!read || !group || !(read.letter === 'N' || read.letter === 'I'))
+      return []
+    const adult = read.age >= 17
+    const others = riders.filter((_, other) => other !== index)
+    const inReach = others.filter(
+      (other) =>
+        other.read &&
+        other.group &&
+        (RANK[other.read.letter] ?? 0) >= RANK[read.letter] &&
+        (adult
+          ? other.group.from <= group.from
+          : other.group.from >= group.from),
+    )
+    const beats = inReach.length
+    const unread = others.filter((other) => !other.group).length
+    const counts = never
+      ? MoveUp.DOES_NOT
+      : partial
+        ? MoveUp.CANT_TELL
+        : beats >= MOVE_UP_BEATS
+          ? MoveUp.COUNTS
+          : beats + unread >= MOVE_UP_BEATS
+            ? MoveUp.CANT_TELL
+            : MoveUp.DOES_NOT
+    return [
+      {
+        who: rider.who,
+        ageProf: rider.ageProf,
+        counts,
+        beats,
+        reach: `${group.name} or ${adult ? 'younger' : 'older'} at ${SKILL[read.letter]} or higher`,
+        unread,
+      },
+    ]
+  })
+}
+
+const riderCount = (count: number) =>
+  `${count} ${count === 1 ? 'rider' : 'riders'}`
+
+/** Moto's line for a class: whether each one's win would count, and why. */
+function moveUpLine(sheet: SheetClass): string | null {
+  if (/\b(open|cruiser)\b/i.test(sheet.class ?? ''))
+    return 'A win in an open or cruiser class never counts toward moving up (Proficiency Advancement).'
+  const wins = moveUpWins(sheet)
+  if (wins.length === 0) return null
+  const total = Number.parseInt(sheet.riders_count ?? '', 10)
+  const shownCount = sheet.riders?.length ?? 0
+  const said = wins.map((win) => {
+    const beating = `beating ${riderCount(win.beats)} ${win.reach}`
+    if (win.counts === MoveUp.COUNTS)
+      return `${win.who} (${win.ageProf}) would count toward moving up, ${beating}`
+    if (win.counts === MoveUp.DOES_NOT)
+      return `${win.who} (${win.ageProf}) would not, ${beating}`
+    return Number.isFinite(total) && total > shownCount
+      ? `${win.who} (${win.ageProf}) can't tell: this sheet shows ${shownCount} of the class's ${total} riders`
+      : `${win.who} (${win.ageProf}) can't tell, ${beating}, with ${riderCount(win.unread)} not read`
+  })
+  return `If they won this class (Proficiency Advancement): ${said.join('; ')}.`
 }
 
 /** "HOLDEN MURPHY" as Holden Murphy; a hometown's state stays in capitals. */
@@ -289,9 +415,11 @@ export function describeSheet(classes: SheetClass[]): string {
           : []),
       ].join(', ')
       const moved = movedLine(sheet)
+      const moveUp = moveUpLine(sheet)
       return [
         head,
         ...(moved ? [moved] : []),
+        ...(moveUp ? [moveUp] : []),
         ...(sheet.riders ?? []).map(riderLine),
       ].join('\n')
     })
