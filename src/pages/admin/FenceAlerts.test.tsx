@@ -198,13 +198,17 @@ describe('Keeping up with the server (D47)', () => {
 })
 
 describe('The fence alerts panel (D47)', () => {
-  it('pauses for the hours picked', async () => {
+  it('pauses for the hours picked on the slider, 1 to 8', async () => {
     replies[`POST ${FENCE_PAUSE_PATH}`] = ON
     render(<FenceAlerts />)
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Pause 2 h' }),
-    )
-    expect(sent('POST', FENCE_PAUSE_PATH)).toEqual([{ hours: 2 }])
+    const slider = await screen.findByRole('slider', { name: 'Hours to pause' })
+    expect(slider).toHaveAttribute('min', '1')
+    expect(slider).toHaveAttribute('max', '8')
+    // One hour to start.
+    expect(screen.getByRole('button', { name: 'Pause 1 h' })).toBeVisible()
+    fireEvent.change(slider, { target: { value: '6' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Pause 6 h' }))
+    expect(sent('POST', FENCE_PAUSE_PATH)).toEqual([{ hours: 6 }])
   })
 
   it('turns them off until turned on, and on again', async () => {
@@ -226,7 +230,7 @@ describe('The fence alerts panel (D47)', () => {
     expect(sent('PUT', ADMIN_FENCE_PATH)[1]).toEqual({ isTurnedOff: false })
   })
 
-  it('resumes a pause at once', async () => {
+  it('turns Pause into Unpause while paused, which ends it at once', async () => {
     const paused = {
       ...ON,
       settings: { ...ON.settings, pausedUntil: '2026-12-18T21:40:00.000Z' },
@@ -240,9 +244,13 @@ describe('The fence alerts panel (D47)', () => {
     replies[`GET ${ADMIN_FENCE_PATH}`] = paused
     replies[`PUT ${ADMIN_FENCE_PATH}`] = ON
     render(<FenceAlerts />)
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Resume now' }),
-    )
+    const unpause = await screen.findByRole('button', { name: 'Unpause' })
+    // In the Pause button's place: no slider and no Pause while paused.
+    expect(screen.queryByRole('button', { name: /^Pause/ })).toBeNull()
+    expect(screen.queryByRole('slider')).toBeNull()
+    await userEvent.click(unpause)
+    // Unpaused, the slider and Pause are back.
+    await screen.findByRole('button', { name: 'Pause 1 h' })
     expect(sent('PUT', ADMIN_FENCE_PATH)).toEqual([{ pausedUntil: null }])
   })
 

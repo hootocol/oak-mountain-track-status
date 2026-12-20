@@ -43,11 +43,13 @@ export const FenceWords = {
   TURN_OFF: 'Turn off',
   TURN_ON: 'Turn on',
   TURNED_OFF_ABOUT: 'Off until you tap Turn on, whatever the track is set to.',
-  RESUME: 'Resume now',
+  UNPAUSE: 'Unpause',
+  PAUSE_HOURS: 'Hours to pause',
   CLOSING_BOX: 'Fence alerts and clips while closed',
   closingSaved: (isOn: boolean) =>
     `Saved: fence alerts ${isOn ? 'on' : 'off'} while the track is closed.`,
   pause: (hours: number) => `Pause ${hours} h`,
+  hours: (hours: number) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`,
   TEST: 'Send a test fence alert',
   TEST_ABOUT:
     "Sends a fence alert, marked a test, to every phone with fence alerts ticked, as a real one goes: the newest clip from a ticked camera, which may show riders. Tapped, it opens the site. It doesn't hold back a real alert.",

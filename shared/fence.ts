@@ -186,7 +186,7 @@ export function fenceSettingsProblem(value: unknown): string | null {
  * The settings with only the fields sent changed, so a page a minute
  * behind can't undo a change made since (a pause, say). Null when what was
  * sent changes nothing, names a field there isn't, or sets a pause (only
- * the pause address does, for 1-4 hours; this only ends one, with null).
+ * the pause address does, for 1 to 8 hours; this only ends one, with null).
  * Check the result with fenceSettingsProblem.
  */
 export function changedFenceSettings(
@@ -204,10 +204,23 @@ export function changedFenceSettings(
   return { ...settings, ...sent } as FenceSettings
 }
 
+/**
+ * A pause is 1 to 8 whole hours, picked on a slider (user, 2026-12-20; it
+ * was 1 to 4, as buttons).
+ */
+export const PAUSE_MIN_HOURS = 1
+export const PAUSE_MAX_HOURS = 8
+
+/** Whether what was sent is a pause the slider offers. */
+export const isPauseHours = (hours: unknown): hours is number =>
+  Number.isInteger(hours) &&
+  (hours as number) >= PAUSE_MIN_HOURS &&
+  (hours as number) <= PAUSE_MAX_HOURS
+
 export const FenceProblem = {
   SETTINGS: "Those fence alert settings weren't right.",
   TIMES: 'Pick a start and an end time for the nightly span, not the same.',
-  PAUSE: 'Pause for 1, 2, 3 or 4 hours.',
+  PAUSE: `Pause for 1 to ${PAUSE_MAX_HOURS} hours.`,
   CAMERA: 'Turn the fence alert on or off.',
   CLOSING: 'Tick or untick the fence alerts box.',
   CLIP: "That clip couldn't be read from Blink. Try again later.",
@@ -223,9 +236,6 @@ export const FenceProblem = {
 
 /** How long a clip that alerted is kept, and shown (user, 2026-12-18). */
 export const FENCE_CLIP_DAYS = 7
-
-/** The pauses offered, in hours (user, 2026-12-18). */
-export const PAUSE_HOURS = [1, 2, 3, 4] as const
 
 /**
  * Whether a clip is one motion made, by what Blink says made it: anything

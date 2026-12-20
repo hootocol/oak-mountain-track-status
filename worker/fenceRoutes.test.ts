@@ -201,17 +201,17 @@ describe("The admin's fence alerts (D47)", () => {
     )
   })
 
-  it('pauses for 1 to 4 hours from now, and only those', async () => {
+  it('pauses for 1 to 8 whole hours from now, and only those', async () => {
     await send(AdminPath.STATUS, { status: TrackStatus.CLOSED_WET }, 'POST')
-    const paused = await json(
-      await send(FENCE_PAUSE_PATH, { hours: 2 }, 'POST'),
-    )
-    expect(paused.state).toMatchObject({
-      isOn: false,
-      reason: FenceReason.PAUSED,
-      pausedUntil: new Date(NOW.getTime() + 2 * HOUR).toISOString(),
-    })
-    for (const hours of [0, 5, 1.5, '2'])
+    for (const hours of [1, 8]) {
+      const paused = await json(await send(FENCE_PAUSE_PATH, { hours }, 'POST'))
+      expect(paused.state).toMatchObject({
+        isOn: false,
+        reason: FenceReason.PAUSED,
+        pausedUntil: new Date(NOW.getTime() + hours * HOUR).toISOString(),
+      })
+    }
+    for (const hours of [0, 9, 1.5, '2', null])
       expect((await send(FENCE_PAUSE_PATH, { hours }, 'POST')).status).toBe(400)
   })
 

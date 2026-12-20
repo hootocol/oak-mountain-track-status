@@ -2,7 +2,8 @@ import { useEffect, useId, useState } from 'react'
 import type { AdminCamera } from '../../../shared/cameras'
 import {
   FenceReason,
-  PAUSE_HOURS,
+  PAUSE_MAX_HOURS,
+  PAUSE_MIN_HOURS,
   type AdminFence,
   type FenceSettings,
 } from '../../../shared/fence'
@@ -43,6 +44,7 @@ export function FenceAlerts() {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [testSent, setTestSent] = useState<string | null>(null)
+  const [pauseHours, setPauseHours] = useState(PAUSE_MIN_HOURS)
 
   useEffect(() => {
     let live = true
@@ -113,6 +115,45 @@ export function FenceAlerts() {
       </h2>
       <p className="admin-card__note">{FenceWords.ABOUT}</p>
 
+      {!settings.isTurnedOff && (
+        // One line: the hours on a slider and one button, which turns into
+        // Unpause while paused (user, 2026-12-20).
+        <div className="fence__pause">
+          {state.reason === FenceReason.PAUSED ? (
+            <button
+              type="button"
+              className="pill"
+              disabled={busy}
+              onClick={() => void save({ pausedUntil: null })}
+            >
+              {FenceWords.UNPAUSE}
+            </button>
+          ) : (
+            <>
+              <input
+                type="range"
+                min={PAUSE_MIN_HOURS}
+                max={PAUSE_MAX_HOURS}
+                step={1}
+                value={pauseHours}
+                aria-label={FenceWords.PAUSE_HOURS}
+                aria-valuetext={FenceWords.hours(pauseHours)}
+                disabled={busy}
+                onChange={(event) => setPauseHours(Number(event.target.value))}
+              />
+              <button
+                type="button"
+                className="pill"
+                disabled={busy}
+                onClick={() => void act(() => api.pauseFence(pauseHours))}
+              >
+                {FenceWords.pause(pauseHours)}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="pills">
         {settings.isTurnedOff ? (
           <button
@@ -124,38 +165,14 @@ export function FenceAlerts() {
             {FenceWords.TURN_ON}
           </button>
         ) : (
-          <>
-            {state.reason === FenceReason.PAUSED ? (
-              <button
-                type="button"
-                className="pill"
-                disabled={busy}
-                onClick={() => void save({ pausedUntil: null })}
-              >
-                {FenceWords.RESUME}
-              </button>
-            ) : (
-              PAUSE_HOURS.map((hours) => (
-                <button
-                  key={hours}
-                  type="button"
-                  className="pill"
-                  disabled={busy}
-                  onClick={() => void act(() => api.pauseFence(hours))}
-                >
-                  {FenceWords.pause(hours)}
-                </button>
-              ))
-            )}
-            <button
-              type="button"
-              className="pill pill--quiet"
-              disabled={busy}
-              onClick={() => void save({ isTurnedOff: true })}
-            >
-              {FenceWords.TURN_OFF}
-            </button>
-          </>
+          <button
+            type="button"
+            className="pill pill--quiet"
+            disabled={busy}
+            onClick={() => void save({ isTurnedOff: true })}
+          >
+            {FenceWords.TURN_OFF}
+          </button>
         )}
       </div>
       {settings.isTurnedOff && (

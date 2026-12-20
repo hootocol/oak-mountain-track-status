@@ -13,7 +13,7 @@ import {
   FENCE_TEST_DAYS,
   FENCE_TEST_PATH,
   FenceProblem,
-  PAUSE_HOURS,
+  isPauseHours,
   changedFenceSettings,
   fenceSettingsProblem,
   type AdminFence,
@@ -215,14 +215,11 @@ export async function fenceAdmin(
   if (route === PAUSE_ROUTE) {
     allow(request, Method.POST)
     const { hours } = await body(request)
-    if (!PAUSE_HOURS.some((offered) => offered === hours))
-      throw new Problem(400, FenceProblem.PAUSE)
+    if (!isPauseHours(hours)) throw new Problem(400, FenceProblem.PAUSE)
     const { settings } = await readFence(env, now)
     await saveFenceSettings(env, {
       ...settings,
-      pausedUntil: new Date(
-        now.getTime() + (hours as number) * HOUR_MS,
-      ).toISOString(),
+      pausedUntil: new Date(now.getTime() + hours * HOUR_MS).toISOString(),
     })
     return reply(await adminFence(env, now))
   }

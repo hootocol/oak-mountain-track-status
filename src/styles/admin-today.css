@@ -523,6 +523,27 @@
   accent-color: var(--plate);
 }
 
+/* The pause on one line: the hours slider takes the room, the button its
+   words. */
+.fence__pause {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.fence__pause input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  accent-color: var(--pine);
+}
+
+.fence__pause .pill {
+  flex: none;
+  padding: 0 1rem;
+}
+
 .fence .pills,
 .fence .switch-row,
 .fence .times {
