@@ -38,6 +38,22 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.21.0',
+    date: '2026-12-20',
+    title: 'What each place is worth',
+    newThings: [
+      {
+        what: 'Ask Moto what each place in a class is worth: send a photo of the moto sheet, and Moto gives the points for 1st through 8th for any rider on it, plus their points for each rider in the class.',
+        how: 'Open Ask Moto, ask "How many points is each place worth in my class?" and send a photo of the moto sheet when Moto asks.',
+      },
+    ],
+    fixed: [
+      {
+        what: "Moto now knows a Girls Expert on a moto sheet, so it can say whether a win over her counts toward moving up, and no longer says she wasn't read.",
+      },
+    ],
+  },
+  {
     version: '1.20.0',
     date: '2026-12-20',
     title: 'Would a win count toward moving up?',
