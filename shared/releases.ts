@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.13',
+    date: '2026-12-20',
+    title: 'Longer fence alert pauses',
+    improved: [
+      {
+        what: 'For track staff: fence alerts can be paused for 1 to 8 hours with one slider and a Pause button, under Fence alerts on the admin Today tab. While paused, the button turns into Unpause.',
+      },
+    ],
+  },
+  {
     version: '1.19.12',
     date: '2026-12-19',
     title: 'Moto sheet reading on iPhones',
