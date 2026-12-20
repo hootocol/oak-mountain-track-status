@@ -247,31 +247,18 @@
   font-size: 0.62rem;
 }
 
-.next-card {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-}
-
-.next-card__what,
 .coming-up__what {
   flex: 1;
   display: grid;
   gap: 0.1rem;
 }
 
-.next-card__when,
 .coming-up__title {
   font-weight: 700;
   font-size: 1.05rem;
   color: var(--ink);
 }
 
-.next-card__name {
-  font-weight: 600;
-}
-
-.next-card__line,
 .coming-up__line {
   font-size: 0.88rem;
   color: var(--muted);

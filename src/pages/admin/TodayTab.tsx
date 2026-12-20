@@ -5,12 +5,8 @@ import {
   practiceWhen,
 } from '../../../shared/practice'
 import type { Practice } from '../../../shared/track'
-import { TrackStatus, nextRace } from '../../../shared/track'
-import {
-  clockWindow,
-  formatTrackDate,
-  formatUpdated,
-} from '../../../shared/trackTime'
+import { TrackStatus } from '../../../shared/track'
+import { clockWindow, formatUpdated } from '../../../shared/trackTime'
 import { api } from '../../api'
 import {
   CheckIcon,
@@ -18,12 +14,10 @@ import {
   PostIcon,
   WrenchIcon,
 } from '../../components/icons'
-import { DatePlate } from '../../components/UpcomingRaces'
 import { Path } from '../../navigation'
 import { Link } from '../../router'
 import { AdminSection } from './AdminSection'
 import { AdminSectionId } from './sectionKey'
-import { nextRaceWhen, raceLine } from './raceLine'
 import { SiteErrorsFold } from './SiteErrorsFold'
 import type { AdminTools } from './tools'
 import { TrackCameras } from './TrackCameras'
@@ -78,7 +72,7 @@ function practiceSummary(practice: Practice): string {
     : `No practice ${when}.`
 }
 
-/** What riders hear today: the track status, practice, and the next race. */
+/** What riders hear today: the track status and practice. Races have their own tab. */
 export function TodayTab({ tools }: { tools: AdminTools }) {
   const { reply, now, today, busy, update, change, refuse } = tools
   // Until edited, today's practice times, or the usual ones.
@@ -95,7 +89,6 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
   const practiceQuestion = `Practice ${practiceWhen({ start: practiceStartsAt })}?`
   const status = reply.status?.status ?? null
   const shown = STATUS_CHOICES.find((c) => c.status === status)
-  const coming = nextRace(reply.races, today)
   // Asked again whenever the status changes: it may answer the question.
   const weather = useWeatherCheck(reply.status?.changedAt)
   // The fence alerts box (D47): ticked for the next closing unless unticked;
@@ -316,22 +309,6 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
             </Link>
           </div>
         </div>
-      )}
-
-      {coming && (
-        <Link to={Path.ADMIN_RACES} className="admin-card next-card">
-          <DatePlate date={coming.date} month />
-          <span className="next-card__what">
-            <span className="next-card__when">
-              {nextRaceWhen(today, coming.date)}
-            </span>
-            <span className="sr-only">{formatTrackDate(coming.date)}</span>
-            {coming.name && (
-              <span className="next-card__name">{coming.name}</span>
-            )}
-            <span className="next-card__line">{raceLine(coming)}</span>
-          </span>
-        </Link>
       )}
 
       {/* The track photos (D45). */}

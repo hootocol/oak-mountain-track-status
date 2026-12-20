@@ -173,15 +173,6 @@ export function addDays(date: string, days: number): string {
   return dateOf(day)
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** Whole days from one `YYYY-MM-DD` date to a later one. */
-export function daysUntil(from: string, to: string): number {
-  return Math.round(
-    (calendarDay(to).getTime() - calendarDay(from).getTime()) / DAY_MS,
-  )
-}
-
 const SATURDAY = 6
 
 /** Every Saturday of a month (`month` 1–12). */

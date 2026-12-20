@@ -1,28 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { RacePoints } from '../../../shared/races'
 import { RaceState } from '../../../shared/track'
-import { nextRaceWhen, raceLine } from './raceLine'
-
-describe('when the next race is', () => {
-  it('counts days for the next two weeks, then weeks', () => {
-    expect(nextRaceWhen('2026-12-12', '2026-12-12')).toBe('Race today')
-    expect(nextRaceWhen('2026-12-12', '2026-12-13')).toBe('Next race tomorrow')
-    expect(nextRaceWhen('2026-12-12', '2026-12-14')).toBe('Next race in 2 days')
-    expect(nextRaceWhen('2026-12-12', '2026-12-25')).toBe(
-      'Next race in 13 days',
-    )
-    expect(nextRaceWhen('2026-12-12', '2026-12-26')).toBe(
-      'Next race in 2 weeks',
-    )
-    // Over the spring clock change, still whole days.
-    expect(nextRaceWhen('2027-03-06', '2027-03-20')).toBe(
-      'Next race in 2 weeks',
-    )
-    expect(nextRaceWhen('2026-12-12', '2027-03-06')).toBe(
-      'Next race in 12 weeks',
-    )
-  })
-})
+import { raceLine } from './raceLine'
 
 describe('a race at a glance', () => {
   const race = {

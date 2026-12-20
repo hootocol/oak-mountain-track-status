@@ -370,19 +370,15 @@ describe('today: setting the status', () => {
     )
   })
 
-  it('shows the next race, a tap from its details', async () => {
-    const user = await open({
+  it('leaves the next race to the Races tab (user, 2026-12-20)', async () => {
+    await open({
       races: [{ date: '2026-12-19', ...RACE, name: 'Gold Cup', fee: 35 }],
     })
-    const next = screen.getByRole('link', { name: /Next race/ })
-    expect(next).toHaveTextContent('Next race in 8 days')
-    expect(next).toHaveTextContent('Saturday, December 19')
-    expect(next).toHaveTextContent('Gold Cup')
-    expect(next).toHaveTextContent('Entry $35')
-    await user.click(next)
+    expect(screen.getByRole('link', { name: 'Races' })).toBeInTheDocument()
     expect(
-      await screen.findByRole('list', { name: 'Coming up' }),
-    ).toBeInTheDocument()
+      screen.queryByRole('link', { name: /Next race/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Gold Cup')).not.toBeInTheDocument()
   })
 })
 
@@ -1761,16 +1757,11 @@ describe('races: postponed or cancelled', () => {
     ).toBeInTheDocument()
   })
 
-  it('skips races that are off for the next race, and its post', async () => {
+  it('skips races that are off for the next race post', async () => {
     const races = [
       { date: '2026-12-19', ...RACE, state: RaceState.CANCELLED },
       { date: '2026-12-26', ...RACE },
     ]
-    await open({ races })
-    expect(screen.getByRole('link', { name: /Next race/ })).toHaveTextContent(
-      'Saturday, December 26',
-    )
-    cleanup()
     await open({ races }, Path.ADMIN_POSTS)
     expect(
       (screen.getByLabelText('Post about the next race') as HTMLTextAreaElement)
