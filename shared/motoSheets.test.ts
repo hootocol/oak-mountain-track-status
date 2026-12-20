@@ -342,13 +342,37 @@ describe('whether a win in a class would count toward moving up', () => {
     })
   })
 
-  it('treats 17 as the first adult age', () => {
-    const seventeen: SheetClass = {
+  // 17-20 is the fastest group: a 17-20 win counts only over 17-20 riders
+  // (user, 2026-12-20). Older riders are outside "or younger"; riders 16 and
+  // under are the track's reading, as the rulebook doesn't say.
+  it('counts a 17-20 win only over other 17-20 riders, not 16 and under or older', () => {
+    const fastest = (others: string[]) => ({
       class: '17-20 Novice',
-      riders: [rider('AL', '17N'), rider('BO', '16N'), rider('CY', '15N')],
+      riders: [
+        rider('AL', '17N'),
+        ...others.map((ageProf, index) => rider(`R${index}`, ageProf)),
+      ],
+    })
+    expect(verdict(fastest(['19N', '20N']), 'Al')?.counts).toBe(MoveUp.COUNTS)
+    expect(verdict(fastest(['16N', '16N']), 'Al')?.counts).toBe(MoveUp.DOES_NOT)
+    expect(verdict(fastest(['22N', '24N']), 'Al')?.counts).toBe(MoveUp.DOES_NOT)
+  })
+
+  it('counts an older adult win over younger adults, down to 17-20 and no further', () => {
+    const forties: SheetClass = {
+      class: '41-45 Novice',
+      riders: [
+        rider('AL', '41N'),
+        rider('BO', '19N'),
+        rider('CY', '16N'),
+        rider('DI', '15N'),
+      ],
     }
-    // Al (17-20) beats two younger riders: counts from 17 up.
-    expect(verdict(seventeen, 'Al')?.counts).toBe(MoveUp.COUNTS)
+    // Al beats one 17-20 rider; the two pulled-up kids don't count.
+    expect(verdict(forties, 'Al')).toMatchObject({
+      counts: MoveUp.DOES_NOT,
+      beats: 1,
+    })
   })
 
   it('gives no verdict for Experts or cruiser riders: they have no move-up wins', () => {

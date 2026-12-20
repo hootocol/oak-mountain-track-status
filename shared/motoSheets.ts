@@ -167,13 +167,16 @@ export interface MoveUpWin {
 const RANK: Record<string, number> = { N: 1, I: 2, E: 3 }
 /** Riders in reach a win must beat (2026 rulebook, Proficiency Advancement). */
 const MOVE_UP_BEATS = 2
+/** The first age the 17 and over rule covers: 17-20, the fastest group. */
+const ADULT_AGE = 17
 
 /**
  * Whether each Novice's and Intermediate's win in this class would count
  * toward moving up, by the 2026 rulebook's Proficiency Advancement (user,
  * 2026-12-20), from the roster alone: the winner beats everyone else.
  * 16 and under, they must beat two riders their age group or older at
- * their skill or higher; 17 and over, their age group or younger. Open and
+ * their skill or higher; 17 and over, their age group or younger down to
+ * 17-20, never a rider 16 or under (the track's reading). Open and
  * cruiser wins never count. Worked out here, not left to Moto.
  */
 export function moveUpWins(sheet: SheetClass): MoveUpWin[] {
@@ -193,7 +196,7 @@ export function moveUpWins(sheet: SheetClass): MoveUpWin[] {
     const { read, group } = rider
     if (!read || !group || !(read.letter === 'N' || read.letter === 'I'))
       return []
-    const adult = read.age >= 17
+    const adult = read.age >= ADULT_AGE
     const others = riders.filter((_, other) => other !== index)
     const inReach = others.filter(
       (other) =>
@@ -201,7 +204,10 @@ export function moveUpWins(sheet: SheetClass): MoveUpWin[] {
         other.group &&
         (RANK[other.read.letter] ?? 0) >= RANK[read.letter] &&
         (adult
-          ? other.group.from <= group.from
+          ? // Their group or younger, down to 17-20 and no further: a
+            // pulled-up 16-year-old is an easy win (user, 2026-12-20; the
+            // rulebook doesn't say).
+            other.read.age >= ADULT_AGE && other.group.from <= group.from
           : other.group.from >= group.from),
     )
     const beats = inReach.length
@@ -221,7 +227,7 @@ export function moveUpWins(sheet: SheetClass): MoveUpWin[] {
         ageProf: rider.ageProf,
         counts,
         beats,
-        reach: `${group.name} or ${adult ? 'younger' : 'older'} at ${SKILL[read.letter]} or higher`,
+        reach: `${adult ? (group.from === ADULT_AGE ? group.name : `${group.name} down to 17-20`) : `${group.name} or older`} at ${SKILL[read.letter]} or higher`,
         unread,
       },
     ]
