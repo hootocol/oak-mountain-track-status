@@ -4,7 +4,7 @@ import { OutlookPath, OutlookProblem, PlannedForecast } from '../shared/outlook'
 import { PracticeProblem } from '../shared/practice'
 import { RacePoints, RaceProblem } from '../shared/races'
 import { RidersProblem } from '../shared/riderPoints'
-import { RaceState, TrackStatus } from '../shared/track'
+import { RaceState, TrackStatus, type Race } from '../shared/track'
 import { AdminPath } from '../shared/apiPaths'
 import { HERE_MS, STILL_HERE_PATH } from '../shared/visits'
 import {
@@ -1305,6 +1305,45 @@ describe('postponing and cancelling races', () => {
     expect(
       (await call('GET', '/admin/api/races/2026-12-19/state')).status,
     ).toBe(405)
+  })
+
+  // A filter for postponed races not made up yet (user, 2026-12-15): no new
+  // date, or a makeup still ahead, however long ago the race was.
+  it('lists the postponed races still to make up, past ones too', async () => {
+    await call('POST', '/admin/api/races', {
+      dates: ['2026-12-26', '2027-01-02'],
+      ...times,
+      clinic: null,
+      name: null,
+      fee: null,
+      points: RacePoints.SINGLE,
+    })
+    await setState('2026-12-19', { state: RaceState.POSTPONED })
+    await setState('2026-12-26', {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-01-09',
+    })
+    await setState('2027-01-02', { state: RaceState.CANCELLED })
+    const owed = async (at: string) =>
+      (
+        await json(
+          handle(new Request(SITE + AdminPath.TO_MAKE_UP), env, {
+            now: () => new Date(at),
+          }),
+        )
+      ).races.map((race: Race) => [race.date, race.postponedTo])
+    // After both race days, before the makeup: both still to make up.
+    expect(await owed('2027-01-05T18:00:00Z')).toEqual([
+      ['2026-12-19', null],
+      ['2026-12-26', '2027-01-09'],
+    ])
+    // On the makeup's own day it's still to come.
+    expect(await owed('2027-01-09T18:00:00Z')).toEqual([
+      ['2026-12-19', null],
+      ['2026-12-26', '2027-01-09'],
+    ])
+    // Once the makeup's day has passed, that one is made up.
+    expect(await owed('2027-01-10T18:00:00Z')).toEqual([['2026-12-19', null]])
   })
 })
 

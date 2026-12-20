@@ -247,6 +247,31 @@
   font-size: 0.62rem;
 }
 
+/* Coming up, and the races not made up yet when there are some (user,
+   2026-12-15): the rider schedule's List/Calendar switch, on a light page. */
+.coming-up__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.coming-up__head .toggle {
+  margin-top: 0;
+  border-color: var(--rule);
+}
+
+.coming-up__head .toggle button {
+  flex: none;
+  padding: 0 0.85rem;
+  color: var(--text);
+}
+
+.coming-up__head .toggle button[aria-pressed='true'] {
+  color: var(--ink);
+}
+
 .coming-up__what {
   flex: 1;
   display: grid;

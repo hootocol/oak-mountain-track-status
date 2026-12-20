@@ -32,8 +32,10 @@ import { Sheet } from '../../components/Sheet'
 import { ClinicTag, DatePlate } from '../../components/UpcomingRaces'
 import { useMonth } from '../../useMonth'
 import { raceLine } from './raceLine'
+import { RaceListWords } from './raceListWords'
 import { Trouble } from './Trouble'
 import { UsaBmxRaces } from './UsaBmxRaces'
+import { useRacesToMakeUp } from './useRacesToMakeUp'
 import { plural, type AdminTools, type Problem } from './tools'
 
 /** How many races "Coming up" lists; the calendar has the rest. */
@@ -117,6 +119,10 @@ export function RacesTab({
   const races = reply.races
   const taken = new Set(races.map((r) => r.date))
   const comingUp = races.filter((r) => r.date >= today).slice(0, COMING_UP)
+  const toMakeUp = useRacesToMakeUp(races)
+  const [showOwed, setShowOwed] = useState(false)
+  const owing = showOwed && toMakeUp !== null && toMakeUp.length > 0
+  const shown = owing ? toMakeUp : comingUp
   // New races start from the times of the next race on the schedule, or the
   // usual ones when there's none.
   const usual: RaceSetup = {
@@ -280,14 +286,39 @@ export function RacesTab({
       </div>
 
       <section className="coming-up" aria-labelledby="coming-up">
-        <h2 id="coming-up" className="admin-heading">
-          Coming up
-        </h2>
-        {comingUp.length === 0 ? (
+        <div className="coming-up__head">
+          <h2 id="coming-up" className="admin-heading">
+            {owing ? RaceListWords.TO_MAKE_UP : RaceListWords.COMING_UP}
+          </h2>
+          {/* Only while a race waits for its makeup (user, 2026-12-15). */}
+          {toMakeUp && toMakeUp.length > 0 && (
+            <div
+              className="toggle"
+              role="group"
+              aria-label={RaceListWords.SHOW}
+            >
+              <button
+                type="button"
+                aria-pressed={!owing}
+                onClick={() => setShowOwed(false)}
+              >
+                {RaceListWords.COMING_UP}
+              </button>
+              <button
+                type="button"
+                aria-pressed={owing}
+                onClick={() => setShowOwed(true)}
+              >
+                {RaceListWords.toMakeUp(toMakeUp.length)}
+              </button>
+            </div>
+          )}
+        </div>
+        {shown.length === 0 ? (
           <p className="muted">No races coming up.</p>
         ) : (
           <ul className="coming-up__races" aria-labelledby="coming-up">
-            {comingUp.map((race) => (
+            {shown.map((race) => (
               <li key={race.date}>
                 <button
                   type="button"

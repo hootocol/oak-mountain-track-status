@@ -20,6 +20,8 @@ export const AdminPath = {
   STATUS: `${ADMIN_API}/status`,
   PRACTICE: `${ADMIN_API}/practice`,
   RACES: `${ADMIN_API}/races`,
+  /** Postponed races not made up yet, past ones too (user, 2026-12-15). */
+  TO_MAKE_UP: `${ADMIN_API}/races-to-make-up`,
 } as const
 
 /** One race, to remove it. */

@@ -39,6 +39,7 @@ const MAX_DATES = 60
 
 const PRACTICE_ROUTE = adminRoute(AdminPath.PRACTICE)
 const RACES_ROUTE = adminRoute(AdminPath.RACES)
+const TO_MAKE_UP_ROUTE = adminRoute(AdminPath.TO_MAKE_UP)
 /** One race, and one race's state. */
 const RACE_ROUTE = new RegExp(`^${RACES_ROUTE}/([^/]+)$`)
 const RACE_STATE_ROUTE = new RegExp(`^${RACES_ROUTE}/([^/]+)/state$`)
@@ -93,6 +94,21 @@ export async function races(env: Env, from: string): Promise<Race[]> {
     `SELECT ${RACE_COLUMNS} FROM race WHERE race_date >= ? ORDER BY race_date`,
   )
     .bind(from)
+    .all<RaceRow>()
+  return results.map(toRace)
+}
+
+/**
+ * Postponed races not made up yet, however long ago (user, 2026-12-15):
+ * no new date, or a makeup still ahead. Cancelled races can't be made up.
+ */
+async function racesToMakeUp(env: Env, today: string): Promise<Race[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ${RACE_COLUMNS} FROM race
+     WHERE state = ? AND (postponed_to IS NULL OR postponed_to >= ?)
+     ORDER BY race_date`,
+  )
+    .bind(RaceState.POSTPONED, today)
     .all<RaceRow>()
   return results.map(toRace)
 }
@@ -162,6 +178,10 @@ export async function scheduleAdmin(
       return await takeBackPractice(env, now)
     allow(request, Method.POST)
     return await announcePractice(request, env, email, now)
+  }
+  if (route === TO_MAKE_UP_ROUTE) {
+    allow(request, Method.GET)
+    return reply({ races: await racesToMakeUp(env, trackDate(now)) })
   }
   if (route === RACES_ROUTE) {
     allow(request, Method.POST)

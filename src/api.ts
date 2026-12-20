@@ -269,6 +269,8 @@ export const api = {
       AdminPath.RACES,
       send(Method.POST, { dates, ...setup }),
     ),
+  /** Postponed races not made up yet, past ones too (user, 2026-12-15). */
+  racesToMakeUp: () => call<{ races: Race[] }>(AdminPath.TO_MAKE_UP),
   /** Takes back today's practice announcement. */
   clearPractice: () =>
     call<{ practice: null }>(AdminPath.PRACTICE, send(Method.DELETE)),

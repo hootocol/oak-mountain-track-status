@@ -289,6 +289,17 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           return reply(site.motoUse)
         case `${Method.GET} ${MOTO_LESSONS_PATH}`:
           return reply({ lessons: [] })
+        case `${Method.GET} ${AdminPath.TO_MAKE_UP}`: {
+          // Like the API: postponed, with no new date or one still ahead.
+          const today = trackDate(new Date())
+          return reply({
+            races: byDate().filter(
+              (r) =>
+                r.state === RaceState.POSTPONED &&
+                (r.postponedTo === null || r.postponedTo >= today),
+            ),
+          })
+        }
         case `${Method.GET} ${SITE_ERRORS_PATH}`:
           return reply({ errors: [] })
         case `${Method.GET} ${ACCURACY_PATH}`:
