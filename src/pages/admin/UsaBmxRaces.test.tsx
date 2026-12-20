@@ -16,7 +16,8 @@ import {
   UsaBmxProblem,
   type UsaBmxRace,
 } from '../../../shared/usaBmxRequests'
-import { UsaBmxProgress, UsaBmxRaces, UsaBmxWords } from './UsaBmxRaces'
+import { UsaBmxRaces } from './UsaBmxRaces'
+import { UsaBmxProgress, UsaBmxWords } from './usaBmxWords'
 
 // The track's races against USA BMX's, both ways (user, 2026-12-14 and
 // 2026-12-15; PLAN D41).

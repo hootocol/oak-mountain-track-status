@@ -1,46 +1,16 @@
 import { useEffect, useState, type PointerEvent } from 'react'
 import {
-  ACTIVITY_DAYS,
   Activity,
   CHART_DAYS,
-  WEEK_DAYS,
   activityTotals,
   type ActivityDay,
   type SiteActivity,
 } from '../../../shared/activity'
-import { formatDayMonth } from '../../../shared/trackTime'
 import { api } from '../../api'
 import { AdminSection } from './AdminSection'
 import { AdminSectionId } from './sectionKey'
 import { Totals } from './Totals'
-import { TotalsWords } from './totalsWords'
-
-const dayLabel = formatDayMonth
-
-const NOUN: Record<Activity, [string, string]> = {
-  [Activity.RELEASES]: ['release', 'releases'],
-  [Activity.PULLS]: ['pull request', 'pull requests'],
-}
-const NAME: Record<Activity, string> = {
-  [Activity.RELEASES]: 'Releases',
-  [Activity.PULLS]: 'Pull requests',
-}
-
-export const ActivityWords = {
-  HEADING: 'Site updates',
-  TODAY: TotalsWords.TODAY,
-  WEEK: TotalsWords.lastDays(WEEK_DAYS),
-  MONTH: TotalsWords.lastDays(ACTIVITY_DAYS),
-  PICK: 'Show pull requests',
-  LOADING: 'Loading…',
-  FAILED: "The site's updates couldn't be loaded. Try again in a minute.",
-  week: (releases: number) =>
-    `${releases} ${NOUN[Activity.RELEASES][releases === 1 ? 0 : 1]} in the last ${WEEK_DAYS} days`,
-  NO_PULLS: "GitHub couldn't be reached, so the pull requests can't be shown.",
-  chart: (what: Activity) => `${NAME[what]} a day, the last ${CHART_DAYS} days`,
-  readout: (date: string, count: number, what: Activity) =>
-    `${dayLabel(date)}: ${count} ${NOUN[what][count === 1 ? 0 : 1]}`,
-} as const
+import { ActivityWords, ActivityName, dayLabel } from './activityWords'
 
 // The chart's drawing space; it scales to the card's width.
 const WIDTH = 320
@@ -164,7 +134,7 @@ function Chart({ days, what }: { days: ActivityDay[]; what: Activity }) {
         <thead>
           <tr>
             <th scope="col">Day</th>
-            <th scope="col">{NAME[what]}</th>
+            <th scope="col">{ActivityName[what]}</th>
           </tr>
         </thead>
         <tbody>
@@ -239,9 +209,9 @@ export function ActivityChart() {
         aria-checked={pulls}
         onClick={() => setWhat(pulls ? Activity.RELEASES : Activity.PULLS)}
       >
-        <span aria-hidden="true">{NAME[Activity.RELEASES]}</span>
+        <span aria-hidden="true">{ActivityName[Activity.RELEASES]}</span>
         <span className="activity__track" aria-hidden="true" />
-        <span aria-hidden="true">{NAME[Activity.PULLS]}</span>
+        <span aria-hidden="true">{ActivityName[Activity.PULLS]}</span>
       </button>
     </AdminSection>
   )

@@ -9,7 +9,8 @@ import {
   type SiteActivity,
 } from '../../../shared/activity'
 import { addDays } from '../../../shared/trackTime'
-import { ActivityChart, ActivityWords } from './ActivityChart'
+import { ActivityChart } from './ActivityChart'
+import { ActivityWords } from './activityWords'
 
 let activity: SiteActivity
 beforeEach(() => {

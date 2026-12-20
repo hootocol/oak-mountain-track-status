@@ -142,6 +142,8 @@ function RiderPoints() {
     // Gone (Back, Forward or a link): a search still out answers nothing,
     // since the history entry it would write to is another's now.
     return () => {
+      // A counter, not a node: the newest value is the one to bump.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       latest.current++
     }
     // Once, for a link that names a rider.
