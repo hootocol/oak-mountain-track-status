@@ -85,9 +85,6 @@ export function ForecastDays({
       <h3 id={headingId} className="forecast-days__title">
         {AdminOutlookWords.HEADING}
       </h3>
-      <p className="admin-card__note forecast-days__lead">
-        {AdminOutlookWords.LEAD}
-      </p>
       {notRead && (
         <p className="admin-card__note forecast-days__not-read">
           {AdminOutlookWords.NOT_READ_NOTE}
@@ -125,7 +122,7 @@ export function ForecastDays({
         </DayWhy>
       )}
       <p className="admin-card__note forecast-days__note">
-        {AdminOutlookWords.TAP} {AdminOutlookWords.NOTE}
+        {AdminOutlookWords.TAP}
       </p>
     </div>
   )

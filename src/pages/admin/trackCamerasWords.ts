@@ -20,6 +20,7 @@ export const TrackCamerasWords = {
   FACES:
     'Keep a camera that shows faces, like the gate, on Admin only: riders can be recognized there.',
   LOADING: 'Loading…',
+  SIGNED_OUT: 'Signed out of Blink: no photos are read.',
   SIGN_IN_ABOUT:
     'Sign in with the Blink account. Your password goes to Blink only; the site never keeps it.',
   REFUSED:

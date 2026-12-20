@@ -10,6 +10,8 @@ import {
 } from '../../../shared/cameras'
 import { api, messageOf } from '../../api'
 import { useNow } from '../../useNow'
+import { AboutThis, AdminSection } from './AdminSection'
+import { AdminSectionId } from './sectionKey'
 import { TrackCamerasWords } from './trackCamerasWords'
 
 /**
@@ -100,7 +102,6 @@ function CameraRow({
  * where each camera's photo shows.
  */
 export function TrackCameras() {
-  const headingId = useId()
   const emailId = useId()
   const passwordId = useId()
   const codeId = useId()
@@ -221,10 +222,25 @@ export function TrackCameras() {
       await step(TrackCamerasWords.READING, () => api.readCameras())
   }
 
+  // What it says closed: whether photos are coming, and if not, why.
+  const summary =
+    account === null
+      ? (problem ?? TrackCamerasWords.LOADING)
+      : account.needsCode
+        ? TrackCamerasWords.CODE_ABOUT
+        : !account.signedIn
+          ? account.refused
+            ? TrackCamerasWords.REFUSED
+            : TrackCamerasWords.SIGNED_OUT
+          : TrackCamerasWords.read(account.readAt, now)
+
   return (
-    <section className="panel cameras" aria-labelledby={headingId}>
-      <h2 id={headingId}>{TrackCamerasWords.HEADING}</h2>
-      <p className="admin-card__note">{TrackCamerasWords.ABOUT}</p>
+    <AdminSection
+      id={AdminSectionId.TRACK_CAMERAS}
+      title={TrackCamerasWords.HEADING}
+      summary={summary}
+      className="cameras"
+    >
       {check && (
         <ul role="status" className="cameras__check">
           <li>{TrackCamerasWords.renewal(check.renewal)}</li>
@@ -465,6 +481,7 @@ export function TrackCameras() {
           {problem}
         </p>
       )}
-    </section>
+      <AboutThis>{TrackCamerasWords.ABOUT}</AboutThis>
+    </AdminSection>
   )
 }

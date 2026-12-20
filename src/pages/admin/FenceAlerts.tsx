@@ -8,6 +8,8 @@ import {
   type FenceSettings,
 } from '../../../shared/fence'
 import { api, messageOf } from '../../api'
+import { AboutThis, AdminSection } from './AdminSection'
+import { AdminSectionId } from './sectionKey'
 import { FenceWords } from './fenceWords'
 import { setFence, useFence } from './useFence'
 
@@ -109,12 +111,12 @@ export function FenceAlerts() {
   }
 
   return (
-    <section className="admin-card fence" aria-labelledby={`${id}-heading`}>
-      <h2 id={`${id}-heading`} className="admin-card__title">
-        {FenceWords.HEADING}
-      </h2>
-      <p className="admin-card__note">{FenceWords.ABOUT}</p>
-
+    <AdminSection
+      id={AdminSectionId.FENCE_ALERTS}
+      title={FenceWords.HEADING}
+      summary={FenceWords.line(fence)}
+      className="fence"
+    >
       {!settings.isTurnedOff && (
         // One line: the hours on a slider and one button, which turns into
         // Unpause while paused (user, 2026-12-20).
@@ -250,7 +252,6 @@ export function FenceAlerts() {
         ))}
       </fieldset>
 
-      <p className="admin-card__note">{FenceWords.TEST_ABOUT}</p>
       <button
         type="button"
         className="button button--quiet"
@@ -270,6 +271,11 @@ export function FenceAlerts() {
           {problem}
         </p>
       )}
-    </section>
+
+      <AboutThis>
+        <p>{FenceWords.ABOUT}</p>
+        <p>{FenceWords.TEST_ABOUT}</p>
+      </AboutThis>
+    </AdminSection>
   )
 }

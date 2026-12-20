@@ -11,6 +11,7 @@ import {
   adminCameraPhotoPath,
   type CameraAccount,
 } from '../../../shared/cameras'
+import { openAllSections } from '../../test/openSections'
 import { TrackCameras } from './TrackCameras'
 import { TrackCamerasWords } from './trackCamerasWords'
 
@@ -50,6 +51,8 @@ let replies: Record<string, unknown>
 let calls: { method: string; path: string; body: unknown }[]
 
 beforeEach(() => {
+  // What's inside the section; how it folds is AdminSection.test's.
+  openAllSections()
   calls = []
   replies = {}
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {

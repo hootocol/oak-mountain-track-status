@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   HERE_MS,
   type VisitCount,
@@ -6,10 +6,21 @@ import {
 } from '../../../shared/visits'
 import { api } from '../../api'
 import { whileShown } from '../../visit'
+import { AboutThis, AdminSection } from './AdminSection'
+import { AdminSectionId } from './sectionKey'
 import { Totals } from './Totals'
 import { TotalsWords } from './totalsWords'
 
 /** The days counted (D26): today, the last 7 and the last 30. */
+const number = new Intl.NumberFormat('en-US')
+
+const VisitorsWords = {
+  HEADING: 'Visitors',
+  FAILED: "Couldn't load the visitor counts.",
+  today: (people: number) =>
+    `${number.format(people)} ${people === 1 ? 'person' : 'people'} today`,
+} as const
+
 const PERIODS: {
   key: Exclude<keyof VisitCounts, 'alerts' | 'now'>
   label: string
@@ -25,13 +36,10 @@ const NOW_ROWS: { key: keyof VisitCounts['now']; label: string }[] = [
   { key: 'admin', label: 'On the admin pages now' },
 ]
 
-const number = new Intl.NumberFormat('en-US')
-
 /** How many people the site reaches (D26). */
 export function VisitorsCard() {
   const [counts, setCounts] = useState<VisitCounts | null>(null)
   const [failed, setFailed] = useState(false)
-  const headingId = useId()
 
   useEffect(() => {
     let current = true
@@ -62,13 +70,21 @@ export function VisitorsCard() {
       : undefined
 
   const unloaded = failed && counts === null
+  // Closed, today's people and who's here now.
+  const summary = unloaded
+    ? VisitorsWords.FAILED
+    : counts &&
+      `${VisitorsWords.today(counts.today.visitors)}, ${number.format(counts.now.site)} on the site now`
+
   return (
-    <section className="admin-card visitors" aria-labelledby={headingId}>
-      <h2 id={headingId} className="admin-card__title">
-        Visitors
-      </h2>
+    <AdminSection
+      id={AdminSectionId.VISITORS}
+      title={VisitorsWords.HEADING}
+      summary={summary}
+      className="visitors"
+    >
       {unloaded ? (
-        <p className="admin-card__note">Couldn't load the visitor counts.</p>
+        <p className="admin-card__note">{VisitorsWords.FAILED}</p>
       ) : (
         <>
           {/* The people, with their visits under them (user, 2026-12-15). */}
@@ -91,14 +107,14 @@ export function VisitorsCard() {
           </p>
         </>
       )}
-      <p className="admin-card__note">
+      <AboutThis>
         A visit is one look at the site. Visitors are people, counted once a
         day, so someone who comes back on another day counts again. Your admin
         pages aren't counted. On the site now and on the admin pages now are the
         people with a page open in the last {HERE_MS / 60_000} minutes, you
         included. Getting alerts is the phones and computers with alerts turned
         on right now.
-      </p>
-    </section>
+      </AboutThis>
+    </AdminSection>
   )
 }

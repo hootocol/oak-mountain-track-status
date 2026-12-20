@@ -811,8 +811,8 @@
   font-size: 1rem;
 }
 
-.forecast-days__lead {
-  margin: 0 0 0.75rem;
+.forecast-days__title + .outlook__days {
+  margin-top: 0.5rem;
 }
 
 .forecast-days__not-read {

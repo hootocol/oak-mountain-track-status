@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type PointerEvent } from 'react'
+import { useEffect, useState, type PointerEvent } from 'react'
 import {
   ACTIVITY_DAYS,
   Activity,
@@ -10,6 +10,8 @@ import {
 } from '../../../shared/activity'
 import { formatDayMonth } from '../../../shared/trackTime'
 import { api } from '../../api'
+import { AdminSection } from './AdminSection'
+import { AdminSectionId } from './sectionKey'
 import { Totals } from './Totals'
 import { TotalsWords } from './totalsWords'
 
@@ -32,6 +34,8 @@ export const ActivityWords = {
   PICK: 'Show pull requests',
   LOADING: 'Loading…',
   FAILED: "The site's updates couldn't be loaded. Try again in a minute.",
+  week: (releases: number) =>
+    `${releases} ${NOUN[Activity.RELEASES][releases === 1 ? 0 : 1]} in the last ${WEEK_DAYS} days`,
   NO_PULLS: "GitHub couldn't be reached, so the pull requests can't be shown.",
   chart: (what: Activity) => `${NAME[what]} a day, the last ${CHART_DAYS} days`,
   readout: (date: string, count: number, what: Activity) =>
@@ -185,7 +189,6 @@ export function ActivityChart() {
   const [activity, setActivity] = useState<SiteActivity | null>(null)
   const [failed, setFailed] = useState(false)
   const [what, setWhat] = useState<Activity>(Activity.RELEASES)
-  const headingId = useId()
 
   useEffect(() => {
     let current = true
@@ -200,10 +203,18 @@ export function ActivityChart() {
 
   const pulls = what === Activity.PULLS
   return (
-    <section className="admin-card activity" aria-labelledby={headingId}>
-      <h2 id={headingId} className="admin-card__title">
-        {ActivityWords.HEADING}
-      </h2>
+    <AdminSection
+      id={AdminSectionId.SITE_UPDATES}
+      title={ActivityWords.HEADING}
+      summary={
+        activity === null
+          ? failed && ActivityWords.FAILED
+          : ActivityWords.week(
+              activityTotals(activity.days, Activity.RELEASES).week,
+            )
+      }
+      className="activity"
+    >
       {activity === null ? (
         <p className="muted">
           {failed ? ActivityWords.FAILED : ActivityWords.LOADING}
@@ -232,6 +243,6 @@ export function ActivityChart() {
         <span className="activity__track" aria-hidden="true" />
         <span aria-hidden="true">{NAME[Activity.PULLS]}</span>
       </button>
-    </section>
+    </AdminSection>
   )
 }

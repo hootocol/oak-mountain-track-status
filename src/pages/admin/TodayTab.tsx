@@ -21,6 +21,8 @@ import {
 import { DatePlate } from '../../components/UpcomingRaces'
 import { Path } from '../../navigation'
 import { Link } from '../../router'
+import { AdminSection } from './AdminSection'
+import { AdminSectionId } from './sectionKey'
 import { nextRaceWhen, raceLine } from './raceLine'
 import { SiteErrorsFold } from './SiteErrorsFold'
 import type { AdminTools } from './tools'
@@ -176,6 +178,10 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
     })
   }
 
+  const practiceNote = practice
+    ? practiceSummary(practice)
+    : 'Not announced yet today.'
+
   return (
     <>
       <h1 className="sr-only">Today</h1>
@@ -226,13 +232,18 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
 
       <WeatherCheck tools={tools} weather={weather} />
 
-      <section className="admin-card" aria-labelledby="practice">
-        <h2 id="practice" className="admin-card__title">
-          {practiceQuestion}{' '}
-          <span className="admin-card__aside">
-            {clockWindow(practiceStartsAt, practiceEndsAt)}
-          </span>
-        </h2>
+      <AdminSection
+        id={AdminSectionId.PRACTICE}
+        title={
+          <>
+            {practiceQuestion}{' '}
+            <span className="admin-card__aside">
+              {clockWindow(practiceStartsAt, practiceEndsAt)}
+            </span>
+          </>
+        }
+        summary={practiceNote}
+      >
         <div className="pills" role="group" aria-label={practiceQuestion}>
           <button
             type="button"
@@ -262,9 +273,7 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
             Say nothing
           </button>
         </div>
-        <p className="admin-card__note">
-          {practice ? practiceSummary(practice) : 'Not announced yet today.'}
-        </p>
+        <p className="admin-card__note">{practiceNote}</p>
         {showTimes ? (
           <fieldset className="times">
             <legend className="times__heading">Practice times</legend>
@@ -294,7 +303,7 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
             Change times
           </button>
         )}
-      </section>
+      </AdminSection>
 
       {tellRiders && (
         <div className="nudge">

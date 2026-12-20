@@ -16,6 +16,7 @@ import {
 } from '../../../shared/fence'
 import { formatInstant } from '../../../shared/trackTime'
 import { TrackStatus } from '../../../shared/track'
+import { openAllSections } from '../../test/openSections'
 import { FenceAlerts, FenceStrip } from './FenceAlerts'
 import { refreshFence, resetFence, setFence } from './useFence'
 
@@ -63,6 +64,8 @@ let replies: Record<string, unknown>
 let calls: { method: string; path: string; body: unknown }[]
 
 beforeEach(() => {
+  // What's inside the section; how it folds is AdminSection.test's.
+  openAllSections()
   resetFence()
   calls = []
   replies = {

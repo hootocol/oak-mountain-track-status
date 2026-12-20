@@ -54,6 +54,7 @@ import { fenceClipVideoPath } from '../../shared/fence'
 import { FenceClipWords } from '../components/fenceClipWords'
 import { ALERTS_FIRST_MS } from '../components/bubbles'
 import { AlertsWords } from '../components/alertsWords'
+import { openAllSections } from '../test/openSections'
 
 // 8:00 am at the track on Friday, December 11, 2026.
 const NOW = new Date('2026-12-11T14:00:00Z')
@@ -89,8 +90,16 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** The admin, signed in, on one of its tabs. */
-async function open(start: Partial<FakeSite> = {}, path: string = Path.ADMIN) {
+/**
+ * The admin, signed in, on one of its tabs, its sections open (or as they
+ * start, folded).
+ */
+async function open(
+  start: Partial<FakeSite> = {},
+  path: string = Path.ADMIN,
+  { folded = false }: { folded?: boolean } = {},
+) {
+  if (!folded) openAllSections()
   window.history.pushState(null, '', path)
   site = fakeSite(start)
   const user = userEvent.setup()
@@ -456,6 +465,7 @@ describe('today: visitors', () => {
   })
 
   it("says so when the counts can't load", async () => {
+    openAllSections()
     window.history.pushState(null, '', Path.ADMIN)
     site = fakeSite()
     site.failNext.set('/admin/api/visits', 'Sign in to the admin page first.')
@@ -471,6 +481,45 @@ describe('today: visitors', () => {
     expect(
       screen.getByRole('heading', { name: 'Visitors' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('today: folded to its sections (user, 2026-12-20)', () => {
+  const section = (name: RegExp | string) =>
+    screen.getByRole('region', { name })
+  const isOpen = (name: RegExp | string) =>
+    section(name).querySelector('details')!.open
+  // The header, with its line, is what shows while it's closed.
+  const head = (name: RegExp | string) =>
+    within(section(name).querySelector('summary')!)
+
+  it('opens on the status and forecast, the rest a heading and a line each', async () => {
+    const user = await open({}, Path.ADMIN, { folded: true })
+    await screen.findByRole('heading', { name: 'Visitors' })
+    expect(isOpen('Track forecast')).toBe(true)
+    for (const name of [
+      /^Practice/,
+      'Track cameras',
+      'Visitors',
+      'Site updates',
+    ])
+      expect(isOpen(name)).toBe(false)
+    // Closed, each says what's inside in a line.
+    expect(
+      head(/^Practice/).getByText('Not announced yet today.'),
+    ).toBeVisible()
+    expect(
+      await head('Visitors').findByText('0 people today, 0 on the site now'),
+    ).toBeVisible()
+    expect(
+      await head('Site updates').findByText(/releases? in the last 7 days$/),
+    ).toBeVisible()
+    // A tap on the heading opens it.
+    await user.click(screen.getByRole('heading', { name: 'Visitors' }))
+    expect(isOpen('Visitors')).toBe(true)
+    expect(
+      within(section('Visitors')).getByText('Getting alerts'),
+    ).toBeVisible()
   })
 })
 
@@ -1914,16 +1963,18 @@ describe('the weather check (D32)', () => {
   ]
 
   it('lays the next 7 days out in one row, as riders see them, a day you set marked (user, 2026-12-20)', async () => {
-    await open({
+    const user = await open({
       weatherCheck: { chances, rainDays, question: null, answer: null },
       planned: [{ date: '2026-12-15', forecast: PlannedForecast.WORK }],
     })
-    // Said up front: these change the forecast, never the status.
-    expect(
-      await inCard().findByText(
-        "These change only the forecast riders see on the front page, never the track's status.",
-      ),
-    ).toBeVisible()
+    // That these change the forecast, never the status, is one tap away
+    // (user, 2026-12-20).
+    const lead = await inCard().findByText(
+      "These change only the forecast riders see on the front page, never the track's status.",
+    )
+    expect(lead).not.toBeVisible()
+    await user.click(inCard().getByText('About this'))
+    expect(lead).toBeVisible()
     await waitFor(() =>
       expect(tile('Tuesday, December 15')).toHaveAccessibleName(
         'Tuesday, December 15: Closed for track work, set by you',

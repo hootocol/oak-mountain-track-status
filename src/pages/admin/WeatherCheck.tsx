@@ -1,6 +1,8 @@
-import { useId } from 'react'
 import { addDays } from '../../../shared/trackTime'
 import { CHANCE_WORDS } from '../../../shared/trackDrying'
+import { AdminOutlookWords } from '../../components/outlookWords'
+import { AboutThis, AdminSection } from './AdminSection'
+import { AdminSectionId } from './sectionKey'
 import { ForecastDays } from './ForecastDays'
 import type { AdminTools } from './tools'
 import type { WeatherCheckState } from './useWeatherCheck'
@@ -28,14 +30,17 @@ export function WeatherCheck({
 }) {
   const { today } = tools
   const { check, failed } = weather
-  const headingId = useId()
   const tomorrow = check?.chances.find((c) => c.date === addDays(today, 1))
 
+  const tomorrowWords = tomorrow && `Tomorrow: ${CHANCE_WORDS[tomorrow.chance]}`
   return (
-    <section className="admin-card weather-check" aria-labelledby={headingId}>
-      <h2 id={headingId} className="admin-card__title">
-        {WeatherWords.HEADING}
-      </h2>
+    <AdminSection
+      id={AdminSectionId.TRACK_FORECAST}
+      title={WeatherWords.HEADING}
+      summary={failed ? WeatherWords.FAILED : tomorrowWords}
+      defaultOpen
+      className="weather-check"
+    >
       {failed ? (
         <p className="admin-card__note">{WeatherWords.FAILED}</p>
       ) : (
@@ -46,13 +51,10 @@ export function WeatherCheck({
             )}
             {tomorrow && (
               <div className="weather-check__day">
-                <p className="weather-check__chance">
-                  {`Tomorrow: ${CHANCE_WORDS[tomorrow.chance]}`}
-                </p>
+                <p className="weather-check__chance">{tomorrowWords}</p>
                 <p className="admin-card__note">{tomorrow.why}</p>
               </div>
             )}
-            <p className="admin-card__note">{WeatherWords.NOTE}</p>
           </>
         )
       )}
@@ -62,6 +64,12 @@ export function WeatherCheck({
         chances={check?.chances ?? null}
         rainDays={check?.rainDays ?? []}
       />
-    </section>
+      {/* One explanation for the card, the days' included. */}
+      <AboutThis>
+        <p>{WeatherWords.NOTE}</p>
+        <p>{AdminOutlookWords.LEAD}</p>
+        <p>{AdminOutlookWords.NOTE}</p>
+      </AboutThis>
+    </AdminSection>
   )
 }
