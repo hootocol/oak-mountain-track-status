@@ -38,6 +38,19 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.19.15',
+    date: '2026-12-20',
+    title: 'A shorter admin page',
+    improved: [
+      {
+        what: "For track staff: the admin Today tab folds into sections, each a heading and a line saying what's inside. Tap a heading to open it; your phone remembers which are open.",
+      },
+      {
+        what: 'For track staff: long explanations on the admin page sit behind About this, and Forecast accuracy on the Forecast tab folds to how the forecast did this month.',
+      },
+    ],
+  },
+  {
     version: '1.19.14',
     date: '2026-12-20',
     title: 'Why each forecast day says what it does',
