@@ -11,7 +11,7 @@ import {
   ReviewProblem,
   type ForecastChange,
 } from '../../../shared/forecastReview'
-import { ForecastChanges } from './ForecastChanges'
+import { ForecastChanges, SLOWER } from './ForecastChanges'
 import { ChangeWords, STAGE_WORDS } from './reviewWords'
 
 const SENT = 'https://github.com/example/issues/8'
@@ -38,7 +38,20 @@ let decided: Response | null
 /** What GitHub says once a decision is sent, if it changes. */
 let afterDecision: ForecastChange[] | null
 
+/**
+ * A look a minute apart, so a busy machine's delays never reach one: each
+ * test moves the clock on itself (user, 2026-12-20: tests that raced the
+ * real clock by milliseconds failed under load).
+ */
+const LOOK = 60_000
+/** The wait while nothing is moving. */
+const SLOW = LOOK * SLOWER
+/** Moves the clock on, firing the looks that come due. */
+const later = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
 beforeEach(() => {
+  // The clock still runs, so the page's own waits work; the tests jump it.
+  vi.useFakeTimers({ shouldAdvanceTime: true })
   looks = 0
   decisions = []
   decided = null
@@ -60,6 +73,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   hide(false)
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -72,8 +86,6 @@ function hide(hidden: boolean) {
   document.dispatchEvent(new Event('visibilitychange'))
 }
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 const stageNow = () =>
   screen
     .getAllByRole('listitem')
@@ -82,7 +94,7 @@ const stageNow = () =>
 describe('changes, followed live (user, 2026-12-14)', () => {
   it('shows each change at its stage: those before done, those after ahead', async () => {
     replies = [[change(ChangeStage.TESTING)]]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     expect(await screen.findByText('Forecast change #7')).toBeTruthy()
     expect(stageNow()?.textContent).toBe(STAGE_WORDS[ChangeStage.TESTING])
     const developed = screen.getByText(STAGE_WORDS[ChangeStage.DEVELOPING])
@@ -101,10 +113,15 @@ describe('changes, followed live (user, 2026-12-14)', () => {
       [change(ChangeStage.APPROVING)],
       [change(ChangeStage.DONE)],
     ]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
+    await screen.findByText('Forecast change #7')
+    // Moving: looks again a look later.
+    await later(LOOK)
     const code = await screen.findByRole('link', {
       name: ChangeWords.SEE_CHANGE,
     })
+    // Waiting on the operator: the slower wait.
+    await later(SLOW)
     expect(code.getAttribute('href')).toBe(
       'https://github.com/example/pulls?q=7',
     )
@@ -115,57 +132,60 @@ describe('changes, followed live (user, 2026-12-14)', () => {
       STAGE_WORDS[ChangeStage.DONE],
     )
     const done = looks
-    await pause(60)
+    await later(SLOW * 10)
     expect(looks).toBe(done)
   })
 
   it('looks less often while a change waits on the operator', async () => {
     replies = [[change(ChangeStage.APPROVING)], [change(ChangeStage.DEPLOYING)]]
-    // Waiting on the operator: the next look is 12 × 100 = 1.2 s away.
-    render(<ForecastChanges sent={null} lookEvery={100} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     await screen.findByRole('button', { name: ChangeWords.APPROVE })
-    await pause(300)
+    // Waiting on the operator: not at the usual look, only at the slower one.
+    await later(LOOK)
     expect(looks).toBe(1)
-    await vi.waitFor(
-      () =>
-        expect(stageNow()?.textContent).toBe(
-          STAGE_WORDS[ChangeStage.DEPLOYING],
-        ),
-      { timeout: 3000 },
+    await later(SLOW - LOOK)
+    await vi.waitFor(() =>
+      expect(stageNow()?.textContent).toBe(STAGE_WORDS[ChangeStage.DEPLOYING]),
     )
   })
 
   it('looks at once on coming back, in place of the look it was waiting for', async () => {
-    // Waiting on the operator: the next look is 12 × 40 = 480 ms away.
+    // Waiting on the operator: the next look is the slower wait away.
     replies = [[change(ChangeStage.APPROVING)]]
-    render(<ForecastChanges sent={null} lookEvery={40} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     await screen.findByRole('button', { name: ChangeWords.APPROVE })
-    await pause(100)
+    await later(LOOK)
     hide(true)
     hide(false)
     await vi.waitFor(() => expect(looks).toBe(2))
     // Past when the first wait would have ended, before the new one does.
-    await pause(400)
+    await later(SLOW - LOOK + 1000)
     expect(looks).toBe(2)
+    await later(LOOK)
+    await vi.waitFor(() => expect(looks).toBe(3))
   })
 
   it("looks less often at a change that hasn't moved in hours", async () => {
     const stuck = new Date(Date.now() - CHANGE_STALL_MS - 1000).toISOString()
     replies = [[{ ...change(ChangeStage.DEPLOYING), updatedAt: stuck }]]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     await screen.findByText('Forecast change #7')
-    await pause(60)
+    // Not at the usual look; at the slower one, as one waiting is.
+    await later(SLOW - 1000)
     expect(looks).toBe(1)
+    await later(1000)
+    await vi.waitFor(() => expect(looks).toBe(2))
   })
 
   it('stops looking while the page is hidden, and looks at once when shown', async () => {
     replies = [[change(ChangeStage.DEVELOPING)]]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     await screen.findByText('Forecast change #7')
     hide(true)
-    await pause(40)
+    // The look already waiting goes; then none while hidden.
+    await later(LOOK)
     const hidden = looks
-    await pause(60)
+    await later(SLOW * 10)
     expect(looks).toBe(hidden)
     replies = [[change(ChangeStage.TESTING)]]
     hide(false)
@@ -178,7 +198,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
 
   it('says a change stopped, with where to see why', async () => {
     replies = [[change(ChangeStage.STOPPED)]]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     const why = await screen.findByRole('link', { name: ChangeWords.STOPPED })
     expect(why.getAttribute('href')).toBe('https://github.com/example/issues/7')
     expect(screen.queryByText(STAGE_WORDS[ChangeStage.PLANNING])).toBeNull()
@@ -194,7 +214,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
         },
       ],
     ]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     expect(
       await screen.findByText('A newer release (v1.9.27) was made first.'),
     ).toBeTruthy()
@@ -211,7 +231,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
         change(ChangeStage.DONE, 6),
       ],
     ]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     expect(await screen.findByText(ChangeWords.ASKED)).toBeTruthy()
     expect(screen.getByText('Close at 0.25 in on sunny days.')).toBeTruthy()
     expect(screen.getByText('And windy days.')).toBeTruthy()
@@ -232,7 +252,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
         change(ChangeStage.DONE, 6),
       ],
     ]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     const nine = await screen.findByRole('link', {
       name: 'Close at 0.25 in on sunny days. (+1 more)',
     })
@@ -253,34 +273,43 @@ describe('changes, followed live (user, 2026-12-14)', () => {
 
   it("keeps trying when GitHub can't be read, and says so", async () => {
     replies = [ReviewProblem.NOT_FOLLOWED, [change(ChangeStage.DONE)]]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     expect(await screen.findByText(ReviewProblem.NOT_FOLLOWED)).toBeTruthy()
+    // Tries again after the slower wait.
+    await later(SLOW)
     expect(await screen.findByText(ChangeWords.DONE)).toBeTruthy()
     expect(screen.queryByText(ReviewProblem.NOT_FOLLOWED)).toBeNull()
   })
 
   it("shows nothing when there are none, or GitHub isn't set up", async () => {
     replies = [[]]
-    const { container } = render(<ForecastChanges sent={null} lookEvery={10} />)
+    const { container } = render(
+      <ForecastChanges sent={null} lookEvery={LOOK} />,
+    )
     await vi.waitFor(() => expect(looks).toBe(1))
     expect(container.textContent).toBe('')
     cleanup()
     replies = [ReviewProblem.NOT_SET_UP]
     looks = 0
-    const off = render(<ForecastChanges sent={null} lookEvery={10} />)
+    const off = render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     await vi.waitFor(() => expect(looks).toBe(1))
-    await pause(40)
+    await later(SLOW * 10)
     expect(looks).toBe(1)
     expect(off.container.textContent).toBe('')
   })
 
   it('looks again at once when a change is sent, until GitHub lists it', async () => {
     replies = [[]]
-    const { rerender } = render(<ForecastChanges sent={null} lookEvery={10} />)
+    const { rerender } = render(
+      <ForecastChanges sent={null} lookEvery={LOOK} />,
+    )
     await vi.waitFor(() => expect(looks).toBe(1))
     replies = [[], [change(ChangeStage.PLANNING, 8)]]
     looks = 0
-    rerender(<ForecastChanges sent={SENT} lookEvery={10} />)
+    rerender(<ForecastChanges sent={SENT} lookEvery={LOOK} />)
+    // Not listed yet: looks again a look later, not the slower wait.
+    await vi.waitFor(() => expect(looks).toBe(1))
+    await later(LOOK)
     const item = await screen.findByText('Forecast change #8')
     expect(within(item.closest('li')!).getByText('Planning')).toBeTruthy()
   })
@@ -300,7 +329,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
         },
       ],
     ]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     const said = await screen.findByText('What changed:')
     expect(said.tagName).toBe('STRONG')
     const points = within(said.closest('.change__summary') as HTMLElement)
@@ -315,7 +344,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
 
   it("points to GitHub when there's no summary", async () => {
     replies = [[change(ChangeStage.APPROVING)]]
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     expect(await screen.findByText(ChangeWords.NO_SUMMARY)).toBeTruthy()
   })
 
@@ -329,7 +358,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
       // GitHub has it at the new stage once told.
       afterDecision = [change(stage)]
       decided = Response.json({ stage })
-      render(<ForecastChanges sent={null} lookEvery={10} />)
+      render(<ForecastChanges sent={null} lookEvery={LOOK} />)
       await userEvent.click(await screen.findByRole('button', { name: button }))
       await vi.waitFor(() =>
         expect(decisions).toEqual([{ number: 7, decision }]),
@@ -352,12 +381,12 @@ describe('changes, followed live (user, 2026-12-14)', () => {
 
   it('looks again at once after a decision', async () => {
     replies = [[change(ChangeStage.APPROVING)]]
-    render(<ForecastChanges sent={null} lookEvery={40} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     await userEvent.click(
       await screen.findByRole('button', { name: ChangeWords.APPROVE }),
     )
-    // Not the 480 ms wait for a change waiting on the operator.
-    await vi.waitFor(() => expect(looks).toBe(2), { timeout: 200 })
+    // At once, not after the slower wait (the clock isn't moved on here).
+    await vi.waitFor(() => expect(looks).toBe(2))
   })
 
   it("says why a decision didn't go through, and keeps the buttons", async () => {
@@ -366,7 +395,7 @@ describe('changes, followed live (user, 2026-12-14)', () => {
       { error: ReviewProblem.NOT_DECIDED },
       { status: 502 },
     )
-    render(<ForecastChanges sent={null} lookEvery={10} />)
+    render(<ForecastChanges sent={null} lookEvery={LOOK} />)
     await userEvent.click(
       await screen.findByRole('button', { name: ChangeWords.APPROVE }),
     )

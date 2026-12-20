@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { SECTION_KEY_PREFIX } from '../pages/admin/sectionKey'
+
+// A findBy waits up to 5 s, not 1, for the same busy machine; one that
+// never appears still fails (user, 2026-12-20).
+configure({ asyncUtilTimeout: 5000 })
 
 // Vitest globals are off, so Testing Library can't register its own cleanup.
 afterEach(() => {

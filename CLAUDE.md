@@ -19,6 +19,9 @@ and tick checklist items as they land.
 - Track time is America/Chicago (`shared/trackTime.ts`); dates and times are stored as
   the track's local `YYYY-MM-DD` and `HH:MM`.
 - TDD for `shared/`, the Worker and the weather reading.
+- **Leave things better than you found them** (user, 2026-12-20): a flaky or broken test, or
+  a problem met along the way, gets fixed whether or not your change caused it. "Known
+  flaky" or "failed before my change" is a diagnosis, not a reason to move on.
 
 ## Releases
 

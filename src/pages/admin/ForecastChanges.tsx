@@ -16,7 +16,7 @@ import { api, messageOf } from '../../api'
 import { ChangeWords, STAGE_WORDS } from './reviewWords'
 
 /** How many times longer the page waits while nothing is moving. */
-const SLOWER = 12
+export const SLOWER = 12
 
 /**
  * The changes sent to GitHub, each at its stage, kept live (user,
