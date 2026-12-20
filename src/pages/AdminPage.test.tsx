@@ -471,12 +471,7 @@ describe('today: visitors', () => {
     site.failNext.set('/admin/api/visits', 'Sign in to the admin page first.')
     render(<AdminPage />)
     expect(
-      // The whole Today tab loads first: a busy machine needs more than a second.
-      await screen.findByText(
-        "Couldn't load the visitor counts.",
-        {},
-        { timeout: 5000 },
-      ),
+      await screen.findByText("Couldn't load the visitor counts."),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Visitors' }),
@@ -2452,6 +2447,28 @@ describe('forecast accuracy (user, 2026-12-13)', () => {
       happened: Happened.OPEN,
     },
   ]
+
+  it('folds to how the day before did this month, and opens to the rest (user, 2026-12-20)', async () => {
+    const user = await open({ accuracy: { days } }, Path.ADMIN_FORECAST, {
+      folded: true,
+    })
+    const region = await screen.findByRole('region', {
+      name: 'Forecast accuracy',
+    })
+    const head = within(region.querySelector('summary')!)
+    expect(
+      await head.findByText('The day before: 1 of 3 right in the last 30 days'),
+    ).toBeVisible()
+    expect(region.querySelector('details')!.open).toBe(false)
+    await user.click(head.getByRole('heading', { name: 'Forecast accuracy' }))
+    expect(
+      panel().getByRole('table', { name: 'How often it was right' }),
+    ).toBeVisible()
+    // Improve the forecast is the tab's main action: open from the start.
+    expect(
+      screen.getByRole('button', { name: 'Suggest changes' }),
+    ).toBeVisible()
+  })
 
   it('gives the share right for the week, the 30 days and the year, for each forecast', async () => {
     await openForecast({ accuracy: { days } })

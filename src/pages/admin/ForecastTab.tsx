@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Grade,
   Happened,
@@ -11,6 +11,8 @@ import {
 import { OutlookKind } from '../../../shared/outlook'
 import { addDays, formatShortDate } from '../../../shared/trackTime'
 import { api } from '../../api'
+import { AboutThis, AdminSection } from './AdminSection'
+import { AdminSectionId } from './sectionKey'
 import { DayNote } from './DayNote'
 import { ForecastReview } from './ForecastReview'
 import type { AdminTools } from './tools'
@@ -30,6 +32,8 @@ const ForecastWords = {
   RIGHT: (hits: number, graded: number) => `${hits} of ${graded} right`,
   MISSES: (name: string, wet: number, dry: number) =>
     `${name}: ${wet} said likely open but it closed for rain, and ${dry} said likely closed but it stayed open.`,
+  summary: (hits: number, graded: number) =>
+    `The day before: ${hits} of ${graded} right in the last 30 days`,
   MISSES_HEADING: 'Misses in the last year',
   NOTE: 'A day the site showed closed for wet at any point counts as wet; one it showed open otherwise counts as open. The day before is what riders saw at noon; that morning is the 6 AM estimate from the weather.',
 } as const
@@ -100,7 +104,6 @@ export function ForecastTab({
   const { today } = tools
   const [days, setDays] = useState<GradedDay[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const headingId = useId()
 
   useEffect(() => {
     let current = true
@@ -117,13 +120,25 @@ export function ForecastTab({
     .filter((day) => day.date >= addDays(today, -30))
     .reverse()
   const year = addDays(today, -365)
+  // Closed, how the day-before forecast riders saw did this month.
+  const month = days && tally(days, addDays(today, -30), FORECASTS[0].key)
+  const graded = month ? month.hits + month.misses : 0
+  const summary = failed
+    ? ForecastWords.FAILED
+    : month &&
+      (graded === 0
+        ? ForecastWords.NONE
+        : ForecastWords.summary(month.hits, graded))
 
   return (
     <>
       <DayNote tools={tools} />
-      <section className="panel accuracy" aria-labelledby={headingId}>
-        <h2 id={headingId}>{ForecastWords.HEADING}</h2>
-        <p className="admin-card__note">{ForecastWords.INTRO}</p>
+      <AdminSection
+        id={AdminSectionId.FORECAST_ACCURACY}
+        title={ForecastWords.HEADING}
+        summary={summary}
+        className="accuracy"
+      >
         {failed ? (
           <p className="admin-card__note">{ForecastWords.FAILED}</p>
         ) : days === null ? (
@@ -225,10 +240,13 @@ export function ForecastTab({
                 </tbody>
               </table>
             )}
-            <p className="admin-card__note">{ForecastWords.NOTE}</p>
           </>
         )}
-      </section>
+        <AboutThis>
+          <p>{ForecastWords.INTRO}</p>
+          <p>{ForecastWords.NOTE}</p>
+        </AboutThis>
+      </AdminSection>
       <ForecastReview />
     </>
   )

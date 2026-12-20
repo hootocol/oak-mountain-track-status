@@ -9,6 +9,8 @@ import {
   splitAnswer,
 } from '../../../shared/forecastReview'
 import { api, messageOf } from '../../api'
+import { AdminSection } from './AdminSection'
+import { AdminSectionId } from './sectionKey'
 import { ForecastChanges } from './ForecastChanges'
 import { ReviewWords } from './reviewWords'
 
@@ -29,7 +31,6 @@ const shown = (turn: ReviewTurn) =>
  * Claude Code makes it and the operator approves it.
  */
 export function ForecastReview() {
-  const headingId = useId()
   const replyId = useId()
   const changesId = useId()
   const [turns, setTurns] = useState<ReviewTurn[]>([])
@@ -75,8 +76,13 @@ export function ForecastReview() {
       setSent({ url, changes: listed })
     })
   return (
-    <section className="panel review" aria-labelledby={headingId}>
-      <h2 id={headingId}>{ReviewWords.REVIEW_TITLE}</h2>
+    // The tab's main action: open from the start.
+    <AdminSection
+      id={AdminSectionId.IMPROVE_FORECAST}
+      title={ReviewWords.REVIEW_TITLE}
+      defaultOpen
+      className="review"
+    >
       <p>{ReviewWords.REVIEW_INTRO}</p>
       {turns.length === 0 ? (
         <button
@@ -185,6 +191,6 @@ export function ForecastReview() {
         {busy ?? problem}
       </p>
       <ForecastChanges sent={sent?.url ?? null} />
-    </section>
+    </AdminSection>
   )
 }
