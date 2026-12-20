@@ -6,6 +6,12 @@ import { RacePoints, RaceProblem } from '../shared/races'
 import { RidersProblem } from '../shared/riderPoints'
 import { RaceState, TrackStatus, type Race } from '../shared/track'
 import { AdminPath } from '../shared/apiPaths'
+import {
+  MOTO_LIMITS_PATH,
+  MOTO_LIMIT_TIMES,
+  MOTO_USE_PATH,
+  MotoLimitProblem,
+} from '../shared/motoUse'
 import { HERE_MS, STILL_HERE_PATH } from '../shared/visits'
 import {
   ASK_LIMITS,
@@ -1571,6 +1577,74 @@ describe("answering riders' questions", () => {
     for (let i = 0; i < ASK_LIMITS.visitor; i++) await ask('Again?')
     deps.now = () => new Date('2026-12-19T18:00:00Z')
     expect((await ask('Again?')).status).toBe(200)
+  })
+
+  // The operator raises Moto's limits for today only, back at midnight
+  // (user, 2026-12-20).
+  describe("raising today's limits", () => {
+    const raise = (limits: unknown) => call('POST', MOTO_LIMITS_PATH, limits)
+    const limitsNow = async () => {
+      const use = await json(call('GET', MOTO_USE_PATH))
+      return { limits: use.limits, usual: use.usual }
+    }
+
+    it('lets each person ask more today, and goes back to the usual tomorrow', async () => {
+      const raised = {
+        visitor: ASK_LIMITS.visitor + 10,
+        site: ASK_LIMITS.site + 100,
+      }
+      expect((await raise(raised)).status).toBe(200)
+      expect(await limitsNow()).toEqual({ limits: raised, usual: ASK_LIMITS })
+      for (let i = 0; i < raised.visitor; i++) {
+        expect((await ask('Again?')).status).toBe(200)
+      }
+      expect((await ask('Again?')).status).toBe(429)
+      // Tomorrow, the usual again.
+      deps.now = () => new Date(NOW.getTime() + 24 * 60 * 60_000)
+      for (let i = 0; i < ASK_LIMITS.visitor; i++) await ask('More?')
+      expect((await ask('More?')).status).toBe(429)
+    })
+
+    it("raises the site's limit for today too", async () => {
+      await raise({
+        visitor: ASK_LIMITS.visitor,
+        site: ASK_LIMITS.visitor * 2 + ASK_LIMITS.site,
+      })
+      const visitors = Math.ceil(ASK_LIMITS.site / ASK_LIMITS.visitor) + 2
+      for (let v = 0; v < visitors; v++) {
+        for (let i = 0; i < ASK_LIMITS.visitor; i++) {
+          await ask('Again?', { ip: `10.0.1.${v}` })
+        }
+      }
+      expect(asked).toHaveLength(ASK_LIMITS.site + ASK_LIMITS.visitor * 2)
+    })
+
+    it('goes back to the usual when set to it', async () => {
+      await raise({
+        visitor: ASK_LIMITS.visitor + 5,
+        site: ASK_LIMITS.site + 5,
+      })
+      expect((await raise(ASK_LIMITS)).status).toBe(200)
+      expect((await limitsNow()).limits).toEqual(ASK_LIMITS)
+    })
+
+    it('refuses a limit below the usual, past five times it, or not a whole number', async () => {
+      for (const limits of [
+        { visitor: ASK_LIMITS.visitor - 1, site: ASK_LIMITS.site },
+        {
+          visitor: ASK_LIMITS.visitor,
+          site: ASK_LIMITS.site * MOTO_LIMIT_TIMES + 1,
+        },
+        { visitor: ASK_LIMITS.visitor + 0.5, site: ASK_LIMITS.site },
+        { visitor: '30', site: ASK_LIMITS.site },
+        { site: ASK_LIMITS.site },
+      ]) {
+        const refused = await raise(limits)
+        expect(refused.status).toBe(400)
+        expect(await refused.json()).toEqual({ error: MotoLimitProblem.LIMIT })
+      }
+      expect((await limitsNow()).limits).toEqual(ASK_LIMITS)
+    })
   })
 
   it("stops everyone after the day's questions, without counting the ones turned away", async () => {

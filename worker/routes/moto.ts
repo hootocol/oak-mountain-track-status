@@ -45,6 +45,7 @@ import { knownTracks } from '../usaBmxTracks'
 import { lessonsForMoto } from '../motoLessons'
 import { keepQuestion } from '../questions'
 import { otherRaces } from '../usaBmx'
+import { ASK_LIMITS, askLimits } from '../motoLimits'
 import { countUse, type DailyUse } from './dailyUse'
 import {
   MAX_BODY,
@@ -58,8 +59,7 @@ import {
 import { races } from './schedule'
 import { changes, readTrack } from './status'
 
-/** Questions a day (D31), each visitor's and the whole site's, to keep the bill small. */
-export const ASK_LIMITS = { visitor: 20, site: 300 } as const
+export { ASK_LIMITS }
 
 const QUESTIONS: DailyUse = {
   table: 'ask_count',
@@ -164,7 +164,15 @@ async function answered(
   { asked, turns, sheets, sheetJustSent, visitor: counted }: Asking,
 ): Promise<AskAnswer> {
   const today = trackDate(now)
-  const visitor = counted ?? (await countUse(QUESTIONS, request, env, today))
+  const visitor =
+    counted ??
+    (await countUse(
+      QUESTIONS,
+      request,
+      env,
+      today,
+      await askLimits(env, today),
+    ))
   // Every browser on the site adds its Origin; a careless script doesn't.
   const asker = {
     visitor,
@@ -354,7 +362,13 @@ async function sheetAnswer(
   if (withCare && !(await isMotosAnswer(env, today, inDoubt(photoCode))))
     throw new Problem(400, SheetProblem.NOT_ASKED)
   // Each reading counts as a question, so photos can't run up the bill.
-  const visitor = await countUse(QUESTIONS, request, env, today)
+  const visitor = await countUse(
+    QUESTIONS,
+    request,
+    env,
+    today,
+    await askLimits(env, today),
+  )
   let classes: SheetClass[]
   try {
     classes = await read(photo, withCare)

@@ -1,6 +1,6 @@
 import { AdminPath, adminRoute } from '../../shared/apiPaths'
 import { Method } from '../../shared/http'
-import { MOTO_USE_PATH } from '../../shared/motoUse'
+import { MOTO_LIMITS_PATH, MOTO_USE_PATH } from '../../shared/motoUse'
 import { QUESTIONS_PATH } from '../../shared/questionLog'
 import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
@@ -27,6 +27,7 @@ import { pushAdmin } from './push'
 import { reviewAdmin, type ReviewHelpers } from './review'
 import type { UsaBmxAdmin } from '../usaBmxAdmin'
 import { scheduleAdmin } from './schedule'
+import { raiseAskLimits } from '../motoLimits'
 import { statusAdmin } from './status'
 import { usaBmxAdmin } from './usaBmx'
 import { adminHere, visitCounts } from './visits'
@@ -36,6 +37,7 @@ const VISITS_ROUTE = adminRoute(AdminPath.VISITS)
 const HERE_ROUTE = adminRoute(AdminPath.HERE)
 const QUESTIONS_ROUTE = adminRoute(QUESTIONS_PATH)
 const MOTO_USE_ROUTE = adminRoute(MOTO_USE_PATH)
+const MOTO_LIMITS_ROUTE = adminRoute(MOTO_LIMITS_PATH)
 
 /** The admin's outside helpers, each null when its key isn't set. */
 export interface AdminHelpers extends ReviewHelpers {
@@ -85,6 +87,10 @@ export async function admin(
   if (route === MOTO_USE_ROUTE) {
     allow(request, Method.GET)
     return reply(await motoUse(env, now))
+  }
+  if (route === MOTO_LIMITS_ROUTE) {
+    allow(request, Method.POST)
+    return reply(await raiseAskLimits(request, env, now))
   }
   const answered =
     (await forecastAdmin(request, env, email, now, route, weather)) ??

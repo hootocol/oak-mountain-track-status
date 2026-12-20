@@ -1,31 +1,15 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import {
-  FAST_MINUTES,
   MOTO_SIGN_WORDS,
   busiest,
   signsOf,
+  type MotoLimits,
   type MotoPerson,
   type MotoUse,
 } from '../../../shared/motoUse'
 import { formatClock, trackTimeOfDay } from '../../../shared/trackTime'
-import { api } from '../../api'
-
-const MotoTodayWords = {
-  HEADING: 'Moto today',
-  FAILED: "Couldn't load who used Moto today.",
-  NOBODY: 'Nobody has asked Moto today.',
-  RIDER: 'Looks like a rider',
-  NO_VISITS: 'No site visits today from that phone and network',
-  LOADING: 'Loading…',
-  NOT_KEPT: "Their questions weren't kept.",
-  ALL_FROM_SITE: 'All sent by a browser on the site',
-  site: (asks: number, limit: number) => `${asks} of ${limit} answers today`,
-  each: (limit: number) => `Each person can ask ${limit} a day.`,
-  person: (asks: number, limit: number) => `${asks} of ${limit}`,
-  pace: (most: number) => `At most ${most} in any ${FAST_MINUTES} minutes`,
-  visits: (n: number) => `Opened the site ${n} ${n === 1 ? 'time' : 'times'}`,
-  outside: (n: number) => `${n} sent without the site header a browser adds`,
-} as const
+import { api, messageOf } from '../../api'
+import { MotoTodayWords } from './motoTodayWords'
 
 /** A UTC instant to the minute, as a track clock time: `9:00 am`. */
 const clockAt = (at: string) => formatClock(trackTimeOfDay(new Date(at)))
@@ -75,6 +59,10 @@ export function MotoToday() {
           <p className="admin-card__note">
             {MotoTodayWords.each(use.limits.visitor)}
           </p>
+          <RaiseLimits
+            use={use}
+            onRaised={(limits) => setUse({ ...use, limits })}
+          />
           {use.people.length === 0 ? (
             <p className="admin-card__note">{MotoTodayWords.NOBODY}</p>
           ) : (
@@ -148,5 +136,122 @@ function Person({ person, limit }: { person: MotoPerson; limit: number }) {
         ))}
       </ol>
     </details>
+  )
+}
+
+const sameLimits = (a: MotoLimits, b: MotoLimits) =>
+  a.visitor === b.visitor && a.site === b.site
+
+/**
+ * Raises today's limits, the whole site's and each person's, back to the
+ * usual at midnight (user, 2026-12-20); or puts them back now.
+ */
+function RaiseLimits({
+  use,
+  onRaised,
+}: {
+  use: MotoUse
+  onRaised: (limits: MotoLimits) => void
+}) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [site, setSite] = useState('')
+  const [each, setEach] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const raised = !sameLimits(use.limits, use.usual)
+
+  const save = async (limits: MotoLimits) => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      onRaised(await api.raiseMotoLimits(limits))
+      setOpen(false)
+    } catch (e) {
+      setProblem(messageOf(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    // Checked by the site: anything not a whole number is refused there.
+    void save({ visitor: Number(each), site: Number(site) })
+  }
+
+  return (
+    <div className="moto-limits">
+      {raised && (
+        <p className="admin-card__note">
+          {MotoTodayWords.raised(use.usual)}{' '}
+          <button
+            type="button"
+            className="text-button"
+            disabled={busy}
+            onClick={() => void save(use.usual)}
+          >
+            {MotoTodayWords.BACK}
+          </button>
+        </p>
+      )}
+      {open ? (
+        <form className="moto-limits__form" onSubmit={submit}>
+          <label htmlFor={`${id}-site`}>{MotoTodayWords.SITE_LIMIT}</label>
+          <input
+            id={`${id}-site`}
+            className="moto-limits__field"
+            type="text"
+            inputMode="numeric"
+            value={site}
+            onChange={(e) => setSite(e.target.value)}
+          />
+          <label htmlFor={`${id}-each`}>{MotoTodayWords.EACH_LIMIT}</label>
+          <input
+            id={`${id}-each`}
+            className="moto-limits__field"
+            type="text"
+            inputMode="numeric"
+            value={each}
+            onChange={(e) => setEach(e.target.value)}
+          />
+          <p className="admin-card__note">{MotoTodayWords.range(use.usual)}</p>
+          <div className="moto-limits__actions">
+            <button
+              type="submit"
+              className="button button--plate"
+              disabled={busy}
+            >
+              {MotoTodayWords.SAVE_RAISE}
+            </button>
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+            >
+              {MotoTodayWords.CANCEL}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => {
+            setSite(String(use.limits.site))
+            setEach(String(use.limits.visitor))
+            setProblem(null)
+            setOpen(true)
+          }}
+        >
+          {MotoTodayWords.RAISE}
+        </button>
+      )}
+      {problem && (
+        <p role="alert" className="message message--problem">
+          {problem}
+        </p>
+      )}
+    </div>
   )
 }

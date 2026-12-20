@@ -9,6 +9,19 @@ import type { AskedQuestion } from './questionLog'
  */
 export const MOTO_USE_PATH = `${ADMIN_API}/moto-use`
 
+/**
+ * Raises Moto's daily limits for today only, back to the usual at midnight
+ * (user, 2026-12-20): POST `{ visitor, site }`.
+ */
+export const MOTO_LIMITS_PATH = `${ADMIN_API}/moto-limits`
+
+/** A raised limit goes up to this many times the usual, to keep the bill small. */
+export const MOTO_LIMIT_TIMES = 5
+
+export const MotoLimitProblem = {
+  LIMIT: `Each limit is a whole number, from the usual up to ${MOTO_LIMIT_TIMES} times it.`,
+} as const
+
 /** The most people the admin page shows, those who asked most first. */
 export const PEOPLE_SHOWN = 10
 
@@ -25,9 +38,17 @@ export interface MotoPerson {
   notFromSite: number
 }
 
+/** Questions a day: each person's, and the whole site's. */
+export interface MotoLimits {
+  visitor: number
+  site: number
+}
+
 export interface MotoUse {
-  /** The daily limits: each person's, and the whole site's. */
-  limits: { visitor: number; site: number }
+  /** Today's limits, each person's and the whole site's: raised, or the usual. */
+  limits: MotoLimits
+  /** The usual limits, for any day not raised. */
+  usual: MotoLimits
   /** Questions counted against the site's limit today. */
   siteAsks: number
   people: MotoPerson[]

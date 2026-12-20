@@ -17,15 +17,17 @@ export interface DailyUse {
  * check and the count are one statement, so ones sent all at once can't each
  * slip in under the limit. Only ones let through count, so one visitor going
  * past their limit doesn't use up everyone else's. Gives the visitor's code
- * for today.
+ * for today. `limits` are the usual ones unless raised for today.
  */
 export async function countUse(
   use: DailyUse,
   request: Request,
   env: Env,
   today: string,
+  /** Today's limits, when they can be raised (user, 2026-12-20). */
+  limits: { visitor: number; site: number } = use.limits,
 ): Promise<string> {
-  const { table, date, count, limits } = use
+  const { table, date, count } = use
   const visitor = await visitorOf(request, env, today)
   const [, counted] = await env.DB.batch<{ n: number }>([
     env.DB.prepare(`DELETE FROM ${table} WHERE ${date} <> ?`).bind(today),

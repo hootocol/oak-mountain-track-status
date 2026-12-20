@@ -2,7 +2,7 @@ import { PEOPLE_SHOWN, type MotoPerson, type MotoUse } from '../shared/motoUse'
 import type { AskedQuestion } from '../shared/questionLog'
 import { trackDate } from '../shared/trackTime'
 import type { Env } from './api'
-import { ASK_LIMITS } from './routes/moto'
+import { ASK_LIMITS, askLimits } from './motoLimits'
 
 /**
  * Who used Moto today, those who asked most first (user, 2026-12-15): how
@@ -49,7 +49,8 @@ export async function motoUse(env: Env, now: Date): Promise<MotoUse> {
     byAsker.set(question.asker, theirs)
   }
   return {
-    limits: { ...ASK_LIMITS },
+    limits: await askLimits(env, today),
+    usual: { ...ASK_LIMITS },
     siteAsks: Number((site.results[0] as { asks: number }).asks),
     people: rows.map((row, i): MotoPerson => {
       const theirs = byAsker.get(row.visitor) ?? []

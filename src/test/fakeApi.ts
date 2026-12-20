@@ -31,7 +31,11 @@ import { trackDate } from '../../shared/trackTime'
 import type { VisitCounts } from '../../shared/visits'
 import { MOTO_LESSONS_PATH } from '../../shared/motoLessons'
 import { SITE_ERRORS_PATH } from '../../shared/siteErrors'
-import { MOTO_USE_PATH, type MotoUse } from '../../shared/motoUse'
+import {
+  MOTO_LIMITS_PATH,
+  MOTO_USE_PATH,
+  type MotoUse,
+} from '../../shared/motoUse'
 import { QUESTIONS_PATH, type QuestionLog } from '../../shared/questionLog'
 import {
   USA_BMX_CANCEL_PATH,
@@ -146,7 +150,12 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     failWeatherCheck: false,
     adminAlerts: new Map(),
     questionLog: { days: [], questions: [] },
-    motoUse: { limits: { visitor: 20, site: 300 }, siteAsks: 0, people: [] },
+    motoUse: {
+      limits: { visitor: 20, site: 300 },
+      usual: { visitor: 20, site: 300 },
+      siteAsks: 0,
+      people: [],
+    },
     accuracy: { days: [] },
     failAccuracy: false,
     planned: [],
@@ -285,6 +294,9 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         }
         case `${Method.GET} ${QUESTIONS_PATH}`:
           return reply(site.questionLog)
+        case `${Method.POST} ${MOTO_LIMITS_PATH}`:
+          site.motoUse = { ...site.motoUse, limits: body }
+          return reply(body)
         case `${Method.GET} ${MOTO_USE_PATH}`:
           return reply(site.motoUse)
         case `${Method.GET} ${MOTO_LESSONS_PATH}`:

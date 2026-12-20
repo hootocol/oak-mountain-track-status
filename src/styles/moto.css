@@ -1012,6 +1012,47 @@
   margin: 0.4rem 0 0.2rem;
 }
 
+/* Raising today's limits (user, 2026-12-20): a short form, buttons the
+   size of their words. */
+.moto-limits {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.moto-limits__form {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 20rem;
+}
+
+.moto-limits__form label {
+  font-weight: 700;
+}
+
+.moto-limits__field {
+  width: 7rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--paper);
+  padding: 0.45rem 0.7rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+
+.moto-limits__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.moto-limits__actions .button {
+  width: auto;
+}
+
 .moto-today__person {
   border-top: 1px solid var(--rule);
   padding: 0.6rem 0;

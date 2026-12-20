@@ -18,6 +18,8 @@ import type { Race } from '../../shared/track'
 import { RaceState, TrackStatus } from '../../shared/track'
 import { AdminPath } from '../../shared/apiPaths'
 import { Method } from '../../shared/http'
+import { MOTO_LIMITS_PATH, MotoLimitProblem } from '../../shared/motoUse'
+import { MotoTodayWords } from './admin/motoTodayWords'
 import { HERE_EVERY_MS } from '../../shared/visits'
 import { Path } from '../navigation'
 import { OpenChance } from '../../shared/trackDrying'
@@ -140,6 +142,9 @@ async function openRace(
  */
 const changes = () => site.calls.filter((call) => call.method !== Method.GET)
 const lastChange = () => changes().at(-1)
+
+/** Moto's usual daily limits, as the site gives them. */
+const USUAL_LIMITS = { visitor: 20, site: 300 }
 
 /** Says yes when asked "Are you sure?" (user, 2026-12-15). */
 async function sayYes(user: ReturnType<typeof userEvent.setup>, yes: string) {
@@ -2691,7 +2696,8 @@ describe("Moto's questions (user, 2026-12-13)", () => {
     }))
     const user = await openQuestions({
       motoUse: {
-        limits: { visitor: 20, site: 300 },
+        limits: USUAL_LIMITS,
+        usual: USUAL_LIMITS,
         siteAsks: 23,
         people: [
           {
@@ -2749,7 +2755,8 @@ describe("Moto's questions (user, 2026-12-13)", () => {
   it("says when a person's questions were counted but not kept", async () => {
     const user = await openQuestions({
       motoUse: {
-        limits: { visitor: 20, site: 300 },
+        limits: USUAL_LIMITS,
+        usual: USUAL_LIMITS,
         siteAsks: 2,
         people: [
           {
@@ -2774,6 +2781,70 @@ describe("Moto's questions (user, 2026-12-13)", () => {
     expect(
       await screen.findByText('Nobody has asked Moto today.'),
     ).toBeVisible()
+  })
+
+  // Raised for today only, back at midnight (user, 2026-12-20).
+  it("raises today's limits, saying they're back to the usual at midnight", async () => {
+    const user = await openQuestions()
+    await user.click(
+      await screen.findByRole('button', { name: MotoTodayWords.RAISE }),
+    )
+    const site = screen.getByLabelText(MotoTodayWords.SITE_LIMIT)
+    const each = screen.getByLabelText(MotoTodayWords.EACH_LIMIT)
+    expect(site).toHaveValue('300')
+    await user.clear(site)
+    await user.type(site, '400')
+    await user.clear(each)
+    await user.type(each, '30')
+    await user.click(
+      screen.getByRole('button', { name: MotoTodayWords.SAVE_RAISE }),
+    )
+    expect(
+      await screen.findByText(MotoTodayWords.site(0, 400)),
+    ).toBeInTheDocument()
+    expect(screen.getByText(MotoTodayWords.each(30))).toBeInTheDocument()
+    expect(
+      screen.getByText(MotoTodayWords.raised(USUAL_LIMITS)),
+    ).toBeInTheDocument()
+    expect(lastChange()).toEqual({
+      method: 'POST',
+      path: MOTO_LIMITS_PATH,
+      body: { visitor: 30, site: 400 },
+    })
+  })
+
+  it('puts raised limits back to the usual', async () => {
+    const user = await openQuestions({
+      motoUse: {
+        limits: { visitor: 30, site: 400 },
+        usual: USUAL_LIMITS,
+        siteAsks: 0,
+        people: [],
+      },
+    })
+    await user.click(
+      await screen.findByRole('button', { name: MotoTodayWords.BACK }),
+    )
+    expect(
+      await screen.findByText(MotoTodayWords.site(0, 300)),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(MotoTodayWords.raised(USUAL_LIMITS))).toBeNull()
+    expect(lastChange()?.body).toEqual(USUAL_LIMITS)
+  })
+
+  it("says why a raise wasn't taken, and keeps the limits", async () => {
+    const user = await openQuestions()
+    site.failNext.set(MOTO_LIMITS_PATH, MotoLimitProblem.LIMIT)
+    await user.click(
+      await screen.findByRole('button', { name: MotoTodayWords.RAISE }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: MotoTodayWords.SAVE_RAISE }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      MotoLimitProblem.LIMIT,
+    )
+    expect(screen.getByText(MotoTodayWords.site(0, 300))).toBeInTheDocument()
   })
 
   it('says it is loading until they come', async () => {
