@@ -478,6 +478,64 @@
 }
 
 /* Fence alerts (D47): on or off now, on every tab. */
+/* The band at the top of every tab (user, 2026-12-20): fence alerts, the
+   site's problems on Today, and who's signed in, in one card. Pine with a
+   plate edge while fence alerts are on, as the strip was. */
+.admin-band {
+  display: grid;
+  gap: 0.3rem;
+  /* Little below: the messages line under it keeps its own room. */
+  margin: 0.5rem 0 0.15rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 14px;
+  border-left: 6px solid var(--muted);
+  background: var(--paper);
+  box-shadow: 0 1px 0 rgb(15 46 36 / 0.06);
+  color: var(--text);
+}
+
+.admin-band:has(.fence-strip--on) {
+  border-left-color: var(--plate);
+  background: var(--pine);
+  color: var(--paper);
+}
+
+.admin-band .fence-strip,
+.admin-band .admin__who {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.admin-band .admin__who {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+/* Problems: a quiet line when none, a plate-yellow pill when some. */
+.admin-band .site-errors {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.88rem;
+}
+
+.admin-band .site-errors:not(.site-errors--some) {
+  opacity: 0.75;
+}
+
+.admin-band .site-errors--some {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--work);
+  border-radius: 10px;
+  background: var(--work-tint);
+  color: var(--text);
+}
+
 .fence-strip {
   margin: 0.5rem 0 0.75rem;
   padding: 0.6rem 0.85rem;

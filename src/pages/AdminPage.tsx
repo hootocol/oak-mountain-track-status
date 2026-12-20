@@ -31,6 +31,7 @@ import { reloadPage } from '../appUpdate'
 import { RacesTab, type RaceSheetState } from './admin/RacesTab'
 import { TodayTab } from './admin/TodayTab'
 import { FenceStrip } from './admin/FenceAlerts'
+import { SiteErrorsFold } from './admin/SiteErrorsFold'
 import { Trouble } from './admin/Trouble'
 import type { AdminTools, Notice, Problem } from './admin/tools'
 import { whileShown } from '../visit'
@@ -201,9 +202,13 @@ export function AdminPage() {
 
   return shell(
     <>
-      <p className="muted admin__who">Signed in as {email}</p>
-      {/* On every tab: whether fence alerts are on now (D47). */}
-      <FenceStrip />
+      {/* One band (user, 2026-12-20): fence alerts on every tab (D47), the
+          site's problems on Today alone (2026-12-17), who's signed in. */}
+      <section className="admin-band" aria-label={AdminWords.BAND}>
+        <FenceStrip />
+        {path === Path.ADMIN && <SiteErrorsFold tools={tools} />}
+        <p className="admin__who">Signed in as {email}</p>
+      </section>
       {/* Pinned to the top of the screen, so a tap far down still shows. */}
       <div className="admin__messages">
         {problem && !sheet && <Trouble problem={problem} />}

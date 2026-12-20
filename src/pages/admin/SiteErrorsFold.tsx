@@ -6,8 +6,9 @@ import { SiteErrorsWords } from './siteErrorsWords'
 import type { AdminTools } from './tools'
 
 /**
- * The site's errors, folded to one line at the top of the Today tab (user,
- * 2026-12-16; there alone, not over every tab, 2026-12-17): a read that
+ * The site's errors, folded to one line in the band at the top of the Today
+ * tab (user, 2026-12-16; there alone, not over every tab, 2026-12-17; in the
+ * band, 2026-12-20): a read that
  * keeps failing is seen without anyone checking Cloudflare's logs. Loaded
  * when Today shows; the header's reload checks again.
  */

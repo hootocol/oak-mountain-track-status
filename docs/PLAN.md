@@ -458,7 +458,7 @@ Every feature talked about, each to be decided on its own (user, 2026-12-20: "we
 ### For the admin page
 
 15. **One button style** (C): main action in plate yellow, others outlined, minor ones underlined words, ones that can't be undone with red words; each button fits its words. Image sent 2026-12-20. **Decision:** later (user, 2026-12-20).
-16. **A status band at the top** (B): the "Signed in as", fence and problems lines folded into one band. Not chosen 2026-12-20. **Decision:** build it (user, 2026-12-20).
+16. **A status band at the top** (B): the "Signed in as", fence and problems lines folded into one band. Not chosen 2026-12-20. **Decision:** build it (user, 2026-12-20). Done, not released: one card, pine with a plate edge while fence alerts are on; the problems line stays on Today alone.
 17. **Take the Next race card off the Today tab**, since Races has its own tab (offered 2026-12-20). **Decision:** take it off (user, 2026-12-20). Done, not released.
 18. **Makeup races filter, sending races to USA BMX when added, Moto's daily limits on the admin page** (all 2026-12-15, in the checklist). **Decision:** makeup races filter: build it; Moto's daily limits: build it (user, 2026-12-20). Asking to send a race when added, and to cancel it on USA BMX when cancelled or deleted here: no (user, 2026-12-20): the USA BMX card already sends races missing there and cancels ones not here (D41).
 

@@ -153,6 +153,46 @@ describe('the admin section', () => {
     expect(await screen.findByText(SiteErrorsWords.NONE)).toBeInTheDocument()
   })
 
+  // One band at the top: fence alerts, the site's problems on Today, and
+  // who's signed in (user, 2026-12-20).
+  const BAND_FENCE: AdminFence = {
+    settings: DEFAULT_FENCE_SETTINGS,
+    state: {
+      isOn: false,
+      reason: FenceReason.OPEN,
+      status: null,
+      pausedUntil: null,
+      nightlyEnd: null,
+    },
+    pickedCameras: 1,
+    signedIn: true,
+    alertsHeldUntil: null,
+  }
+
+  it('gathers fence alerts, problems and who is signed in into one band on Today', async () => {
+    await open({ fence: BAND_FENCE })
+    const band = screen.getByRole('region', { name: AdminWords.BAND })
+    expect(
+      await within(band).findByRole('status', { name: 'Fence alerts' }),
+    ).toHaveTextContent('Fence alerts are OFF')
+    expect(
+      await within(band).findByText(SiteErrorsWords.NONE),
+    ).toBeInTheDocument()
+    expect(
+      within(band).getByText(/Signed in as operator@example.com/),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the band on the other tabs, without the problems', async () => {
+    await open({ fence: BAND_FENCE }, Path.ADMIN_RACES)
+    const band = screen.getByRole('region', { name: AdminWords.BAND })
+    expect(
+      await within(band).findByRole('status', { name: 'Fence alerts' }),
+    ).toBeInTheDocument()
+    expect(within(band).getByText(/Signed in as/)).toBeInTheDocument()
+    expect(within(band).queryByText(SiteErrorsWords.NONE)).toBeNull()
+  })
+
   it("leaves the site's errors off the other tabs (user, 2026-12-17)", async () => {
     await open({}, Path.ADMIN_RACES)
     await screen.findByRole('heading', { name: 'Races' })

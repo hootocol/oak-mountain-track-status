@@ -18,7 +18,6 @@ import { Path } from '../../navigation'
 import { Link } from '../../router'
 import { AdminSection } from './AdminSection'
 import { AdminSectionId } from './sectionKey'
-import { SiteErrorsFold } from './SiteErrorsFold'
 import type { AdminTools } from './tools'
 import { TrackCameras } from './TrackCameras'
 import { FenceAlerts } from './FenceAlerts'
@@ -179,7 +178,6 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
     <>
       <h1 className="sr-only">Today</h1>
       {/* Here alone, not over every tab (user, 2026-12-17). */}
-      <SiteErrorsFold tools={tools} />
       <section
         className={`now now--${status ?? 'unset'}`}
         aria-labelledby="track-status"
