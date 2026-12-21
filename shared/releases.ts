@@ -38,6 +38,22 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.21.1',
+    date: '2026-12-20',
+    title: "Moto's daily limits",
+    improved: [
+      {
+        what: "For track staff: raise Moto's daily limits on the Questions tab, for today or from now on, and get an alert when the site or one person nears today's limit.",
+      },
+      {
+        what: 'For track staff: the top of the admin page gathers what needs you into one band, and the Races tab lists postponed races not made up yet.',
+      },
+      {
+        what: 'For track staff: the Next race card is off the Today tab, since races have their own tab.',
+      },
+    ],
+  },
+  {
     version: '1.21.0',
     date: '2026-12-20',
     title: 'What each place is worth',
