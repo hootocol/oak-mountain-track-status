@@ -294,7 +294,7 @@ describe('a photo of the sheet Moto asked for (user, 2026-12-16)', () => {
     expect(reads).toEqual([{ photo: PHOTO, careful: false }])
     expect(reply.answer).toBe('Answer 2.')
     expect(reply.sheet).toContain(
-      '- #39 Noah Marks (AL01, Moody, AL): 13I, own group 13 Intermediate',
+      '- Noah Marks, bike 39 (AL01, Moody, AL): 13I, own group 13 Intermediate',
     )
     const question = asked[1]
     expect(question.question).toBe("Here's the 14 Expert sheet.")
@@ -363,6 +363,8 @@ describe('a photo of the sheet Moto asked for (user, 2026-12-16)', () => {
         class: `${age} Intermediate`,
         moto: `${20 + c}`,
         riders_count: '8',
+        // The longest "How it's raced": every rider transfers.
+        qualifiers: '3 - 5 To Main',
         riders: Array.from({ length: 8 }, (_, i) => ({
           plate: `${100 + i}`,
           type: 'AL01',
@@ -382,7 +384,7 @@ describe('a photo of the sheet Moto asked for (user, 2026-12-16)', () => {
     // The last class's last row, the end of the page.
     expect(
       sheet.endsWith(
-        '#107 Rider Number 7 (AL01, Alabaster, AL): 13I, own group 13 Intermediate; lanes 4, 8',
+        'Rider Number 7, bike 107 (AL01, Alabaster, AL): 13I, own group 13 Intermediate; lanes 4, 8',
       ),
     ).toBe(true)
   })

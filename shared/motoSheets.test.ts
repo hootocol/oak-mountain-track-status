@@ -20,6 +20,8 @@ import {
   type SheetClass,
 } from './motoSheets'
 
+const NEWLINE = String.fromCharCode(10)
+
 // Read from a photo of a real sheet (user, 2026-12-16).
 const RIDERS = [
   {
@@ -477,13 +479,13 @@ describe('a sheet as Moto is given it', () => {
   it('gives the race, the class and each rider with their own age group', () => {
     const text = describeSheet([FOURTEEN_EXPERT])
     expect(text).toContain(
-      'Race at track 1830 on 07/14/2024: class 14 Expert, moto 23, 1 group, 4 riders, qualifiers 1 - 2 To Main, main gates 7, 6, 4',
+      'Race at track 1830 on 07/14/2024: class 14 Expert, moto 23, 1 group, 4 riders, main gates 7, 6, 4',
     )
     expect(text).toContain(
-      '- #39 Noah Marks (AL01, Moody, AL): 13I, own group 13 Intermediate; lanes 8, 4',
+      '- Noah Marks, bike 39 (AL01, Moody, AL): 13I, own group 13 Intermediate; lanes 8, 4',
     )
     expect(text).toContain(
-      '- #1 Harlan Dixon (GC, Eads, TN): 13E, own group 13 Expert; lanes 4, 8',
+      '- Harlan Dixon, bike 1 (GC, Eads, TN): 13E, own group 13 Expert; lanes 4, 8',
     )
   })
 
@@ -533,8 +535,97 @@ describe('a sheet as Moto is given it', () => {
       },
     ])
     expect(text).toContain(
-      '- #308 Holden Murphy (FL03, Parrish, FL): age and skill not read',
+      '- Holden Murphy, bike 308 (FL03, Parrish, FL): age and skill not read',
     )
+  })
+
+  // Moto said a rider's 8-digit membership number must match their bike
+  // number (user, 2026-12-21): a sheet's number is the bike number, and the
+  // serial never reaches Moto.
+  it('gives the bike number, and never the serial', () => {
+    const text = describeSheet([
+      {
+        ...FOURTEEN_EXPERT,
+        riders: [{ ...RIDERS[1], serial: '18304586' }],
+      },
+    ])
+    expect(text).toContain('Noah Marks, bike 39')
+    expect(text).not.toContain('18304586')
+    expect(text).not.toContain('#39')
+  })
+
+  it("names a rider by bike number when their name couldn't be read", () => {
+    const text = describeSheet([
+      { ...FOURTEEN_EXPERT, riders: [{ ...RIDERS[1], name: null }] },
+    ])
+    expect(text).toContain('- name not read, bike 39 (AL01')
+    expect(text).toContain('Not in their own group: bike 39')
+  })
+
+  it("gives the lanes in moto order, marking one it couldn't read, and the main's", () => {
+    const text = describeSheet([
+      {
+        ...FOURTEEN_EXPERT,
+        riders: [{ ...RIDERS[0], lane_1st: null, lane_3rd: '2', main: '7' }],
+      },
+    ])
+    expect(text).toContain('; lanes ?, 5, 2; main 7')
+  })
+
+  // What a rider has to do in the race (user, 2026-12-21): how the class
+  // moves on, worked out from the sheet's qualifiers by rulebook XIII.
+  describe("how it's raced", () => {
+    const raced = (sheet: Partial<SheetClass>) =>
+      describeSheet([{ ...FOURTEEN_EXPERT, ...sheet }])
+        .split(NEWLINE)
+        .find((line) => line.startsWith("How it's raced:"))
+
+    it('explains total points: three motos, lowest total wins, no main', () => {
+      expect(raced({ qualifiers: 'Total Points', riders_count: '3' })).toBe(
+        "How it's raced: total points (rulebook XIII): every rider races three motos, 1 point for 1st, 2 for 2nd and so on; lowest total wins, no main. On this sheet, the third moto's lane is the 3rd lane; with no 3rd lane, it's the main lane, as the third moto runs with the mains.",
+      )
+    })
+
+    it('explains a transfer where one rider misses the main', () => {
+      // A class of 4: 1st place in the 1st moto, then 1st and 2nd in the
+      // 2nd; a three-rider main.
+      expect(raced({})).toBe(
+        "How it's raced: transfer (rulebook XIII): the winner of the 1st moto goes to the main, then the top 2 of the rest in the 2nd; a rider who transfers sits out until the main. One rider doesn't transfer, and gets last place main points.",
+      )
+    })
+
+    it('explains a lane selection transfer, where every rider transfers', () => {
+      // A class of 5: 1st and 2nd, then 1st, 2nd and 3rd: all five.
+      expect(raced({ qualifiers: '2 - 3 To Main', riders_count: '5' })).toBe(
+        "How it's raced: transfer (rulebook XIII): the top 2 of the 1st moto go to the main, then the top 3 of the rest in the 2nd; a rider who transfers sits out until the main. Every rider transfers (Lane Selection Transfer): main gate picks go in transfer order.",
+      )
+    })
+
+    it('says neither when the counts are for more than one group, or unread', () => {
+      for (const sheet of [
+        // Counts that would say Lane Selection Transfer in one group of 5.
+        { groups: '2', riders_count: '5', qualifiers: '2 - 3 To Main' },
+        { groups: '1', riders_count: '9', qualifiers: '4 - 5 To Main' },
+        // Or Transfer, one short.
+        { groups: '2', riders_count: '5', qualifiers: '2 - 2 To Main' },
+        { groups: '1', riders_count: '10', qualifiers: '4 - 5 To Main' },
+        { riders_count: null },
+      ])
+        expect(raced(sheet)).not.toMatch(/One rider|Every rider/)
+    })
+
+    it("says nothing when the qualifiers line can't be understood, and gives it as read", () => {
+      expect(raced({ qualifiers: null })).toBeUndefined()
+      expect(raced({ qualifiers: 'Mains only' })).toBeUndefined()
+      expect(
+        describeSheet([{ ...FOURTEEN_EXPERT, qualifiers: 'Mains only' }]),
+      ).toContain('4 riders, qualifiers Mains only, main gates')
+    })
+
+    it('comes just after the race line', () => {
+      const lines = describeSheet([FOURTEEN_EXPERT]).split(NEWLINE)
+      expect(lines[1]).toMatch(/^How it's raced:/)
+    })
   })
 
   it('knows which race a sheet is from, to keep sheets to one race', () => {

@@ -14,9 +14,11 @@ export const MAX_SHEETS = 8
 /**
  * A sheet as Moto is given it, in characters: a photo of a whole posted page,
  * four classes of eight riders with each place's points at all four race
- * points, is about 12,600 (2026-12-20; 6000 cut the last class off). The
- * most sheets at this length are about 35,000 tokens, which keeps a question
- * under the 100,000 past which Haiku's price rises fivefold.
+ * points, is about 12,600 (2026-12-20; 6000 cut the last class off), and
+ * 13,800 at its longest once each class says how it's raced (2026-12-21).
+ * Counted on 2026-12-21, Moto's question is about 73,000 tokens without
+ * sheets and 124,000 with the most sheets at this length: past the 100,000
+ * where Haiku's price rises fivefold, though few conversations carry that many.
  */
 export const MAX_SHEET_TEXT = 14_000
 /** The most motos offered to pick from, and the longest name taken for one. */
@@ -250,13 +252,13 @@ export function moveUpWins(sheet: SheetClass): MoveUpWin[] {
   const riders = (sheet.riders ?? []).map((rider) => {
     const read = readRider(rider.age_prof)
     return {
-      who: plain(rider.name) ?? `#${shown(rider.plate)}`,
+      who: riderName(rider),
       ageProf: rider.age_prof?.trim() ?? '',
       read,
       group: read && ageGroup(read.age, read.letter === 'C'),
     }
   })
-  const total = Number.parseInt(sheet.riders_count ?? '', 10)
+  const total = ridersIn(sheet)
   const partial = Number.isFinite(total) && total > riders.length
   return riders.flatMap((rider, index) => {
     const { read, group } = rider
@@ -353,11 +355,11 @@ export function placePoints(sheet: SheetClass): PlacePoints[] {
   const name = sheet.class ?? ''
   if (OPEN.test(name)) return []
   const riders = (sheet.riders ?? []).map((rider) => ({
-    who: plain(rider.name) ?? `#${shown(rider.plate)}`,
+    who: riderName(rider),
     ageProf: rider.age_prof?.trim() ?? '',
     read: readRider(rider.age_prof),
   }))
-  const total = Number.parseInt(sheet.riders_count ?? '', 10)
+  const total = ridersIn(sheet)
   const riderPoints = Number.isFinite(total) ? total : null
   const unseen =
     riders.some((rider) => !rider.read) ||
@@ -493,7 +495,7 @@ function moveUpLine(sheet: SheetClass): string | null {
     return 'A win in an open or cruiser class never counts toward moving up (Proficiency Advancement).'
   const wins = moveUpWins(sheet)
   if (wins.length === 0) return null
-  const total = Number.parseInt(sheet.riders_count ?? '', 10)
+  const total = ridersIn(sheet)
   const shownCount = sheet.riders?.length ?? 0
   const said = wins.map((win) => {
     const beating = `beating ${riderCount(win.beats)} ${win.reach}`
@@ -635,6 +637,20 @@ export function raceOfSheet(text: string): string | null {
 }
 
 const shown = (value: string | null | undefined) => value?.trim() || UNREAD
+
+/** How many riders the sheet says the class has; NaN when unread. */
+const ridersIn = (sheet: SheetClass) =>
+  Number.parseInt(sheet.riders_count ?? '', 10)
+
+/**
+ * A rider's bike number, the number on their plate. Never their serial,
+ * the USA BMX membership number, which Moto once said must match it (user,
+ * 2026-12-21).
+ */
+const bikeNumber = (rider: SheetRider) => `bike ${shown(rider.plate)}`
+
+/** A rider by name, or by bike number when the name couldn't be read. */
+const riderName = (rider: SheetRider) => plain(rider.name) ?? bikeNumber(rider)
 
 /** A moto as its button and outline name it: "Moto 20, 17-20 Expert", or the class alone. */
 export const motoLabel = (name: string, moto: string | null): string =>
@@ -827,19 +843,68 @@ function overlapOf(first: Corner[], second: Corner[]): Corner[] {
   return shape
 }
 
-/** One rider's line: who, where from, their own group and their lanes. */
+/** A sheet's lane columns, one for each moto. */
+const MOTO_LANES = [
+  (rider: SheetRider) => rider.lane_1st,
+  (rider: SheetRider) => rider.lane_2nd,
+  (rider: SheetRider) => rider.lane_3rd,
+] as const
+
+/** The places that transfer, from 1st: "the winner", "the top 3". */
+const topOf = (count: number) =>
+  count === 1 ? 'the winner' : `the top ${count}`
+
+/** What starts the line saying how a class is raced, for Moto to find. */
+export const RACED_LABEL = "How it's raced"
+
+const TOTAL_POINTS = /^total\s*points$/i
+const TRANSFER = /^([1-8])\s*-\s*([1-8])\s*to\s+main$/i
+
+/**
+ * How a class is raced, from its qualifiers by rulebook XIII, so a rider
+ * knows what to do in the race (user, 2026-12-21). In a class of 4 to 8 in
+ * one group, the counts tell the two transfer systems apart: one rider
+ * short of all under Transfer, every rider under Lane Selection Transfer.
+ */
+function racedLine(sheet: SheetClass): string | null {
+  const qualifiers = sheet.qualifiers?.trim().replace(/\s+/g, ' ') ?? ''
+  if (TOTAL_POINTS.test(qualifiers))
+    return `${RACED_LABEL}: total points (rulebook XIII): every rider races three motos, 1 point for 1st, 2 for 2nd and so on; lowest total wins, no main. On this sheet, the third moto's lane is the 3rd lane; with no 3rd lane, it's the main lane, as the third moto runs with the mains.`
+  const transfer = TRANSFER.exec(qualifiers)
+  if (!transfer) return null
+  const [first, second] = [Number(transfer[1]), Number(transfer[2])]
+  const count = ridersIn(sheet)
+  const small = sheet.groups?.trim() === '1' && count >= 4 && count <= 8
+  return [
+    `${RACED_LABEL}: transfer (rulebook XIII): ${topOf(first)} of the 1st moto ${first === 1 ? 'goes' : 'go'} to the main, then ${topOf(second)} of the rest in the 2nd; a rider who transfers sits out until the main.`,
+    ...(small && first + second === count
+      ? [
+          'Every rider transfers (Lane Selection Transfer): main gate picks go in transfer order.',
+        ]
+      : []),
+    ...(small && first + second === count - 1
+      ? ["One rider doesn't transfer, and gets last place main points."]
+      : []),
+  ].join(' ')
+}
+
+/** One rider's line: who, their bike number, where from, their own group and their lanes. */
 function riderLine(rider: SheetRider): string {
   const where = [rider.type?.trim(), plain(rider.hometown)]
     .filter(Boolean)
     .join(', ')
   const group = ownGroup(rider.age_prof)
   const ageProf = rider.age_prof?.trim()
-  const lanes = [rider.lane_1st, rider.lane_2nd, rider.lane_3rd]
-    .map((lane) => lane?.trim())
-    .filter(Boolean)
+  // Lanes in moto order, up to the last one read: "lanes ?, 5" when the
+  // 1st moto's couldn't be read.
+  const read = MOTO_LANES.map((lane) => lane(rider)?.trim() || null)
+  const last = read.findLastIndex((lane) => lane !== null)
+  const lanes = read
+    .slice(0, last + 1)
+    .map((lane) => lane ?? UNREAD)
     .join(', ')
   return [
-    `- #${shown(rider.plate)} ${plain(rider.name) ?? 'name not read'}`,
+    `- ${plain(rider.name) ?? 'name not read'}, ${bikeNumber(rider)}`,
     where ? ` (${where})` : '',
     ': ',
     ageProf
@@ -866,7 +931,7 @@ function movedLine(sheet: SheetClass): string | null {
   const name = sheet.class?.trim().replace(/\s+/g, ' ')
   if (!name || !AGE_GROUP.test(name)) return null
   const riders = (sheet.riders ?? []).map((rider) => ({
-    who: plain(rider.name) ?? `#${shown(rider.plate)}`,
+    who: riderName(rider),
     group: ownGroup(rider.age_prof),
   }))
   const read = riders.filter((rider) => rider.group !== null)
@@ -888,12 +953,15 @@ export function describeSheet(classes: SheetClass[]): string {
   return classes
     .map((sheet) => {
       const groups = shown(sheet.groups)
+      const raced = racedLine(sheet)
       const head = [
         `Race at track ${shown(sheet.track)} on ${shown(sheet.date)}: class ${shown(sheet.class)}`,
         `moto ${shown(sheet.moto)}`,
         `${groups} group${groups === '1' ? '' : 's'}`,
         `${shown(sheet.riders_count)} riders`,
-        `qualifiers ${shown(sheet.qualifiers)}`,
+        // Understood, the qualifiers are said in full on the next line: as
+        // read, "1 - 2 To Main" was taken for the top two.
+        ...(raced ? [] : [`qualifiers ${shown(sheet.qualifiers)}`]),
         ...(sheet.main_gates?.trim()
           ? [`main gates ${sheet.main_gates.trim()}`]
           : []),
@@ -903,6 +971,7 @@ export function describeSheet(classes: SheetClass[]): string {
       const points = pointsLine(sheet)
       return [
         head,
+        ...(raced ? [raced] : []),
         ...(moved ? [moved] : []),
         ...(moveUp ? [moveUp] : []),
         ...(points ? [points] : []),

@@ -140,6 +140,71 @@ describe('what the track guide says', () => {
       expect(rule).toContain(part)
   })
 
+  // Moto said a rider's 8-digit membership number must match their bike
+  // number (user, 2026-12-21). It should know every way a bike number is
+  // given, and answer (user, 2026-12-21: "moto should absolutely know how a
+  // bike number is assigned.... all the ways").
+  it('knows every way a bike number is given, and that none is the whole serial', () => {
+    expect(TRACK_GUIDE).toContain(
+      "The last 3 digits of the serial number are a rider's default bike number, used only by a rider with no earned number",
+    )
+    for (const earned of [
+      "a district number, the rider's place in the year-end district standings",
+      'never at National or Gold Cup Final weekends',
+      'a Gold Cup number',
+      'the Race of Champions #1',
+      'a National Age Group number (boys 1 to 20',
+      'a national number',
+      'Men Pro, Women Pro and Vet Pro numbers',
+      'Men and Women Junior numbers',
+      'UCI World #1 to 8',
+      'which stays on the plate for the day',
+    ])
+      expect(TRACK_GUIDE).toContain(earned)
+    expect(TRACK_GUIDE).toContain(
+      'A bike number is never the whole serial number.',
+    )
+    // Moto made up colors for the default plate; the rulebook gives none.
+    expect(TRACK_GUIDE).toContain('the rulebook gives no colors for its plate')
+    // The rulebook does say how district numbers are earned (second review).
+    expect(TRACK_GUIDE).not.toMatch(/doesn't say how a district number/)
+    expect(ASK_RULES).toContain(
+      'Asked how a rider gets a bike number, explain every way',
+    )
+    expect(ASK_RULES).toContain(
+      'Asked about one plate or number, answer that one.',
+    )
+    expect(ASK_RULES).not.toMatch(/never say how a bike number/i)
+    // Moto called Noah's 39 his default number, which a sheet can't show.
+    expect(ASK_RULES).toContain(
+      "a sheet doesn't say which kind of number it is (default or earned), so never guess",
+    )
+    expect(ASK_RULES).not.toContain('serial number (')
+  })
+
+  // "The description of a moto sheet should tell the person what matters so
+  // that they can understand what they need to do during the race" (user,
+  // 2026-12-21).
+  it('tells a rider what they need for the race from their sheet', () => {
+    expect(ASK_RULES).toMatch(
+      /when the race is still to come or they ask what to do or how to read the sheet, say what they need for the race, from the sheet: their bike number, their moto number.*their lane in each moto, and how the class is raced, from its "How it's raced" line/,
+    )
+  })
+
+  // Read raw, "1 - 2 To Main" was taken for the top two (2026-12-21).
+  it("says how a class is raced only from the sheet's line for it", () => {
+    expect(ASK_RULES).toContain(
+      "When a class has no such line, say how it's raced isn't clear from the sheet: never work it out from its qualifiers.",
+    )
+  })
+
+  // Moto ended an answer about a moto sheet with the forecast's reminder.
+  it("keeps the forecast's reminder to forecasts", () => {
+    expect(ASK_RULES).toContain(
+      'Never add it to any other answer, such as one about a moto sheet.',
+    )
+  })
+
   it('lists Coach Donna among the ways to train, with her number', () => {
     expect(ASK_RULES).toContain(
       'When anyone asks about training, coaching, lessons or getting faster',
@@ -963,6 +1028,11 @@ describe('the facts sent with a question', () => {
     )
     expect(ASK_RULES).not.toContain(
       'Say where each drive time or distance is from:',
+    )
+    // Moto began answers about moto sheets with "From Oak Mountain BMX"
+    // (2026-12-21).
+    expect(ASK_RULES).toContain(
+      "An answer without a drive time or distance doesn't start this way.",
     )
   })
 
