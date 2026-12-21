@@ -38,6 +38,21 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.21.2',
+    date: '2026-12-20',
+    title: 'Points at any race',
+    improved: [
+      {
+        what: 'Ask Moto what a place is worth and it asks whether the race was single, double, triple or quadruple points, with a button for each, then gives the points for that race.',
+      },
+    ],
+    fixed: [
+      {
+        what: 'Moto now reads every class in a photo of a whole page of moto sheets; the last class on a full page could be left out before.',
+      },
+    ],
+  },
+  {
     version: '1.21.1',
     date: '2026-12-20',
     title: "Moto's daily limits",
