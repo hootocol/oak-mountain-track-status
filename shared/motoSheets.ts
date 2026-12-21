@@ -19,6 +19,9 @@ export const MAX_SHEETS = 8
  * under the 100,000 past which Haiku's price rises fivefold.
  */
 export const MAX_SHEET_TEXT = 14_000
+/** The most motos offered to pick from, and the longest name taken for one. */
+export const MAX_MOTO_CHOICES = 8
+export const MAX_MOTO_WORDS = 60
 /** A photo, as base64: the page sends one 2000 pixels on its long edge. */
 export const MAX_PHOTO = 3_000_000
 
@@ -570,6 +573,20 @@ export function raceOfSheet(text: string): string | null {
 }
 
 const shown = (value: string | null | undefined) => value?.trim() || UNREAD
+
+/** Each class's first line, as Moto is given a sheet. */
+const CLASS_HEAD = /^Race at track \S+ on [^:\n]+: class (.+?), moto (\S+?), /gm
+
+/**
+ * The motos on a sheet, as Moto is given it, in order: for the asker to tap
+ * theirs (user, 2026-12-20: Moto took the first of three). By moto number
+ * and class, as the sheet shows them; the class alone when the number wasn't read.
+ */
+export function sheetMotos(text: string): string[] {
+  return [...text.matchAll(CLASS_HEAD)].map(([, name, moto]) =>
+    moto === UNREAD ? name : `Moto ${moto}, ${name}`,
+  )
+}
 
 /** One rider's line: who, where from, their own group and their lanes. */
 function riderLine(rider: SheetRider): string {

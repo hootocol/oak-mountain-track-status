@@ -12,6 +12,7 @@ import { handle, type Deps, type Env } from './api'
 import type { Question } from './ask'
 import {
   CAREFUL_MODEL,
+  MOTO_CHOICE_REQUEST,
   RACE_POINTS_ASKED,
   RACE_POINTS_REQUEST,
   READ_MODEL,
@@ -68,6 +69,7 @@ let reads: { photo: string; careful: boolean }[]
 let readings: SheetClass[][]
 let wanted: string | null | undefined
 let pointsWanted: boolean
+let motoAsked: string | null
 let deps: Deps
 
 beforeEach(() => {
@@ -79,6 +81,8 @@ beforeEach(() => {
   wanted = undefined
   // Whether Moto asks which points the race was, in its next answer.
   pointsWanted = false
+  // What Moto is told when it asks which moto, if it does.
+  motoAsked = null
   deps = {
     now: () => NOW,
     weather: async () => null,
@@ -92,6 +96,13 @@ beforeEach(() => {
         await q.lookups
           ?.find((lookup) => lookup.tool.name === RACE_POINTS_REQUEST.tool.name)
           ?.run({})
+      if (motoAsked !== null)
+        motoAsked =
+          (await q.lookups
+            ?.find(
+              (lookup) => lookup.tool.name === MOTO_CHOICE_REQUEST.tool.name,
+            )
+            ?.run({})) ?? ''
       return `Answer ${asked.length}.`
     },
     readSheet: async (photo, careful) => {
@@ -210,6 +221,54 @@ describe("Moto asks the race's points with buttons (user, 2026-12-20)", () => {
     expect(RACE_POINTS_REQUEST.tool.description).toMatch(/never assume/i)
     expect(RACE_POINTS_ASKED).toMatch(/sees only what you write from here on/i)
     expect(RACE_POINTS_ASKED).toMatch(/give no points yet/i)
+  })
+})
+
+// Moto took the first moto on a photo of three (user, 2026-12-20).
+describe('Moto asks which moto on a photo, with buttons (user, 2026-12-20)', () => {
+  const second: SheetClass = {
+    ...FOURTEEN_EXPERT,
+    class: '15 Expert',
+    moto: '24',
+  }
+
+  async function photoOf(classes: SheetClass[]) {
+    readings = [classes]
+    const turn = await askedForSheet(null)
+    motoAsked = ''
+    return json(
+      await post(SHEET_PATH, {
+        photo: PHOTO,
+        sheet: null,
+        history: [{ question: turn.question, answer: turn.answer }],
+      }),
+    )
+  }
+
+  it('offers a button for each moto on the photo', async () => {
+    const reply = await photoOf([FOURTEEN_EXPERT, second])
+    expect(reply.motoChoices).toEqual([
+      'Moto 23, 14 Expert',
+      'Moto 24, 15 Expert',
+    ])
+    expect(motoAsked).toMatch(/sees only what you write from here on/i)
+  })
+
+  it('offers none for a photo of one moto, and tells Moto to go on', async () => {
+    const reply = await photoOf([FOURTEEN_EXPERT])
+    expect(reply.motoChoices).toBeUndefined()
+    expect(motoAsked).toMatch(/only one moto/i)
+  })
+
+  it('asks of the latest sheet on a later question too', async () => {
+    const first = await photoOf([FOURTEEN_EXPERT, second])
+    const reply = await json(
+      await post(ASK_PATH, { question: 'Which?', sheets: [first.sheet] }),
+    )
+    expect(reply.motoChoices).toEqual([
+      'Moto 23, 14 Expert',
+      'Moto 24, 15 Expert',
+    ])
   })
 })
 

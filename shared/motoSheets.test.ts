@@ -11,6 +11,7 @@ import {
   raceOfSheet,
   sheetDoubts,
   sentSheet,
+  sheetMotos,
   type SheetClass,
 } from './motoSheets'
 
@@ -678,5 +679,36 @@ describe('what each place is worth, for each rider (district points, VII)', () =
     expect(text).toContain(
       'An open class earns no points (rulebook VII, rule 7).',
     )
+  })
+})
+
+// Moto took the first moto on a photo of three (user, 2026-12-20).
+describe('the motos on a sheet, for the asker to pick one', () => {
+  const block = (name: string, moto: string | null): SheetClass => ({
+    track: '1782',
+    class: name,
+    date: '08/03/2024',
+    moto,
+    riders_count: '3',
+    riders: [{ name: 'AL ADAMS', age_prof: '15E' }],
+  })
+
+  it('names each by its moto number and class, in order', () => {
+    const text = `Note: One row may be misread.\n${describeSheet([
+      block('15 Expert', '19'),
+      block('17-20 Expert', '20'),
+      block('51-55 Expert', '21'),
+    ])}`
+    expect(sheetMotos(text)).toEqual([
+      'Moto 19, 15 Expert',
+      'Moto 20, 17-20 Expert',
+      'Moto 21, 51-55 Expert',
+    ])
+  })
+
+  it('names a class by itself when its moto number was not read', () => {
+    expect(sheetMotos(describeSheet([block('9 Novice', null)]))).toEqual([
+      '9 Novice',
+    ])
   })
 })

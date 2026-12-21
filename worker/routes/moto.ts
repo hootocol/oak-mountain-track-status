@@ -20,6 +20,8 @@ import {
   raceOfSheet,
   sentSheet,
   sheetDoubts,
+  sheetMotos,
+  MAX_MOTO_CHOICES,
   type SheetClass,
   type SheetWanted,
 } from '../../shared/motoSheets'
@@ -34,6 +36,9 @@ import {
   READ_TIMEOUT_MS,
   SHEET_ASKED,
   SHEET_REQUEST,
+  MOTO_CHOICE_ASKED,
+  MOTO_CHOICE_REQUEST,
+  ONE_MOTO,
   RACE_POINTS_ASKED,
   RACE_POINTS_REQUEST,
   claudeReader,
@@ -215,6 +220,8 @@ async function answered(
   let sheetWanted: SheetWanted | null = null
   // Whether Moto asked which points the race was (user, 2026-12-20).
   let racePointsWanted = false
+  // The motos Moto asked the asker to pick from, if it did (user, 2026-12-20).
+  let motoChoices: string[] | null = null
   try {
     said = await ask({
       facts,
@@ -237,6 +244,18 @@ async function answered(
           run: async () => {
             racePointsWanted = true
             return RACE_POINTS_ASKED
+          },
+        },
+        {
+          ...MOTO_CHOICE_REQUEST,
+          run: async () => {
+            const motos = sheetMotos(sheets.at(-1) ?? '').slice(
+              0,
+              MAX_MOTO_CHOICES,
+            )
+            if (motos.length < 2) return ONE_MOTO
+            motoChoices = motos
+            return MOTO_CHOICE_ASKED
           },
         },
         {
@@ -282,6 +301,7 @@ async function answered(
   const link = riderPoints as RiderPointsLink | null
   const wanted = sheetWanted as SheetWanted | null
   const pointsAsked = racePointsWanted as boolean
+  const motos = motoChoices as string[] | null
   // So a photo is taken only of the sheet Moto asked for.
   if (wanted) await rememberAnswer(env, today, sheetAsked(wanted, said))
   // For the admin page; a rider's answer doesn't wait on it working.
@@ -291,6 +311,7 @@ async function answered(
     ...(link && { riderPoints: link }),
     ...(wanted && { sheetWanted: wanted }),
     ...(pointsAsked && { racePointsWanted: true as const }),
+    ...(motos && { motoChoices: motos }),
   }
 }
 

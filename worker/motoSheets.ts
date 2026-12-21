@@ -108,6 +108,30 @@ export const RACE_POINTS_REQUEST: Omit<Lookup, 'run'> = {
     "The buttons couldn't be shown: ask in words whether it was a single, double, triple or quadruple point race.",
 }
 
+/**
+ * Moto asking which moto on a sheet is the asker's (user, 2026-12-20: it
+ * took the first of three). The buttons are the sheet's own motos, from the
+ * Worker's reading, never Moto's words.
+ */
+export const MOTO_CHOICE_REQUEST: Omit<Lookup, 'run'> = {
+  tool: {
+    name: 'ask_which_moto',
+    description:
+      "Shows the asker a button for each moto on the latest moto sheet. Use it when that sheet shows more than one moto and the conversation doesn't make clear which is the asker's: never pick one yourself.",
+    input_schema: { type: 'object', properties: {} },
+  } satisfies Anthropic.Tool,
+  tag: 'moto_choice',
+  failed: "The buttons couldn't be shown: ask in words which moto is theirs.",
+}
+
+/** What Moto is told once the buttons for each moto are up. */
+export const MOTO_CHOICE_ASKED =
+  'The page now shows a button for each moto on the sheet. The asker sees only what you write from here on: write the whole answer now. Say nothing about any one moto yet: say, in a sentence, which race the sheet is from and that it shows more than one moto, and to tap theirs.'
+
+/** What Moto is told when the sheet shows a single moto: nothing to pick. */
+export const ONE_MOTO =
+  'The sheet shows only one moto, so no buttons were shown: go on with it.'
+
 /** What Moto is told once the race points buttons are up. */
 export const RACE_POINTS_ASKED =
   "The page now shows a button for each race's points. The asker sees only what you write from here on: write the whole answer now. Give no points yet; say, in a sentence, that a moto sheet doesn't show whether the race was single, double, triple or quadruple points, and to tap which it was."

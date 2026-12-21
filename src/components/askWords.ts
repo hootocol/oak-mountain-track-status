@@ -28,6 +28,8 @@ export const AskWords = {
   SHEET_TIP: 'Take it straight on, with the whole class in the photo.',
   /** The buttons to tap the race's points (user, 2026-12-20). */
   RACE_POINTS: "The race's points",
+  /** The buttons to tap the asker's moto on a sheet (user, 2026-12-20). */
+  WHICH_MOTO: 'Which moto is yours',
   SHEET_UNREAD: "Couldn't open that photo. Try taking it again.",
   NOTE: "Answers are written by AI from this site, the track's own answers, USA BMX's track list and schedule, and the USA BMX rulebook. They can be wrong, so check anything important with the track. Questions are kept for 30 days, without who asked, to improve Moto's answers. Don't put your name or address in a question.",
 } as const

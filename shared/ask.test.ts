@@ -246,6 +246,10 @@ describe("Moto's instructions", () => {
       /already include the rider points[^\n]*never add rider points again/i,
     )
     expect(ASK_RULES).toMatch(/a win is 1st/i)
+    // Moto took the first moto on a photo of three (user, 2026-12-20).
+    expect(ASK_RULES).toMatch(
+      /more than one moto[^\n]*call ask_which_moto[^\n]*never pick one yourself/i,
+    )
     // Every place in the race, as a list (user, 2026-12-20).
     expect(ASK_RULES).toMatch(
       /every place in the line, never fewer[^\n]*"- First - 206"/i,

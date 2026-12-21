@@ -141,6 +141,34 @@ function RacePointsButtons({
 }
 
 /**
+ * A button for each moto on the sheet, when Moto asks which is the asker's:
+ * a photo often shows several (user, 2026-12-20). The one tapped is sent.
+ */
+function MotoChoiceButtons({
+  turn,
+  onPick,
+}: {
+  turn: Shown
+  onPick: (moto: string) => void
+}) {
+  if (!turn.motoChoices) return null
+  return (
+    <div className="ask__motos" role="group" aria-label={AskWords.WHICH_MOTO}>
+      {turn.motoChoices.map((moto) => (
+        <button
+          key={moto}
+          type="button"
+          className="button"
+          onClick={() => onPick(moto)}
+        >
+          {moto}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/**
  * Riders' questions, typed, answered by Claude as Moto (D31), shown as a
  * conversation like a text thread (user, 2026-12-17): oldest first, your
  * questions on the right, Moto's answers on the left, the box at the bottom.
@@ -331,6 +359,7 @@ export function AskBox({
       riderPoints: reply.riderPoints,
       sheetWanted: reply.sheetWanted,
       racePointsWanted: reply.racePointsWanted,
+      motoChoices: reply.motoChoices,
       sheet: reply.sheet,
       ...(typeof thumb === 'string' && { thumb }),
     })
@@ -373,6 +402,7 @@ export function AskBox({
       riderPoints: reply.riderPoints,
       sheetWanted: reply.sheetWanted,
       racePointsWanted: reply.racePointsWanted,
+      motoChoices: reply.motoChoices,
     })
     return reply.answer
   }
@@ -522,6 +552,12 @@ export function AskBox({
                       turn={turn}
                       onPhoto={(photo) => void sendSheet(photo)}
                       onNoClass={(said) => void ask(said)}
+                    />
+                  )}
+                  {last && !busy && (
+                    <MotoChoiceButtons
+                      turn={turn}
+                      onPick={(moto) => void ask(moto)}
                     />
                   )}
                   {last && !busy && (

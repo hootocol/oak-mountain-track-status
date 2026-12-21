@@ -560,6 +560,14 @@
   margin-top: 0.8rem;
 }
 
+/* The motos on a sheet, a button each, as wide as its words (user, 2026-12-20). */
+.ask__motos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
 /* Buttons here are flex boxes, so their words center this way. */
 .ask__race-points .button {
   justify-content: center;

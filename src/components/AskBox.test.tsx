@@ -790,6 +790,69 @@ describe("the race's points, when Moto asks (user, 2026-12-20)", () => {
   })
 })
 
+// Moto took the first moto on a photo of three (user, 2026-12-20).
+describe('which moto, when Moto asks (user, 2026-12-20)', () => {
+  const MOTOS = ['Moto 19, 15 Expert', 'Moto 20, 17-20 Expert']
+
+  it('offers a button for each moto, and sends the one tapped', async () => {
+    const fetch = fakeAnswers(
+      Response.json({ answer: 'Which moto is yours?', motoChoices: MOTOS }),
+      answered('Moto 20 it is.'),
+    )
+    render(<AskBox />)
+    await userEvent.type(question(), 'What is 1st worth?')
+    await userEvent.click(askButton())
+    await screen.findByText('Which moto is yours?')
+    const group = screen.getByRole('group', { name: AskWords.WHICH_MOTO })
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(MOTOS)
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Moto 20, 17-20 Expert' }),
+    )
+    await screen.findByText('Moto 20 it is.')
+    const [, init] = fetch.mock.calls[1] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).question).toBe(
+      'Moto 20, 17-20 Expert',
+    )
+    expect(
+      screen.queryByRole('group', { name: AskWords.WHICH_MOTO }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('still offers them when Moto is opened again', () => {
+    keepConversation([
+      { question: 'Points?', answer: 'Which moto?', motoChoices: MOTOS },
+    ])
+    render(<AskBox />)
+    expect(
+      within(
+        screen.getByRole('group', { name: AskWords.WHICH_MOTO }),
+      ).getAllByRole('button'),
+    ).toHaveLength(2)
+  })
+
+  it('takes only short words as a moto', async () => {
+    fakeAnswers(
+      Response.json({
+        answer: 'Which?',
+        motoChoices: ['Moto 1, 9 Novice', 42, 'x'.repeat(200)],
+      }),
+    )
+    render(<AskBox />)
+    await userEvent.type(question(), 'Points?')
+    await userEvent.click(askButton())
+    await screen.findByText('Which?')
+    expect(
+      within(
+        screen.getByRole('group', { name: AskWords.WHICH_MOTO }),
+      ).getAllByRole('button'),
+    ).toHaveLength(1)
+  })
+})
+
 describe('moto sheets, when Moto asks for one (user, 2026-12-16)', () => {
   beforeEach(() => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:sheet')

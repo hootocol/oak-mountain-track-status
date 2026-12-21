@@ -6,7 +6,12 @@ import {
   type RiderPointsLink,
   type Turn,
 } from '../shared/ask'
-import { SHEET_PATH, type SheetWanted } from '../shared/motoSheets'
+import {
+  MAX_MOTO_CHOICES,
+  MAX_MOTO_WORDS,
+  SHEET_PATH,
+  type SheetWanted,
+} from '../shared/motoSheets'
 import { SitePath } from '../shared/sitePages'
 import { trackDate } from '../shared/trackTime'
 
@@ -71,7 +76,22 @@ function answerOf(answer: string, all: Record<string, unknown>): AskAnswer {
     ...(riderPoints && { riderPoints }),
     ...(sheetWanted && { sheetWanted }),
     ...(all.racePointsWanted === true && { racePointsWanted: true }),
+    ...motoChoicesOf(all.motoChoices),
   }
+}
+
+/** The motos Moto offered to pick from: short words only, as a turn's field. */
+function motoChoicesOf(value: unknown): { motoChoices?: string[] } {
+  if (!Array.isArray(value)) return {}
+  const motos = value
+    .filter(
+      (moto): moto is string =>
+        typeof moto === 'string' &&
+        moto !== '' &&
+        moto.length <= MAX_MOTO_WORDS,
+    )
+    .slice(0, MAX_MOTO_CHOICES)
+  return motos.length > 0 ? { motoChoices: motos } : {}
 }
 
 /** The sheet Moto asked for, if it's one. */
@@ -144,6 +164,8 @@ export type ShownTurn = Turn & {
   sheetWanted?: SheetWanted
   /** Moto asked which points the race was, for buttons to tap (user, 2026-12-20). */
   racePointsWanted?: true
+  /** The motos on the sheet, for the asker to tap theirs (user, 2026-12-20). */
+  motoChoices?: string[]
   /** The moto sheet sent with this turn, as read: sent with later questions. */
   sheet?: string
   /** A small copy of that sheet's photo, shown in the conversation; never sent. */
@@ -191,6 +213,7 @@ export function keptConversation(now = new Date()): ShownTurn[] {
         riderPoints,
         sheetWanted,
         racePointsWanted,
+        motoChoices,
         sheet,
         thumb,
       } = turn as Record<string, unknown>
@@ -204,6 +227,7 @@ export function keptConversation(now = new Date()): ShownTurn[] {
           ...(link && { riderPoints: link }),
           ...(wanted && { sheetWanted: wanted }),
           ...(racePointsWanted === true && { racePointsWanted: true as const }),
+          ...motoChoicesOf(motoChoices),
           ...(typeof sheet === 'string' && { sheet }),
           ...(typeof thumb === 'string' &&
             thumb.startsWith(THUMB_START) && { thumb }),
