@@ -9,16 +9,19 @@ import { API } from './adminApp'
 /** A photo of a moto sheet, sent when Moto asked for one. */
 export const SHEET_PATH = `${API}/ask/sheet`
 
-/** Sheets a conversation may carry: past this, Haiku's price rises fivefold. */
-export const MAX_SHEETS = 8
+/**
+ * Sheets a conversation may carry: four whole pages keep a question under
+ * the 100,000 tokens past which Haiku's price rises fivefold; five went past
+ * it (counted 2026-12-21; user: "4 sheets").
+ */
+export const MAX_SHEETS = 4
 /**
  * A sheet as Moto is given it, in characters: a photo of a whole posted page,
  * four classes of eight riders with each place's points at all four race
  * points, is about 12,600 (2026-12-20; 6000 cut the last class off), and
  * 13,800 at its longest once each class says how it's raced (2026-12-21).
  * Counted on 2026-12-21, Moto's question is about 73,000 tokens without
- * sheets and 124,000 with the most sheets at this length: past the 100,000
- * where Haiku's price rises fivefold, though few conversations carry that many.
+ * sheets, and each sheet at this length adds about 6,000 (MAX_SHEETS).
  */
 export const MAX_SHEET_TEXT = 14_000
 /** The most motos offered to pick from, and the longest name taken for one. */

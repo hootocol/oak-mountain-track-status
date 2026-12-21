@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MAX_SHEETS,
   describeSheet,
   MoveUp,
   moveUpWins,
@@ -472,6 +473,16 @@ describe('the outlines of the motos on a photo', () => {
 
   it("gives none without the photo's size", () => {
     expect(sheetOutlines(MAG_RIDGE, null)).toEqual([])
+  })
+})
+
+// Counted on 2026-12-21: Moto's question is about 73,000 tokens without
+// sheets, and each whole-page sheet adds about 6,000. Four keep it under
+// the 100,000 past which Haiku's price rises fivefold; five went past it
+// (user, 2026-12-21: "4 sheets").
+describe('the sheets a conversation may carry', () => {
+  it('is four', () => {
+    expect(MAX_SHEETS).toBe(4)
   })
 })
 
