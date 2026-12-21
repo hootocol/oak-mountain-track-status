@@ -240,6 +240,16 @@ describe("Moto's instructions", () => {
       /hasn't said the race's points[^\n]*call ask_race_points/i,
     )
     expect(ASK_RULES).toMatch(/at the race's points the asker gave/i)
+    // Moto named the 6 rider points but gave 1st as 200, not 206, and asked
+    // the finish instead of saying what a win is worth (user, 2026-12-20).
+    expect(ASK_RULES).toMatch(
+      /already include the rider points[^\n]*never add rider points again/i,
+    )
+    expect(ASK_RULES).toMatch(/a win is 1st/i)
+    // Every place in the race, as a list (user, 2026-12-20).
+    expect(ASK_RULES).toMatch(
+      /every place in the line, never fewer[^\n]*"- First - 206"/i,
+    )
     expect(ASK_RULES).not.toMatch(/district points at a single-point race/i)
   })
 

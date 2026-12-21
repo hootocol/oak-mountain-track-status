@@ -14,11 +14,11 @@ export const MAX_SHEETS = 8
 /**
  * A sheet as Moto is given it, in characters: a photo of a whole posted page,
  * four classes of eight riders with each place's points at all four race
- * points, is under this (2026-12-20; 6000 cut the last class off). The most
- * sheets at this length are about 30,000 tokens, which keeps a question
+ * points, is about 12,600 (2026-12-20; 6000 cut the last class off). The
+ * most sheets at this length are about 35,000 tokens, which keeps a question
  * under the 100,000 past which Haiku's price rises fivefold.
  */
-export const MAX_SHEET_TEXT = 12_000
+export const MAX_SHEET_TEXT = 14_000
 /** A photo, as base64: the page sends one 2000 pixels on its long edge. */
 export const MAX_PHOTO = 3_000_000
 
@@ -358,7 +358,17 @@ export function placePoints(sheet: SheetClass): PlacePoints[] {
   })
 }
 
-const PLACE_NAMES = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th']
+/** Places as Moto lists them, "- First - 206" (user, 2026-12-20). */
+const PLACE_NAMES = [
+  'First',
+  'Second',
+  'Third',
+  'Fourth',
+  'Fifth',
+  'Sixth',
+  'Seventh',
+  'Eighth',
+]
 
 /**
  * A race's points, for the asker to pick (user, 2026-12-20): moto sheets
@@ -406,6 +416,12 @@ function pointsLine(sheet: SheetClass): string | null {
       ? names.join('')
       : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
   }
+  // The class's riders: in each place's points, when the sheet prints them
+  // (user, 2026-12-20: Moto gave 1st as 200 at a double, not 206).
+  const riderPoints = all[0].riderPoints
+  // Every place the race has: one for each rider (user, 2026-12-20), and
+  // without the class's count, the riders read. The table stops at the 8 of a main.
+  const placeCount = riderPoints ?? all.length
   const columns = [...new Set(all.map((p) => p.column))]
   const parts = columns.map((column) => {
     const list = all.filter((p) => p.column === column)
@@ -415,22 +431,29 @@ function pointsLine(sheet: SheetClass): string | null {
     // Worked out here at each race's points: Moto only picks the one asked.
     const runs = SHEET_RACE_POINTS.map(({ times, at }) => {
       const places = DISTRICT_POINTS[column]
-        .map((points, index) => `${PLACE_NAMES[index]} ${points * times}`)
+        .slice(0, placeCount)
+        .map(
+          (points, index) =>
+            `${PLACE_NAMES[index]} ${(points + (riderPoints ?? 0)) * times}`,
+        )
         .join(', ')
       return `${at} ${places}`
     })
     return `${named(list)} ${earn} ${column} points: ${runs.join('; ')}`
   })
-  const riderPoints = all[0].riderPoints
   const each =
     riderPoints === null
-      ? `Each also earns rider points, one for each rider in the class ${SINGLE.at}, ${MULTI.map(
+      ? `Each also earns rider points on top, one for each rider in the class ${SINGLE.at}, ${MULTI.map(
           ({ many, at }) => `${many} ${at}`,
         ).join(', ')}`
-      : `Each also earns rider points, one for each of the ${riderCount(riderPoints)} in the class: ${SHEET_RACE_POINTS.map(
+      : `Those include rider points, one for each of the ${riderCount(riderPoints)} in the class: ${SHEET_RACE_POINTS.map(
           ({ times, at }) => `${riderPoints * times} ${at}`,
         ).join(', ')}`
-  return `Points by place, in district points (rulebook VII; a multi-point race multiplies every point, rider points too: rule 6). ${parts.join('. ')}. ${each}.`
+  const included =
+    riderPoints === null
+      ? ''
+      : ", each place's points with its rider points already in"
+  return `Points by place, in district points (rulebook VII; a multi-point race multiplies every point, rider points too: rule 6), one place for each rider in the class, up to 8${included}. ${parts.join('. ')}. ${each}.`
 }
 
 const riderCount = (count: number) =>

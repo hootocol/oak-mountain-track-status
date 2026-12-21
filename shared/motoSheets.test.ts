@@ -626,7 +626,7 @@ describe('what each place is worth, for each rider (district points, VII)', () =
       },
     ])
     expect(text).toContain(
-      'Points by place, in district points (rulebook VII; a multi-point race multiplies every point, rider points too: rule 6). Al Adams (12N) and Cy Cox (13I) earn Intermediate points: at single points 1st 50, 2nd 40, 3rd 30, 4th 25, 5th 20, 6th 15, 7th 10, 8th 5; at double points 1st 100, 2nd 80, 3rd 60, 4th 50, 5th 40, 6th 30, 7th 20, 8th 10; at triple points 1st 150, 2nd 120, 3rd 90, 4th 75, 5th 60, 6th 45, 7th 30, 8th 15; at quadruple points 1st 200, 2nd 160, 3rd 120, 4th 100, 5th 80, 6th 60, 7th 40, 8th 20. Bea Bell (12G) earns Girls Expert points: at single points 1st 100, 2nd 80, 3rd 60, 4th 50, 5th 40, 6th 30, 7th 20, 8th 10; at double points 1st 200, 2nd 160, 3rd 120, 4th 100, 5th 80, 6th 60, 7th 40, 8th 20; at triple points 1st 300, 2nd 240, 3rd 180, 4th 150, 5th 120, 6th 90, 7th 60, 8th 30; at quadruple points 1st 400, 2nd 320, 3rd 240, 4th 200, 5th 160, 6th 120, 7th 80, 8th 40. Each also earns rider points, one for each of the 3 riders in the class: 3 at single points, 6 at double points, 9 at triple points, 12 at quadruple points.',
+      "Points by place, in district points (rulebook VII; a multi-point race multiplies every point, rider points too: rule 6), one place for each rider in the class, up to 8, each place's points with its rider points already in. Al Adams (12N) and Cy Cox (13I) earn Intermediate points: at single points First 53, Second 43, Third 33; at double points First 106, Second 86, Third 66; at triple points First 159, Second 129, Third 99; at quadruple points First 212, Second 172, Third 132. Bea Bell (12G) earns Girls Expert points: at single points First 103, Second 83, Third 63; at double points First 206, Second 166, Third 126; at triple points First 309, Second 249, Third 189; at quadruple points First 412, Second 332, Third 252. Those include rider points, one for each of the 3 riders in the class: 3 at single points, 6 at double points, 9 at triple points, 12 at quadruple points.",
     )
   })
 
@@ -636,7 +636,7 @@ describe('what each place is worth, for each rider (district points, VII)', () =
       { class: '8 Novice', riders: [rider('AL', '8N'), rider('BO', '7N')] },
     ])
     expect(text).toContain(
-      'Each also earns rider points, one for each rider in the class at single points, two at double points, three at triple points, four at quadruple points.',
+      'Each also earns rider points on top, one for each rider in the class at single points, two at double points, three at triple points, four at quadruple points.',
     )
   })
 
@@ -649,6 +649,26 @@ describe('what each place is worth, for each rider (district points, VII)', () =
       [3, 'Triple', 'Triple points'],
       [4, 'Quadruple', 'Quadruple points'],
     ])
+  })
+
+  // "All finish positions applicable for the race. In this case 3 but it
+  // could be up to 8" (user, 2026-12-20): a main has at most 8.
+  it('gives a place for each rider, up to the 8 in a main', () => {
+    const many = describeSheet([
+      {
+        class: '30 Expert',
+        riders_count: '12',
+        riders: [rider('AL', '30E'), rider('BO', '30E')],
+      },
+    ])
+    expect(many).toContain('Eighth 22')
+    expect(many).not.toContain('Ninth')
+    // Without the class's count, the riders read.
+    const two = describeSheet([
+      { class: '8 Novice', riders: [rider('AL', '8N'), rider('BO', '7N')] },
+    ])
+    expect(two).toContain('at single points First 25, Second 20;')
+    expect(two).not.toContain('Third')
   })
 
   it('tells Moto an open class earns no points', () => {
