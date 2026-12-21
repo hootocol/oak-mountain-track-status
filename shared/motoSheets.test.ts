@@ -7,6 +7,7 @@ import {
   parseSheetReading,
   PointsColumn,
   placePoints,
+  SHEET_RACE_POINTS,
   raceOfSheet,
   sheetDoubts,
   sentSheet,
@@ -625,8 +626,29 @@ describe('what each place is worth, for each rider (district points, VII)', () =
       },
     ])
     expect(text).toContain(
-      'Points by place (district points at a single-point race, rulebook VII; a double-point race doubles them): Al Adams (12N) and Cy Cox (13I) earn Intermediate points, 1st 50, 2nd 40, 3rd 30, 4th 25, 5th 20, 6th 15, 7th 10, 8th 5; Bea Bell (12G) earns Girls Expert points, 1st 100, 2nd 80, 3rd 60, 4th 50, 5th 40, 6th 30, 7th 20, 8th 10; each also earns 3 rider points, one for each rider in the class.',
+      'Points by place, in district points (rulebook VII; a multi-point race multiplies every point, rider points too: rule 6). Al Adams (12N) and Cy Cox (13I) earn Intermediate points: at single points 1st 50, 2nd 40, 3rd 30, 4th 25, 5th 20, 6th 15, 7th 10, 8th 5; at double points 1st 100, 2nd 80, 3rd 60, 4th 50, 5th 40, 6th 30, 7th 20, 8th 10; at triple points 1st 150, 2nd 120, 3rd 90, 4th 75, 5th 60, 6th 45, 7th 30, 8th 15; at quadruple points 1st 200, 2nd 160, 3rd 120, 4th 100, 5th 80, 6th 60, 7th 40, 8th 20. Bea Bell (12G) earns Girls Expert points: at single points 1st 100, 2nd 80, 3rd 60, 4th 50, 5th 40, 6th 30, 7th 20, 8th 10; at double points 1st 200, 2nd 160, 3rd 120, 4th 100, 5th 80, 6th 60, 7th 40, 8th 20; at triple points 1st 300, 2nd 240, 3rd 180, 4th 150, 5th 120, 6th 90, 7th 60, 8th 30; at quadruple points 1st 400, 2nd 320, 3rd 240, 4th 200, 5th 160, 6th 120, 7th 80, 8th 40. Each also earns rider points, one for each of the 3 riders in the class: 3 at single points, 6 at double points, 9 at triple points, 12 at quadruple points.',
     )
+  })
+
+  // Sheets don't say a race's points, so Moto asks (user, 2026-12-20).
+  it("multiplies rider points without the class's count too", () => {
+    const text = describeSheet([
+      { class: '8 Novice', riders: [rider('AL', '8N'), rider('BO', '7N')] },
+    ])
+    expect(text).toContain(
+      'Each also earns rider points, one for each rider in the class at single points, two at double points, three at triple points, four at quadruple points.',
+    )
+  })
+
+  it('offers the four race points an asker can pick, each with its multiplier', () => {
+    expect(
+      SHEET_RACE_POINTS.map(({ times, short, words }) => [times, short, words]),
+    ).toEqual([
+      [1, 'Single', 'Single points'],
+      [2, 'Double', 'Double points'],
+      [3, 'Triple', 'Triple points'],
+      [4, 'Quadruple', 'Quadruple points'],
+    ])
   })
 
   it('tells Moto an open class earns no points', () => {

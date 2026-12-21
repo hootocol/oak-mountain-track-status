@@ -12,6 +12,8 @@ import { handle, type Deps, type Env } from './api'
 import type { Question } from './ask'
 import {
   CAREFUL_MODEL,
+  RACE_POINTS_ASKED,
+  RACE_POINTS_REQUEST,
   READ_MODEL,
   SHEET_ASKED,
   SHEET_REQUEST,
@@ -65,6 +67,7 @@ let asked: Question[]
 let reads: { photo: string; careful: boolean }[]
 let readings: SheetClass[][]
 let wanted: string | null | undefined
+let pointsWanted: boolean
 let deps: Deps
 
 beforeEach(() => {
@@ -74,6 +77,8 @@ beforeEach(() => {
   readings = []
   // What Moto asks for in its next answer, if anything: a class, or the rider's own sheet.
   wanted = undefined
+  // Whether Moto asks which points the race was, in its next answer.
+  pointsWanted = false
   deps = {
     now: () => NOW,
     weather: async () => null,
@@ -83,6 +88,10 @@ beforeEach(() => {
         await q.lookups
           ?.find((lookup) => lookup.tool.name === SHEET_REQUEST.tool.name)
           ?.run(wanted === null ? {} : { class: wanted })
+      if (pointsWanted)
+        await q.lookups
+          ?.find((lookup) => lookup.tool.name === RACE_POINTS_REQUEST.tool.name)
+          ?.run({})
       return `Answer ${asked.length}.`
     },
     readSheet: async (photo, careful) => {
@@ -169,6 +178,41 @@ describe('Moto asks for the moto sheet a question needs (user, 2026-12-16)', () 
   })
 })
 
+// Sheets don't print a race's points, so the asker taps one (user, 2026-12-20).
+describe("Moto asks the race's points with buttons (user, 2026-12-20)", () => {
+  it('has the page show the buttons with an answer that asks', async () => {
+    pointsWanted = true
+    const reply = await json(
+      await post(ASK_PATH, { question: 'What is 1st worth?' }),
+    )
+    expect(reply).toEqual({ answer: 'Answer 1.', racePointsWanted: true })
+  })
+
+  it('asks after a sheet is read, too', async () => {
+    const turn = await askedForSheet(null)
+    pointsWanted = true
+    const reply = await json(
+      await post(SHEET_PATH, {
+        photo: PHOTO,
+        sheet: null,
+        history: [{ question: turn.question, answer: turn.answer }],
+      }),
+    )
+    expect(reply.racePointsWanted).toBe(true)
+  })
+
+  it('shows no buttons unless Moto asks', async () => {
+    const reply = await json(await post(ASK_PATH, { question: 'Next race?' }))
+    expect(reply.racePointsWanted).toBeUndefined()
+  })
+
+  it('has Moto never assume single points, and give none until one is picked', () => {
+    expect(RACE_POINTS_REQUEST.tool.description).toMatch(/never assume/i)
+    expect(RACE_POINTS_ASKED).toMatch(/sees only what you write from here on/i)
+    expect(RACE_POINTS_ASKED).toMatch(/give no points yet/i)
+  })
+})
+
 describe('a photo of the sheet Moto asked for (user, 2026-12-16)', () => {
   it('is read, and Moto answers with the sheet, each rider with their own age group', async () => {
     const turn = await askedForSheet('14 Expert')
@@ -240,6 +284,39 @@ describe('a photo of the sheet Moto asked for (user, 2026-12-16)', () => {
     const none = await post(SHEET_PATH, { photo: PHOTO, sheet: '9 Novice' })
     expect(none.status).toBe(400)
     expect(reads).toEqual([])
+  })
+
+  // A photo of a whole posted page had its last class cut off (2026-12-20).
+  it('keeps every class of a full page, eight riders in each, with all its points', async () => {
+    const skills = ['N', 'I', 'G']
+    readings = [
+      [10, 11, 12, 13].map((age, c) => ({
+        ...FOURTEEN_EXPERT,
+        class: `${age} Intermediate`,
+        moto: `${20 + c}`,
+        riders_count: '8',
+        riders: Array.from({ length: 8 }, (_, i) => ({
+          plate: `${100 + i}`,
+          type: 'AL01',
+          name: `RIDER NUMBER ${i}`,
+          serial: '18475023',
+          age_prof: `${age}${skills[i % 3]}`,
+          hometown: 'ALABASTER, AL',
+          lane_1st: '4',
+          lane_2nd: '8',
+        })),
+      })),
+    ]
+    const sheet = await sheetRead()
+    expect(sheet.length).toBeLessThanOrEqual(MAX_SHEET_TEXT)
+    expect(sheet).toContain('13 Intermediate')
+    expect(sheet).toContain('32 at quadruple points.')
+    // The last class's last row, the end of the page.
+    expect(
+      sheet.endsWith(
+        '#107 Rider Number 7 (AL01, Alabaster, AL): 13I, own group 13 Intermediate; lanes 4, 8',
+      ),
+    ).toBe(true)
   })
 
   it('needs a photo', async () => {

@@ -14,7 +14,12 @@ import {
   MAX_QUESTION,
   questionProblem,
 } from '../../shared/ask'
-import { MAX_SHEETS, SheetStage, sentSheet } from '../../shared/motoSheets'
+import {
+  MAX_SHEETS,
+  SHEET_RACE_POINTS,
+  SheetStage,
+  sentSheet,
+} from '../../shared/motoSheets'
 import { shrinkPhoto, thumbnailOf } from '../sheetPhoto'
 import { SheetReading } from './SheetReading'
 import {
@@ -98,6 +103,39 @@ function SheetButtons({
         </button>
       )}
       <p className="ask__sheet-tip">{AskWords.SHEET_TIP}</p>
+    </div>
+  )
+}
+
+/**
+ * A button for each race's points, when Moto asks which the race was: moto
+ * sheets don't print them, and a tap beats typing or saying it (user,
+ * 2026-12-20). The one tapped is sent as the answer.
+ */
+function RacePointsButtons({
+  turn,
+  onPick,
+}: {
+  turn: Shown
+  onPick: (words: string) => void
+}) {
+  if (!turn.racePointsWanted) return null
+  return (
+    <div
+      className="ask__race-points"
+      role="group"
+      aria-label={AskWords.RACE_POINTS}
+    >
+      {SHEET_RACE_POINTS.map(({ short, words }) => (
+        <button
+          key={words}
+          type="button"
+          className="button"
+          onClick={() => onPick(words)}
+        >
+          {short}
+        </button>
+      ))}
     </div>
   )
 }
@@ -292,6 +330,7 @@ export function AskBox({
       answer: reply.answer,
       riderPoints: reply.riderPoints,
       sheetWanted: reply.sheetWanted,
+      racePointsWanted: reply.racePointsWanted,
       sheet: reply.sheet,
       ...(typeof thumb === 'string' && { thumb }),
     })
@@ -333,6 +372,7 @@ export function AskBox({
       answer: reply.answer,
       riderPoints: reply.riderPoints,
       sheetWanted: reply.sheetWanted,
+      racePointsWanted: reply.racePointsWanted,
     })
     return reply.answer
   }
@@ -482,6 +522,12 @@ export function AskBox({
                       turn={turn}
                       onPhoto={(photo) => void sendSheet(photo)}
                       onNoClass={(said) => void ask(said)}
+                    />
+                  )}
+                  {last && !busy && (
+                    <RacePointsButtons
+                      turn={turn}
+                      onPick={(words) => void ask(words)}
                     />
                   )}
                 </div>

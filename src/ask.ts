@@ -70,6 +70,7 @@ function answerOf(answer: string, all: Record<string, unknown>): AskAnswer {
     answer,
     ...(riderPoints && { riderPoints }),
     ...(sheetWanted && { sheetWanted }),
+    ...(all.racePointsWanted === true && { racePointsWanted: true }),
   }
 }
 
@@ -141,6 +142,8 @@ export type ShownTurn = Turn & {
   riderPoints?: RiderPointsLink
   /** The moto sheet Moto asked for a photo of (user, 2026-12-16). */
   sheetWanted?: SheetWanted
+  /** Moto asked which points the race was, for buttons to tap (user, 2026-12-20). */
+  racePointsWanted?: true
   /** The moto sheet sent with this turn, as read: sent with later questions. */
   sheet?: string
   /** A small copy of that sheet's photo, shown in the conversation; never sent. */
@@ -182,8 +185,15 @@ export function keptConversation(now = new Date()): ShownTurn[] {
       return []
     return kept.turns.flatMap((turn: unknown) => {
       if (typeof turn !== 'object' || turn === null) return []
-      const { question, answer, riderPoints, sheetWanted, sheet, thumb } =
-        turn as Record<string, unknown>
+      const {
+        question,
+        answer,
+        riderPoints,
+        sheetWanted,
+        racePointsWanted,
+        sheet,
+        thumb,
+      } = turn as Record<string, unknown>
       if (typeof question !== 'string' || typeof answer !== 'string') return []
       const link = riderPointsOf(riderPoints)
       const wanted = sheetWantedOf(sheetWanted)
@@ -193,6 +203,7 @@ export function keptConversation(now = new Date()): ShownTurn[] {
           answer,
           ...(link && { riderPoints: link }),
           ...(wanted && { sheetWanted: wanted }),
+          ...(racePointsWanted === true && { racePointsWanted: true as const }),
           ...(typeof sheet === 'string' && { sheet }),
           ...(typeof thumb === 'string' &&
             thumb.startsWith(THUMB_START) && { thumb }),

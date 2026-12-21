@@ -92,6 +92,26 @@ export const SHEET_REQUEST: Omit<Lookup, 'run'> = {
   failed: "The button couldn't be shown: ask in words instead.",
 }
 
+/**
+ * Moto asking which points the race was: moto sheets don't print them (user,
+ * 2026-12-20), so the page shows a button for each, to tap, not type.
+ */
+export const RACE_POINTS_REQUEST: Omit<Lookup, 'run'> = {
+  tool: {
+    name: 'ask_race_points',
+    description:
+      "Shows the asker four buttons to tap the race's points: single, double, triple or quadruple. Moto sheets don't show them, so never assume single points. Use it when asked what a place is worth or how many points a rider gets, unless the asker has already said the race's points in this conversation.",
+    input_schema: { type: 'object', properties: {} },
+  } satisfies Anthropic.Tool,
+  tag: 'race_points_request',
+  failed:
+    "The buttons couldn't be shown: ask in words whether it was a single, double, triple or quadruple point race.",
+}
+
+/** What Moto is told once the race points buttons are up. */
+export const RACE_POINTS_ASKED =
+  "The page now shows a button for each race's points. The asker sees only what you write from here on: write the whole answer now. Give no points yet; say, in a sentence, that a moto sheet doesn't show whether the race was single, double, triple or quadruple points, and to tap which it was."
+
 /** What Moto is told once the button is up. */
 export const SHEET_ASKED =
   'The page now shows a button to send that sheet. The asker sees only what you write from here on, nothing you wrote before asking for the sheet: write the whole answer now. Answer the question first, as fully as your rules ask (what you see, what you have worked out, the whole path when the asker is confused); then, at the end, say which sheet you need and why, in a sentence, and to take the photo straight on with the whole class in it.'

@@ -230,6 +230,19 @@ describe("Moto's instructions", () => {
     )
   })
 
+  // "You need to be able to know if it is a multi-point race or not": a
+  // sheet doesn't print it, so the asker taps it (user, 2026-12-20).
+  it("asks the race's points with buttons, never assuming single points (user, 2026-12-20)", () => {
+    expect(ASK_RULES).toMatch(
+      /the race's points[^\n]*no sheet shows[^\n]*never assume single/i,
+    )
+    expect(ASK_RULES).toMatch(
+      /hasn't said the race's points[^\n]*call ask_race_points/i,
+    )
+    expect(ASK_RULES).toMatch(/at the race's points the asker gave/i)
+    expect(ASK_RULES).not.toMatch(/district points at a single-point race/i)
+  })
+
   // Asked about Noah after Harlan, Moto went back to Harlan's race when
   // Noah's sheet was from another race (user, 2026-12-16).
   it('follows the asker to a new race, and questions only a sheet asked for to go on (user, 2026-12-16)', () => {

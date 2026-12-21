@@ -11,8 +11,14 @@ export const SHEET_PATH = `${API}/ask/sheet`
 
 /** Sheets a conversation may carry: past this, Haiku's price rises fivefold. */
 export const MAX_SHEETS = 8
-/** A sheet as Moto is given it, in characters: a full sheet is under half this. */
-export const MAX_SHEET_TEXT = 6000
+/**
+ * A sheet as Moto is given it, in characters: a photo of a whole posted page,
+ * four classes of eight riders with each place's points at all four race
+ * points, is under this (2026-12-20; 6000 cut the last class off). The most
+ * sheets at this length are about 30,000 tokens, which keeps a question
+ * under the 100,000 past which Haiku's price rises fivefold.
+ */
+export const MAX_SHEET_TEXT = 12_000
 /** A photo, as base64: the page sends one 2000 pixels on its long edge. */
 export const MAX_PHOTO = 3_000_000
 
@@ -354,6 +360,38 @@ export function placePoints(sheet: SheetClass): PlacePoints[] {
 
 const PLACE_NAMES = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th']
 
+/**
+ * A race's points, for the asker to pick (user, 2026-12-20): moto sheets
+ * don't print them, so Moto never assumes single points. A multi-point race
+ * multiplies every point, rider points too (2026 rulebook, VII, rule 6).
+ * `short` is the button's; `words` is what tapping it sends.
+ */
+export const SHEET_RACE_POINTS = [
+  { times: 1, short: 'Single', words: 'Single points', at: 'at single points' },
+  {
+    times: 2,
+    short: 'Double',
+    words: 'Double points',
+    at: 'at double points',
+    many: 'two',
+  },
+  {
+    times: 3,
+    short: 'Triple',
+    words: 'Triple points',
+    at: 'at triple points',
+    many: 'three',
+  },
+  {
+    times: 4,
+    short: 'Quadruple',
+    words: 'Quadruple points',
+    at: 'at quadruple points',
+    many: 'four',
+  },
+] as const
+const [SINGLE, ...MULTI] = SHEET_RACE_POINTS
+
 /** Moto's line for a class: what each place is worth to each rider. */
 function pointsLine(sheet: SheetClass): string | null {
   if (OPEN.test(sheet.class ?? ''))
@@ -374,17 +412,25 @@ function pointsLine(sheet: SheetClass): string | null {
     const earn = list.length === 1 ? 'earns' : 'earn'
     if (!column)
       return `${named(list)}: can't tell, as a rider not read or not on this sheet could be of a higher skill`
-    const places = DISTRICT_POINTS[column]
-      .map((points, index) => `${PLACE_NAMES[index]} ${points}`)
-      .join(', ')
-    return `${named(list)} ${earn} ${column} points, ${places}`
+    // Worked out here at each race's points: Moto only picks the one asked.
+    const runs = SHEET_RACE_POINTS.map(({ times, at }) => {
+      const places = DISTRICT_POINTS[column]
+        .map((points, index) => `${PLACE_NAMES[index]} ${points * times}`)
+        .join(', ')
+      return `${at} ${places}`
+    })
+    return `${named(list)} ${earn} ${column} points: ${runs.join('; ')}`
   })
   const riderPoints = all[0].riderPoints
   const each =
     riderPoints === null
-      ? 'each also earns one point for each rider in the class'
-      : `each also earns ${riderPoints} ${riderPoints === 1 ? 'rider point' : 'rider points'}, one for each rider in the class`
-  return `Points by place (district points at a single-point race, rulebook VII; a double-point race doubles them): ${parts.join('; ')}; ${each}.`
+      ? `Each also earns rider points, one for each rider in the class ${SINGLE.at}, ${MULTI.map(
+          ({ many, at }) => `${many} ${at}`,
+        ).join(', ')}`
+      : `Each also earns rider points, one for each of the ${riderCount(riderPoints)} in the class: ${SHEET_RACE_POINTS.map(
+          ({ times, at }) => `${riderPoints * times} ${at}`,
+        ).join(', ')}`
+  return `Points by place, in district points (rulebook VII; a multi-point race multiplies every point, rider points too: rule 6). ${parts.join('. ')}. ${each}.`
 }
 
 const riderCount = (count: number) =>

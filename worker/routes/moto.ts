@@ -34,6 +34,8 @@ import {
   READ_TIMEOUT_MS,
   SHEET_ASKED,
   SHEET_REQUEST,
+  RACE_POINTS_ASKED,
+  RACE_POINTS_REQUEST,
   claudeReader,
   sheetName,
   type SheetReader,
@@ -211,6 +213,8 @@ async function answered(
   let tracks: ReturnType<typeof knownTracks> | undefined
   // The moto sheet Moto asked for a photo of, if it did (user, 2026-12-16).
   let sheetWanted: SheetWanted | null = null
+  // Whether Moto asked which points the race was (user, 2026-12-20).
+  let racePointsWanted = false
   try {
     said = await ask({
       facts,
@@ -226,6 +230,13 @@ async function answered(
           run: async (input: unknown) => {
             sheetWanted = { name: sheetName(input) }
             return SHEET_ASKED
+          },
+        },
+        {
+          ...RACE_POINTS_REQUEST,
+          run: async () => {
+            racePointsWanted = true
+            return RACE_POINTS_ASKED
           },
         },
         {
@@ -270,6 +281,7 @@ async function answered(
   // Set by the lookups as Moto went: the checker can't see that.
   const link = riderPoints as RiderPointsLink | null
   const wanted = sheetWanted as SheetWanted | null
+  const pointsAsked = racePointsWanted as boolean
   // So a photo is taken only of the sheet Moto asked for.
   if (wanted) await rememberAnswer(env, today, sheetAsked(wanted, said))
   // For the admin page; a rider's answer doesn't wait on it working.
@@ -278,6 +290,7 @@ async function answered(
     answer: said,
     ...(link && { riderPoints: link }),
     ...(wanted && { sheetWanted: wanted }),
+    ...(pointsAsked && { racePointsWanted: true as const }),
   }
 }
 

@@ -737,6 +737,59 @@ describe('changing a question, and following up', () => {
   })
 })
 
+// Sheets don't print a race's points: tap one, nothing to type or say
+// (user, 2026-12-20).
+describe("the race's points, when Moto asks (user, 2026-12-20)", () => {
+  const POINTS = ['Single', 'Double', 'Triple', 'Quadruple']
+  const pointsButtons = () =>
+    within(
+      screen.getByRole('group', { name: AskWords.RACE_POINTS }),
+    ).getAllByRole('button')
+
+  it('offers a button for each, and sends the one tapped as the answer', async () => {
+    const fetch = fakeAnswers(
+      Response.json({ answer: 'Which points was it?', racePointsWanted: true }),
+      answered('1st is worth 100.'),
+    )
+    render(<AskBox />)
+    await userEvent.type(question(), 'What is 1st worth?')
+    await userEvent.click(askButton())
+    await screen.findByText('Which points was it?')
+    expect(pointsButtons().map((button) => button.textContent)).toEqual(POINTS)
+    await userEvent.click(screen.getByRole('button', { name: 'Double' }))
+    await screen.findByText('1st is worth 100.')
+    const [, init] = fetch.mock.calls[1] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).question).toBe('Double points')
+    // Answered: the buttons go.
+    expect(
+      screen.queryByRole('group', { name: AskWords.RACE_POINTS }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers none unless Moto asks', async () => {
+    fakeAnswers(answered('Saturday.'))
+    render(<AskBox />)
+    await userEvent.type(question(), 'Next race?')
+    await userEvent.click(askButton())
+    await screen.findByText('Saturday.')
+    expect(
+      screen.queryByRole('group', { name: AskWords.RACE_POINTS }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('still offers them when Moto is opened again', () => {
+    keepConversation([
+      {
+        question: 'What is 1st worth?',
+        answer: 'Which points?',
+        racePointsWanted: true,
+      },
+    ])
+    render(<AskBox />)
+    expect(pointsButtons()).toHaveLength(4)
+  })
+})
+
 describe('moto sheets, when Moto asks for one (user, 2026-12-16)', () => {
   beforeEach(() => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:sheet')
