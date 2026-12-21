@@ -38,6 +38,33 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.1',
+    date: '2026-12-21',
+    title: 'Moto knows more',
+    improved: [
+      {
+        what: 'New to BMX? Ask Moto "I\'m new here, what should I know?" for what to wear, the free clinics, the free loaner bikes and helmets, and the race series you can grow into.',
+      },
+      {
+        what: 'Moto explains your moto sheet by what to do in the race: your bike number, your moto, your lane in each moto, and how to make the main.',
+      },
+      {
+        what: 'Moto explains every way a bike number is given, from your default number to district, state, Gold Cup and national plates.',
+      },
+      {
+        what: 'Moto keeps up to 4 moto sheet photos in one conversation.',
+      },
+    ],
+    fixed: [
+      {
+        what: "Moto said every race costs $10. Only local single point races do; the race schedule shows each race's fee.",
+      },
+      {
+        what: 'Moto no longer says a bike number must match your membership number.',
+      },
+    ],
+  },
+  {
     version: '1.22.0',
     date: '2026-12-21',
     title: 'Tap your moto',
