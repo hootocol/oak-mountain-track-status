@@ -119,11 +119,50 @@ describe('what the track guide says', () => {
 
   // In answers about training, she's one more option, not the headline
   // (user, 2026-12-17: "I don't want it to be like standing out").
+  // "I'm new here, what should I know" (user, 2026-12-21).
+  it('welcomes a new rider with gear, clinics, loaners, the series and travel', () => {
+    const rule = ASK_RULES.split('\n').find((line) =>
+      line.startsWith('- When someone is new'),
+    )
+    expect(rule).toBeDefined()
+    for (const part of [
+      'what to wear',
+      'free clinics',
+      'free loaner bikes and helmets',
+      'great time racing local races at Oak Mountain',
+      'Say each of these once',
+      'other tracks to race',
+      'district, state, regional (the Gold Cup) and national',
+      "ask about any of them when they're ready",
+      'meet new people and make friendships that last for years',
+      'may run to eight short sentences',
+    ])
+      expect(rule).toContain(part)
+  })
+
   it('lists Coach Donna among the ways to train, with her number', () => {
     expect(ASK_RULES).toContain(
       'When anyone asks about training, coaching, lessons or getting faster',
     )
     expect(ASK_RULES).toContain('as one more option, not the headline')
+  })
+
+  // Moto said races cost $10; only local single point races do (user,
+  // 2026-12-21).
+  it('says only local single point races cost $10', () => {
+    expect(TRACK_GUIDE).not.toMatch(/most races cost \$10/i)
+    expect(TRACK_GUIDE).toContain(
+      'Races: only local single point races cost $10 to enter. Every other race costs more:',
+    )
+    expect(TRACK_GUIDE).toContain('Never say races in general cost $10.')
+  })
+
+  // "I'm new here, what should I know" (user, 2026-12-21): the series, at a
+  // high level, for Moto to fill in when asked.
+  it('names the race series, from district to national', () => {
+    expect(TRACK_GUIDE).toMatch(
+      /Race series: [^\n]*district[^\n]*state[^\n]*regional[^\n]*Gold Cup[^\n]*national/i,
+    )
   })
 
   it("says the free first race is on USA BMX's one-day membership", () => {
