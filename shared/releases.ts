@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.21.3',
+    date: '2026-12-20',
+    title: 'Every place, every point',
+    fixed: [
+      {
+        what: 'Ask Moto what a place is worth and it lists every place in the race with its points, rider points already added in, so a win at a double shows its full points.',
+      },
+    ],
+  },
+  {
     version: '1.21.2',
     date: '2026-12-20',
     title: 'Points at any race',
