@@ -38,6 +38,22 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.0',
+    date: '2026-12-21',
+    title: 'Tap your moto',
+    newThings: [
+      {
+        what: 'Moto shows your moto sheet photo with each moto outlined: tap yours, and Moto answers about that moto.',
+        how: 'Open Ask Moto, ask "How many points is each place worth in my class?", send a photo of a sheet with several motos, then tap your moto on the photo or its button below.',
+      },
+    ],
+    improved: [
+      {
+        what: 'A moto sheet photo taken sideways or upside down is turned upright and read right.',
+      },
+    ],
+  },
+  {
     version: '1.21.3',
     date: '2026-12-20',
     title: 'Every place, every point',
