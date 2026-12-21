@@ -8,7 +8,12 @@ import {
   MAX_HISTORY,
   questionProblem,
 } from '../../shared/ask'
-import { MAX_SHEETS, SHEET_PATH, SheetProblem } from '../../shared/motoSheets'
+import {
+  MAX_SHEETS,
+  SHEET_PATH,
+  SheetProblem,
+  type MotoOutline,
+} from '../../shared/motoSheets'
 import { shrinkPhoto, thumbnailOf } from '../sheetPhoto'
 import {
   CONVERSATION_IDLE_MS,
@@ -999,6 +1004,84 @@ describe('moto sheets, when Moto asks for one (user, 2026-12-16)', () => {
     ])
   })
 
+  // "When the picture is sideways, if you sense that, can you rotate it so
+  // that it is up and down?" (user, 2026-12-20)
+  it('turns a sideways photo upright and sends it again, shown upright too', async () => {
+    vi.mocked(shrinkPhoto).mockImplementation(async (_file, turn) =>
+      turn ? `TURNED${turn}` : 'BASE64',
+    )
+    vi.mocked(thumbnailOf).mockImplementation(
+      async (_file, turn) => `data:image/jpeg;base64,SMALL${turn ?? 0}`,
+    )
+    const fetch = fakeAnswers(
+      wants('Send his sheet.', null),
+      Response.json({ turn: 270 }),
+      Response.json({ answer: 'I see it.', sheet: 'Race at track 1830' }),
+    )
+    render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      photo(),
+    )
+    await screen.findByText('I see it.')
+    expect(sentTo(fetch, 1).body).toMatchObject({ photo: 'BASE64' })
+    expect(sentTo(fetch, 1).body.turned).toBeUndefined()
+    expect(sentTo(fetch, 2).body).toMatchObject({
+      photo: 'TURNED270',
+      turned: true,
+    })
+    expect(
+      screen.getByRole('img', { name: AskWords.SHEET_PHOTO }),
+    ).toHaveAttribute('src', 'data:image/jpeg;base64,SMALL270')
+  })
+
+  it('reads a turned photo again with care, still turned', async () => {
+    vi.mocked(shrinkPhoto).mockImplementation(async (_file, turn) =>
+      turn ? `TURNED${turn}` : 'BASE64',
+    )
+    vi.mocked(thumbnailOf).mockImplementation(
+      async (_file, turn) => `data:image/jpeg;base64,SMALL${turn ?? 0}`,
+    )
+    const fetch = fakeAnswers(
+      wants('Send his sheet.', null),
+      Response.json({ turn: 90 }),
+      Response.json({ recheck: true }),
+      new Promise<Response>(() => {}),
+    )
+    render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      photo(),
+    )
+    expect(await screen.findByText(AskWords.SHEET_CHECKING)).toBeVisible()
+    expect(sentTo(fetch, 3).body).toMatchObject({
+      photo: 'TURNED90',
+      turned: true,
+      careful: true,
+    })
+    // Shown upright while it's read again (review, 2026-12-20).
+    expect(
+      screen.getByRole('img', { name: AskWords.SHEET_PHOTO }),
+    ).toHaveAttribute('src', 'data:image/jpeg;base64,SMALL90')
+  })
+
+  it("says the photo can't be read when it can't be turned", async () => {
+    vi.mocked(shrinkPhoto).mockImplementation(async (_file, turn) => {
+      if (turn) throw new Error('No canvas.')
+      return 'BASE64'
+    })
+    fakeAnswers(wants('Send his sheet.', null), Response.json({ turn: 90 }))
+    render(<AskBox />)
+    await askWhy()
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      photo(),
+    )
+    expect(await screen.findByText(AskWords.SHEET_UNREAD)).toBeVisible()
+  })
+
   it('says when the photo is read again, with care, and sends it again for that', async () => {
     const fetch = fakeAnswers(
       wants('Send his sheet.', null),
@@ -1160,5 +1243,109 @@ describe('moto sheets, when Moto asks for one (user, 2026-12-16)', () => {
     await userEvent.click(askButton())
     await screen.findByText('Still here.')
     expect(sentTo(fetch, 0).body.sheets).toEqual(['Race at track 1830'])
+  })
+})
+
+// "Put boxes around the motos on the image of the sheet and let the user
+// tap one" (user, 2026-12-20): a four-sided outline around each.
+describe('the photo with each moto outlined, to tap yours', () => {
+  const MOTOS = ['Moto 19, 15 Expert', 'Moto 20, 17-20 Expert']
+  const outline = (moto: string, top: number): MotoOutline => ({
+    moto,
+    corners: [
+      [0.3, top],
+      [0.9, top],
+      [0.9, top + 0.3],
+      [0.3, top + 0.3],
+    ],
+  })
+  const OUTLINES = [
+    outline(MOTOS[0], 0.1),
+    outline(MOTOS[1], 0.45),
+    outline('Moto 21, 51-55 Expert', 0.65),
+  ]
+  const SHEET_TURN = {
+    question: "Here's the moto sheet.",
+    answer: 'Which moto is yours?',
+    sheet: 'Race at track 1782',
+    thumb: 'data:image/jpeg;base64,SMALL',
+    outlines: OUTLINES,
+    motoChoices: MOTOS,
+  }
+  const picker = () => screen.getByRole('group', { name: AskWords.WHICH_MOTO })
+  const shapes = () =>
+    [...picker().querySelectorAll('polygon')] as SVGPolygonElement[]
+
+  it("shows the sheet's photo, each moto Moto offers outlined, and sends the one tapped", async () => {
+    keepConversation([SHEET_TURN])
+    const fetch = fakeAnswers(answered('Moto 20 it is.'))
+    render(<AskBox />)
+    expect(
+      within(picker()).getByRole('img', { name: AskWords.SHEET_PHOTO }),
+    ).toHaveAttribute('src', 'data:image/jpeg;base64,SMALL')
+    // Only the motos Moto offers.
+    expect(shapes()).toHaveLength(2)
+    expect(shapes()[0]).toHaveAttribute(
+      'points',
+      '0.3,0.1 0.9,0.1 0.9,0.4 0.3,0.4',
+    )
+    await userEvent.click(shapes()[1])
+    await screen.findByText('Moto 20 it is.')
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).question).toBe(MOTOS[1])
+  })
+
+  it('names each outline by its moto, and keeps the buttons', () => {
+    keepConversation([SHEET_TURN])
+    render(<AskBox />)
+    expect(within(picker()).getByText('Moto 19')).toBeVisible()
+    expect(within(picker()).getByText('Moto 20')).toBeVisible()
+    expect(within(picker()).getAllByRole('button')).toHaveLength(2)
+  })
+
+  it('outlines the latest sheet when Moto asks on a later question', () => {
+    keepConversation([
+      { ...SHEET_TURN, motoChoices: undefined, answer: 'I see it.' },
+      { question: 'Points?', answer: 'Which moto?', motoChoices: MOTOS },
+    ])
+    render(<AskBox />)
+    expect(shapes()).toHaveLength(2)
+  })
+
+  it('shows just the buttons when the sheet came with no outlines or photo', () => {
+    keepConversation([{ ...SHEET_TURN, outlines: undefined }])
+    const { unmount } = render(<AskBox />)
+    expect(shapes()).toHaveLength(0)
+    expect(within(picker()).getAllByRole('button')).toHaveLength(2)
+    unmount()
+    keepConversation([{ ...SHEET_TURN, thumb: undefined }])
+    render(<AskBox />)
+    expect(shapes()).toHaveLength(0)
+  })
+
+  it('keeps the outlines a sheet came with', async () => {
+    fakeAnswers(
+      Response.json({ answer: 'Send his sheet.', sheetWanted: { name: null } }),
+      Response.json({
+        answer: 'Which moto is yours?',
+        sheet: 'Race at track 1782',
+        motoChoices: MOTOS,
+        outlines: OUTLINES,
+      }),
+    )
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:sheet')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.mocked(shrinkPhoto).mockResolvedValue('BASE64')
+    vi.mocked(thumbnailOf).mockResolvedValue('data:image/jpeg;base64,SMALL')
+    render(<AskBox />)
+    await userEvent.type(question(), 'Why did he race the Experts?')
+    await userEvent.click(askButton())
+    await userEvent.upload(
+      await screen.findByLabelText('Add the moto sheet'),
+      new File(['jpeg'], 'sheet.jpg', { type: 'image/jpeg' }),
+    )
+    await screen.findByText('Which moto is yours?')
+    expect(shapes()).toHaveLength(2)
+    expect(keptConversation().at(-1)?.outlines).toEqual(OUTLINES)
   })
 })

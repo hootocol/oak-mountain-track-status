@@ -12,6 +12,11 @@ import {
   sheetDoubts,
   sentSheet,
   sheetMotos,
+  sheetOutlines,
+  motoOutlinesOf,
+  shortMotoLabel,
+  MAX_MOTO_CHOICES,
+  MAX_MOTO_WORDS,
   type SheetClass,
 } from './motoSheets'
 
@@ -123,7 +128,7 @@ describe('the parsed reading', () => {
   it('takes the array out of whatever is around it', () => {
     expect(
       parseSheetReading(`Here it is:\n[${JSON.stringify(FOURTEEN_EXPERT)}]`),
-    ).toEqual([FOURTEEN_EXPERT])
+    ).toEqual({ turn: 0, classes: [FOURTEEN_EXPERT] })
   })
 
   it("takes numbers as text and drops whatever else isn't text, so nothing after trips on it (review, 2026-12-16)", () => {
@@ -143,7 +148,7 @@ describe('the parsed reading', () => {
         { class: '9 Novice', riders: {} },
         42,
       ]),
-    )
+    ).classes
     expect(read).toEqual({
       class: '14 Expert',
       track: '1830',
@@ -155,7 +160,7 @@ describe('the parsed reading', () => {
     })
     const all = parseSheetReading(
       JSON.stringify([{ class: '9 Novice', riders: {} }]),
-    )
+    ).classes
     expect(all).toEqual([{ class: '9 Novice', riders: null }])
     // And it can be described and checked without throwing.
     expect(() => describeSheet([read, ...all])).not.toThrow()
@@ -163,8 +168,308 @@ describe('the parsed reading', () => {
   })
 
   it('is empty when nothing could be read', () => {
-    expect(parseSheetReading('Sorry, I cannot read this.')).toEqual([])
-    expect(parseSheetReading('[{"broken"')).toEqual([])
+    const none = { turn: 0, classes: [] }
+    expect(parseSheetReading('Sorry, I cannot read this.')).toEqual(none)
+    expect(parseSheetReading('[{"broken"')).toEqual(none)
+    expect(parseSheetReading('{"turn": 90, "classes": [')).toEqual(none)
+  })
+
+  // A sideways photo read badly; turned upright it read right (2026-12-20).
+  it("takes which way the photo must turn, and each block's corners", () => {
+    const reading = parseSheetReading(
+      JSON.stringify({
+        turn: 270,
+        classes: [
+          {
+            class: '8 Novice',
+            corners: [
+              [10, 20],
+              [300, 22],
+              [298, 400],
+              [12, 398],
+            ],
+          },
+        ],
+      }),
+    )
+    expect(reading).toEqual({
+      turn: 270,
+      classes: [
+        {
+          class: '8 Novice',
+          corners: [
+            [10, 20],
+            [300, 22],
+            [298, 400],
+            [12, 398],
+          ],
+        },
+      ],
+    })
+  })
+
+  it('takes only a quarter turn, and only four corners of two numbers', () => {
+    const read = (turn: unknown, corners: unknown) =>
+      parseSheetReading(
+        JSON.stringify({ turn, classes: [{ class: '9 Novice', corners }] }),
+      )
+    expect(read(45, null).turn).toBe(0)
+    expect(read('90', null).turn).toBe(0)
+    expect(read(180, null).turn).toBe(180)
+    for (const corners of [
+      [
+        [1, 2],
+        [3, 4],
+        [5, 6],
+      ],
+      [
+        [1, 2],
+        [3, 4],
+        [5, 6],
+        [7, '8'],
+      ],
+      [
+        [1, 2],
+        [3, 4],
+        [5, 6],
+        [7, 8, 9],
+      ],
+      'a box',
+    ])
+      expect(read(0, corners).classes[0]).toEqual({ class: '9 Novice' })
+  })
+})
+
+// "A four-sided polygon around the motos on the sheet, and you would tap
+// one" (user, 2026-12-20), drawn only when it looks right.
+describe('the outlines of the motos on a photo', () => {
+  const SIZE = { width: 2000, height: 1500 }
+  // Read from the Mag Ridge photo, at an angle (2026-12-20).
+  const MAG_RIDGE: SheetClass[] = [
+    {
+      class: '15 Expert',
+      moto: '19',
+      corners: [
+        [692, 326],
+        [1738, 340],
+        [1695, 770],
+        [697, 718],
+      ],
+    },
+    {
+      class: '17-20 Expert',
+      moto: '20',
+      corners: [
+        [708, 752],
+        [1686, 800],
+        [1645, 1180],
+        [706, 1120],
+      ],
+    },
+    {
+      class: '51-55 Expert',
+      moto: '21',
+      corners: [
+        [710, 1128],
+        [1630, 1185],
+        [1622, 1500],
+        [706, 1500],
+      ],
+    },
+  ]
+
+  it('gives each moto its corners, as parts of the photo, named as its button', () => {
+    const outlines = sheetOutlines(MAG_RIDGE, SIZE)
+    expect(outlines.map((outline) => outline.moto)).toEqual([
+      'Moto 19, 15 Expert',
+      'Moto 20, 17-20 Expert',
+      'Moto 21, 51-55 Expert',
+    ])
+    expect(outlines[0].corners).toEqual([
+      [0.346, 0.217],
+      [0.869, 0.227],
+      [0.848, 0.513],
+      [0.349, 0.479],
+    ])
+  })
+
+  // Review, 2026-12-20: named as the buttons are, or its outline isn't drawn.
+  it('names a moto whose number was unread by its class alone, as its button', () => {
+    const [first, ...rest] = MAG_RIDGE
+    const outlines = sheetOutlines([{ ...first, moto: ' ? ' }, ...rest], SIZE)
+    expect(outlines[0].moto).toBe('15 Expert')
+    expect(sheetMotos(describeSheet([{ ...first, moto: ' ? ' }]))).toEqual([
+      '15 Expert',
+    ])
+    expect(sheetOutlines([{ ...first, moto: '' }, ...rest], SIZE)[0].moto).toBe(
+      '15 Expert',
+    )
+  })
+
+  it('gives none for one moto: there is nothing to pick', () => {
+    expect(sheetOutlines(MAG_RIDGE.slice(0, 1), SIZE)).toEqual([])
+  })
+
+  it('gives none when any moto has no corners, or no class read', () => {
+    const [first, ...rest] = MAG_RIDGE
+    expect(sheetOutlines([{ ...first, corners: null }, ...rest], SIZE)).toEqual(
+      [],
+    )
+    expect(sheetOutlines([{ ...first, class: null }, ...rest], SIZE)).toEqual(
+      [],
+    )
+  })
+
+  // Sonnet's outline of a sideways photo cut across two motos (2026-12-20).
+  it('gives none when a shape is skewed, not a block seen at an angle', () => {
+    const skewed = {
+      ...MAG_RIDGE[0],
+      corners: [
+        [315, 85],
+        [880, 105],
+        [750, 1290],
+        [320, 1290],
+      ] as [number, number][],
+    }
+    expect(sheetOutlines([skewed, MAG_RIDGE[2]], SIZE)).toEqual([])
+  })
+
+  it('gives none when a shape crosses itself', () => {
+    const crossed = {
+      ...MAG_RIDGE[0],
+      corners: [
+        [692, 326],
+        [1695, 770],
+        [1738, 340],
+        [697, 718],
+      ] as [number, number][],
+    }
+    expect(sheetOutlines([crossed, ...MAG_RIDGE.slice(1)], SIZE)).toEqual([])
+  })
+
+  // Corners near square and sides alike can still cross over each other.
+  it('gives none for a crossed shape whose corners and sides pass', () => {
+    const top = {
+      ...MAG_RIDGE[0],
+      corners: [
+        [100, 50],
+        [1900, 50],
+        [1900, 500],
+        [100, 500],
+      ] as [number, number][],
+    }
+    const crossed = {
+      ...MAG_RIDGE[1],
+      corners: [
+        [1370, 766],
+        [1333, 1417],
+        [14, 660],
+        [14, 1205],
+      ] as [number, number][],
+    }
+    expect(sheetOutlines([top, crossed], SIZE)).toEqual([])
+  })
+
+  it('gives none when its left and right sides differ much', () => {
+    const top = {
+      ...MAG_RIDGE[0],
+      corners: [
+        [100, 50],
+        [1900, 50],
+        [1900, 500],
+        [100, 500],
+      ] as [number, number][],
+    }
+    const uneven = {
+      ...MAG_RIDGE[1],
+      corners: [
+        [100, 600],
+        [1000, 600],
+        [1000, 1200],
+        [100, 900],
+      ] as [number, number][],
+    }
+    expect(sheetOutlines([top, uneven], SIZE)).toEqual([])
+    // Its sides evened up, it's drawn: the sides are what's wrong.
+    const even = {
+      ...uneven,
+      corners: [
+        [100, 600],
+        [1000, 600],
+        [1000, 1150],
+        [100, 1050],
+      ] as [number, number][],
+    }
+    expect(sheetOutlines([top, even], SIZE)).toHaveLength(2)
+  })
+
+  it('gives none for a shape leaning too far to be a block', () => {
+    const leaning = {
+      ...MAG_RIDGE[0],
+      corners: [
+        [100, 100],
+        [1000, 100],
+        [1600, 500],
+        [700, 500],
+      ] as [number, number][],
+    }
+    expect(sheetOutlines([leaning, MAG_RIDGE[2]], SIZE)).toEqual([])
+  })
+
+  it('gives none when two motos overlap much', () => {
+    const over = {
+      ...MAG_RIDGE[1],
+      corners: [
+        [692, 500],
+        [1738, 520],
+        [1695, 900],
+        [697, 880],
+      ] as [number, number][],
+    }
+    expect(sheetOutlines([MAG_RIDGE[0], over], SIZE)).toEqual([])
+    // Touching along an edge, as the Mag Ridge motos do, is fine.
+    expect(sheetOutlines(MAG_RIDGE, SIZE)).toHaveLength(3)
+  })
+
+  it('gives none for a shape off the photo or too small to tap', () => {
+    const off = {
+      ...MAG_RIDGE[2],
+      corners: [
+        [710, 1128],
+        [1630, 1185],
+        [1622, 1700],
+        [706, 1700],
+      ] as [number, number][],
+    }
+    expect(sheetOutlines([MAG_RIDGE[0], off], SIZE)).toEqual([])
+    const tiny = {
+      ...MAG_RIDGE[2],
+      corners: [
+        [710, 1128],
+        [760, 1128],
+        [760, 1160],
+        [710, 1160],
+      ] as [number, number][],
+    }
+    expect(sheetOutlines([MAG_RIDGE[0], tiny], SIZE)).toEqual([])
+  })
+
+  it('takes a corner just past the edge as on it', () => {
+    const edge = {
+      ...MAG_RIDGE[2],
+      corners: [
+        [710, 1128],
+        [1630, 1185],
+        [1622, 1510],
+        [706, 1510],
+      ] as [number, number][],
+    }
+    const [, , last] = sheetOutlines([...MAG_RIDGE.slice(0, 2), edge], SIZE)
+    expect(last.corners[2]).toEqual([0.811, 1])
+  })
+
+  it("gives none without the photo's size", () => {
+    expect(sheetOutlines(MAG_RIDGE, null)).toEqual([])
   })
 })
 
@@ -710,5 +1015,56 @@ describe('the motos on a sheet, for the asker to pick one', () => {
     expect(sheetMotos(describeSheet([block('9 Novice', null)]))).toEqual([
       '9 Novice',
     ])
+  })
+})
+
+// Outlines come from the site and from what the browser kept: each is checked.
+describe('outlines as sent or kept', () => {
+  const GOOD = {
+    moto: 'Moto 19, 15 Expert',
+    corners: [
+      [0.3, 0.2],
+      [0.9, 0.2],
+      [0.9, 0.5],
+      [0.3, 0.5],
+    ],
+  }
+
+  it('keeps each that has a short name and four corners within the photo', () => {
+    expect(motoOutlinesOf([GOOD])).toEqual([GOOD])
+  })
+
+  it('drops any that has not', () => {
+    const corners = GOOD.corners
+    for (const wrong of [
+      { ...GOOD, moto: '' },
+      { ...GOOD, moto: 'x'.repeat(MAX_MOTO_WORDS + 1) },
+      { ...GOOD, moto: 42 },
+      { ...GOOD, corners: corners.slice(0, 3) },
+      { ...GOOD, corners: [...corners.slice(0, 3), [1.2, 0.5]] },
+      { ...GOOD, corners: [...corners.slice(0, 3), [-0.1, 0.5]] },
+      { ...GOOD, corners: [...corners.slice(0, 3), [0.5]] },
+      { ...GOOD, corners: [...corners.slice(0, 3), ['0.5', 0.5]] },
+      null,
+      'a moto',
+    ])
+      expect(motoOutlinesOf([wrong, GOOD])).toEqual([GOOD])
+    expect(motoOutlinesOf('outlines')).toEqual([])
+    expect(motoOutlinesOf(undefined)).toEqual([])
+  })
+
+  it('keeps no more than there are moto buttons', () => {
+    const many = Array.from({ length: MAX_MOTO_CHOICES + 2 }, (_, i) => ({
+      ...GOOD,
+      moto: `Moto ${i}, 9 Novice`,
+    }))
+    expect(motoOutlinesOf(many)).toHaveLength(MAX_MOTO_CHOICES)
+  })
+})
+
+describe("a moto's short name, on its outline", () => {
+  it('is its number, or its class when its number was unread', () => {
+    expect(shortMotoLabel('Moto 20, 17-20 Expert')).toBe('Moto 20')
+    expect(shortMotoLabel('17-20 Expert')).toBe('17-20 Expert')
   })
 })

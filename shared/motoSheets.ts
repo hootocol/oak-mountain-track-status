@@ -82,6 +82,31 @@ export interface SheetClass {
   moto?: string | null
   main_gates?: string | null
   riders?: SheetRider[] | null
+  /** Its four corners on the photo, in pixels: top left, top right, bottom right, bottom left. */
+  corners?: Corner[] | null
+}
+
+/** A point on a photo, [x, y]: in pixels as read, or as parts of its width and height. */
+export type Corner = [number, number]
+
+/** How far clockwise a photo must turn for its sheet to read upright. */
+export const SHEET_TURNS = [0, 90, 180, 270] as const
+export type SheetTurn = (typeof SHEET_TURNS)[number]
+
+/** A photo as read: which way it must turn, and its classes. */
+export interface SheetReading {
+  turn: SheetTurn
+  classes: SheetClass[]
+}
+
+/**
+ * A moto's outline on the photo, to tap it (user, 2026-12-20: "a four-sided
+ * polygon around the motos on the sheet, and you would tap one"): named as
+ * its button, its corners as parts of the photo's width and height.
+ */
+export interface MotoOutline {
+  moto: string
+  corners: Corner[]
 }
 
 const SKILL: Record<string, string> = {
@@ -516,24 +541,61 @@ export function sheetDoubts(sheet: SheetClass): string[] {
 }
 
 /** The classes read from a photo, out of what Claude wrote; none if unreadable. */
-export function parseSheetReading(text: string): SheetClass[] {
-  const start = text.indexOf('[')
-  const end = text.lastIndexOf(']')
-  if (start < 0 || end < start) return []
-  try {
-    const value: unknown = JSON.parse(text.slice(start, end + 1))
-    if (!Array.isArray(value)) return []
-    return value.filter(isRecord).map(({ riders, ...header }) => ({
-      ...asText(header),
-      ...(riders !== undefined && {
-        riders: Array.isArray(riders)
-          ? riders.filter(isRecord).map(asText)
-          : null,
-      }),
-    }))
-  } catch {
-    return []
+export function parseSheetReading(text: string): SheetReading {
+  const value = jsonIn(text)
+  const list = Array.isArray(value)
+    ? value
+    : isRecord(value) && Array.isArray(value.classes)
+      ? value.classes
+      : null
+  const turn = isRecord(value) ? turnOf(value.turn) : 0
+  if (!list) return { turn: 0, classes: [] }
+  return {
+    turn,
+    classes: list.filter(isRecord).map(({ riders, corners, ...header }) => {
+      const found = cornersOf(corners)
+      return {
+        ...asText(header),
+        ...(riders !== undefined && {
+          riders: Array.isArray(riders)
+            ? riders.filter(isRecord).map(asText)
+            : null,
+        }),
+        ...(found && { corners: found }),
+      }
+    }),
   }
+}
+
+/** The JSON in a reply, an object or an array, out of whatever is around it. */
+function jsonIn(text: string): unknown {
+  const array = text.indexOf('[')
+  const object = text.indexOf('{')
+  const isObject = object >= 0 && (array < 0 || object < array)
+  const start = isObject ? object : array
+  const end = text.lastIndexOf(isObject ? '}' : ']')
+  if (start < 0 || end < start) return null
+  try {
+    return JSON.parse(text.slice(start, end + 1))
+  } catch {
+    return null
+  }
+}
+
+/** Which way a photo must turn, as read or sent: upright for anything else. */
+export const turnOf = (value: unknown): SheetTurn =>
+  SHEET_TURNS.find((turn) => turn === value) ?? 0
+
+/** Four corners of two numbers each, or null. */
+function cornersOf(value: unknown): Corner[] | null {
+  if (!Array.isArray(value) || value.length !== 4) return null
+  const corners = value.filter(
+    (corner): corner is Corner =>
+      Array.isArray(corner) &&
+      corner.length === 2 &&
+      corner.every((n) => typeof n === 'number' && Number.isFinite(n)),
+  )
+  return corners.length === 4 ? corners : null
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -574,6 +636,17 @@ export function raceOfSheet(text: string): string | null {
 
 const shown = (value: string | null | undefined) => value?.trim() || UNREAD
 
+/** A moto as its button and outline name it: "Moto 20, 17-20 Expert", or the class alone. */
+export const motoLabel = (name: string, moto: string | null): string =>
+  moto ? `${MOTO_WORD}${moto}${LABEL_JOIN}${name}` : name
+
+const MOTO_WORD = 'Moto '
+const LABEL_JOIN = ', '
+
+/** A moto's name on its outline: "Moto 20" of "Moto 20, 17-20 Expert", or the class alone. */
+export const shortMotoLabel = (label: string): string =>
+  label.startsWith(MOTO_WORD) ? label.split(LABEL_JOIN)[0] : label
+
 /** Each class's first line, as Moto is given a sheet. */
 const CLASS_HEAD = /^Race at track \S+ on [^:\n]+: class (.+?), moto (\S+?), /gm
 
@@ -584,8 +657,174 @@ const CLASS_HEAD = /^Race at track \S+ on [^:\n]+: class (.+?), moto (\S+?), /gm
  */
 export function sheetMotos(text: string): string[] {
   return [...text.matchAll(CLASS_HEAD)].map(([, name, moto]) =>
-    moto === UNREAD ? name : `Moto ${moto}, ${name}`,
+    motoLabel(name, moto === UNREAD ? null : moto),
   )
+}
+
+/** Outlines as the site sent them or the browser kept them: each checked, the bad dropped. */
+export function motoOutlinesOf(value: unknown): MotoOutline[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter(
+      (outline): outline is MotoOutline =>
+        isRecord(outline) &&
+        typeof outline.moto === 'string' &&
+        outline.moto !== '' &&
+        outline.moto.length <= MAX_MOTO_WORDS &&
+        Array.isArray(outline.corners) &&
+        outline.corners.length === 4 &&
+        outline.corners.every(
+          (corner: unknown) =>
+            Array.isArray(corner) &&
+            corner.length === 2 &&
+            corner.every(
+              (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1,
+            ),
+        ),
+    )
+    .slice(0, MAX_MOTO_CHOICES)
+}
+
+/** How far past the photo's edge a corner may be read and still be on it. */
+const EDGE_SLACK = 0.02
+/** A block seen at an angle: its corners near square, its opposite sides near equal. */
+const SQUARE_WITHIN = 30
+const SIDES_ALIKE = 0.8
+/** Big enough to tap: this part of the photo at least. */
+const LEAST_AREA = 0.015
+/** Two motos may overlap this part of the smaller, where the reader's edges meet. */
+const MOST_OVERLAP = 0.1
+
+/**
+ * Each moto's outline on the photo, for the asker to tap theirs (user,
+ * 2026-12-20), or none: drawn only when every one looks right (user's
+ * choice), as the reader drew a sideways photo's skewed and across two
+ * motos. Each needs its class read and four corners on the photo, making a
+ * four-sided shape a block seen at an angle could be: corners near square,
+ * opposite sides near equal, big enough to tap, and not over another much.
+ */
+export function sheetOutlines(
+  classes: SheetClass[],
+  size: { width: number; height: number } | null,
+): MotoOutline[] {
+  if (!size || classes.length < 2) return []
+  const shapes: Corner[][] = []
+  for (const block of classes) {
+    const corners = block.corners
+    if (!block.class?.trim() || !corners) return []
+    const onPhoto = corners.every(
+      ([x, y]) =>
+        x >= -EDGE_SLACK * size.width &&
+        x <= (1 + EDGE_SLACK) * size.width &&
+        y >= -EDGE_SLACK * size.height &&
+        y <= (1 + EDGE_SLACK) * size.height,
+    )
+    if (!onPhoto) return []
+    const shape = corners.map(([x, y]): Corner => [
+      Math.min(Math.max(x, 0), size.width),
+      Math.min(Math.max(y, 0), size.height),
+    ])
+    if (!looksLikeABlock(shape, size)) return []
+    shapes.push(shape)
+  }
+  for (let i = 0; i < shapes.length; i++)
+    for (let j = i + 1; j < shapes.length; j++) {
+      const smaller = Math.min(areaOf(shapes[i]), areaOf(shapes[j]))
+      if (areaOf(overlapOf(shapes[i], shapes[j])) > MOST_OVERLAP * smaller)
+        return []
+    }
+  const part = (n: number, whole: number) =>
+    Math.round((n * 1000) / whole) / 1000
+  return classes.map((block, i) => ({
+    // Named as its button is, from the sheet as written: an unread moto
+    // number leaves the class alone.
+    moto: motoLabel(
+      shown(block.class),
+      shown(block.moto) === UNREAD ? null : shown(block.moto),
+    ),
+    corners: shapes[i].map(([x, y]): Corner => [
+      part(x, size.width),
+      part(y, size.height),
+    ]),
+  }))
+}
+
+/** Convex, corners near square, opposite sides near equal, big enough to tap. */
+function looksLikeABlock(
+  shape: Corner[],
+  size: { width: number; height: number },
+): boolean {
+  const turns = shape.map((corner, i) => {
+    const before = shape[(i + 3) % 4]
+    const after = shape[(i + 1) % 4]
+    const a: Corner = [before[0] - corner[0], before[1] - corner[1]]
+    const b: Corner = [after[0] - corner[0], after[1] - corner[1]]
+    const cross = a[0] * b[1] - a[1] * b[0]
+    const angle =
+      (Math.acos(
+        (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b)),
+      ) *
+        180) /
+      Math.PI
+    return { cross, angle }
+  })
+  const convex =
+    turns.every(({ cross }) => cross > 0) ||
+    turns.every(({ cross }) => cross < 0)
+  const square = turns.every(
+    ({ angle }) => Math.abs(angle - 90) <= SQUARE_WITHIN,
+  )
+  const side = (i: number) =>
+    Math.hypot(
+      shape[(i + 1) % 4][0] - shape[i][0],
+      shape[(i + 1) % 4][1] - shape[i][1],
+    )
+  const alike = (a: number, b: number) =>
+    Math.min(a, b) >= SIDES_ALIKE * Math.max(a, b)
+  return (
+    convex &&
+    square &&
+    alike(side(0), side(2)) &&
+    alike(side(1), side(3)) &&
+    areaOf(shape) >= LEAST_AREA * size.width * size.height
+  )
+}
+
+/** A shape's signed area: positive when its corners go one way round, negative the other. */
+const signedArea = (shape: Corner[]) =>
+  shape.reduce((sum, [x, y], i) => {
+    const [nx, ny] = shape[(i + 1) % shape.length]
+    return sum + x * ny - nx * y
+  }, 0) / 2
+
+const areaOf = (shape: Corner[]) => Math.abs(signedArea(shape))
+
+/** Where two convex shapes overlap (Sutherland-Hodgman); empty when they don't. */
+function overlapOf(first: Corner[], second: Corner[]): Corner[] {
+  const sameWay = (shape: Corner[]) =>
+    signedArea(shape) < 0 ? [...shape].reverse() : shape
+  const clipper = sameWay(second)
+  let shape = sameWay(first)
+  for (let i = 0; i < clipper.length && shape.length > 0; i++) {
+    const a = clipper[i]
+    const b = clipper[(i + 1) % clipper.length]
+    const inside = ([x, y]: Corner) =>
+      (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0
+    const crossing = (p: Corner, q: Corner): Corner => {
+      const [dx, dy] = [q[0] - p[0], q[1] - p[1]]
+      const [ex, ey] = [b[0] - a[0], b[1] - a[1]]
+      const t = ((a[0] - p[0]) * ey - (a[1] - p[1]) * ex) / (dx * ey - dy * ex)
+      return [p[0] + t * dx, p[1] + t * dy]
+    }
+    const before = shape
+    shape = []
+    before.forEach((p, j) => {
+      const q = before[(j + 1) % before.length]
+      if (inside(p)) shape.push(p)
+      if (inside(p) !== inside(q)) shape.push(crossing(p, q))
+    })
+  }
+  return shape
 }
 
 /** One rider's line: who, where from, their own group and their lanes. */

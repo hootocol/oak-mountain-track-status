@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk'
-import { parseSheetReading, type SheetClass } from '../shared/motoSheets'
+import { parseSheetReading, type SheetReading } from '../shared/motoSheets'
 import type { Claude, Lookup } from './ask'
 
 /**
@@ -17,20 +17,26 @@ export const READ_TIMEOUT_MS = 45_000
 /** Room for a photo of three classes, every row written out. */
 const MAX_TOKENS = 16_000
 
-/** Reads a photo (base64 JPEG): the classes on it, with care when asked. */
+/** Reads a photo (base64 JPEG): which way it faces and the classes on it, with care when asked. */
 export type SheetReader = (
   photo: string,
   careful: boolean,
-) => Promise<SheetClass[]>
+) => Promise<SheetReading>
 
 const READ_PROMPT = `This is a phone photo of USA BMX moto sheets posted at a track. Read every class block whose header or riders are visible, even partly.
 
-Give only a JSON array, one object per class block, with:
+Give only a JSON object: { "turn": number, "classes": [...] }.
+
+turn is how many degrees clockwise the photo must be turned for the sheet's printed text to read upright, left to right: 0, 90, 180 or 270.
+
+classes has one object per class block, top to bottom, with:
 track, class, date, time, groups, qualifiers, riders_count, moto, main_gates,
-riders: [{ plate, type, name, serial, age_prof, hometown, sponsor, lane_1st, lane_2nd, lane_3rd, main }]
+riders: [{ plate, type, name, serial, age_prof, hometown, sponsor, lane_1st, lane_2nd, lane_3rd, main }],
+corners: [[x, y], [x, y], [x, y], [x, y]]
 
 Every value is a string or null. age_prof is the age and proficiency letter printed after the serial number (for example "13I", or "12G" for a Girls Expert). Each rider's serial line is printed just above or beside their name: pair each with its own rider, counting rows from the top of the block. Give a block's header fields as null when its top is cut off.
-Use null for anything you cannot read clearly. Never guess a letter or digit.`
+Use null for anything you cannot read clearly. Never guess a letter or digit.
+corners are the four corners of the block as it appears in this photo, in pixels of this image, in this order: top left, top right, bottom right, bottom left. The block runs from its header line to the bottom of its rider rows, and from the left of its plate column to the right of its Main column. The photo may be taken at an angle, so follow the block's edges, not a straight box. A block cut off by the photo's edge ends at that edge. Unlike the other values, corners are numbers.`
 
 export function claudeReader(claude: Claude): SheetReader {
   return async (photo, careful) => {
@@ -59,6 +65,91 @@ export function claudeReader(claude: Claude): SheetReader {
     )
   }
 }
+
+/**
+ * A JPEG's width and height, from its frame header, or null: the outlines
+ * of the motos are drawn as parts of the photo (user, 2026-12-20). A
+ * canvas's JPEG has it within the first few hundred bytes.
+ */
+export function photoSize(
+  photo: string,
+): { width: number; height: number } | null {
+  let bytes: string
+  try {
+    bytes = atob(photo.slice(0, HEADER_CHARS))
+  } catch {
+    return null
+  }
+  const at = (i: number) => bytes.charCodeAt(i)
+  const word = (i: number) => (at(i) << 8) | at(i + 1)
+  if (at(0) !== 0xff || at(1) !== 0xd8) return null
+  for (let i = 2; i + 9 <= bytes.length; i += 2 + word(i + 2)) {
+    if (at(i) !== 0xff) return null
+    const marker = at(i + 1)
+    // A start-of-frame marker: C0 to CF, but not C4, C8 or CC.
+    if (
+      marker >= 0xc0 &&
+      marker <= 0xcf &&
+      ![0xc4, 0xc8, 0xcc].includes(marker)
+    ) {
+      const height = word(i + 5)
+      const width = word(i + 7)
+      return width > 0 && height > 0 ? { width, height } : null
+    }
+  }
+  return null
+}
+
+/**
+ * The size Claude reads a photo at, and gives corners in: the photo's own,
+ * or shrunk to fit its limits when too big (the vision-coordinates guide:
+ * Haiku 5.5 and Sonnet 5.5 read up to 2576 pixels a side and 4784 visual
+ * tokens, a token for each 28 by 28 pixels). A phone photo of 2000 by 1500
+ * fits; a square one of 2000 is read at 1932 (review, 2026-12-20).
+ */
+export function readSize(
+  size: { width: number; height: number } | null,
+): { width: number; height: number } | null {
+  if (!size) return null
+  const tiles = (n: number) => Math.ceil(n / VISION_TILE)
+  const fits = (width: number, height: number) =>
+    tiles(width) * VISION_TILE <= VISION_EDGE &&
+    tiles(height) * VISION_TILE <= VISION_EDGE &&
+    tiles(width) * tiles(height) <= VISION_TOKENS
+  const { width, height } = size
+  if (fits(width, height)) return size
+  const long = Math.max(width, height)
+  const short = Math.min(width, height)
+  // Divided by the aspect, as the API does: its float decides an exact half.
+  const aspect = long / short
+  const shortOf = (n: number) => Math.max(roundHalfEven(n / aspect), 1)
+  // The longest long side that fits, found by halves, as the API does.
+  let fitting = 1
+  let over = long
+  while (fitting + 1 < over) {
+    const middle = Math.floor((fitting + over) / 2)
+    if (fits(middle, shortOf(middle))) fitting = middle
+    else over = middle
+  }
+  return width >= height
+    ? { width: fitting, height: shortOf(fitting) }
+    : { width: shortOf(fitting), height: fitting }
+}
+
+const VISION_TILE = 28
+const VISION_EDGE = 2576
+const VISION_TOKENS = 4784
+
+/** Rounding as the API does it: an exact half goes to the even neighbor. */
+function roundHalfEven(n: number): number {
+  const floor = Math.floor(n)
+  const part = n - floor
+  if (part !== 0.5) return Math.round(n)
+  return floor % 2 === 0 ? floor : floor + 1
+}
+
+/** Enough of the photo's base64 for its header, segments before the frame included. */
+const HEADER_CHARS = 65_536
 
 /** The longest class name taken from Moto: "56 & Over Women Cruiser" and then some. */
 const LONGEST_NAME = 40

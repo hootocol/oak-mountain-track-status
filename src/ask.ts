@@ -10,6 +10,10 @@ import {
   MAX_MOTO_CHOICES,
   MAX_MOTO_WORDS,
   SHEET_PATH,
+  motoOutlinesOf,
+  turnOf,
+  type MotoOutline,
+  type SheetTurn,
   type SheetWanted,
 } from '../shared/motoSheets'
 import { SitePath } from '../shared/sitePages'
@@ -94,6 +98,12 @@ function motoChoicesOf(value: unknown): { motoChoices?: string[] } {
   return motos.length > 0 ? { motoChoices: motos } : {}
 }
 
+/** The outlines of the motos on a sheet's photo, checked, as a turn's field. */
+function outlinesOf(value: unknown): { outlines?: MotoOutline[] } {
+  const outlines = motoOutlinesOf(value)
+  return outlines.length > 0 ? { outlines } : {}
+}
+
 /** The sheet Moto asked for, if it's one. */
 function sheetWantedOf(value: unknown): SheetWanted | null {
   if (typeof value !== 'object' || value === null) return null
@@ -109,10 +119,15 @@ export interface SheetSent {
   sheets: string[]
   /** Read again with care, after a reading in doubt. */
   careful?: boolean
+  /** Turned upright, after a reading found it sideways or upside down. */
+  turned?: true
 }
 
 export type SheetAnswer =
-  (AskAnswer & { sheet: string }) | { recheck: true } | { error: string }
+  | (AskAnswer & { sheet: string; outlines?: MotoOutline[] })
+  | { recheck: true }
+  | { turn: SheetTurn }
+  | { error: string }
 
 /** Moto's answer to a sheet's photo, or that it's reading it again, or why not. */
 export async function askSheet(sent: SheetSent): Promise<SheetAnswer> {
@@ -120,10 +135,16 @@ export async function askSheet(sent: SheetSent): Promise<SheetAnswer> {
   if ('value' in reply) {
     const { sheet } = reply.all
     if (typeof sheet === 'string')
-      return { ...answerOf(reply.value, reply.all), sheet }
+      return {
+        ...answerOf(reply.value, reply.all),
+        sheet,
+        ...outlinesOf(reply.all.outlines),
+      }
     return { error: AskProblem.FAILED }
   }
-  if (reply.recheck) return { recheck: true }
+  if (reply.all?.recheck === true) return { recheck: true }
+  const turn = turnOf(reply.all?.turn)
+  if (turn !== 0) return { turn }
   return { error: reply.error ?? AskProblem.FAILED }
 }
 
@@ -134,7 +155,7 @@ async function post(
   field: string,
 ): Promise<
   | { value: string; all: Record<string, unknown> }
-  | { error: string | null; recheck?: boolean }
+  | { error: string | null; all?: Record<string, unknown> }
 > {
   try {
     const response = await fetch(path, {
@@ -148,8 +169,8 @@ async function post(
       const { [field]: value, error } = all
       if (response.ok && typeof value === 'string') return { value, all }
       if (typeof error === 'string') return { error }
-      if (response.ok && all.recheck === true)
-        return { error: null, recheck: true }
+      // Not an answer, but word of what to do with it next.
+      if (response.ok) return { error: null, all }
     }
   } catch {
     // Falls through: the site couldn't be reached or read.
@@ -168,6 +189,8 @@ export type ShownTurn = Turn & {
   motoChoices?: string[]
   /** The moto sheet sent with this turn, as read: sent with later questions. */
   sheet?: string
+  /** Each moto's outline on that sheet's photo, to tap (user, 2026-12-20). */
+  outlines?: MotoOutline[]
   /** A small copy of that sheet's photo, shown in the conversation; never sent. */
   thumb?: string
 }
@@ -215,6 +238,7 @@ export function keptConversation(now = new Date()): ShownTurn[] {
         racePointsWanted,
         motoChoices,
         sheet,
+        outlines,
         thumb,
       } = turn as Record<string, unknown>
       if (typeof question !== 'string' || typeof answer !== 'string') return []
@@ -229,6 +253,7 @@ export function keptConversation(now = new Date()): ShownTurn[] {
           ...(racePointsWanted === true && { racePointsWanted: true as const }),
           ...motoChoicesOf(motoChoices),
           ...(typeof sheet === 'string' && { sheet }),
+          ...outlinesOf(outlines),
           ...(typeof thumb === 'string' &&
             thumb.startsWith(THUMB_START) && { thumb }),
         },

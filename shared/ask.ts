@@ -5,7 +5,7 @@ import { COACH, CONTACT } from './contact'
 import { GOLD_CUP_2027, type Qualifier } from './goldCup'
 import { DIRECTION_STEPS, SITE_DOMAIN, TRACK_NAME, TRACK_WHERE } from './place'
 import { USUAL_PRACTICE } from './practice'
-import type { SheetWanted } from './motoSheets'
+import type { MotoOutline, SheetTurn, SheetWanted } from './motoSheets'
 import {
   CLINIC_COACH,
   LOANERS,
@@ -81,7 +81,11 @@ export interface AskAnswer {
  * Moto's answer to a photo of a moto sheet, with the sheet as read, for the
  * page to send with later questions; or that it's being read again, with care.
  */
-export type SheetReply = (AskAnswer & { sheet: string }) | { recheck: true }
+export type SheetReply =
+  | (AskAnswer & { sheet: string; outlines?: MotoOutline[] })
+  | { recheck: true }
+  /** A photo to turn upright and send again (user, 2026-12-20). */
+  | { turn: SheetTurn }
 
 /**
  * Earlier turns a question may bring with it, so follow-ups make sense: 8,

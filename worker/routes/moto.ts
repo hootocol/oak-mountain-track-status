@@ -21,8 +21,10 @@ import {
   sentSheet,
   sheetDoubts,
   sheetMotos,
+  sheetOutlines,
   MAX_MOTO_CHOICES,
   type SheetClass,
+  type SheetReading,
   type SheetWanted,
 } from '../../shared/motoSheets'
 import { closureLog, type Closure } from '../../shared/closures'
@@ -42,6 +44,8 @@ import {
   RACE_POINTS_ASKED,
   RACE_POINTS_REQUEST,
   claudeReader,
+  photoSize,
+  readSize,
   sheetName,
   type SheetReader,
 } from '../motoSheets'
@@ -354,7 +358,10 @@ function sheetsOf(sheets: unknown): string[] {
 
 /**
  * A photo of the moto sheet Moto asked for (user, 2026-12-16): read with
- * Haiku, checked, read again with Sonnet when in doubt, then answered.
+ * Haiku, checked, read again with Sonnet when in doubt, then answered. A
+ * photo taken sideways or upside down is sent back first, to be turned
+ * upright and sent again (user, 2026-12-20): one read sideways had its
+ * classes and outlines wrong, and read right once turned.
  */
 async function sheetAnswer(
   request: Request,
@@ -364,7 +371,7 @@ async function sheetAnswer(
   read: SheetReader,
   weather: () => Promise<Weather | null>,
 ): Promise<SheetReply> {
-  const { photo, sheet, history, sheets, careful } = await body(
+  const { photo, sheet, history, sheets, careful, turned } = await body(
     request,
     MAX_PHOTO + WITH_SHEETS,
   )
@@ -389,13 +396,22 @@ async function sheetAnswer(
     throw new Problem(400, SheetProblem.NOT_ASKED)
   // Each reading counts as a question, so photos can't run up the bill.
   const visitor = await countQuestion(QUESTIONS, request, env, now)
-  let classes: SheetClass[]
+  let reading: SheetReading
   try {
-    classes = await read(photo, withCare)
+    reading = await read(photo, withCare)
   } catch (error) {
     await noteError(env, "A moto sheet couldn't be read:", error)
     throw new Problem(502, SheetProblem.UNREAD)
   }
+  if (reading.turn !== 0 && !withCare) {
+    if (turned !== true) return { turn: reading.turn }
+    // Turned and still not upright, the first reading of which way it faced
+    // was wrong: read again with care, then answered as it is (review,
+    // 2026-12-20). Turned once only, so it can't go round.
+    await rememberAnswer(env, today, inDoubt(photoCode))
+    return { recheck: true }
+  }
+  const { classes } = reading
   // A class cut off at its top has no name: its rows can't be trusted.
   const whole = classes.filter((found) => found.class?.trim())
   if (whole.length === 0) throw new Problem(422, SheetProblem.UNREAD)
@@ -417,7 +433,14 @@ async function sheetAnswer(
     sheetJustSent: true,
     visitor,
   })
-  return { ...answer, sheet: text }
+  // Outlines of a photo read as still sideways had their corners wrong.
+  const outlines =
+    reading.turn === 0 ? sheetOutlines(whole, readSize(photoSize(photo))) : []
+  return {
+    ...answer,
+    sheet: text,
+    ...(outlines.length > 0 && { outlines }),
+  }
 }
 
 /** One wrong-looking row may be a rider near a state line; more is a misread. */

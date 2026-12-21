@@ -560,6 +560,57 @@
   margin-top: 0.8rem;
 }
 
+/* The sheet's photo with each moto outlined, to tap yours (user, 2026-12-20):
+   the outlines are drawn over the whole photo, uncropped. */
+.ask__pick {
+  position: relative;
+  flex-basis: 100%;
+  max-width: 22rem;
+  line-height: 0;
+}
+
+.ask__pick img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+}
+
+.ask__pick svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ask__pick polygon {
+  fill: rgb(255 210 63 / 18%);
+  stroke: var(--plate);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.ask__pick polygon:hover,
+.ask__pick polygon:active {
+  fill: rgb(255 210 63 / 40%);
+}
+
+/* Each outline's moto, on its top left corner, like a number plate. */
+.ask__pick-name {
+  position: absolute;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  background: var(--plate);
+  color: var(--pine);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* The motos on a sheet, a button each, as wide as its words (user, 2026-12-20). */
 .ask__motos {
   display: flex;

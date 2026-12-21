@@ -19,6 +19,7 @@ import {
   SHEET_RACE_POINTS,
   SheetStage,
   sentSheet,
+  shortMotoLabel,
 } from '../../shared/motoSheets'
 import { shrinkPhoto, thumbnailOf } from '../sheetPhoto'
 import { SheetReading } from './SheetReading'
@@ -29,6 +30,7 @@ import {
   keptConversation,
   keptConversationId,
   newConversationId,
+  type SheetSent,
   type ShownTurn,
 } from '../ask'
 import { AnswerText } from './AnswerText'
@@ -143,18 +145,55 @@ function RacePointsButtons({
 /**
  * A button for each moto on the sheet, when Moto asks which is the asker's:
  * a photo often shows several (user, 2026-12-20). The one tapped is sent.
+ * Above them, the sheet's photo with each of those motos outlined, to tap
+ * one there ("put boxes around the motos on the image of the sheet and let
+ * the user tap one", user, 2026-12-20). The buttons stay, for a screen
+ * reader or keyboard, and for a photo with no outlines.
  */
 function MotoChoiceButtons({
   turn,
+  sheet,
   onPick,
 }: {
   turn: Shown
+  /** The latest turn that sent a sheet: its photo and outlines, if any. */
+  sheet: Shown | undefined
   onPick: (moto: string) => void
 }) {
-  if (!turn.motoChoices) return null
+  const choices = turn.motoChoices
+  if (!choices) return null
+  const outlines = sheet?.thumb
+    ? (sheet.outlines ?? []).filter((outline) => choices.includes(outline.moto))
+    : []
   return (
     <div className="ask__motos" role="group" aria-label={AskWords.WHICH_MOTO}>
-      {turn.motoChoices.map((moto) => (
+      {sheet?.thumb && outlines.length > 0 && (
+        <div className="ask__pick">
+          <img src={sheet.thumb} alt={AskWords.SHEET_PHOTO} />
+          {/* Tapped on the photo; the buttons below say the same for a
+              screen reader. */}
+          <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+            {outlines.map(({ moto, corners }) => (
+              <polygon
+                key={moto}
+                points={corners.map(([x, y]) => `${x},${y}`).join(' ')}
+                onClick={() => onPick(moto)}
+              />
+            ))}
+          </svg>
+          {outlines.map(({ moto, corners: [[x, y]] }) => (
+            <span
+              key={moto}
+              className="ask__pick-name"
+              aria-hidden="true"
+              style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+            >
+              {shortMotoLabel(moto)}
+            </span>
+          ))}
+        </div>
+      )}
+      {choices.map((moto) => (
         <button
           key={moto}
           type="button"
@@ -333,16 +372,33 @@ export function AskBox({
       return
     }
     // Shown in the conversation; the sheet goes without it if it can't be made.
-    const thumb = await thumbnailOf(file).catch(() => null)
-    const sent = {
+    let thumb = await thumbnailOf(file).catch(() => null)
+    let sent: SheetSent = {
       photo,
       sheet: wanted.name,
       history: historyNow(),
       sheets: sheetsSoFar(),
     }
+    let preview = shown
     let reply = await askSheet(sent)
+    // Taken sideways or upside down: turned upright, sent again, and shown
+    // upright (user, 2026-12-20).
+    if ('turn' in reply) {
+      const { turn } = reply
+      try {
+        sent = { ...sent, photo: await shrinkPhoto(file, turn), turned: true }
+      } catch {
+        done(AskWords.SHEET_UNREAD)
+        return
+      }
+      thumb = await thumbnailOf(file, turn).catch(() => null)
+      // Shown upright while it's read again (review, 2026-12-20).
+      preview = thumb ?? shown
+      setSheetRead({ photo: preview, stage: SheetStage.READING })
+      reply = await askSheet(sent)
+    }
     if ('recheck' in reply) {
-      setSheetRead({ photo: shown, stage: SheetStage.CHECKING })
+      setSheetRead({ photo: preview, stage: SheetStage.CHECKING })
       reply = await askSheet({ ...sent, careful: true })
     }
     if (!('answer' in reply)) {
@@ -361,6 +417,7 @@ export function AskBox({
       racePointsWanted: reply.racePointsWanted,
       motoChoices: reply.motoChoices,
       sheet: reply.sheet,
+      outlines: reply.outlines,
       ...(typeof thumb === 'string' && { thumb }),
     })
   }
@@ -557,6 +614,7 @@ export function AskBox({
                   {last && !busy && (
                     <MotoChoiceButtons
                       turn={turn}
+                      sheet={turns.findLast((shown) => shown.sheet)}
                       onPick={(moto) => void ask(moto)}
                     />
                   )}

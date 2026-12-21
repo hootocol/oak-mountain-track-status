@@ -6,9 +6,13 @@
 export const PHOTO_EDGE = 2000
 const QUALITY = 0.85
 
-/** The photo as a JPEG, in base64, upright as it was taken. */
-export async function shrinkPhoto(file: Blob): Promise<string> {
-  return jpegOf(file, PHOTO_EDGE, QUALITY)
+/**
+ * The photo as a JPEG, in base64, upright as it was taken, or turned
+ * clockwise by `turn` degrees when the sheet on it was read sideways or
+ * upside down (user, 2026-12-20).
+ */
+export async function shrinkPhoto(file: Blob, turn = 0): Promise<string> {
+  return jpegOf(file, PHOTO_EDGE, QUALITY, turn)
 }
 
 /**
@@ -18,23 +22,29 @@ export async function shrinkPhoto(file: Blob): Promise<string> {
 export const THUMB_EDGE = 360
 const THUMB_QUALITY = 0.7
 
-/** The small copy, ready to show as an image's address. */
-export async function thumbnailOf(file: Blob): Promise<string> {
-  return `data:image/jpeg;base64,${await jpegOf(file, THUMB_EDGE, THUMB_QUALITY)}`
+/** The small copy, ready to show as an image's address, turned as the photo was. */
+export async function thumbnailOf(file: Blob, turn = 0): Promise<string> {
+  return `data:image/jpeg;base64,${await jpegOf(file, THUMB_EDGE, THUMB_QUALITY, turn)}`
 }
 
-/** The photo as a JPEG, its long edge at most `edge`, in base64. */
-async function jpegOf(file: Blob, edge: number, quality: number) {
+/** The photo as a JPEG, its long edge at most `edge`, turned `turn` degrees clockwise, in base64. */
+async function jpegOf(file: Blob, edge: number, quality: number, turn: number) {
   const bitmap = await createImageBitmap(file, {
     imageOrientation: 'from-image',
   })
   const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height))
+  const width = Math.round(bitmap.width * scale)
+  const height = Math.round(bitmap.height * scale)
+  const sideways = turn % 180 !== 0
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
+  canvas.width = sideways ? height : width
+  canvas.height = sideways ? width : height
   const drawing = canvas.getContext('2d')
   if (!drawing) throw new Error('No canvas.')
-  drawing.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  // Turned about the middle: a canvas turns clockwise for a positive angle.
+  drawing.translate(canvas.width / 2, canvas.height / 2)
+  drawing.rotate((turn * Math.PI) / 180)
+  drawing.drawImage(bitmap, -width / 2, -height / 2, width, height)
   bitmap.close()
   const jpeg = await new Promise<Blob | null>((done) =>
     canvas.toBlob(done, 'image/jpeg', quality),

@@ -7,6 +7,7 @@ import {
   SHEET_PATH,
   SheetProblem,
   type SheetClass,
+  type SheetTurn,
 } from '../shared/motoSheets'
 import { handle, type Deps, type Env } from './api'
 import type { Question } from './ask'
@@ -19,6 +20,8 @@ import {
   SHEET_ASKED,
   SHEET_REQUEST,
   claudeReader,
+  photoSize,
+  readSize,
   sheetName,
 } from './motoSheets'
 import { fakeD1 } from './testing/fakeD1'
@@ -67,6 +70,7 @@ let env: Env
 let asked: Question[]
 let reads: { photo: string; careful: boolean }[]
 let readings: SheetClass[][]
+let turnsRead: number[]
 let wanted: string | null | undefined
 let pointsWanted: boolean
 let motoAsked: string | null
@@ -77,6 +81,8 @@ beforeEach(() => {
   asked = []
   reads = []
   readings = []
+  // Which way each reading says its photo must turn, if not upright.
+  turnsRead = []
   // What Moto asks for in its next answer, if anything: a class, or the rider's own sheet.
   wanted = undefined
   // Whether Moto asks which points the race was, in its next answer.
@@ -107,7 +113,10 @@ beforeEach(() => {
     },
     readSheet: async (photo, careful) => {
       reads.push({ photo, careful })
-      return readings.shift() ?? [FOURTEEN_EXPERT]
+      return {
+        turn: (turnsRead.shift() ?? 0) as SheetTurn,
+        classes: readings.shift() ?? [FOURTEEN_EXPERT],
+      }
     },
   }
 })
@@ -565,7 +574,7 @@ describe('a reading that may be wrong (2026-12-16)', () => {
     expect(response.status).toBe(502)
     expect(await json(response)).toEqual({ error: SheetProblem.UNREAD })
     readings = [[]]
-    deps.readSheet = async () => []
+    deps.readSheet = async () => ({ turn: 0, classes: [] })
     expect((await sendPhoto()).status).toBe(422)
   })
 })
@@ -579,9 +588,14 @@ describe('reading a photo with Claude (2026-12-16)', () => {
     return { create, read: claudeReader({ messages: { create } } as never) }
   }
 
-  it('reads with Haiku first, the photo as a JPEG, and gives the classes read', async () => {
-    const { create, read } = fakeClaude(`[${JSON.stringify(FOURTEEN_EXPERT)}]`)
-    expect(await read(PHOTO, false)).toEqual([FOURTEEN_EXPERT])
+  it('reads with Haiku first, the photo as a JPEG, and gives the classes read and which way it faces', async () => {
+    const { create, read } = fakeClaude(
+      JSON.stringify({ turn: 90, classes: [FOURTEEN_EXPERT] }),
+    )
+    expect(await read(PHOTO, false)).toEqual({
+      turn: 90,
+      classes: [FOURTEEN_EXPERT],
+    })
     const [request] = create.mock.calls[0] as unknown as [
       Anthropic.MessageCreateParams,
     ]
@@ -592,6 +606,11 @@ describe('reading a photo with Claude (2026-12-16)', () => {
       media_type: 'image/jpeg',
       data: PHOTO,
     })
+    // Asked which way it faces, and where each block is (user, 2026-12-20).
+    const [, prompt] = request.messages[0].content as Anthropic.TextBlockParam[]
+    expect(prompt.text).toMatch(/"turn"/)
+    expect(prompt.text).toMatch(/clockwise/)
+    expect(prompt.text).toMatch(/corners/)
   })
 
   it('reads with Sonnet when asked for care', async () => {
@@ -603,8 +622,244 @@ describe('reading a photo with Claude (2026-12-16)', () => {
     expect(request.model).toBe(CAREFUL_MODEL)
   })
 
+  it('takes a plain list of classes as upright', async () => {
+    const { read } = fakeClaude(`[${JSON.stringify(FOURTEEN_EXPERT)}]`)
+    expect(await read(PHOTO, false)).toEqual({
+      turn: 0,
+      classes: [FOURTEEN_EXPERT],
+    })
+  })
+
   it('fails rather than give a reading cut off part way', async () => {
     const { read } = fakeClaude('[{"class":', 'max_tokens')
     await expect(read(PHOTO, false)).rejects.toThrow('Reading cut off.')
+  })
+})
+
+/** A JPEG's first bytes, as a canvas makes them: its size in the frame header. */
+function jpegOf(width: number, height: number) {
+  const bytes = [
+    ...[0xff, 0xd8],
+    // A JFIF segment first, as a canvas writes.
+    ...[0xff, 0xe0, 0x00, 0x06, 0x4a, 0x46, 0x49, 0x46],
+    ...[0xff, 0xc0, 0x00, 0x11, 0x08],
+    ...[height >> 8, height & 0xff, width >> 8, width & 0xff],
+    ...new Array(200).fill(0),
+  ]
+  return btoa(String.fromCharCode(...bytes))
+}
+
+// Review, 2026-12-20: Claude gives corners in pixels of the photo as it
+// read it, shrunk first when too big (vision-coordinates: Haiku 5.5 and
+// Sonnet 5.5 read up to 2576 pixels a side and 4784 visual tokens).
+describe('the size Claude reads a photo at', () => {
+  it('is the photo itself when it fits, as a phone photo of 2000 by 1500 does', () => {
+    expect(readSize({ width: 2000, height: 1500 })).toEqual({
+      width: 2000,
+      height: 1500,
+    })
+    expect(readSize({ width: 1500, height: 2000 })).toEqual({
+      width: 1500,
+      height: 2000,
+    })
+  })
+
+  it('is shrunk to fit the visual tokens, as the API does', () => {
+    expect(readSize({ width: 2000, height: 2000 })).toEqual({
+      width: 1932,
+      height: 1932,
+    })
+    expect(readSize({ width: 2000, height: 1900 })).toEqual({
+      width: 1975,
+      height: 1876,
+    })
+  })
+
+  // Review, 2026-12-20: the API divides by the aspect, so a side that is a
+  // half on paper rounds as its float does.
+  it('rounds the short side as the API does', () => {
+    expect(readSize({ width: 2000, height: 1925 })).toEqual({
+      width: 1960,
+      height: 1887,
+    })
+    expect(readSize({ width: 1925, height: 2000 })).toEqual({
+      width: 1887,
+      height: 1960,
+    })
+  })
+
+  it('is shrunk to fit the long edge', () => {
+    expect(readSize({ width: 3000, height: 1000 })).toEqual({
+      width: 2576,
+      height: 859,
+    })
+  })
+
+  it('is null when the photo size is', () => {
+    expect(readSize(null)).toBeNull()
+  })
+})
+
+describe("a photo's size, from its JPEG header", () => {
+  it('is read from the frame header, past the segments before it', () => {
+    expect(photoSize(jpegOf(2000, 1500))).toEqual({ width: 2000, height: 1500 })
+    expect(photoSize(jpegOf(1500, 2000))).toEqual({ width: 1500, height: 2000 })
+  })
+
+  it('is null for what is not a JPEG', () => {
+    expect(photoSize(PHOTO)).toBeNull()
+    expect(photoSize('')).toBeNull()
+    expect(photoSize(btoa('\xff\xd8\xff\xe0'))).toBeNull()
+  })
+})
+
+// "When the picture is sideways, if you sense that, can you rotate it so
+// that it is up and down?" (user, 2026-12-20): a sideways photo read worse.
+describe('a photo taken sideways or upside down', () => {
+  async function send(extra: Record<string, unknown> = {}, photo = PHOTO) {
+    const turn = await askedForSheet('14 Expert')
+    return post(SHEET_PATH, {
+      photo,
+      sheet: '14 Expert',
+      history: [{ question: turn.question, answer: turn.answer }],
+      ...extra,
+    })
+  }
+
+  it('is sent back to be turned upright, with no answer yet', async () => {
+    turnsRead = [270]
+    const response = await send()
+    expect(response.status).toBe(200)
+    expect(await json(response)).toEqual({ turn: 270 })
+    expect(asked).toHaveLength(1)
+  })
+
+  // Review, 2026-12-20: a wrong first verdict left a sideways photo, read
+  // wrong, with no way back.
+  it('once turned and still not upright, is read again with care, then answered', async () => {
+    turnsRead = [90]
+    expect(await json(await send({ turned: true }))).toEqual({ recheck: true })
+    expect(asked).toHaveLength(1)
+    turnsRead = [90]
+    const reply = await json(await send({ turned: true, careful: true }))
+    expect(reply.answer).toBe('Answer 3.')
+    expect(reads.map((read) => read.careful)).toEqual([false, true])
+  })
+
+  it('once turned and upright, is answered', async () => {
+    const reply = await json(await send({ turned: true }))
+    expect(reply.answer).toBe('Answer 2.')
+  })
+
+  it('read with care, is answered, not sent back', async () => {
+    readings = [[SHIFTED]]
+    expect(await json(await send())).toEqual({ recheck: true })
+    turnsRead = [180]
+    const reply = await json(await send({ careful: true }))
+    expect(reply.answer).toBeDefined()
+  })
+})
+
+// "Put boxes around the motos on the image of the sheet and let the user
+// tap one" (user, 2026-12-20): drawn on the photo where they look right.
+describe('the outlines of the motos on a photo', () => {
+  const corners = (top: number): [number, number][] => [
+    [500, top],
+    [1500, top],
+    [1500, top + 400],
+    [500, top + 400],
+  ]
+  const TWO = [
+    { ...FOURTEEN_EXPERT, corners: corners(100) },
+    {
+      ...FOURTEEN_EXPERT,
+      class: '15 Expert',
+      moto: '24',
+      corners: corners(600),
+    },
+  ]
+
+  async function send(extra: Record<string, unknown> = {}) {
+    const turn = await askedForSheet('14 Expert')
+    return json(
+      await post(SHEET_PATH, {
+        photo: jpegOf(2000, 1500),
+        sheet: '14 Expert',
+        history: [{ question: turn.question, answer: turn.answer }],
+        ...extra,
+      }),
+    )
+  }
+
+  it('come with the answer, named as the moto buttons', async () => {
+    readings = [TWO]
+    const reply = await send()
+    expect(reply.outlines).toEqual([
+      {
+        moto: 'Moto 23, 14 Expert',
+        corners: [
+          [0.25, 0.067],
+          [0.75, 0.067],
+          [0.75, 0.333],
+          [0.25, 0.333],
+        ],
+      },
+      expect.objectContaining({ moto: 'Moto 24, 15 Expert' }),
+    ])
+  })
+
+  it('leave out a class cut off at its top, as Moto is given none of it', async () => {
+    readings = [[{ corners: corners(0) }, ...TWO]]
+    const reply = await send()
+    expect(reply.outlines).toHaveLength(2)
+  })
+
+  it("don't come from a photo still read as sideways: its corners were wrong", async () => {
+    readings = [TWO, TWO]
+    turnsRead = [90, 90]
+    expect(await send({ turned: true })).toEqual({ recheck: true })
+    const reply = await send({ turned: true, careful: true })
+    expect(reply.answer).toBeDefined()
+    expect(reply.outlines).toBeUndefined()
+  })
+
+  it('are parts of the photo as Claude read it, shrunk when square', async () => {
+    readings = [
+      [
+        TWO[0],
+        {
+          ...TWO[1],
+          corners: [
+            [500, 600],
+            [1932, 600],
+            [1932, 1932],
+            [500, 1932],
+          ],
+        },
+      ],
+    ]
+    const turn = await askedForSheet('14 Expert')
+    const reply = await json(
+      await post(SHEET_PATH, {
+        photo: jpegOf(2000, 2000),
+        sheet: '14 Expert',
+        history: [{ question: turn.question, answer: turn.answer }],
+      }),
+    )
+    expect(reply.outlines[1].corners[2]).toEqual([1, 1])
+  })
+
+  it("don't come when the photo's size can't be read", async () => {
+    readings = [TWO]
+    const turn = await askedForSheet('14 Expert')
+    const reply = await json(
+      await post(SHEET_PATH, {
+        photo: PHOTO,
+        sheet: '14 Expert',
+        history: [{ question: turn.question, answer: turn.answer }],
+      }),
+    )
+    expect(reply.answer).toBeDefined()
+    expect(reply.outlines).toBeUndefined()
   })
 })
