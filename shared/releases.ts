@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.3',
+    date: '2026-12-22',
+    title: 'Visitors counted right',
+    fixed: [
+      {
+        what: "For track staff: the admin page's visitor counts no longer count someone again each time they reopen the site, and each admin counts once on the admin pages.",
+      },
+    ],
+  },
+  {
     version: '1.22.2',
     date: '2026-12-22',
     title: 'Track photos stay up',
