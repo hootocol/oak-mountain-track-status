@@ -14,6 +14,7 @@ import {
   FENCE_TEST_PATH,
   FenceProblem,
   isPauseHours,
+  isMotionClip,
   changedFenceSettings,
   fenceSettingsProblem,
   type AdminFence,
@@ -71,9 +72,10 @@ async function adminFence(env: Env, now: Date): Promise<AdminFence> {
 
 /**
  * A test fence alert (D49; user, 2026-12-18: "I just want to experience
- * that"): the newest whole clip in Blink from a camera that alerts,
- * whatever its age or kind, goes to every phone with fence alerts, as a real
- * one does (user, 2026-12-19). Its clip plays from the alert and is listed,
+ * that"): the newest whole clip in Blink from a camera that alerts goes
+ * to every phone with fence alerts, as a real one does (user, 2026-12-19):
+ * a Live View save, or motion only if it was kept while fence alerts were
+ * on (user, 2026-12-22). Its clip plays from the alert and is listed,
  * marked as a test; the 12-hour hold and the clips real alerts skip are
  * left as they were.
  */
@@ -135,8 +137,17 @@ async function sendTest(
     )
     throw new Problem(404, FenceProblem.TEST_NO_CLIPS)
   }
+  // A motion clip only if the site kept it while fence alerts were on,
+  // so a test never sends other motion, which can show kids riding
+  // (user, 2026-12-22); a Live View is one someone saved on purpose.
+  // As digits: Blink's numbers are too long for a JavaScript number.
+  const { results: keptWhileOn } = await env.DB.prepare(
+    'SELECT CAST(id AS TEXT) AS id FROM fence_clip',
+  ).all<{ id: string }>()
+  const safe = new Set(keptWhileOn.map((clip) => clip.id))
   // Named as the site names it: Blink may leave a clip's camera name out.
   const newest = kept
+    .filter((clip) => !isMotionClip(clip.source) || safe.has(clip.id))
     .flatMap((clip) => {
       const camera = cameraOf(clip, cameras)
       return camera?.is_fence_alert === 1

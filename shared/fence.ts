@@ -32,8 +32,14 @@ export const ADMIN_FENCE_PATH = `${ADMIN_API}/fence`
 export const FENCE_PAUSE_PATH = `${ADMIN_FENCE_PATH}/pause`
 /** Sends the admin's own phone a test fence alert (D49). */
 export const FENCE_TEST_PATH = `${ADMIN_FENCE_PATH}/test`
-/** How far back a test looks for a clip in Blink: any clip will do. */
+/**
+ * How far back a test looks in Blink for a Live View save; motion clips
+ * come only from those kept while fence alerts were on (FENCE_CLIP_DAYS).
+ */
 export const FENCE_TEST_DAYS = 30
+
+/** How long a clip that alerted is kept, and shown (user, 2026-12-18). */
+export const FENCE_CLIP_DAYS = 7
 
 /** What a test fence alert sent: the clip it carries. */
 export interface FenceTestSent {
@@ -227,15 +233,12 @@ export const FenceProblem = {
   TEST_NO_PHONES:
     'No phone has fence alerts ticked. On your phone, open the site, tap the bell and tick fence alerts, then try again.',
   TEST_CAMERAS: 'Tick a camera that alerts first.',
-  TEST_NO_CLIPS: `No clips the site could read came from Blink for the last ${FENCE_TEST_DAYS} days. Record one (walk past a camera, or save a Live View in the Blink app), then try again. If it says this again, the site can't read Blink's clips.`,
-  TEST_CLIP: `Blink listed clips, but none from a ticked camera in the last ${FENCE_TEST_DAYS} days. Tick the camera that recorded one, then try again.`,
+  TEST_NO_CLIPS: `No clips the site could read came from Blink for the last ${FENCE_TEST_DAYS} days. Save a Live View from a ticked camera in the Blink app, then try again. If it says this again, the site can't read Blink's clips.`,
+  TEST_CLIP: `No clip can go out as a test. A test sends a Live View saved in the Blink app from a ticked camera in the last ${FENCE_TEST_DAYS} days, or motion a ticked camera recorded while fence alerts were on in the last ${FENCE_CLIP_DAYS} days, never other motion. Save a Live View from a ticked camera, then try again.`,
   TEST_SIGNED_OUT:
     'Blink is signed out, so no clip can be read. Sign in under Track cameras, then try again.',
   TEST_BLINK: "Blink's clips couldn't be read. Try again in a few minutes.",
 } as const
-
-/** How long a clip that alerted is kept, and shown (user, 2026-12-18). */
-export const FENCE_CLIP_DAYS = 7
 
 /**
  * Whether a clip is one motion made, by what Blink says made it: anything

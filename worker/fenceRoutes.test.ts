@@ -415,7 +415,8 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     cameraId,
     camera: cameraId === 11 ? 'Gate' : 'Tower 2',
     createdAt: new Date(NOW.getTime() - ago).toISOString(),
-    source: 'pir',
+    // A Live View saved in the Blink app, unless a test says motion.
+    source: 'liveview',
     address: `/api/v2/accounts/99/media/clip/${id}.mp4`,
     deleted: false,
     partial: false,
@@ -435,6 +436,21 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
       .bind(topic, endpoint)
       .run()
   const test = () => send(FENCE_TEST_PATH, {}, 'POST')
+  const MOTION = { source: 'pir' }
+  /** A motion clip the site kept while fence alerts were on. */
+  const keptWhileOn = (listedClip: BlinkClip) =>
+    env.DB.prepare(
+      `INSERT INTO fence_clip (id, camera_id, camera_name, address, recorded_at, found_at)
+       VALUES (?, ?, 'Gate', ?, ?, ?)`,
+    )
+      .bind(
+        listedClip.id,
+        listedClip.cameraId,
+        listedClip.address,
+        listedClip.createdAt,
+        NOW.toISOString(),
+      )
+      .run()
   /** The test alerts queued, as the every-minute job sends them. */
   const testAlerts = async () =>
     (
@@ -479,8 +495,9 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
   })
 
   // An actual test, as a real one goes (user, 2026-12-19): to every phone
-  // with fence alerts ticked, opening the riders' site, with any clip (the
-  // user's choice, knowing it may show riders).
+  // with fence alerts ticked, opening the riders' site. Never a motion clip
+  // of the open track (user, 2026-12-22): only one kept while fence alerts
+  // were on, or a Live View someone saved on purpose.
   it("sends a ticked camera's newest clip to every phone with fence alerts, as a real one goes", async () => {
     listed = [
       clip(1, 11, 3 * DAY),
@@ -488,6 +505,8 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
       // Newer, but from a camera that doesn't alert, or deleted.
       clip(3, 12, DAY),
       clip(4, 11, HOUR, { deleted: true }),
+      // Newer, but motion the site never kept: riders on the open track.
+      clip(8, 11, 30 * 60_000, MOTION),
     ]
     const response = await test()
     expect(response.status).toBe(200)
@@ -527,22 +546,33 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     expect((await testAlerts())[0].body).toMatch(/^Gate camera,/)
   })
 
-  it('leaves a real alert for the same clip to go later', async () => {
+  // A test once sent the newest clip, which can be kids riding the open
+  // track (review, 2026-12-22).
+  it('sends a motion clip only once the site kept it while fence alerts were on', async () => {
+    const open = clip(8, 11, HOUR, MOTION)
+    listed = [open]
+    expect((await json(await test())).error).toBe(FenceProblem.TEST_CLIP)
+    expect(await testAlerts()).toEqual([])
+    await keptWhileOn(open)
+    expect((await json(await test())).camera).toBe('Gate')
+    expect((await testAlerts())[0].url).toBe('/?fence-clip=8')
+  })
+
+  it('leaves a real alert for a clip it sent to go as it would have', async () => {
     await send(AdminPath.STATUS, { status: TrackStatus.CLOSED_WET }, 'POST')
     await runFenceWatch(env, { blink: blink(), now: NOW })
     now = new Date(NOW.getTime() + 10 * 60_000)
-    listed = [clip(7, 11, -5 * 60_000)]
-    await test()
+    listed = [clip(7, 11, -5 * 60_000, MOTION)]
     await runFenceWatch(env, { blink: blink(), now })
+    expect((await json(await test())).camera).toBe('Gate')
     expect(await queued()).toContainEqual({
       topic: AlertTopic.FENCE,
       tag: AlertTag.fence(),
     })
-    expect(
-      (await json(await call(FENCE_CLIPS_PATH))).clips.map(
-        (kept: { id: number }) => kept.id,
-      ),
-    ).toEqual(['7'])
+    // Listed once, as the real clip it is, not again as a test.
+    expect(await json(await call(FENCE_CLIPS_PATH))).toEqual({
+      clips: [expect.objectContaining({ id: '7', isTest: false })],
+    })
   })
 
   // Listed too, so it can be watched again once closed (user, 2026-12-19).
@@ -613,8 +643,8 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     expect((await json(await test())).error).toBe(FenceProblem.TEST_CLIP)
   })
 
-  it('takes a Live View save too, so a clip can be made from the Blink app', async () => {
-    listed = [clip(2, 11, 2 * DAY), clip(6, 11, HOUR, { source: 'liveview' })]
+  it('takes a Live View save, so a clip can be made from the Blink app', async () => {
+    listed = [clip(2, 11, 2 * DAY, MOTION), clip(6, 11, 3 * HOUR)]
     await test()
     expect((await testAlerts()).map((alert) => alert.url)).toEqual([
       '/?fence-clip=6',

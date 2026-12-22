@@ -52,7 +52,7 @@ export const FenceWords = {
   hours: (hours: number) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`,
   TEST: 'Send a test fence alert',
   TEST_ABOUT:
-    "Sends a fence alert, marked a test, to every phone with fence alerts ticked, as a real one goes: the newest clip from a ticked camera, which may show riders. Tapped, it opens the site. It doesn't hold back a real alert.",
+    "Sends a fence alert, marked a test, to every phone with fence alerts ticked, as a real one goes. It sends a ticked camera's newest Live View you saved in the Blink app, or motion it recorded while fence alerts were on in the last 7 days, never other motion, which may show riders. Tapped, it opens the site. It doesn't hold back a real alert.",
   testSent: (camera: string, recordedAt: string, phones: number) =>
     `Sent to the ${phones} ${phones === 1 ? 'phone' : 'phones'} with fence alerts: the ${camera} camera's clip from ${formatInstant(recordedAt)}. It comes within a minute.`,
   /** The strip's line: on or off now, and why. */
