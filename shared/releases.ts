@@ -38,6 +38,19 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.4',
+    date: '2026-12-22',
+    title: 'Your privacy, in plain words',
+    improved: [
+      {
+        what: 'A Privacy page, linked at the bottom of every page, says in plain words what the site keeps and why.',
+      },
+      {
+        what: 'For track staff: a test fence alert now sends only a Live View you saved in the Blink app, or a clip recorded while fence alerts were on, never riders on the open track.',
+      },
+    ],
+  },
+  {
     version: '1.22.3',
     date: '2026-12-22',
     title: 'Visitors counted right',
