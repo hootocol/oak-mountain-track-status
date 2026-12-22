@@ -169,6 +169,78 @@ describe('the service worker', () => {
     )
   })
 
+  // The fence alert's address carries its clip, which the open page has
+  // already taken out of its own: it never matched, and an iPhone ignores
+  // opening a window for an app already running (user, 2026-12-22).
+  it("tells a page already open the tapped alert's address, which may carry a fence clip", async () => {
+    const focus = vi.fn()
+    const postMessage = vi.fn()
+    const { self, fire } = serviceWorker([
+      { url: 'https://bmxtrackstatus.com/#top', focus, postMessage },
+    ])
+    await fire('notificationclick', {
+      notification: {
+        close: () => {},
+        title: "Someone's at the track",
+        body: 'Gate camera, 11:40 pm, track closed. Tap to watch.',
+        data: { url: '/?fence-clip=7' },
+      },
+    })
+    expect(focus).toHaveBeenCalled()
+    expect(self.clients.openWindow).not.toHaveBeenCalled()
+    const [message] = postMessage.mock.calls[0] as [{ url: string }]
+    expect(message.url).toBe('/?fence-clip=7')
+  })
+
+  it('tells an open page of a release alert, and of an alert for it while its own address has a query', async () => {
+    for (const [open, tapped] of [
+      ['https://bmxtrackstatus.com/', '/?whats-new'],
+      ['https://bmxtrackstatus.com/?whats-new', '/'],
+    ]) {
+      const postMessage = vi.fn()
+      const { self, fire } = serviceWorker([
+        { url: open, focus: vi.fn(), postMessage },
+      ])
+      await fire('notificationclick', {
+        notification: { close: () => {}, data: { url: tapped } },
+      })
+      expect(self.clients.openWindow).not.toHaveBeenCalled()
+      expect((postMessage.mock.calls[0][0] as { url: string }).url).toBe(tapped)
+    }
+  })
+
+  it('tells an open page only an address on this site', async () => {
+    const postMessage = vi.fn()
+    const { fire } = serviceWorker([
+      { url: 'https://bmxtrackstatus.com/', focus: vi.fn(), postMessage },
+    ])
+    await fire('notificationclick', {
+      notification: {
+        close: () => {},
+        data: { url: 'https://elsewhere.example/?fence-clip=7' },
+      },
+    })
+    expect((postMessage.mock.calls[0][0] as { url: string }).url).toBe('/')
+  })
+
+  it('opens a page of its own for an alert about another page', async () => {
+    const focus = vi.fn()
+    const { self, fire } = serviceWorker([
+      {
+        url: 'https://bmxtrackstatus.com/schedule',
+        focus,
+        postMessage: vi.fn(),
+      },
+    ])
+    await fire('notificationclick', {
+      notification: { close: () => {}, data: { url: '/?fence-clip=7' } },
+    })
+    expect(focus).not.toHaveBeenCalled()
+    expect(self.clients.openWindow).toHaveBeenCalledWith(
+      'https://bmxtrackstatus.com/?fence-clip=7',
+    )
+  })
+
   it('keeps only the newest tapped alert', async () => {
     const { fire, kept } = serviceWorker()
     for (const body of ['First.', 'Second.'])

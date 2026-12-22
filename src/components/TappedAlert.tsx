@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { FENCE_CLIP_PARAM } from '../../shared/alerts'
 import { isClipId } from '../../shared/fence'
-import { seeFenceClip } from '../fenceClipSeen'
+import { FENCE_CLIP_SHOWN_EVENT, seeFenceClip } from '../fenceClipSeen'
 import { WHATS_NEW_PARAM, WHATS_NEW_URL } from '../../shared/releases'
 import { alertIdIn, tappedAlertWords, type AlertWords } from '../tappedAlert'
 import { FenceClipVideo } from './FenceClipVideo'
@@ -62,11 +62,31 @@ export function TappedAlert() {
         location.pathname + (search.toString() ? `?${search}` : ''),
       )
     if (opened) show(opened, isRelease)
-    // Already open when the alert was tapped. A release alert always opens
-    // a page of its own (its address is never one already open).
+    // Already open when the alert was tapped: the service worker says
+    // which, and the address it would have opened, with a fence alert's
+    // clip or a release alert's mark (user, 2026-12-22).
     const heard = (event: MessageEvent) => {
-      const { type, id } = (event.data ?? {}) as Record<string, unknown>
-      if (type === 'alert' && typeof id === 'string') show(id, false)
+      const { type, id, url } = (event.data ?? {}) as Record<string, unknown>
+      if (type !== 'alert') return
+      const tapped = new URL(
+        typeof url === 'string' ? url : '/',
+        location.origin,
+      ).search
+      // The tapped alert replaces whatever one was up, clip and words.
+      const clipped = fenceClipIn(tapped)
+      setClip(clipped)
+      if (clipped !== null) {
+        seeFenceClip(clipped)
+        window.dispatchEvent(
+          new CustomEvent(FENCE_CLIP_SHOWN_EVENT, { detail: clipped }),
+        )
+      }
+      const release = new URLSearchParams(tapped).has(WHATS_NEW_PARAM)
+      if (typeof id === 'string') show(id, release)
+      else {
+        setWords(null)
+        if (release) openWhatsNew()
+      }
     }
     navigator.serviceWorker?.addEventListener?.('message', heard)
     return () => {

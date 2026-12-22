@@ -30,3 +30,11 @@ export function seeFenceClip(id: string, { exactly = false } = {}) {
 }
 
 export const FENCE_CLIP_SEEN = SEEN_KEY
+
+/**
+ * Said on the window, with the clip's number, when a tapped fence alert
+ * shows its clip on a page already open: a photos pane that opened the
+ * same clip by itself gives way, so it isn't shown twice (review,
+ * 2026-12-22).
+ */
+export const FENCE_CLIP_SHOWN_EVENT = 'fence-clip-shown'

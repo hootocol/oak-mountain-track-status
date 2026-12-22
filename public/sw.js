@@ -79,9 +79,21 @@ self.addEventListener('notificationclick', (event) => {
       self.clients
         .matchAll({ type: 'window', includeUncontrolled: true })
         .then((windows) => {
-          const open = windows.find((w) => w.url.split('#')[0] === url)
+          // The same page, whatever its address carries: a fence alert's
+          // clip is in its address, and an open page has taken it out of
+          // its own. An iPhone won't open a window for an app already
+          // running (user, 2026-12-22), so the page is told what was tapped.
+          // Only for an open window on the alert's own page: tapped from
+          // another page, an iPhone still opens nothing (PLAN).
+          const page = (address) => address.split(/[?#]/)[0]
+          const open = windows.find((w) => page(w.url) === page(url))
           if (open) {
-            if (id && open.postMessage) open.postMessage({ type: 'alert', id })
+            if (open.postMessage)
+              open.postMessage({
+                type: 'alert',
+                id,
+                url: new URL(url).pathname + new URL(url).search,
+              })
             return open.focus()
           }
           return self.clients.openWindow(id ? `${url}#alert=${id}` : url)

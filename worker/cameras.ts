@@ -668,28 +668,40 @@ export async function readCameras(env: Env, blink: Blink, now: Date) {
 const ASK_EVERY_MINUTES = 5
 /** How long after asking the cameras are read again, for the new photos. */
 const READ_AFTER_ASK_MINUTES = 5
+/**
+ * How long before a photo leaves the site its camera is asked for a new
+ * one, so the new one is read before riders lose the old: asked at 3
+ * hours, First half was missing at 3:11 pm (user, 2026-12-22).
+ */
+const ASK_AHEAD_MINUTES = 20
 
 /**
- * Asks each camera not off for a new photo once its newest is
- * FRESH_PHOTO_HOURS old (or it has none riders can see), at most once in
- * that time while none comes (user, 2026-12-18: a photo from 2 o'clock is
- * asked for again at 5). A sync module takes one request at a time, so
- * each check asks one camera per module: the site's cameras first, then
- * the oldest photo.
+ * Asks each camera not off for a new photo ASK_AHEAD_MINUTES before its
+ * newest is FRESH_PHOTO_HOURS old (or when it has none riders can see):
+ * a photo from 2 o'clock is asked for again at the first check from 4:40,
+ * so the new one is normally up by 5 (user, 2026-12-18; ahead since
+ * 2026-12-22), unless more cameras on one module are due at once. While
+ * no photo comes after an ask, it's asked again only once in
+ * FRESH_PHOTO_HOURS. A sync module takes one request at a time, so each
+ * check asks one camera per module: the site's cameras first, then the
+ * oldest photo.
  */
 async function askForNewPhotos(env: Env, blink: Blink, now: Date) {
   if (isCameraNight(now)) return
-  const old = new Date(
-    now.getTime() - FRESH_PHOTO_HOURS * HOUR_MS,
-  ).toISOString()
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString()
+  const ageing = ago(
+    FRESH_PHOTO_HOURS * HOUR_MS - ASK_AHEAD_MINUTES * MINUTE_MS,
+  )
+  const lastAsk = ago(FRESH_PHOTO_HOURS * HOUR_MS)
   const { results: due } = await env.DB.prepare(
     `SELECT id, network_id AS networkId, kind, name FROM camera
      WHERE shown != ? AND kind IS NOT NULL
        AND (taken_at IS NULL OR taken_at <= ?)
-       AND (photo_asked_at IS NULL OR photo_asked_at <= ?)
+       AND (photo_asked_at IS NULL OR photo_asked_at <= ?
+            OR photo_asked_at < taken_at)
      ORDER BY shown = ? DESC, taken_at IS NOT NULL, taken_at, id`,
   )
-    .bind(CameraShown.OFF, old, old, CameraShown.SITE)
+    .bind(CameraShown.OFF, ageing, lastAsk, CameraShown.SITE)
     .all<{ id: number; networkId: number; kind: CameraKind; name: string }>()
   const firstOnModule = new Map<number, (typeof due)[number]>()
   for (const camera of due)

@@ -976,23 +976,26 @@ describe('Asking cameras for a new photo (user, 2026-12-18)', () => {
       }>()
     ).results.map((r) => r.what)
 
-  it('asks a camera not off once its newest photo is 3 hours old, then reads it 5 minutes later', async () => {
+  // Asked at 3 hours, the photo left the site before the new one came:
+  // First half was missing at 3:11 pm, its photo from 12:10 (user,
+  // 2026-12-22). Asked 20 minutes ahead, the new one is read by 2:50.
+  it('asks a camera not off 20 minutes before its newest photo is 3 hours old, then reads it 5 minutes later', async () => {
     await signIn()
     await show(12, CameraShown.SITE)
     // Photos taken at 9:00 am, read at 9:10.
     await readNow()
-    await tick(at(2, 55))
+    await tick(at(2, 35))
     expect(blink.asked.photoAsks).toEqual([])
-    await tick(at(3))
+    await tick(at(2, 40))
     // Gate and Second half are off: never asked.
     expect(blink.asked.photoAsks).toEqual([FIRST])
     const reads = blink.asked.tokensUsed.length
-    await tick(at(3, 4))
+    await tick(at(2, 44))
     expect(blink.asked.tokensUsed).toHaveLength(reads)
-    await tick(at(3, 5))
+    await tick(at(2, 45))
     expect(blink.asked.tokensUsed).toHaveLength(reads + 1)
     // Read once for it, not again each minute after.
-    await tick(at(3, 6))
+    await tick(at(2, 46))
     expect(blink.asked.tokensUsed).toHaveLength(reads + 1)
   })
 
@@ -1013,19 +1016,20 @@ describe('Asking cameras for a new photo (user, 2026-12-18)', () => {
     await signIn()
     await show(12, CameraShown.SITE)
     await readNow()
-    await tick(at(3))
-    await tick(at(3, 10))
-    await tick(at(5, 55))
+    await tick(at(2, 40))
+    await tick(at(2, 50))
+    await tick(at(5, 35))
     expect(blink.asked.photoAsks).toEqual([FIRST])
-    await tick(at(6))
+    await tick(at(5, 40))
     expect(blink.asked.photoAsks).toEqual([FIRST, FIRST])
   })
 
-  it('asks no camera whose photo came in the last 3 hours', async () => {
+  it('asks no camera whose photo is under 2 hours 40 minutes old', async () => {
     await signIn()
     await show(12, CameraShown.SITE)
     await readNow()
-    // A new photo at 11:00 am, read at 11:10: not asked at noon.
+    // A new photo at 11:00 am, read at 11:10: not asked at noon, nor
+    // until 1:40 pm.
     blink.state.cameras = [
       GATE,
       { ...FIRST_HALF, photo: '/first/2.jpg', takenAt: at(2).toISOString() },
@@ -1033,7 +1037,34 @@ describe('Asking cameras for a new photo (user, 2026-12-18)', () => {
     ]
     await tick(at(2, 10))
     await tick(at(3))
+    await tick(at(4, 35))
     expect(blink.asked.photoAsks).toEqual([])
+    await tick(at(4, 40))
+    expect(blink.asked.photoAsks).toEqual([FIRST])
+  })
+
+  // The photo an ask brings is as old as the ask: held to one ask in 3
+  // hours, the next was asked as that photo left the site (review).
+  it('asks again 2 hours 40 minutes after the photo an ask brought', async () => {
+    await signIn()
+    await show(12, CameraShown.SITE)
+    await readNow()
+    await tick(at(2, 40))
+    expect(blink.asked.photoAsks).toEqual([FIRST])
+    blink.state.cameras = [
+      GATE,
+      {
+        ...FIRST_HALF,
+        photo: '/first/2.jpg',
+        takenAt: at(2, 41).toISOString(),
+      },
+      SECOND_HALF,
+    ]
+    await tick(at(2, 45))
+    await tick(at(5, 20))
+    expect(blink.asked.photoAsks).toEqual([FIRST])
+    await tick(at(5, 25))
+    expect(blink.asked.photoAsks).toEqual([FIRST, FIRST])
   })
 
   it('asks a camera with no photo it can show, at once', async () => {
@@ -1043,13 +1074,19 @@ describe('Asking cameras for a new photo (user, 2026-12-18)', () => {
     await readNow()
     await tick(at(0, 15))
     expect(blink.asked.photoAsks).toEqual([SECOND])
+    // Still none it can show: asked again only in 3 hours (review).
+    await tick(at(0, 20))
+    await tick(at(3, 10))
+    expect(blink.asked.photoAsks).toEqual([SECOND])
+    await tick(at(3, 15))
+    expect(blink.asked.photoAsks).toEqual([SECOND, SECOND])
   })
 
   it('asks only from 6 am to 8 pm track time, to save battery on dark photos (user, 2026-12-18)', async () => {
     await signIn()
     await show(12, CameraShown.SITE)
     await readNow()
-    // The 9 am photo is 3 hours old from noon; first checked at 8 pm.
+    // The 9 am photo is due a new one from 11:40 am; first checked at 8 pm.
     await tick(at(11))
     await tick(at(20, 55))
     expect(blink.asked.photoAsks).toEqual([])

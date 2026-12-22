@@ -8,7 +8,11 @@ import {
 import { AlertTopic } from '../../shared/alerts'
 import { isLaterClip, type FenceClip } from '../../shared/fence'
 import { api } from '../api'
-import { fenceClipSeen, seeFenceClip } from '../fenceClipSeen'
+import {
+  FENCE_CLIP_SHOWN_EVENT,
+  fenceClipSeen,
+  seeFenceClip,
+} from '../fenceClipSeen'
 import { topicsHere } from '../pushAlerts'
 import { useNow } from '../useNow'
 import { CameraIcon } from './icons'
@@ -45,6 +49,29 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
   const [clips, setClips] = useState<FenceClip[]>([])
   const [playing, setPlaying] = useState<string | null>(null)
   const autoOpened = useRef<string | null>(null)
+  // Counts the times the app came back to the front: a tapped fence alert
+  // can bring an open app forward without opening its clip (user,
+  // 2026-12-22), so the clips are looked at again then.
+  const [woke, setWoke] = useState(0)
+
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === 'visible') setWoke((count) => count + 1)
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [])
+
+  // A tapped alert showing the clip this pane opened by itself: the pane
+  // gives way, so the clip isn't shown twice.
+  useEffect(() => {
+    const shown = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === autoOpened.current)
+        setOpen(false)
+    }
+    window.addEventListener(FENCE_CLIP_SHOWN_EVENT, shown)
+    return () => window.removeEventListener(FENCE_CLIP_SHOWN_EVENT, shown)
+  }, [])
 
   // From the bottom, as the other panes, to drag down (user, 2026-12-18).
   const open = () => {
@@ -81,7 +108,7 @@ export function TrackPhotos({ now: given }: { now?: Date } = {}) {
     return () => {
       live = false
     }
-  }, [hour, opened])
+  }, [hour, opened, woke])
 
   useEffect(() => {
     let live = true

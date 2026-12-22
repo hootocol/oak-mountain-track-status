@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -15,7 +15,7 @@ import {
 } from '../../shared/fence'
 import { formatUpdated } from '../../shared/trackTime'
 import { topicsHere } from '../pushAlerts'
-import { FENCE_CLIP_SEEN } from '../fenceClipSeen'
+import { FENCE_CLIP_SEEN, FENCE_CLIP_SHOWN_EVENT } from '../fenceClipSeen'
 import { TrackPhotos } from './TrackPhotos'
 
 vi.mock('../pushAlerts', () => ({ topicsHere: vi.fn(async () => []) }))
@@ -287,6 +287,61 @@ describe('Fence alert clips (D47)', () => {
     unmount()
     render(<TrackPhotos now={NOW} />)
     await screen.findByRole('button', { name: TrackPhotosWords.SEE })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  // A tapped fence alert brought the open app forward without opening the
+  // clip (user, 2026-12-22): the page only looked each hour, or on opening.
+  it('looks again when the app comes back to the front, opening a clip that came meanwhile', async () => {
+    vi.mocked(topicsHere).mockResolvedValue([AlertTopic.FENCE])
+    localStorage.setItem(FENCE_CLIP_SEEN, '6')
+    clips = [OLDER]
+    render(<TrackPhotos now={NOW} />)
+    await screen.findByRole('button', { name: TrackPhotosWords.SEE })
+    await vi.waitFor(() => expect(topicsHere).toHaveBeenCalled())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    clips = [GATE, OLDER]
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByLabelText(TrackPhotosWords.CLIP)).toHaveAttribute(
+      'src',
+      fenceClipVideoPath('7'),
+    )
+  })
+
+  it('closes the pane it opened by itself when a tapped alert shows the same clip', async () => {
+    vi.mocked(topicsHere).mockResolvedValue([AlertTopic.FENCE])
+    localStorage.setItem(FENCE_CLIP_SEEN, '6')
+    clips = [GATE, OLDER]
+    render(<TrackPhotos now={NOW} />)
+    await screen.findByLabelText(TrackPhotosWords.CLIP)
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(FENCE_CLIP_SHOWN_EVENT, { detail: '6' }),
+      )
+    })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(FENCE_CLIP_SHOWN_EVENT, { detail: '7' }),
+      )
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it("doesn't look again when the app goes to the back", async () => {
+    vi.mocked(topicsHere).mockResolvedValue([AlertTopic.FENCE])
+    localStorage.setItem(FENCE_CLIP_SEEN, '6')
+    clips = [OLDER]
+    render(<TrackPhotos now={NOW} />)
+    await vi.waitFor(() => expect(topicsHere).toHaveBeenCalledTimes(1))
+    clips = [GATE, OLDER]
+    const hidden = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    hidden.mockRestore()
+    expect(topicsHere).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
