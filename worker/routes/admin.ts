@@ -77,7 +77,7 @@ export async function admin(
   }
   if (route === HERE_ROUTE) {
     allow(request, Method.POST)
-    await adminHere(request, env, now)
+    await adminHere(request, env, now, email)
     return new Response(null, { status: 204 })
   }
   if (route === QUESTIONS_ROUTE) {

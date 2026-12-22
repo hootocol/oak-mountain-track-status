@@ -1,3 +1,4 @@
+import { visitorHeader } from './visitorId'
 import { ACCURACY_PATH, type AccuracyReply } from '../shared/forecastAccuracy'
 import { ACTIVITY_PATH, type SiteActivity } from '../shared/activity'
 import {
@@ -118,7 +119,11 @@ const FAILED = 'Something went wrong. Try again in a minute.'
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, init)
+    // The phone's own number, for Moto's and the site's daily limits (D26).
+    const headers = new Headers(init.headers)
+    for (const [name, value] of Object.entries(visitorHeader()))
+      if (!headers.has(name)) headers.set(name, value)
+    response = await fetch(path, { ...init, headers })
   } catch {
     throw new ApiError(OFFLINE)
   }

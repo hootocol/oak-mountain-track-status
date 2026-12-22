@@ -804,11 +804,18 @@ describe('counting visits', () => {
     agent = PHONE,
     at = NOW,
     headers: Record<string, string> = {},
+    body?: string,
   ) =>
     handle(
       new Request(SITE + '/api/visit', {
         method: 'POST',
-        headers: { 'CF-Connecting-IP': ip, 'User-Agent': agent, ...headers },
+        headers: {
+          'CF-Connecting-IP': ip,
+          'User-Agent': agent,
+          ...(body === undefined ? {} : { 'Content-Length': `${body.length}` }),
+          ...headers,
+        },
+        body,
       }),
       env,
       { now: () => at },
@@ -823,6 +830,58 @@ describe('counting visits', () => {
     await visit('198.51.100.2')
     await visit('203.0.113.7', LAPTOP)
     expect((await counts()).today).toEqual({ visits: 4, visitors: 3 })
+  })
+
+  // An iPhone's address changes as it comes and goes: reopening the site
+  // counted the same person again (user, 2026-12-22). A phone that sends
+  // its own number is counted by it.
+  it('counts a phone that sends its own number once, whatever its address', async () => {
+    const ONE = '0d7c1f0e-5a4b-4c3d-9e2f-1a2b3c4d5e6f'
+    const TWO = '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a'
+    await visit('203.0.113.7', PHONE, NOW, {}, ONE)
+    await visit('2001:db8::1', PHONE, NOW, {}, ONE)
+    await visit('198.51.100.2', LAPTOP, NOW, {}, ONE)
+    // Another phone on the first one's connection.
+    await visit('203.0.113.7', PHONE, NOW, {}, TWO)
+    expect((await counts()).today).toEqual({ visits: 4, visitors: 2 })
+    expect((await counts()).now.site).toBe(2)
+    const kept = JSON.stringify([
+      await env.DB.prepare('SELECT * FROM visitor_day').all(),
+      await env.DB.prepare('SELECT * FROM visitor_now').all(),
+    ])
+    expect(kept).not.toContain(ONE)
+  })
+
+  it('counts by address and browser when what a phone sends is no number of its own', async () => {
+    const ONE = '0d7c1f0e-5a4b-4c3d-9e2f-1a2b3c4d5e6f'
+    await visit('203.0.113.7', PHONE, NOW, {}, 'not a number')
+    await visit('203.0.113.7')
+    expect((await counts()).today).toEqual({ visits: 2, visitors: 1 })
+    // A body said to be long isn't read, even with a number in it.
+    await visit('203.0.113.7', PHONE, NOW, { 'Content-Length': '5000' }, ONE)
+    expect((await counts()).today).toEqual({ visits: 3, visitors: 1 })
+  })
+
+  // Nothing shows a real phone's beacon always comes with its length
+  // (review, 2026-12-22): a short body is read without it, a long one
+  // only as far as a number could go.
+  it('reads a short body that says nothing of its length, and no more of a long one than a number needs', async () => {
+    const ONE = '0d7c1f0e-5a4b-4c3d-9e2f-1a2b3c4d5e6f'
+    const bare = (ip: string, body: string) =>
+      handle(
+        new Request(SITE + '/api/visit', {
+          method: 'POST',
+          headers: { 'CF-Connecting-IP': ip, 'User-Agent': PHONE },
+          body,
+        }),
+        env,
+        { now: () => NOW },
+      )
+    await bare('203.0.113.7', ONE)
+    await bare('2001:db8::1', ONE)
+    expect((await counts()).today).toEqual({ visits: 2, visitors: 1 })
+    await bare('2001:db8::1', ONE + ' '.repeat(200))
+    expect((await counts()).today).toEqual({ visits: 3, visitors: 2 })
   })
 
   it('counts the phones getting alerts, with the visits', async () => {
@@ -892,17 +951,29 @@ describe('counting visits', () => {
 
   // Who's on the site and the admin pages right now (user, 2026-12-14).
   describe('right now', () => {
-    const here = (ip: string, at = NOW, agent = PHONE) =>
+    const here = (ip: string, at = NOW, agent = PHONE, body?: string) =>
       handle(
         new Request(SITE + STILL_HERE_PATH, {
           method: 'POST',
-          headers: { 'CF-Connecting-IP': ip, 'User-Agent': agent },
+          headers: {
+            'CF-Connecting-IP': ip,
+            'User-Agent': agent,
+            ...(body === undefined
+              ? {}
+              : { 'Content-Length': `${body.length}` }),
+          },
+          body,
         }),
         env,
         { now: () => at },
       )
-    const adminHere = (agent = LAPTOP) =>
-      call('POST', AdminPath.HERE, {}, { 'User-Agent': agent })
+    const adminHere = (agent = LAPTOP, ip = '203.0.113.7') =>
+      call(
+        'POST',
+        AdminPath.HERE,
+        {},
+        { 'User-Agent': agent, 'CF-Connecting-IP': ip },
+      )
     /** Just longer ago than counts as here. */
     const gone = new Date(NOW.getTime() - HERE_MS - 1000)
 
@@ -915,8 +986,31 @@ describe('counting visits', () => {
       await here('192.0.2.9', gone)
       expect((await adminHere()).status).toBe(204)
       await adminHere()
+      // The same admin on a phone too: still one person.
       await adminHere(PHONE)
-      expect((await counts()).now).toEqual({ site: 2, admin: 2 })
+      expect((await counts()).now).toEqual({ site: 2, admin: 1 })
+    })
+
+    // Only one person signs in to the admin pages, and reopening them
+    // counted up to four (user, 2026-12-22): counted by who's signed in.
+    it('counts each admin once by their sign-in, on any phone or address', async () => {
+      await adminHere(LAPTOP, '203.0.113.7')
+      await adminHere(PHONE, '2001:db8::1')
+      await adminHere(PHONE, '198.51.100.2')
+      expect((await counts()).now.admin).toBe(1)
+      env = { ...env, DEV_ADMIN_EMAIL: 'helper@example.com' }
+      await adminHere(PHONE, '198.51.100.2')
+      expect((await counts()).now.admin).toBe(2)
+      expect(
+        JSON.stringify(await env.DB.prepare('SELECT * FROM visitor_now').all()),
+      ).not.toContain('example.com')
+    })
+
+    it('counts a page still open by the number its phone sends', async () => {
+      const ONE = '0d7c1f0e-5a4b-4c3d-9e2f-1a2b3c4d5e6f'
+      await here('203.0.113.7', NOW, PHONE, ONE)
+      await here('2001:db8::1', NOW, PHONE, ONE)
+      expect((await counts()).now.site).toBe(1)
     })
 
     it('counts no one seen too long ago, before anyone else comes along', async () => {

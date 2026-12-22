@@ -25,6 +25,8 @@ export const Header = {
   /** `nosniff`: served only as the type it says. */
   CONTENT_TYPE_OPTIONS: 'X-Content-Type-Options',
   USER_AGENT: 'User-Agent',
+  /** The phone's own random number, on the site's requests (D26). */
+  VISITOR_ID: 'X-Visitor-Id',
 } as const
 
 export const ContentType = {

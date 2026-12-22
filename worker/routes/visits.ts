@@ -6,6 +6,7 @@ import {
   STILL_HERE_PARAM,
   VISIT_PATH,
   isBot,
+  isVisitorId,
   type VisitCount,
   type VisitCounts,
 } from '../../shared/visits'
@@ -35,9 +36,9 @@ export async function visitRoute(
 
 /**
  * One page load, or a page still open (D26). The visitor is a one-way code
- * from their address, browser and today's random key; neither the address
- * nor the browser is stored. An earlier day's key is deleted by the first
- * visit of a later day.
+ * from today's random key and the phone's own random number, or, without
+ * one, its address and browser; none of them is stored. An earlier day's
+ * key is deleted by the first visit of a later day.
  */
 async function countVisit(
   request: Request,
@@ -47,7 +48,7 @@ async function countVisit(
 ) {
   if (isBot(request.headers.get(Header.USER_AGENT) ?? '')) return
   const today = trackDate(now)
-  const visitor = await visitorOf(request, env, today)
+  const visitor = await visitorOf(request, env, today, await phoneOf(request))
   const seen = hereNow(env, HereSite.SITE, visitor, now)
   if (!loaded) return env.DB.batch(seen)
   await env.DB.batch([
@@ -59,9 +60,20 @@ async function countVisit(
   ])
 }
 
-/** An admin page still open, counted as on the admin pages right now (D26). */
-export async function adminHere(request: Request, env: Env, now: Date) {
-  const visitor = await visitorOf(request, env, trackDate(now))
+/**
+ * An admin page still open, counted as on the admin pages right now (D26),
+ * by who's signed in: reopening the admin page from a new address counted
+ * one person up to four times (user, 2026-12-22).
+ */
+export async function adminHere(
+  request: Request,
+  env: Env,
+  now: Date,
+  email: string,
+) {
+  const visitor = await visitorOf(request, env, trackDate(now), {
+    admin: email.toLowerCase(),
+  })
   await env.DB.batch(hereNow(env, HereSite.ADMIN, visitor, now))
 }
 
@@ -81,11 +93,65 @@ function hereNow(env: Env, site: HereSite, visitor: string, now: Date) {
   ]
 }
 
-/** Today's one-way code for a visitor (D26). */
+/** Longer than any phone's own number: not read. */
+const MAX_PHONE_BODY = 100
+
+/** A phone's own number, if that's what was sent (D26). */
+const phoneIn = (sent: string | null) => {
+  const phone = sent?.trim().toLowerCase() ?? ''
+  return isVisitorId(phone) ? { phone } : null
+}
+
+/**
+ * The phone's own number a visit came with: a beacon can't add a header,
+ * so it's the visit's body. A body said to be long isn't read; one that
+ * doesn't say is read only as far as a number could go (review,
+ * 2026-12-22: nothing shows every phone's beacon says). A body that can't
+ * be read is no number.
+ */
+async function phoneOf(request: Request): Promise<{ phone: string } | null> {
+  const said = request.headers.get(Header.CONTENT_LENGTH)
+  if (request.body === null || Number(said) > MAX_PHONE_BODY) return null
+  const reader = request.body.getReader()
+  const bytes: Uint8Array[] = []
+  let size = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > MAX_PHONE_BODY) return null
+      bytes.push(value)
+    }
+  } catch {
+    return null
+  } finally {
+    // What's left of a long body is never read.
+    void reader.cancel().catch(() => {})
+  }
+  const all = new Uint8Array(size)
+  let at = 0
+  for (const part of bytes) {
+    all.set(part, at)
+    at += part.byteLength
+  }
+  return phoneIn(new TextDecoder().decode(all))
+}
+
+/** The phone's own number the site's other requests carry (D26). */
+export const phoneSent = (request: Request) =>
+  phoneIn(request.headers.get(Header.VISITOR_ID))
+
+/**
+ * Today's one-way code for a visitor (D26): from who they are, when that's
+ * known (an admin's sign-in, or the phone's own number), or else from
+ * their address and browser.
+ */
 export async function visitorOf(
   request: Request,
   env: Env,
   today: string,
+  who: { phone: string } | { admin: string } | null = null,
 ): Promise<string> {
   const agent = request.headers.get(Header.USER_AGENT) ?? ''
   // One batch, so a visit can't read a key another visit is replacing.
@@ -100,6 +166,10 @@ export async function visitorOf(
   ])
   const salt = keys.results[0]?.salt
   if (salt === undefined) throw new Error("Today's visit key wasn't saved.")
+  if (who !== null && 'phone' in who)
+    return hexDigest(`${salt}|phone|${who.phone}`, VISITOR_BYTES)
+  if (who !== null)
+    return hexDigest(`${salt}|admin|${who.admin}`, VISITOR_BYTES)
   const address = request.headers.get(Header.CONNECTING_IP) ?? ''
   return hexDigest(`${salt}|${address}|${agent}`, VISITOR_BYTES)
 }

@@ -2,6 +2,7 @@ import { Method } from '../shared/http'
 import { HERE_EVERY_MS, STILL_HERE_PATH, VISIT_PATH } from '../shared/visits'
 import { cameFromUpdate } from './appUpdate'
 import { isAdminPath } from './navigation'
+import { visitorId } from './visitorId'
 
 /**
  * Tells the site a page was loaded, for the visitor counts (D26). The
@@ -36,8 +37,9 @@ function stayHere(sayNow = true) {
 }
 
 function beacon(path: string) {
-  if (navigator.sendBeacon?.(path)) return
-  fetch(path, { method: Method.POST, keepalive: true }).catch(() => {})
+  const body = visitorId()
+  if (navigator.sendBeacon?.(path, body)) return
+  fetch(path, { method: Method.POST, keepalive: true, body }).catch(() => {})
 }
 
 /**

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ASK_PATH } from '../shared/ask'
 import { MOTO_USE_PATH } from '../shared/motoUse'
+import { Header } from '../shared/http'
 import { VISIT_PATH } from '../shared/visits'
 import { handle, type Deps, type Env } from './api'
 import { forgetOldQuestions } from './questions'
@@ -47,11 +48,16 @@ const ask = (
     deps(),
   )
 
-const visit = (who: Record<string, string>) =>
+const visit = (who: Record<string, string>, phone?: string) =>
   handle(
     new Request(SITE + VISIT_PATH, {
       method: 'POST',
-      headers: { ...who, Origin: SITE },
+      headers: {
+        ...who,
+        Origin: SITE,
+        ...(phone === undefined ? {} : { 'Content-Length': `${phone.length}` }),
+      },
+      body: phone,
     }),
     env,
     deps(),
@@ -119,6 +125,34 @@ describe('who used Moto today, on the admin page (user, 2026-12-15)', () => {
         notFromSite: 0,
       },
     ])
+  })
+
+  // Visits go by the phone's own number; an iPhone's address changes as it
+  // comes and goes (user, 2026-12-22). Moto goes by the same number, so a
+  // rider who opened the site isn't marked as never having opened it.
+  it("counts a phone by its own number, matched to that phone's visits, at any address", async () => {
+    const PHONE_ID = '0d7c1f0e-5a4b-4c3d-9e2f-1a2b3c4d5e6f'
+    await visit(RIDER, PHONE_ID)
+    const moved = {
+      'CF-Connecting-IP': '2001:db8::7',
+      'User-Agent': 'Phone',
+      [Header.VISITOR_ID]: PHONE_ID,
+    }
+    await ask('When is the next race?', moved, true)
+    await ask(
+      'Is the track open?',
+      { ...moved, 'CF-Connecting-IP': '192.0.2.4' },
+      true,
+    )
+    const { people } = await use()
+    expect(people).toHaveLength(1)
+    expect(people[0]).toMatchObject({ asks: 2, visits: 1 })
+  })
+
+  it('goes by address and browser when what a phone sends is no number of its own', async () => {
+    await ask('Q1', { ...RIDER, [Header.VISITOR_ID]: 'not a number' }, true)
+    await ask('Q2', RIDER, true)
+    expect((await use()).people).toHaveLength(1)
   })
 
   it('forgets whose questions were whose once the day is over (COPPA)', async () => {

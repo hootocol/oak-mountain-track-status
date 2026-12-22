@@ -1,22 +1,61 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HERE_EVERY_MS, STILL_HERE_PATH, VISIT_PATH } from '../shared/visits'
+import {
+  HERE_EVERY_MS,
+  STILL_HERE_PATH,
+  VISIT_PATH,
+  isVisitorId,
+} from '../shared/visits'
 import { Path } from './navigation'
 import { countVisit, whileShown } from './visit'
+import { VISITOR_ID_KEY } from './visitorId'
 import { cameFromUpdate } from './appUpdate'
 
 vi.mock('./appUpdate', () => ({ cameFromUpdate: vi.fn(() => false) }))
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
+
+/** The phone's own number, as the site keeps it. */
+const phone = () => localStorage.getItem(VISITOR_ID_KEY)
 
 describe('reporting a visit', () => {
   it('reports a page load on the site, without waiting for it', () => {
     const beacon = vi.fn(() => true)
     vi.stubGlobal('navigator', { sendBeacon: beacon })
     countVisit(Path.SCHEDULE)
-    expect(beacon).toHaveBeenCalledWith(VISIT_PATH)
+    expect(beacon).toHaveBeenCalledWith(VISIT_PATH, phone())
+  })
+
+  // Counted by its address, an iPhone reopening the site counted again
+  // (user, 2026-12-22): a random number kept on it, the same each time.
+  it("sends the phone's own random number with each visit, the same each time", () => {
+    const beacon = vi.fn((_path: string, _body?: string) => true)
+    vi.stubGlobal('navigator', { sendBeacon: beacon })
+    countVisit(Path.HOME)
+    countVisit(Path.SCHEDULE)
+    const [first, second] = beacon.mock.calls.map((call) => call[1])
+    expect(isVisitorId(first!)).toBe(true)
+    expect(second).toBe(first)
+    expect(phone()).toBe(first)
+  })
+
+  it('still counts the visit where the phone keeps nothing', () => {
+    const beacon = vi.fn(() => true)
+    vi.stubGlobal('navigator', { sendBeacon: beacon })
+    const keeps = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('full')
+      })
+    try {
+      countVisit(Path.HOME)
+      expect(beacon).toHaveBeenCalledWith(VISIT_PATH, undefined)
+    } finally {
+      keeps.mockRestore()
+    }
   })
 
   it("doesn't count the operator's own admin pages", () => {
@@ -42,7 +81,7 @@ describe('reporting a visit', () => {
     countVisit(Path.HOME)
     // Not a visit, but still someone on the site right now (review,
     // 2026-12-14: every deploy reloads the open pages).
-    expect(beacon.mock.calls).toEqual([[STILL_HERE_PATH]])
+    expect(beacon.mock.calls).toEqual([[STILL_HERE_PATH, phone()]])
   })
 
   it("doesn't count a browser run by a script", () => {
@@ -78,6 +117,7 @@ describe('reporting a visit', () => {
     expect(send).toHaveBeenCalledWith(VISIT_PATH, {
       method: 'POST',
       keepalive: true,
+      body: phone(),
     })
   })
 })
@@ -119,7 +159,10 @@ describe('saying the page is still open', () => {
       vi.stubGlobal('navigator', { sendBeacon: beacon })
       countVisit(Path.HOME)
       vi.advanceTimersByTime(HERE_EVERY_MS)
-      expect(beacon.mock.calls).toEqual([[VISIT_PATH], [STILL_HERE_PATH]])
+      expect(beacon.mock.calls).toEqual([
+        [VISIT_PATH, phone()],
+        [STILL_HERE_PATH, phone()],
+      ])
     } finally {
       vi.clearAllTimers()
       vi.useRealTimers()

@@ -29,6 +29,17 @@ export const STILL_HERE_PARAM = 'here'
 export const STILL_HERE_PATH = `${VISIT_PATH}?${STILL_HERE_PARAM}`
 /** Someone seen this recently is on the site right now. */
 export const HERE_MS = 5 * 60_000
+/**
+ * A phone's own random number, kept on it and sent with each visit, so
+ * it counts as one person as its address changes (user, 2026-12-22).
+ */
+const VISITOR_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isVisitorId(text: string): boolean {
+  return VISITOR_ID.test(text)
+}
+
 /** How often an open page that's showing says it's still open. */
 export const HERE_EVERY_MS = 60_000
 

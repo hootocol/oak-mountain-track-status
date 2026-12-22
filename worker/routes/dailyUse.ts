@@ -1,6 +1,6 @@
 import type { Env } from '../api'
 import { Problem } from './http'
-import { visitorOf } from './visits'
+import { phoneSent, visitorOf } from './visits'
 
 /** Something with a daily limit, counted in its own table. */
 export interface DailyUse {
@@ -28,7 +28,10 @@ export async function countUse(
   limits: { visitor: number; site: number } = use.limits,
 ): Promise<string> {
   const { table, date, count } = use
-  const visitor = await visitorOf(request, env, today)
+  // By the phone's own number when it sends one, as visits are (user,
+  // 2026-12-22); a phone that clears it starts again, as one changing its
+  // address did. The site's own limit caps the total either way.
+  const visitor = await visitorOf(request, env, today, phoneSent(request))
   const [, counted] = await env.DB.batch<{ n: number }>([
     env.DB.prepare(`DELETE FROM ${table} WHERE ${date} <> ?`).bind(today),
     env.DB.prepare(

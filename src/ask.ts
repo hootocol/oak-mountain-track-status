@@ -1,3 +1,4 @@
+import { visitorHeader } from './visitorId'
 import { ContentType, Header, Method } from '../shared/http'
 import {
   ASK_PATH,
@@ -160,7 +161,7 @@ async function post(
   try {
     const response = await fetch(path, {
       method: Method.POST,
-      headers: { [Header.CONTENT_TYPE]: ContentType.JSON },
+      headers: { [Header.CONTENT_TYPE]: ContentType.JSON, ...visitorHeader() },
       body: JSON.stringify(sent),
     })
     const reply: unknown = await response.json()
