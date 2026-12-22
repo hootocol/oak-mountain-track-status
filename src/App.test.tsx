@@ -177,6 +177,19 @@ describe('the site header', () => {
     ).toBeVisible()
   })
 
+  // COPPA's notice for what the site keeps (user, 2026-12-22).
+  it('has a Privacy link in the footer that opens the privacy page', async () => {
+    fakeSite()
+    fakePush()
+    render(<App />)
+    const footer = screen.getByRole('contentinfo')
+    await userEvent.click(within(footer).getByRole('link', { name: 'Privacy' }))
+    expect(window.location.pathname).toBe(Path.PRIVACY)
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Privacy' }),
+    ).toBeVisible()
+  })
+
   it('has the track photos camera in the header, on every page, when there are photos (user, 2026-12-18)', async () => {
     fakeSite({
       trackPhotos: [

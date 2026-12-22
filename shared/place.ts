@@ -10,6 +10,9 @@ export const TRACK_PLACE = 'Oak Mountain BMX Track, Pelham, AL'
 /** The track's name, as riders know it. */
 export const TRACK_NAME = 'Oak Mountain BMX'
 
+/** Who runs the site and where, as the footer and the privacy page say it. */
+export const TRACK_ADDRESS = `${TRACK_NAME}, Oak Mountain State Park, Pelham, Alabama`
+
 /** The site's own domain (D17): calendar events are named after it, whichever address served them. */
 export const SITE_DOMAIN = 'bmxtrackstatus.com'
 /** Who's asking, when the site fetches from another site. */

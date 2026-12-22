@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { vi } from 'vitest'
 import { TrackStatus } from '../../shared/track'
 import { fakeSite } from '../test/fakeApi'
+import { CONTACT } from '../../shared/contact'
+import { FEEDBACK_KEEP_DAYS } from '../../shared/feedback'
+import { QUESTION_KEEP_DAYS } from '../../shared/questionLog'
 import { ClosuresPage } from './ClosuresPage'
+import { PrivacyPage } from './PrivacyPage'
 import { FindTrackPage } from './FindTrackPage'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -26,6 +30,41 @@ describe('finding the track', () => {
     )
     expect(screen.getByRole('list', { name: 'Directions' })).toHaveTextContent(
       'Tranquility Road',
+    )
+  })
+})
+
+// What the site keeps, and why: COPPA's notice (user, 2026-12-22).
+describe('the privacy page', () => {
+  it('says how long questions and feedback are kept, from what the site does', () => {
+    render(<PrivacyPage />)
+    const page = screen.getByRole('article', { name: 'Privacy' })
+    expect(page).toHaveTextContent(
+      `keeps questions and answers for ${QUESTION_KEEP_DAYS} days`,
+    )
+    expect(page).toHaveTextContent(`Kept for ${FEEDBACK_KEEP_DAYS} days`)
+    expect(page).toHaveTextContent('There are no accounts and no ads.')
+  })
+
+  // Each outside service a visitor's words or address go to is named
+  // (review, 2026-12-22); Talk to Moto is gone, so no voice is mentioned.
+  it('names the outside services, and only what the site still does', () => {
+    render(<PrivacyPage />)
+    const page = screen.getByRole('article', { name: 'Privacy' })
+    expect(page).toHaveTextContent('Open-Meteo')
+    expect(page).toHaveTextContent('Google map')
+    expect(page).toHaveTextContent('runs on Cloudflare')
+    expect(page).toHaveTextContent(
+      'A moto sheet photo you send goes to Anthropic',
+    )
+    expect(page).not.toHaveTextContent(/voice|recording/i)
+  })
+
+  it("gives parents the track's number to call", () => {
+    render(<PrivacyPage />)
+    expect(screen.getByRole('link', { name: CONTACT.phone })).toHaveAttribute(
+      'href',
+      CONTACT.phoneLink,
     )
   })
 })

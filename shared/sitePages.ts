@@ -6,6 +6,8 @@ export const SitePath = {
   CLOSURES: '/closures',
   /** Riders' points, from USA BMX's standings (D44). */
   RIDERS: '/rider-points',
+  /** What the site keeps, and why: COPPA's notice (user, 2026-12-22). */
+  PRIVACY: '/privacy',
 } as const
 export type SitePath = (typeof SitePath)[keyof typeof SitePath]
 

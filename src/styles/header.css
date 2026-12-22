@@ -241,7 +241,8 @@
 }
 
 /* The same feedback form, from words in the footer (user, 2026-12-18). */
-.site-footer__feedback {
+.site-footer__feedback,
+.site-footer__link {
   min-height: 2.75rem;
   padding: 0;
   border: 0;
@@ -386,4 +387,10 @@
   display: inline-block;
   margin-top: 1rem;
   font-weight: 700;
+}
+
+/* Links in the footer, like Feedback beside them, tall enough to tap. */
+.site-footer__link {
+  display: inline-flex;
+  align-items: center;
 }

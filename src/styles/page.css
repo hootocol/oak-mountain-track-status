@@ -101,3 +101,16 @@
   border-color: rgb(255 255 255 / 0.35);
   color: var(--paper);
 }
+
+/* The privacy page: plain reading, a little room between its points. */
+.privacy ul {
+  padding-left: 1.25rem;
+}
+
+.privacy li + li {
+  margin-top: 0.75rem;
+}
+
+.privacy h2 {
+  margin-top: 2rem;
+}

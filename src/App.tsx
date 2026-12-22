@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { TRACK_ADDRESS } from '../shared/place'
 import { VersionPlate } from './components/VersionPlate'
 import { HolidaySky } from './components/HolidayScene'
 import { useAppUpdate } from './appUpdate'
@@ -19,6 +20,7 @@ import { AdminPage } from './pages/AdminPage'
 import { ClosuresPage } from './pages/ClosuresPage'
 import { FindTrackPage } from './pages/FindTrackPage'
 import { HomePage } from './pages/HomePage'
+import { PrivacyPage } from './pages/PrivacyPage'
 import { RiderPointsPage } from './pages/RiderPointsPage'
 import { SchedulePage } from './pages/SchedulePage'
 import { Path, isAdminPath, usePath } from './navigation'
@@ -37,6 +39,8 @@ function Page({ path }: { path: string }) {
       return <FindTrackPage />
     case Path.CLOSURES:
       return <ClosuresPage />
+    case Path.PRIVACY:
+      return <PrivacyPage />
     default:
       return (
         <div className="page">
@@ -109,10 +113,15 @@ function RiderSite({ path }: { path: string }) {
             />
           </main>
           <footer className="site-footer">
-            <p>Oak Mountain BMX, Oak Mountain State Park, Pelham, Alabama</p>
+            <p>{TRACK_ADDRESS}</p>
             <p>{whatsNew.link}</p>
             <p>
               <FeedbackButton page={path} inWords />
+            </p>
+            <p>
+              <Link to={Path.PRIVACY} className="site-footer__link">
+                Privacy
+              </Link>
             </p>
             <VersionPlate />
           </footer>
