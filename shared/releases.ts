@@ -38,6 +38,22 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.2',
+    date: '2026-12-22',
+    title: 'Track photos stay up',
+    fixed: [
+      {
+        what: "A camera's photo of the track could go missing for a few minutes before its next one came. The next photo now comes first.",
+      },
+      {
+        what: 'Tapping a "Something\'s new" alert with the status page already open on your phone now shows what\'s new.',
+      },
+      {
+        what: 'For track staff: tapping a fence alert now opens its camera clip, even when the site is already open on your phone.',
+      },
+    ],
+  },
+  {
     version: '1.22.1',
     date: '2026-12-21',
     title: 'Moto knows more',
