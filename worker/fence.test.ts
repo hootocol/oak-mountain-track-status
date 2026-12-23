@@ -174,6 +174,55 @@ describe('Watching for someone at the locked track (D47)', () => {
     expect(await alerts()).toHaveLength(1)
   })
 
+  // Blink's photo montages alerted as motion (user, 2026-12-22).
+  it('never keeps or alerts for a snapshot montage, and notes a kind it does not know', async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [
+      clip(6, later(1), { source: 'snapshot' }),
+      clip(7, later(1), { source: 'doorbell_press' }),
+    ]
+    await run(later(2))
+    expect(await kept()).toEqual([])
+    expect(await alerts()).toEqual([])
+    const noted = await env.DB.prepare(
+      'SELECT what, reason FROM site_error',
+    ).all<{
+      what: string
+      reason: string
+    }>()
+    expect(noted.results).toEqual([
+      {
+        what: "A Blink clip of a kind the site doesn't know wasn't taken as motion:",
+        reason: 'doorbell_press',
+      },
+    ])
+    // Blink lists it again for half an hour: noted once, not every minute.
+    await run(later(3))
+    await run(later(4))
+    const times = await env.DB.prepare('SELECT times FROM site_error').first<{
+      times: number
+    }>()
+    expect(times?.times).toBe(1)
+  })
+
+  it("doesn't note a clip from a camera that isn't picked, or from before it was", async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(NOW)
+    blink.state.clips = [
+      clip(8, later(1), {
+        source: 'doorbell_press',
+        cameraId: 12,
+        camera: 'First half',
+      }),
+      clip(9, later(-5), { source: 'doorbell_press' }),
+    ]
+    await run(later(2))
+    expect(
+      (await env.DB.prepare('SELECT what FROM site_error').all()).results,
+    ).toEqual([])
+  })
+
   // A clip still uploading may not play yet (user, 2026-12-19).
   it('waits for Blink to have the whole clip before it alerts', async () => {
     await setStatus(TrackStatus.CLOSED_WET)

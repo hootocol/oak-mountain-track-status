@@ -14,7 +14,7 @@ import {
   FENCE_TEST_PATH,
   FenceProblem,
   isPauseHours,
-  isMotionClip,
+  isLiveView,
   changedFenceSettings,
   fenceSettingsProblem,
   type AdminFence,
@@ -147,7 +147,7 @@ async function sendTest(
   const safe = new Set(keptWhileOn.map((clip) => clip.id))
   // Named as the site names it: Blink may leave a clip's camera name out.
   const newest = kept
-    .filter((clip) => !isMotionClip(clip.source) || safe.has(clip.id))
+    .filter((clip) => isLiveView(clip) || safe.has(clip.id))
     .flatMap((clip) => {
       const camera = cameraOf(clip, cameras)
       return camera?.is_fence_alert === 1

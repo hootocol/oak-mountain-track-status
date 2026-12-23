@@ -10,6 +10,7 @@ import {
   FenceReason,
   fenceState,
   isMotionClip,
+  unknownClipKind,
   type FenceSettings,
   type FenceState,
 } from '../shared/fence'
@@ -17,6 +18,7 @@ import { adminAlert, siteKey } from './alerts'
 import type { Env } from './api'
 import { SignInRefused, type Blink, type BlinkClip } from './blink'
 import { withBlink } from './cameras'
+import { noteError } from './siteErrors'
 import { latestStatus } from './trackDays'
 
 export const DAY_MS = 24 * 3_600_000
@@ -216,7 +218,9 @@ export async function runFenceWatch(
     'SELECT CAST(id AS TEXT) AS id FROM fence_clip',
   ).all<{ id: string }>()
   const seenIds = new Set(seen.map((clip) => clip.id))
-  const found = clips
+  // From picked cameras, recorded since alerts came on and the camera was
+  // picked, not deleted, whole (or waited for), and not kept already.
+  const candidates = clips
     .flatMap((clip) => {
       const camera = cameraOf(clip, cameras)
       return camera?.is_fence_alert === 1
@@ -228,11 +232,29 @@ export async function runFenceWatch(
         !clip.deleted &&
         (!clip.partial ||
           now.getTime() - Date.parse(clip.createdAt) >= PARTIAL_WAIT_MS) &&
-        isMotionClip(clip.source) &&
         clip.createdAt >= (pickedSince.get(clip.cameraId) ?? '') &&
         clip.createdAt >= since &&
         !seenIds.has(clip.id),
     )
+  // A kind of clip the site doesn't know is noted, so a new word Blink uses
+  // for motion is seen (user, 2026-12-22): once, by the clips recorded since
+  // the last read (Blink lists one again for half an hour), and once a word.
+  const noteFrom = row?.checked_at ?? onSince
+  const odd = new Set(
+    candidates
+      .filter((clip) => clip.createdAt >= noteFrom)
+      .map(unknownClipKind)
+      .filter((kind): kind is string => kind !== null),
+  )
+  for (const kind of odd)
+    await noteError(
+      env,
+      "A Blink clip of a kind the site doesn't know wasn't taken as motion:",
+      kind,
+      now,
+    )
+  const found = candidates
+    .filter(isMotionClip)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   // The newest alerts, unless one went in the last 12 hours. Claimed
   // first, so two reads that overlap can't both send one.

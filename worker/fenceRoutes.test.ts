@@ -643,6 +643,24 @@ describe('A test fence alert (D49; user, 2026-12-18)', () => {
     expect((await json(await test())).error).toBe(FenceProblem.TEST_CLIP)
   })
 
+  // A montage of Blink's photos isn't a clip someone chose (user, 2026-12-22).
+  it('never sends a snapshot montage', async () => {
+    listed = [clip(2, 11, 2 * DAY, { source: 'snapshot' })]
+    expect((await json(await test())).error).toBe(FenceProblem.TEST_CLIP)
+    expect(await testAlerts()).toEqual([])
+  })
+
+  it('knows a Live View by the word in its address, when Blink gives no source', async () => {
+    listed = [
+      clip(3, 11, DAY, {
+        source: null,
+        address:
+          '/media/EVM-777332016-1797977200000-1518573-sonoran-613666-liveview-7722253273730983216/video/contents',
+      }),
+    ]
+    expect((await json(await test())).camera).toBe('Gate')
+  })
+
   it('takes a Live View save, so a clip can be made from the Blink app', async () => {
     listed = [clip(2, 11, 2 * DAY, MOTION), clip(6, 11, 3 * HOUR)]
     await test()

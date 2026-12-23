@@ -240,11 +240,61 @@ export const FenceProblem = {
   TEST_BLINK: "Blink's clips couldn't be read. Try again in a few minutes.",
 } as const
 
+/** What Blink says of a clip: what made it, and its address. */
+export interface ClipKindOf {
+  source: string | null
+  address: string
+}
+
+/** Blink's words for motion (`pir`, `cv_motion`). */
+const MOTION_KIND = /^pir$|motion/i
+/** A Live View someone saved by watching in the Blink app. */
+const LIVE_KIND = /live/i
+/** A montage of Blink's photos (user, 2026-12-22): not motion. */
+const STILL_KIND = /snapshot/i
+
 /**
- * Whether a clip is one motion made, by what Blink says made it: anything
- * but a Live View save, which someone made by watching (D47). Blink's own
- * words for motion vary (`pir`, `cv_motion`); one it doesn't say counts.
+ * Blink's words for what made a clip: its `source`, and the word its
+ * address carries (`…-613666-pir-7722…/video/contents`, seen 2026-12-22).
  */
-export function isMotionClip(source: string | null): boolean {
-  return source === null || !/live/i.test(source)
+function clipKinds({ source, address }: ClipKindOf): string[] {
+  const named = /-([a-z_]+)-\d+\/video\/contents$/i.exec(address)?.[1]
+  return [source, named].filter(
+    (kind): kind is string => typeof kind === 'string' && kind !== '',
+  )
+}
+
+/**
+ * Whether a clip is one motion made (D47): only one Blink calls motion, and
+ * never one either word calls a montage of its photos or a Live View save
+ * (user, 2026-12-22: "it's any clip that captured motion"). A word the site
+ * doesn't know beside a motion word doesn't veto it; it's noted instead.
+ */
+export function isMotionClip(clip: ClipKindOf): boolean {
+  const kinds = clipKinds(clip)
+  return (
+    kinds.some((kind) => MOTION_KIND.test(kind)) &&
+    !kinds.some((kind) => LIVE_KIND.test(kind) || STILL_KIND.test(kind))
+  )
+}
+
+/** Whether a clip is a Live View someone saved in the Blink app. */
+export function isLiveView(clip: ClipKindOf): boolean {
+  return clipKinds(clip).some((kind) => LIVE_KIND.test(kind))
+}
+
+/**
+ * The word for a kind of clip the site doesn't know, to be noted, so a new
+ * word Blink uses for motion is seen rather than missed; null when known.
+ */
+export function unknownClipKind(clip: ClipKindOf): string | null {
+  const kinds = clipKinds(clip)
+  if (kinds.length === 0) return 'none given'
+  const odd = kinds.find(
+    (kind) =>
+      !MOTION_KIND.test(kind) &&
+      !LIVE_KIND.test(kind) &&
+      !STILL_KIND.test(kind),
+  )
+  return odd ?? null
 }

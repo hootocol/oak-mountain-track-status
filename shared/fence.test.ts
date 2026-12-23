@@ -4,7 +4,9 @@ import {
   FenceReason,
   fenceSettingsProblem,
   fenceState,
+  isLiveView,
   isMotionClip,
+  unknownClipKind,
   type FenceSettings,
 } from './fence'
 import { TrackStatus } from './track'
@@ -135,11 +137,51 @@ describe('Fence alert settings as sent by the admin page', () => {
 })
 
 describe('Which clips are motion clips', () => {
-  it('counts motion clips, and never a Live View save', () => {
-    expect(isMotionClip('pir')).toBe(true)
-    expect(isMotionClip('cv_motion')).toBe(true)
-    expect(isMotionClip(null)).toBe(true)
-    expect(isMotionClip('liveview')).toBe(false)
-    expect(isMotionClip('live_view')).toBe(false)
+  const PLAIN = '/api/v2/accounts/99/media/clip/1.mp4'
+  /** As Blink's addresses name a clip's kind (seen 2026-12-22). */
+  const named = (kind: string) =>
+    `/media/EVM-777332016-1797977200000-1518573-sonoran-613666-${kind}-7722253273730983216/video/contents`
+  const clip = (source: string | null, address = PLAIN) => ({
+    source,
+    address,
+  })
+
+  it("counts only what Blink calls motion, by its source or its address's word", () => {
+    expect(isMotionClip(clip('pir'))).toBe(true)
+    expect(isMotionClip(clip('cv_motion'))).toBe(true)
+    expect(isMotionClip(clip(null, named('pir')))).toBe(true)
+    expect(isMotionClip(clip('pir', named('pir')))).toBe(true)
+    // A word it doesn't know beside Blink's word for motion doesn't veto
+    // it (review, 2026-12-22): only a snapshot or a Live View does.
+    expect(isMotionClip(clip('pir', named('sonoran')))).toBe(true)
+  })
+
+  // A montage of Blink's photos alerted as motion (user, 2026-12-22): "it's
+  // any clip that captured motion".
+  it('never counts a snapshot montage, a Live View save, or a kind it does not know', () => {
+    expect(isMotionClip(clip('snapshot'))).toBe(false)
+    expect(isMotionClip(clip(null, named('snapshot')))).toBe(false)
+    expect(isMotionClip(clip('pir', named('snapshot')))).toBe(false)
+    expect(isMotionClip(clip('liveview'))).toBe(false)
+    expect(isMotionClip(clip('live_view'))).toBe(false)
+    expect(isMotionClip(clip('doorbell_press'))).toBe(false)
+    expect(isMotionClip(clip(null))).toBe(false)
+  })
+
+  it('tells a Live View save from a snapshot', () => {
+    expect(isLiveView(clip('liveview'))).toBe(true)
+    expect(isLiveView(clip(null, named('liveview')))).toBe(true)
+    expect(isLiveView(clip('snapshot'))).toBe(false)
+    expect(isLiveView(clip('pir'))).toBe(false)
+  })
+
+  // So a new word Blink uses for motion is seen, not missed for good.
+  it('names a kind it does not know, and only that', () => {
+    expect(unknownClipKind(clip('doorbell_press'))).toBe('doorbell_press')
+    expect(unknownClipKind(clip(null))).toBe('none given')
+    expect(unknownClipKind(clip('pir'))).toBeNull()
+    expect(unknownClipKind(clip('snapshot'))).toBeNull()
+    expect(unknownClipKind(clip('liveview'))).toBeNull()
+    expect(unknownClipKind(clip('pir', named('sonoran')))).toBe('sonoran')
   })
 })
