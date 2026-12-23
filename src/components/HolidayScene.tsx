@@ -1,4 +1,4 @@
-import { Holiday, holidayAt, type HolidayLook } from '../../shared/holidays'
+import { santaFlies, type HolidayLook } from '../../shared/holidays'
 import { HolidayArt, holidayArt, useDrawing } from '../holidayArt'
 import { Path } from '../navigation'
 import { useNow } from '../useNow'
@@ -23,13 +23,13 @@ export function HolidayScene({ look }: { look: HolidayLook | null }) {
 
 /**
  * Santa on Christmas Eve, flying high across the whole top of the front
- * page, over the header, back and forth (user, 2026-12-14). Its own clock,
- * so the rest of the site isn't redrawn every minute.
+ * page, over the header, back and forth (user, 2026-12-14), from noon
+ * (user, 2026-12-23). Its own clock, so the rest of the site isn't redrawn
+ * every minute.
  */
 export function HolidaySky({ path }: { path: string }) {
   const now = useNow()
-  const flying =
-    path === Path.HOME && holidayAt(now)?.holiday === Holiday.CHRISTMAS_EVE
+  const flying = path === Path.HOME && santaFlies(now)
   const svg = useDrawing(flying ? HolidayArt.SANTA : null)
   if (!flying || !svg) return null
   return (

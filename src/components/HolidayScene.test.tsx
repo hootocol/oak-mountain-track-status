@@ -126,8 +126,8 @@ describe('Santa across the top of the page on Christmas Eve (user, 2026-12-14)',
     vi.setSystemTime(new Date(utc))
   }
 
-  it('flies Santa and his red-nosed reindeer over the front page from 5 pm', async () => {
-    at('2026-12-24T23:00:00Z')
+  it('flies Santa and his red-nosed reindeer over the front page from noon (user, 2026-12-23)', async () => {
+    at('2026-12-24T18:00:00Z')
     const { container } = render(<HolidaySky path={Path.HOME} />)
     await waitFor(() =>
       expect(container.querySelector('[data-part="santa"]')).not.toBeNull(),
@@ -139,8 +139,8 @@ describe('Santa across the top of the page on Christmas Eve (user, 2026-12-14)',
     expect(container.querySelector('[data-part="nose"]')).not.toBeNull()
   })
 
-  it('waits until 5 pm', async () => {
-    at('2026-12-24T22:59:00Z')
+  it('waits until noon', async () => {
+    at('2026-12-24T17:59:00Z')
     const { container } = render(<HolidaySky path={Path.HOME} />)
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(container).toBeEmptyDOMElement()

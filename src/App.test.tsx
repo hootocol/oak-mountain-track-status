@@ -61,6 +61,21 @@ describe('Santa on Christmas Eve (user, 2026-12-14)', () => {
       ).not.toBeNull(),
     )
   })
+
+  it('flies from noon over the ordinary daytime header, before the night sky (user, 2026-12-23)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // Noon at the track.
+    vi.setSystemTime(new Date('2026-12-24T18:00:00Z'))
+    fakeSite()
+    fakePush()
+    const { container } = render(<App />)
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector('.holiday-sky [data-part="santa"]'),
+      ).not.toBeNull(),
+    )
+    expect(container.querySelector('.holiday')).toBeNull()
+  })
 })
 
 describe('swiping between pages (user, 2026-12-14)', () => {

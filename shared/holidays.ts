@@ -34,6 +34,9 @@ export interface HolidayLook {
 const CHRISTMAS_EVE_FROM = '17:00'
 const NEW_YEARS_EVE_FROM = '18:00'
 const NOON = '12:00'
+const CHRISTMAS_EVE_DAY = '12-24'
+/** Santa takes off earlier than the night sky: noon (user, 2026-12-23). */
+const SANTA_FLIES_FROM = NOON
 const FOURTH_DARK_FROM = '20:30'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -95,7 +98,7 @@ function holidayOn(date: string, time: string): Holiday | null {
       return Holiday.HALLOWEEN
     case '11-11':
       return Holiday.VETERANS_DAY
-    case '12-24':
+    case CHRISTMAS_EVE_DAY:
       return time >= CHRISTMAS_EVE_FROM ? Holiday.CHRISTMAS_EVE : null
     case '12-25':
       return Holiday.CHRISTMAS
@@ -109,6 +112,18 @@ function holidayOn(date: string, time: string): Holiday | null {
   if (date === memorialDay(year)) return Holiday.MEMORIAL_DAY
   if (date === thanksgiving(year)) return Holiday.THANKSGIVING
   return null
+}
+
+/**
+ * Whether Santa is flying across the top of the front page: Christmas Eve
+ * from noon to midnight by the track's clock, over the ordinary header
+ * until the night sky comes out at 5 pm.
+ */
+export function santaFlies(now: Date): boolean {
+  return (
+    trackDate(now).slice(5) === CHRISTMAS_EVE_DAY &&
+    trackTimeOfDay(now) >= SANTA_FLIES_FROM
+  )
 }
 
 /** The holiday look for this moment at the track, or null on an ordinary day. */
