@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.7',
+    date: '2026-12-22',
+    title: 'A truer track forecast',
+    fixed: [
+      {
+        what: 'The track forecast no longer counts the same storm twice, so it stops holding the track closed days after it should dry, and a cold day is now 40° and under.',
+      },
+    ],
+  },
+  {
     version: '1.22.6',
     date: '2026-12-22',
     title: 'No practice, said right',
