@@ -899,7 +899,7 @@ describe('the facts sent with a question', () => {
     ].map((date) => ({
       date,
       rain: date === '2026-12-17' ? 1.5 : 0,
-      high: 45,
+      high: 35,
       chance: 0,
       nightRain: 0,
       sunHours: null,

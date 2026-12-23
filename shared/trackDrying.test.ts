@@ -56,9 +56,9 @@ describe('the chances the track is open (D32)', () => {
 
   // As the operator's days of drying had it: heavy rain, 4 cold days.
   it('keeps a cold track closed 2 sunny days after 1.4 in, maybe the 3rd', () => {
-    const cold = { high: 45, sunHours: 9, evaporation: 0.063 }
+    const cold = { high: 35, sunHours: 9, evaporation: 0.063 }
     const days = week({
-      [-1]: { rain: 1.4, high: 45 },
+      [-1]: { rain: 1.4, high: 35 },
       0: cold,
       1: cold,
       2: cold,
@@ -86,7 +86,7 @@ describe('the chances the track is open (D32)', () => {
     const after = (high: number) =>
       on(openChances(week({ [-1]: { rain: 0.8 }, 0: { high } }), TODAY), 0)
         .chance
-    expect(after(45)).toBe(OpenChance.LIKELY_CLOSED)
+    expect(after(35)).toBe(OpenChance.LIKELY_CLOSED)
     expect(after(85)).toBe(OpenChance.LIKELY_OPEN)
   })
 
@@ -108,7 +108,7 @@ describe('the chances the track is open (D32)', () => {
     ).toBe(OpenChance.LIKELY_OPEN)
     expect(
       on(
-        openChances(week({ 1: { rain: 0.22, chance: 70, high: 45 } }), TODAY),
+        openChances(week({ 1: { rain: 0.22, chance: 70, high: 35 } }), TODAY),
         1,
       ).chance,
     ).toBe(OpenChance.LIKELY_CLOSED)
@@ -121,9 +121,20 @@ describe('the chances the track is open (D32)', () => {
     expect(night(0.29, 85).chance).toBe(OpenChance.LIKELY_OPEN)
     expect(night(0.25, 65).chance).toBe(OpenChance.LIKELY_CLOSED)
     expect(night(0.24, 65).chance).toBe(OpenChance.LIKELY_OPEN)
-    expect(night(0.2, 45).chance).toBe(OpenChance.LIKELY_CLOSED)
-    expect(night(0.19, 45).chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(night(0.2, 35).chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(night(0.19, 35).chance).toBe(OpenChance.LIKELY_OPEN)
     expect(night(0.25, 65).why).toContain('0.25 in of rain overnight')
+  })
+
+  // Cold was under 50°F (user, 2026-12-22: "40° and under").
+  it('counts a day above 40 as mild, and 40 and under as cold', () => {
+    const night = (high: number) =>
+      on(openChances(week({ 0: { nightRain: 0.22, high } }), TODAY), 0)
+    expect(night(45).chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(night(40.1).chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(night(40).chance).toBe(OpenChance.LIKELY_CLOSED)
+    expect(night(40).why).toContain('on a cold day')
+    expect(COLD_F).toBe(40)
   })
 
   it("lets Dec 14's 0.21 in overnight on a mild day go by", () => {
@@ -157,8 +168,8 @@ describe('the chances the track is open (D32)', () => {
         expect(night(0.34, 85, sky)).toBe(OpenChance.LIKELY_OPEN)
         expect(night(0.3, 65, sky)).toBe(OpenChance.LIKELY_CLOSED)
         expect(night(0.29, 65, sky)).toBe(OpenChance.LIKELY_OPEN)
-        expect(night(0.25, 45, sky)).toBe(OpenChance.LIKELY_CLOSED)
-        expect(night(0.24, 45, sky)).toBe(OpenChance.LIKELY_OPEN)
+        expect(night(0.25, 35, sky)).toBe(OpenChance.LIKELY_CLOSED)
+        expect(night(0.24, 35, sky)).toBe(OpenChance.LIKELY_OPEN)
       }
     })
 
@@ -282,12 +293,12 @@ describe('the chances the track is open (D32)', () => {
 // (user, 2026-12-18: "consider rain amounts from the previous 5 days with
 // reduced impact factor as the rain/weather ages").
 describe('a meter of the water in the track (user, 2026-12-18)', () => {
-  const SUNNY_COLD = { high: 45, sunHours: 9, evaporation: 0.063 }
+  const SUNNY_COLD = { high: 35, sunHours: 9, evaporation: 0.063 }
   const SUNNY_MILD = { high: 65, sunHours: 9, evaporation: 0.11 }
 
   it("counts a 55% chance of rain in full, so it isn't ignored", () => {
     const soaked = {
-      1: { rain: 1, chance: 90, high: 45 },
+      1: { rain: 1, chance: 90, high: 35 },
       2: SUNNY_COLD,
       3: SUNNY_COLD,
       4: SUNNY_COLD,
@@ -308,9 +319,9 @@ describe('a meter of the water in the track (user, 2026-12-18)', () => {
     const rainAt = (chance: number) =>
       openChances(
         week({
-          1: { rain: 1.2, chance, high: 45 },
-          2: { high: 45 },
-          3: { high: 45 },
+          1: { rain: 1.2, chance, high: 35 },
+          2: { high: 35 },
+          3: { high: 35 },
         }),
         TODAY,
       )
@@ -424,8 +435,8 @@ describe('a meter of the water in the track (user, 2026-12-18)', () => {
       [-1]: { rain: 0.45, sunHours: 9 },
       0: { sunHours: 9, evaporation: 0.03 },
       1: { sunHours: 9, evaporation: 0.03 },
-      2: { high: 45, evaporation: 0.01 },
-      3: { high: 45, evaporation: 0.01 },
+      2: { high: 35, evaporation: 0.01 },
+      3: { high: 35, evaporation: 0.01 },
     })
     const rank = { likely_open: 0, unsure: 1, likely_closed: 2 }
     const ranks = [0, 1, 2, 3].map(
@@ -522,7 +533,9 @@ describe('the rules in plain words, for the forecast review (user, 2026-12-14)',
 
   it('says every number from the rules themselves, so it never drifts', () => {
     expect(RULES_IN_WORDS).toContain(`${HOT_F}°F`)
-    expect(RULES_IN_WORDS).toContain(`${COLD_F}°F`)
+    expect(RULES_IN_WORDS).toContain(`cold at ${COLD_F}°F or under`)
+    // Hours ahead are the newest forecast's (user, 2026-12-22).
+    expect(RULES_IN_WORDS).toContain('the newest forecast for hours ahead')
     expect(RULES_IN_WORDS).toContain(
       `${WETTING_IN.hot} in on a hot day, ${WETTING_IN.mild} in on a mild day, ${WETTING_IN.cold} in on a cold day`,
     )

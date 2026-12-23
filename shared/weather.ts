@@ -193,8 +193,9 @@ function averaged(
 
 /**
  * Open-Meteo's reply (requested by `weatherUrl`), or null if it can't be
- * read. With `memory`, the track forecast's rain and chance of rain are each
- * hour's most from recent runs (user, 2026-12-13); with `measured`, each hour
+ * read. With `memory`, the track forecast's rain and chance of rain for each
+ * hour already past are its most from recent runs (user, 2026-12-13; hours
+ * ahead the newest forecast's, user, 2026-12-22); with `measured`, each hour
  * measured nearby takes what was measured, over both, and so does the rain
  * shown as fallen (user, 2026-12-14).
  */
@@ -236,7 +237,7 @@ export function readWeather(
     readings: T,
   ) => withMeasured(readings, measured, offset)
   const hourlyRain = averaged(measuredHours(hourly), 'precipitation', 4)
-  const remembered = measuredHours(withRemembered(hourly, memory))
+  const remembered = measuredHours(withRemembered(hourly, memory, current.time))
   const rememberedRain = averaged(remembered, 'precipitation', 4)
   const nights = nightRain(remembered, rememberedRain)
   const trackDay = trackDayRain(remembered, rememberedRain)

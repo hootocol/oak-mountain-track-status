@@ -713,8 +713,10 @@ describe('why the forecast says what it does (user, 2026-12-13)', () => {
     expect(pane).not.toBeInTheDocument()
   })
 
-  // A newer forecast run can drop rain an earlier one saw (user, 2026-12-13).
-  it('remembers rain a newer forecast run dropped', async () => {
+  // A newer forecast run can drop rain an earlier one saw (user,
+  // 2026-12-13), but the hours ahead are the newest run's: runs that
+  // disagreed on a storm's timing counted its rain twice (user, 2026-12-22).
+  it('takes the newest forecast for the days ahead, not rain an earlier run had', async () => {
     const weather = dryWeek()
     const hourly = weather.hourly as Record<string, unknown[]>
     hourly.precipitation_probability = hourly.time.map(() => 0)
@@ -729,9 +731,7 @@ describe('why the forecast says what it does (user, 2026-12-13)', () => {
     expect(at).toBeGreaterThan(0)
     render(<HomePage />)
     await screen.findByText('68°')
-    expect(
-      dayButton('Monday, December 21: Likely closed: wet track'),
-    ).toBeVisible()
+    expect(dayButton('Monday, December 21: Likely open')).toBeVisible()
   })
 
   // Forecast rain can be far off what fell (user, 2026-12-14).

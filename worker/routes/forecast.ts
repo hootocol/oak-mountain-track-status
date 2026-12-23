@@ -45,8 +45,9 @@ export async function weatherReply(): Promise<unknown> {
 }
 
 /**
- * The weather at the track, its rain and chance of rain raised to what
- * recent forecast runs saw (user, 2026-12-13), and each hour measured nearby
+ * The weather at the track, its rain and chance of rain for hours already
+ * past raised to what recent forecast runs saw (user, 2026-12-13; hours
+ * ahead the newest run's, user, 2026-12-22), and each hour measured nearby
  * as measured (user, 2026-12-14); null when Open-Meteo can't be read.
  * Without what's remembered or measured, the forecast alone.
  */

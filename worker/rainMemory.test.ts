@@ -150,9 +150,12 @@ describe('remembering forecast runs (user, 2026-12-13)', () => {
     expect(await none.json()).toEqual({ memory: null, measured: null })
   })
 
-  it('gives Moto and the morning check the rain a newer run dropped', async () => {
+  it('gives Moto and the morning check the rain a newer run dropped, once its hour is past', async () => {
     await rememberForecast(env, minutes(-60), openMeteo(0.27))
-    vi.stubGlobal('fetch', async () => Response.json(reply(0)))
+    // The newest run, at 2:15 AM: 1 AM is past.
+    const newest = reply(0)
+    newest.current.time = '2026-12-14T02:15'
+    vi.stubGlobal('fetch', async () => Response.json(newest))
     const weather = (await forecast(env, NOW))!
     expect(weather.rainDays.find((d) => d.date === '2026-12-14')).toMatchObject(
       { rain: 0.27, chance: 60 },

@@ -5,8 +5,10 @@ import { addDays } from './trackTime'
  * The track forecast remembers (user, 2026-12-13): a forecast run can drop
  * rain an earlier one saw, and then the rain falls anyway. So the site keeps
  * each run's hourly rain and chance of rain for yesterday through 2 days
- * ahead, and for each hour uses the most any run in the last
- * `REMEMBER_HOURS` gave it.
+ * ahead, and for each hour already past uses the most any run in the last
+ * `REMEMBER_HOURS` gave it. Hours ahead are the newest forecast's: runs that
+ * disagreed on a storm's timing had its rain counted twice, 2.13 in for the
+ * newest forecast's 1.04 (user, 2026-12-22).
  */
 export const RAIN_MEMORY_PATH = `${API}/rain-memory`
 /** Runs this recent are remembered. */
@@ -103,12 +105,15 @@ export function mostOf(runs: readonly RememberedRun[]): RememberedRun | null {
 }
 
 /**
- * Open-Meteo's hourly readings with each remembered hour raised to what was
- * remembered where that's more; the rest as forecast.
+ * Open-Meteo's hourly readings with each remembered hour up to `now` (its
+ * `YYYY-MM-DDTHH:MM`) raised to what was remembered where that's more; the
+ * rest as forecast. An hour's rain is the hour up to its stamp, so 2 AM's is
+ * past at 2:30.
  */
 export function withRemembered<T extends Record<string, unknown> | undefined>(
   hourly: T,
   memory: RememberedRun | null,
+  now: string,
 ): T {
   const time = hourly?.time
   if (!hourly || !memory || !Array.isArray(time)) return hourly
@@ -119,7 +124,9 @@ export function withRemembered<T extends Record<string, unknown> | undefined>(
     if (!Array.isArray(list) || !list.every(isReading)) continue
     raised[name] = list.map((value, i) => {
       const j = at.get(time[i])
-      return j === undefined ? value : most(value, remembered[j])
+      return j === undefined || !(time[i] <= now)
+        ? value
+        : most(value, remembered[j])
     })
   }
   return raised as T

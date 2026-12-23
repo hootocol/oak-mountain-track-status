@@ -30,9 +30,12 @@ export interface DayChance {
 const Warmth = { HOT: 'hot', MILD: 'mild', COLD: 'cold' } as const
 type Warmth = (typeof Warmth)[keyof typeof Warmth]
 
-/** °F: hot from 80, cold under 50 (under 40 dries no slower that anyone can tell). */
+/**
+ * °F: hot from 80, cold at 40 and under (was under 50: user, 2026-12-22, "40° and
+ * under"). The typical evaporation below was measured at the old cutoff.
+ */
 export const HOT_F = 80
-export const COLD_F = 50
+export const COLD_F = 40
 /**
  * Rain overnight, or in a day from 7 PM the night before to 7 PM (the night
  * and the day together; user, 2026-12-13), that wets the track: less goes by.
@@ -131,8 +134,8 @@ const WARMTHS = Object.values(Warmth)
  * the site does. They say every rule `openChances` runs, in its order.
  */
 export const RULES_IN_WORDS = [
-  `The rain is from weather models for the park (Open-Meteo, the average of ${WEATHER_MODELS.length} models, each hour the most any recent forecast run had), but for hours already past, which are the rain measured at the Weather Service's stations at the Alabaster and Birmingham airports (the higher of the two) where they reported. None of it is a gauge at the track.`,
-  `A day is hot at ${HOT_F}°F or more, cold under ${COLD_F}°F, and mild between, by its high.`,
+  `The rain is from weather models for the park (Open-Meteo, the average of ${WEATHER_MODELS.length} models: the newest forecast for hours ahead), but for hours already past, which are the rain measured at the Weather Service's stations at the Alabaster and Birmingham airports (the higher of the two) where they reported, and where neither reported the most any recent forecast run had. None of it is a gauge at the track.`,
+  `A day is hot at ${HOT_F}°F or more, cold at ${COLD_F}°F or under, and mild between, by its high.`,
   `A day's rain counts from 7 PM the night before to 7 PM. It closes the track at ${WARMTHS.map((w) => `${WETTING_IN[w]} in on a ${w} day`).join(', ')}.`,
   `On a day the forecast shows sunny (${SUNNY_HOURS} hours of sunshine or more) or windy (a top wind of ${WINDY_MPH} mph or more), it closes the track at ${WARMTHS.map((w) => `${WETTING_IN_SUNNY_OR_WINDY[w]} in on a ${w} day`).join(', ')}.`,
   `The track is a meter of the water in it, starting empty a week back (the oldest weather the site reads). Each day it keeps e^-(${DRAIN_PER_DAY} + ${PULL_PER_INCH} × the day's evaporation in inches) of the water it had (${WARMTHS.map((w) => `a typical ${w} day keeps about ${Math.round(100 * Math.exp(-(DRAIN_PER_DAY + PULL_PER_INCH * TYPICAL_EVAPORATION[w])))}%`).join(', ')}), then the day's rain goes in. Rain that has fallen counts in full. Today only its overnight rain counts as fallen; the rest of today's rain counts as forecast. Forecast rain counts in full at a ${FULL_RAIN_PERCENT}% chance or more, or with no chance given. Less likely rain counts by its chance (a ${FULL_RAIN_PERCENT / 2}% chance counts half), but alone it can make a day only could go either way: only rain that fell or is at least ${FULL_RAIN_PERCENT}% likely can make the meter say likely closed. A day's own forecast rain under a ${LIKELY_RAIN_PERCENT}% chance isn't in that day's own meter (its chance is said instead), only in the days after. The evaporation is the forecast's (its sun, wind, warmth and dryness in one), or when not given ${WARMTHS.map((w) => `${TYPICAL_EVAPORATION[w]} in on a ${w} day`).join(', ')}. So old rain counts for less as it ages, and more rain takes longer to dry.`,
@@ -148,13 +151,13 @@ const warmthOf = (high: number | null): Warmth =>
     ? Warmth.MILD
     : high >= HOT_F
       ? Warmth.HOT
-      : high < COLD_F
+      : high <= COLD_F
         ? Warmth.COLD
         : Warmth.MILD
 const WARMTH_WORDS: Record<Warmth, string> = {
   hot: `hot (${HOT_F}°F or more)`,
   mild: 'mild',
-  cold: `cold (under ${COLD_F}°F)`,
+  cold: `cold (${COLD_F}°F or under)`,
 }
 
 /** A chance as said after "a": `an 8% chance`, `a 45% chance`. */

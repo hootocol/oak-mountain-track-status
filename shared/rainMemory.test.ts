@@ -27,6 +27,9 @@ function reply(rainAt: Record<string, number> = {}) {
   }
 }
 
+/** After every hour in `reply`, so all of them are past. */
+const LATER = '2026-12-18T00:00'
+
 describe('remembering recent forecasts (user, 2026-12-13)', () => {
   it('keeps the rain and its chance, yesterday through 2 days ahead', () => {
     const run = runToRemember(reply({ [hour(14, 1)]: 0.27 }))!
@@ -79,7 +82,11 @@ describe('remembering recent forecasts (user, 2026-12-13)', () => {
     const memory = runToRemember(
       reply({ [hour(14, 1)]: 0.27, [hour(14, 2)]: 0.1 }),
     )
-    const raised = withRemembered(fresh.hourly, memory) as typeof fresh.hourly
+    const raised = withRemembered(
+      fresh.hourly,
+      memory,
+      LATER,
+    ) as typeof fresh.hourly
     const at = (h: string) => raised.time.indexOf(h)
     expect(raised.precipitation_best_match[at(hour(14, 1))]).toBe(0.27)
     expect(raised.precipitation_best_match[at(hour(14, 2))]).toBe(0.5)
@@ -98,8 +105,39 @@ describe('remembering recent forecasts (user, 2026-12-13)', () => {
     const raised = withRemembered(
       fresh.hourly,
       runToRemember(reply({ [hour(14, 1)]: 0.27 })),
+      LATER,
     ) as typeof fresh.hourly
     expect(raised.precipitation_best_match[i]).toBe(0.27)
+  })
+
+  // Taking each hour's most from runs that disagreed on a storm's timing
+  // counted its rain twice: 2.13 in for the newest forecast's 1.04 (user,
+  // 2026-12-22). Hours ahead are the newest forecast's; only hours past
+  // are raised.
+  it('raises only the hours already past, leaving the hours ahead as forecast', () => {
+    const fresh = reply({ [hour(14, 2)]: 0.1 })
+    const memory = runToRemember(
+      reply({ [hour(14, 1)]: 0.27, [hour(14, 2)]: 0.5, [hour(14, 3)]: 0.4 }),
+    )
+    const raised = withRemembered(
+      fresh.hourly,
+      memory,
+      '2026-12-14T02:30',
+    ) as typeof fresh.hourly
+    const at = (h: string) => raised.time.indexOf(h)
+    expect(raised.precipitation_best_match[at(hour(14, 1))]).toBe(0.27)
+    // 2 AM's rain is the hour up to 2, so it's past at 2:30, and at 2:00.
+    expect(
+      (
+        withRemembered(
+          fresh.hourly,
+          memory,
+          '2026-12-14T02:00',
+        ) as typeof fresh.hourly
+      ).precipitation_best_match[at(hour(14, 2))],
+    ).toBe(0.5)
+    expect(raised.precipitation_best_match[at(hour(14, 2))]).toBe(0.5)
+    expect(raised.precipitation_best_match[at(hour(14, 3))]).toBe(0)
   })
 
   it('reads a remembered run back, or nothing from one that is wrong', () => {
@@ -117,7 +155,9 @@ describe('remembering recent forecasts (user, 2026-12-13)', () => {
 
   it('leaves the forecast as it is with nothing remembered', () => {
     const fresh = reply()
-    expect(withRemembered(fresh.hourly, null)).toBe(fresh.hourly)
-    expect(withRemembered(undefined, runToRemember(reply()))).toBeUndefined()
+    expect(withRemembered(fresh.hourly, null, LATER)).toBe(fresh.hourly)
+    expect(
+      withRemembered(undefined, runToRemember(reply()), LATER),
+    ).toBeUndefined()
   })
 })

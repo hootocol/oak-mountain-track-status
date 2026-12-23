@@ -373,6 +373,25 @@ describe('the weather at the track', () => {
     expect(remembered.rainLast24h).toBe(0)
   })
 
+  // Runs that disagreed on a storm's timing counted its rain twice (user,
+  // 2026-12-22): the hours ahead are the newest forecast's.
+  it('leaves the hours ahead as the newest forecast has them', () => {
+    const earlier = reply() as any
+    earlier.hourly.precipitation = earlier.hourly.time.map((h: string) =>
+      h === '2026-12-19T16:00' ? 0.27 : 0,
+    )
+    earlier.hourly.precipitation_probability = earlier.hourly.time.map(
+      (h: string) => (h === '2026-12-19T16:00' ? 65 : 0),
+    )
+    const fresh = reply() as any
+    fresh.hourly.precipitation = fresh.hourly.time.map(() => 0)
+    fresh.hourly.precipitation_probability = fresh.hourly.time.map(() => 0)
+    const day = readWeather(fresh, runToRemember(earlier))!.rainDays.find(
+      (d) => d.date === '2026-12-19',
+    )!
+    expect(day).toMatchObject({ rain: 0, chance: 0 })
+  })
+
   // Forecast rain for hours already past can be far off (user, 2026-12-14).
   it("puts rain measured nearby in place of the forecast's and the remembered runs'", () => {
     const earlier = reply() as any
@@ -607,7 +626,9 @@ describe('the weather at the track', () => {
       earlier.hourly.precipitation_ecmwf_ifs025 = earlier.hourly.time.map(
         (h: string) => (h === '2026-12-19T15:00' ? 0.9 : 0),
       )
+      // Late enough that 3 PM is past: hours ahead aren't raised.
       const fresh = models() as any
+      fresh.current = { ...fresh.current, time: '2026-12-19T16:15' }
       const day = (w: ReturnType<typeof readWeather>) =>
         w!.rainDays.find((d) => d.date === '2026-12-19')!.rain
       // The 19th's 7 PM to 7 PM: 0.05 and 0.1 in at 1 and 2 PM (ICON knows
