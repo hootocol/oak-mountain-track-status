@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.6',
+    date: '2026-12-22',
+    title: 'No practice, said right',
+    fixed: [
+      {
+        what: "With the track closed, the no-practice alert now says it's closed and why, not that it's open for riding, and the front page says there's no practice.",
+      },
+    ],
+  },
+  {
     version: '1.22.5',
     date: '2026-12-22',
     title: 'Fence clips are real motion',
