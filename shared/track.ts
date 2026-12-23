@@ -118,7 +118,12 @@ export const TrackView = {
 } as const
 export type TrackViewState =
   | { kind: typeof TrackView.OPEN }
-  | { kind: typeof TrackView.CLOSED; reason: ClosedStatus }
+  | {
+      kind: typeof TrackView.CLOSED
+      reason: ClosedStatus
+      /** Today's practice, called off, until it would have ended (user, 2026-12-22). */
+      noPractice?: Practice
+    }
   | { kind: typeof TrackView.RACE_DAY; race: Race }
   | { kind: typeof TrackView.PRACTICE; practice: Practice }
   | { kind: typeof TrackView.NO_PRACTICE; practice: Practice }
@@ -137,12 +142,18 @@ export function trackView(
   practice: Practice | null = null,
   time = '00:00',
 ): TrackViewState {
+  const practiceToday =
+    practice?.date === today && time < practice.end ? practice : null
   if (status !== null && status !== TrackStatus.OPEN) {
-    return { kind: TrackView.CLOSED, reason: status }
+    // Practice called off is still said on a closed track (user, 2026-12-22).
+    return practiceToday !== null && !practiceToday.isOn
+      ? { kind: TrackView.CLOSED, reason: status, noPractice: practiceToday }
+      : { kind: TrackView.CLOSED, reason: status }
   }
   const race = races.find((r) => r.date === today && isRaceOn(r))
   if (race) return { kind: TrackView.RACE_DAY, race }
-  if (practice?.date === today && time < practice.end) {
+  if (practiceToday !== null) {
+    const practice = practiceToday
     return practice.isOn
       ? { kind: TrackView.PRACTICE, practice }
       : { kind: TrackView.NO_PRACTICE, practice }

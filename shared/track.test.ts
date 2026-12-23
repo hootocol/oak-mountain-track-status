@@ -125,6 +125,28 @@ describe('what the front page shows', () => {
     )
   })
 
+  // Closed with practice off, the front page said nothing of practice
+  // (user, 2026-12-22).
+  it("says there's no practice on a closed track, until practice would have ended", () => {
+    expect(
+      trackView(TrackStatus.CLOSED_WET, [], '2026-12-15', cancelled, '18:00'),
+    ).toEqual({
+      kind: TrackView.CLOSED,
+      reason: TrackStatus.CLOSED_WET,
+      noPractice: cancelled,
+    })
+    expect(
+      trackView(TrackStatus.CLOSED_WET, [], '2026-12-15', cancelled, '19:30'),
+    ).toEqual({ kind: TrackView.CLOSED, reason: TrackStatus.CLOSED_WET })
+    expect(
+      trackView(TrackStatus.CLOSED_WET, [], '2026-12-16', cancelled, '18:00'),
+    ).toEqual({ kind: TrackView.CLOSED, reason: TrackStatus.CLOSED_WET })
+    // Practice on with the track closed: the closure alone, as before.
+    expect(
+      trackView(TrackStatus.CLOSED_WET, [], '2026-12-15', practice, '18:00'),
+    ).toEqual({ kind: TrackView.CLOSED, reason: TrackStatus.CLOSED_WET })
+  })
+
   it('keeps a closure, and race day, over practice', () => {
     expect(
       trackView(TrackStatus.CLOSED_WET, [], '2026-12-15', practice).kind,

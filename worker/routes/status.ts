@@ -1,4 +1,9 @@
-import { AlertTag, AlertTopic, trackAlert } from '../../shared/alerts'
+import {
+  AlertTag,
+  AlertTopic,
+  practiceAlert,
+  trackAlert,
+} from '../../shared/alerts'
 import { AdminPath, ApiPath, adminRoute } from '../../shared/apiPaths'
 import { closureLog } from '../../shared/closures'
 import { Method } from '../../shared/http'
@@ -92,6 +97,17 @@ export async function statusAdmin(
   const closing = status !== TrackStatus.OPEN
   const changedAt = now.toISOString()
   const was = await latestStatus(env)
+  // Today's practice alert still waiting says whether the track is open
+  // (user, 2026-12-22): written for the status it was queued under, it's
+  // rewritten for this one. Only that very message, so nothing else
+  // waiting under its tag (a taken-back notice) is touched.
+  const practice = await practiceOn(env, trackDate(now))
+  const before = practice
+    ? JSON.stringify(practiceAlert(practice, was?.status ?? null))
+    : null
+  const after = practice
+    ? JSON.stringify(practiceAlert(practice, status))
+    : null
   await env.DB.batch([
     env.DB.prepare(
       'INSERT INTO status_change (status, changed_at, changed_by) VALUES (?, ?, ?)',
@@ -114,6 +130,14 @@ export async function statusAdmin(
       },
       now,
     )),
+    ...(practice && before !== after
+      ? [
+          env.DB.prepare(
+            `UPDATE push_alert SET message = ?
+             WHERE tag = ? AND message = ? AND sent_to IS NULL AND is_done = 0`,
+          ).bind(after, AlertTag.practice(practice.date), before),
+        ]
+      : []),
   ])
   return reply({ status, changedAt })
 }

@@ -235,6 +235,34 @@ describe('the track status', () => {
     ])
   })
 
+  // Closed with practice off, it said nothing of practice (user, 2026-12-22).
+  it("says there's no practice on a closed track, and not that it's open", async () => {
+    fakeSite({
+      status: {
+        status: TrackStatus.CLOSED_WET,
+        changedAt: '2026-12-19T13:42:00Z',
+      },
+      practice: {
+        date: '2026-12-19',
+        start: '17:00',
+        end: '19:00',
+        isOn: false,
+      },
+    })
+    render(<HomePage />)
+    const region = await status()
+    expect(
+      await within(region).findByRole('heading', {
+        name: /^Track status: ?Closed$/,
+      }),
+    ).toBeInTheDocument()
+    expect(region).toHaveTextContent('Wet track')
+    expect(within(region).getByText('No practice tonight.')).toHaveClass(
+      'hero__why--no-practice',
+    )
+    expect(region).not.toHaveTextContent('open for riding')
+  })
+
   it("says when there's no practice, and that the track is still open", async () => {
     fakeSite({
       status: { status: TrackStatus.OPEN, changedAt: '2026-12-19T13:42:00Z' },

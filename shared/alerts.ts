@@ -200,25 +200,36 @@ export function fenceTestAlert(clip: {
   }
 }
 
+/** Why the track is closed, as an alert says it. */
+const closedWhy = (status: TrackStatus) =>
+  status === TrackStatus.CLOSED_WET
+    ? "It's wet."
+    : "It's closed for track work."
+
 export function trackAlert(status: TrackStatus): Alert {
   const tag = AlertTag.track()
   if (status === TrackStatus.OPEN) {
     return { title: 'The track is open', body: 'Come ride!', url: '/', tag }
   }
-  const why =
-    status === TrackStatus.CLOSED_WET
-      ? "It's wet."
-      : "It's closed for track work."
   return {
     title: 'The track is closed',
-    body: `${why} You'll get another alert when it opens.`,
+    body: `${closedWhy(status)} You'll get another alert when it opens.`,
     url: '/',
     tag,
   }
 }
 
-export function practiceAlert(practice: Practice): Alert {
+/**
+ * Practice on or off. With none and the track closed, it says the track is
+ * closed and why, not that it's open for riding (user, 2026-12-22). A track
+ * never given a status counts as open, as the front page shows it.
+ */
+export function practiceAlert(
+  practice: Practice,
+  status: TrackStatus | null,
+): Alert {
   const when = practiceWhen(practice)
+  const closed = status !== null && status !== TrackStatus.OPEN
   return practice.isOn
     ? {
         title: `Practice is on ${when}`,
@@ -228,7 +239,9 @@ export function practiceAlert(practice: Practice): Alert {
       }
     : {
         title: `No practice ${when}`,
-        body: NO_PRACTICE_NOTE,
+        body: closed
+          ? `The track is closed. ${closedWhy(status)}`
+          : NO_PRACTICE_NOTE,
         url: '/',
         tag: AlertTag.practice(practice.date),
       }

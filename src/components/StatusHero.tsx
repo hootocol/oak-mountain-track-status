@@ -86,6 +86,11 @@ export function StatusHero({ view, status, error, now }: Props) {
         {updated && <Chip>{updated}</Chip>}
         <Word>Closed</Word>
         <p className="hero__why">{CLOSURE_REASON[view.reason]}.</p>
+        {view.noPractice && (
+          <p className="hero__why hero__why--no-practice">
+            No practice {practiceWhen(view.noPractice)}.
+          </p>
+        )}
         <p className="hero__sub">Check back later.</p>
       </section>
     )

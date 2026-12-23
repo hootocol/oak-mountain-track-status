@@ -48,15 +48,48 @@ describe('alert wording', () => {
 
   it('says whether practice is on', () => {
     const practice = { date: '2026-12-15', start: '17:00', end: '19:00' }
-    expect(practiceAlert({ ...practice, isOn: true })).toEqual({
+    expect(
+      practiceAlert({ ...practice, isOn: true }, TrackStatus.OPEN),
+    ).toEqual({
       title: 'Practice is on tonight',
       body: '5:00 pm to 7:00 pm. See you at the track!',
       url: '/',
       tag: 'practice-2026-12-15',
     })
-    expect(practiceAlert({ ...practice, isOn: false })).toMatchObject({
+    expect(
+      practiceAlert({ ...practice, isOn: false }, TrackStatus.OPEN),
+    ).toMatchObject({
       title: 'No practice tonight',
       body: 'The track is still open for riding.',
+    })
+  })
+
+  it('counts a track never given a status as open', () => {
+    expect(
+      practiceAlert(
+        { date: '2026-12-15', start: '17:00', end: '19:00', isOn: false },
+        null,
+      ).body,
+    ).toBe('The track is still open for riding.')
+  })
+
+  // "No practice" with the track closed said it was open for riding (user,
+  // 2026-12-22).
+  it('says the track is closed, and why, when there is no practice and it is', () => {
+    const practice = { date: '2026-12-22', start: '17:00', end: '19:00' }
+    expect(
+      practiceAlert({ ...practice, isOn: false }, TrackStatus.CLOSED_WET),
+    ).toMatchObject({
+      title: 'No practice tonight',
+      body: "The track is closed. It's wet.",
+    })
+    expect(
+      practiceAlert(
+        { ...practice, isOn: false },
+        TrackStatus.CLOSED_TRACK_WORK,
+      ),
+    ).toMatchObject({
+      body: "The track is closed. It's closed for track work.",
     })
   })
 

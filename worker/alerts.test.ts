@@ -272,6 +272,51 @@ describe('sending alerts', () => {
     expect(sent).toEqual([])
   })
 
+  it("says the track is closed when there's no practice and it is", async () => {
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await subscribe('a', [AlertTopic.PRACTICE])
+    await call('POST', '/admin/api/practice', {
+      isOn: false,
+      start: '17:00',
+      end: '19:00',
+    })
+    await run(minutesLater(2))
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ body: "The track is closed. It's wet." })
+  })
+
+  // Practice off first, then closed before its alert went (review,
+  // 2026-12-22): the waiting alert says closed, not open for riding.
+  it('rewrites a waiting no-practice alert when the track closes', async () => {
+    await subscribe('a', [AlertTopic.PRACTICE])
+    await call('POST', '/admin/api/practice', {
+      isOn: false,
+      start: '17:00',
+      end: '19:00',
+    })
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await run(minutesLater(2))
+    const practiceSent = () => sent.filter((one) => one.to === endpoint('a'))
+    expect(practiceSent()).toEqual([
+      expect.objectContaining({ body: "The track is closed. It's wet." }),
+    ])
+  })
+
+  it('rewrites it back when the track opens again before it goes', async () => {
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    await subscribe('a', [AlertTopic.PRACTICE])
+    await call('POST', '/admin/api/practice', {
+      isOn: false,
+      start: '17:00',
+      end: '19:00',
+    })
+    await call('POST', '/admin/api/status', { status: TrackStatus.OPEN })
+    await run(minutesLater(2))
+    expect(sent.filter((one) => one.to === endpoint('a'))).toEqual([
+      expect.objectContaining({ body: 'The track is still open for riding.' }),
+    ])
+  })
+
   it('alerts about practice, unless the announcement is taken back', async () => {
     await subscribe('a', [AlertTopic.PRACTICE])
     const practice = { isOn: true, start: '17:00', end: '19:00' }
@@ -285,7 +330,7 @@ describe('sending alerts', () => {
     expect(sent).toEqual([
       {
         to: endpoint('a'),
-        ...practiceAlert({ date: '2026-12-18', ...practice }),
+        ...practiceAlert({ date: '2026-12-18', ...practice }, null),
       },
     ])
   })

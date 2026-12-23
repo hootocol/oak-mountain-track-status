@@ -25,6 +25,7 @@ import {
 } from '../../shared/track'
 import { addDays, isTrackDate, trackDate } from '../../shared/trackTime'
 import { alertStatements } from '../alerts'
+import { latestStatus } from '../trackDays'
 import type { Env } from '../api'
 import { ApiProblem, Problem, allow, body, reply } from './http'
 
@@ -255,7 +256,10 @@ async function announcePractice(
     end: end as string,
     isOn,
   }
-  const said = await practiceSaid(env, practice.date)
+  const [said, status] = await Promise.all([
+    practiceSaid(env, practice.date),
+    latestStatus(env),
+  ])
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO practice VALUES (?, ?, ?, ?, ?, ?)
@@ -280,7 +284,7 @@ async function announcePractice(
         tag: AlertTag.practice(practice.date),
         was: said,
         is: practiceState(practice),
-        alert: practiceAlert(practice),
+        alert: practiceAlert(practice, status),
       },
       now,
     )),
