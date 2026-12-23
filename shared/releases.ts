@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.5',
+    date: '2026-12-22',
+    title: 'Fence clips are real motion',
+    fixed: [
+      {
+        what: "A fence clip now shows and alerts only when a camera caught motion, never for a montage of the camera's photos.",
+      },
+    ],
+  },
+  {
     version: '1.22.4',
     date: '2026-12-22',
     title: 'Your privacy, in plain words',
