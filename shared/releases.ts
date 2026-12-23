@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.8',
+    date: '2026-12-23',
+    title: 'Santa flies at noon',
+    improved: [
+      {
+        what: 'Santa now flies over the front page from noon on Christmas Eve, and the starry night sky still comes out at 5 pm.',
+      },
+    ],
+  },
+  {
     version: '1.22.7',
     date: '2026-12-22',
     title: 'A truer track forecast',
