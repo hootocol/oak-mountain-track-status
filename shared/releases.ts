@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.9',
+    date: '2026-12-23',
+    title: "Moto's Santa hat",
+    improved: [
+      {
+        what: 'Moto wears a Santa hat from December 22 through Christmas Day.',
+      },
+    ],
+  },
+  {
     version: '1.22.8',
     date: '2026-12-23',
     title: 'Santa flies at noon',
