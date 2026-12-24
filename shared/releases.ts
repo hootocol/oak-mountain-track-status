@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.22.10',
+    date: '2026-12-24',
+    title: 'A screen check for a stuck menu',
+    improved: [
+      {
+        what: 'For track staff: a screen check for phones where the menu gets stuck part way up the screen.',
+      },
+    ],
+  },
+  {
     version: '1.22.9',
     date: '2026-12-23',
     title: "Moto's Santa hat",
