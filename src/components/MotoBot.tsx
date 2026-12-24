@@ -1,8 +1,57 @@
 import { useId } from 'react'
+import { santaHatOn } from '../../shared/holidays'
+import { useNow } from '../useNow'
 
 const EDGE = '#7d8a91'
 const PINE = '#0b241c'
 const PLATE = '#ffd23f'
+const HAT_RED = '#c8102e'
+const HAT_EDGE = '#7a0a1c'
+
+/**
+ * A Santa hat on the helmet, flopping over to the right with its pompom
+ * (user, 2026-12-23). Up top, clear of the face and the arms.
+ */
+function SantaHat() {
+  return (
+    <g data-part="santa-hat">
+      <path
+        d="M21 12C23 3 37-1.5 49 0.5C58 2 65 7 68.5 15.5C64 11.5 61.5 10.3 59 9.6z"
+        fill={HAT_RED}
+        stroke={HAT_EDGE}
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M26 4.5Q36 0 47 1.8"
+        fill="none"
+        stroke="#fff"
+        strokeOpacity="0.3"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <rect
+        x="17"
+        y="8.5"
+        width="46"
+        height="7.5"
+        rx="3.75"
+        fill="#fff"
+        stroke={EDGE}
+        strokeWidth="1"
+        transform="rotate(-5 40 12.25)"
+      />
+      <circle
+        cx="69"
+        cy="16.5"
+        r="4.3"
+        fill="#fff"
+        stroke={EDGE}
+        strokeWidth="1"
+      />
+    </g>
+  )
+}
 
 /** One of Moto's arms, from its shoulder, with a round hand. */
 function Arm({
@@ -50,11 +99,13 @@ function Arm({
  * track's yellow number plate on its chest with Moto's M. Its own character,
  * not a copy of YallBot. The CSS floats it, swings the arms, blinks, turns
  * it by `--turn`, sliding the face that way so it looks 3D, and makes its
- * moves by `data-move` on the button around it.
+ * moves by `data-move` on the button around it. A Santa hat at
+ * Christmas.
  */
 export function MotoBot() {
   // Its own ids, so two Motos on a page (the corner and the pane) don't clash.
   const id = `moto${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const hat = santaHatOn(useNow())
   const shell = `url(#${id}-shell)`
   return (
     <svg
@@ -106,6 +157,7 @@ export function MotoBot() {
       />
       {/* The head: a BMX helmet with a yellow stripe and a peak. */}
       <rect
+        data-part="helmet"
         x="15"
         y="4"
         width="50"
@@ -138,6 +190,7 @@ export function MotoBot() {
         fillOpacity="0.85"
         transform="rotate(-28 25 12.5)"
       />
+      {hat && <SantaHat />}
       <g className="moto-bot__face">
         <rect
           x="21"

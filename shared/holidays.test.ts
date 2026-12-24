@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { Holiday, easterSunday, holidayAt, santaFlies } from './holidays'
+import {
+  Holiday,
+  easterSunday,
+  holidayAt,
+  santaFlies,
+  santaHatOn,
+} from './holidays'
 
 /** An instant given as the track's own clock (Central time). */
 function central(local: string): Date {
@@ -59,6 +65,22 @@ describe('holidayAt (user, 2026-12-14)', () => {
     // By the track clock: noon at the track is 6 pm UTC in December.
     expect(santaFlies(new Date('2026-12-24T17:59:00Z'))).toBe(false)
     expect(santaFlies(new Date('2026-12-24T18:00:00Z'))).toBe(true)
+  })
+
+  it('puts Moto’s Santa hat on from December 22 until Christmas Day ends (user, 2026-12-23)', () => {
+    const on = (local: string) => santaHatOn(central(local))
+    expect(on('2026-12-21T23:59')).toBe(false)
+    expect(on('2026-12-22T00:00')).toBe(true)
+    expect(on('2026-12-24T12:00')).toBe(true)
+    expect(on('2026-12-25T23:59')).toBe(true)
+    expect(on('2026-12-26T00:00')).toBe(false)
+    expect(on('2026-07-23T12:00')).toBe(false)
+    expect(on('2027-12-22T00:00')).toBe(true)
+    // By the track clock: midnight at the track is 6 am UTC in December.
+    expect(santaHatOn(new Date('2026-12-22T05:59:00Z'))).toBe(false)
+    expect(santaHatOn(new Date('2026-12-22T06:00:00Z'))).toBe(true)
+    expect(santaHatOn(new Date('2026-12-26T05:59:00Z'))).toBe(true)
+    expect(santaHatOn(new Date('2026-12-26T06:00:00Z'))).toBe(false)
   })
 
   it('reads the track clock, not the visitor’s or UTC', () => {

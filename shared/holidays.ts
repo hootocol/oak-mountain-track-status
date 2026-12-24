@@ -35,8 +35,12 @@ const CHRISTMAS_EVE_FROM = '17:00'
 const NEW_YEARS_EVE_FROM = '18:00'
 const NOON = '12:00'
 const CHRISTMAS_EVE_DAY = '12-24'
+const CHRISTMAS_DAY = '12-25'
 /** Santa takes off earlier than the night sky: noon (user, 2026-12-23). */
 const SANTA_FLIES_FROM = NOON
+/** Moto wears a Santa hat from December 22 through Christmas Day (user, 2026-12-23). */
+const SANTA_HAT_FROM = '12-22'
+const SANTA_HAT_UNTIL = CHRISTMAS_DAY
 const FOURTH_DARK_FROM = '20:30'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -100,7 +104,7 @@ function holidayOn(date: string, time: string): Holiday | null {
       return Holiday.VETERANS_DAY
     case CHRISTMAS_EVE_DAY:
       return time >= CHRISTMAS_EVE_FROM ? Holiday.CHRISTMAS_EVE : null
-    case '12-25':
+    case CHRISTMAS_DAY:
       return Holiday.CHRISTMAS
     case '12-31':
       return time >= NEW_YEARS_EVE_FROM ? Holiday.NEW_YEARS_EVE : null
@@ -124,6 +128,12 @@ export function santaFlies(now: Date): boolean {
     trackDate(now).slice(5) === CHRISTMAS_EVE_DAY &&
     trackTimeOfDay(now) >= SANTA_FLIES_FROM
   )
+}
+
+/** Whether Moto wears its Santa hat: December 22 to the end of Christmas Day at the track. */
+export function santaHatOn(now: Date): boolean {
+  const monthDay = trackDate(now).slice(5)
+  return monthDay >= SANTA_HAT_FROM && monthDay <= SANTA_HAT_UNTIL
 }
 
 /** The holiday look for this moment at the track, or null on an ordinary day. */
