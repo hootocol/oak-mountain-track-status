@@ -15,7 +15,7 @@ import {
   ReloadIcon,
   TodayIcon,
 } from '../components/icons'
-import { Path, usePath } from '../navigation'
+import { Path, SITE_NAV_CLASS, usePath } from '../navigation'
 import { Link } from '../router'
 import { SwipePages } from '../SwipePages'
 import { useNow } from '../useNow'
@@ -55,7 +55,7 @@ function AdminHeader() {
         <img src="/logo.svg" alt="Oak Mountain BMX" width="1474" height="942" />
         <span className="admin-header__word">Admin</span>
       </Link>
-      <nav className="site-nav admin-nav" aria-label="Admin">
+      <nav className={`${SITE_NAV_CLASS} admin-nav`} aria-label="Admin">
         {TABS.map((tab) => (
           <Link key={tab.path} to={tab.path}>
             {tab.icon}

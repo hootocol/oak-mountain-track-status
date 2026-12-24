@@ -6,7 +6,9 @@
   --moto: 4.75rem;
   position: fixed;
   right: max(0.6rem, env(safe-area-inset-right));
-  bottom: calc(var(--tabs) + 0.6rem);
+  /* Less --screen-drop: down with the menu, if the browser left them stuck
+     up the screen (screenBottom.ts). */
+  bottom: calc(var(--tabs) + 0.6rem - var(--screen-drop, 0px));
   z-index: 6;
 }
 
@@ -648,7 +650,7 @@
   .moto-spot {
     --moto: 5.75rem;
     right: 1.25rem;
-    bottom: 1.25rem;
+    bottom: calc(1.25rem - var(--screen-drop, 0px));
   }
 }
 

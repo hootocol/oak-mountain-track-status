@@ -60,7 +60,8 @@
 .fab {
   position: fixed;
   right: max(1rem, calc(50% - 16rem));
-  bottom: calc(var(--tabs) + 1rem);
+  /* Down with the tab bar, if the browser left it stuck (screenBottom.ts). */
+  bottom: calc(var(--tabs) + 1rem - var(--screen-drop, 0px));
   z-index: 4;
   display: inline-flex;
   align-items: center;
@@ -262,7 +263,8 @@
    race (user, 2026-12-15). */
 .confirm {
   position: fixed;
-  inset: 0;
+  /* The whole screen, if the browser left the bottom stuck (screenBottom.ts). */
+  inset: 0 0 calc(0px - var(--screen-drop, 0px));
   z-index: 20;
   display: grid;
   place-items: center;

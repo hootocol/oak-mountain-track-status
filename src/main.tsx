@@ -7,10 +7,12 @@ import '@fontsource/barlow-condensed/900-italic.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { keepOnScreenBottom } from './screenBottom'
 import './styles.css'
 import { countVisit } from './visit'
 
 countVisit(window.location.pathname)
+keepOnScreenBottom()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

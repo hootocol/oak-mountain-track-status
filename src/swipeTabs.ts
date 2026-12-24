@@ -7,6 +7,8 @@
  * 2026-12-14). `SwipePages` draws it.
  */
 
+import { zoomedIn } from './viewport'
+
 /** A quick flick goes at least this far, sideways, to count. */
 export const SWIPE_MIN_PX = 60
 /** A slower drag goes this share of the page's width to count. */
@@ -55,9 +57,6 @@ export function landsOn(
   return tabs[at + (dx < 0 ? 1 : -1)] ?? null
 }
 
-/** More than this, and the page is zoomed in: a drag looks across it. */
-const ZOOMED = 1.01
-
 /**
  * Whether a touch on `target` belongs to something else: typing, sideways
  * scrolling, an open sheet (its dimmed backdrop too), or looking across a
@@ -65,7 +64,8 @@ const ZOOMED = 1.01
  */
 export function isTaken(target: EventTarget | null): boolean {
   if (document.querySelector('[aria-modal="true"]')) return true
-  if ((window.visualViewport?.scale ?? 1) > ZOOMED) return true
+  // Zoomed in, a drag looks across the page.
+  if (zoomedIn()) return true
   if (!(target instanceof Element)) return false
   if (target.closest('input, textarea, select, [contenteditable]')) return true
   for (let at: Element | null = target; at; at = at.parentElement) {

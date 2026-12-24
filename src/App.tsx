@@ -23,7 +23,7 @@ import { HomePage } from './pages/HomePage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { RiderPointsPage } from './pages/RiderPointsPage'
 import { SchedulePage } from './pages/SchedulePage'
-import { Path, isAdminPath, usePath } from './navigation'
+import { Path, SITE_NAV_CLASS, isAdminPath, usePath } from './navigation'
 import { Link } from './router'
 import { SwipePages } from './SwipePages'
 
@@ -85,7 +85,7 @@ function RiderSite({ path }: { path: string }) {
                 height="942"
               />
             </Link>
-            <nav className="site-nav" aria-label="Site">
+            <nav className={SITE_NAV_CLASS} aria-label="Site">
               {PAGES.map((page) => (
                 <Link key={page.path} to={page.path}>
                   {page.icon}

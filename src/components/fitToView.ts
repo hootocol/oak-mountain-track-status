@@ -1,15 +1,7 @@
-/** Past this, the page is zoomed in, not shrunk by a keyboard. */
-const ZOOMED = 1.01
+import { typesIn, zoomedIn } from '../viewport'
 
 /** On the layer while it's fitted above a keyboard. */
 export const TYPING_CLASS = 'sheet--typing'
-
-/** What brings up a phone's keyboard: a box to type in. */
-const TYPED_IN =
-  'textarea, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="range"]):not([type="color"]):not([type="file"])'
-
-const typesIn = (element: EventTarget | null): boolean =>
-  element instanceof Element && element.matches(TYPED_IN)
 
 /**
  * Keeps a full-screen layer over just what's in view while something in it
@@ -32,7 +24,7 @@ export function fitToView(layer: HTMLElement): () => void {
     layer.classList.remove(TYPING_CLASS)
   }
   const fit = () => {
-    if (!typing || view.scale > ZOOMED) return whole()
+    if (!typing || zoomedIn()) return whole()
     layer.style.setProperty('--view-top', `${view.offsetTop}px`)
     layer.style.setProperty('--view-height', `${view.height}px`)
     layer.classList.add(TYPING_CLASS)

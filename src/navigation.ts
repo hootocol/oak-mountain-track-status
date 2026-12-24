@@ -21,6 +21,9 @@ export const ScheduleQuery = { SHOW: 'show', CLINICS: 'clinics' } as const
 /** "See the clinic dates": the schedule, showing clinic days only. */
 export const CLINIC_DATES = `${Path.SCHEDULE}?${ScheduleQuery.SHOW}=${ScheduleQuery.CLINICS}`
 
+/** The pages' menu: a tab bar along the bottom on a phone. */
+export const SITE_NAV_CLASS = 'site-nav'
+
 const NAVIGATE = 'track:navigate'
 
 // Every move between pages, Back and Forward too.
