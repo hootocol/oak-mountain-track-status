@@ -81,6 +81,7 @@ function answerOf(answer: string, all: Record<string, unknown>): AskAnswer {
     ...(riderPoints && { riderPoints }),
     ...(sheetWanted && { sheetWanted }),
     ...(all.racePointsWanted === true && { racePointsWanted: true }),
+    ...(all.goldCupRaceWanted === true && { goldCupRaceWanted: true }),
     ...motoChoicesOf(all.motoChoices),
   }
 }
@@ -186,6 +187,8 @@ export type ShownTurn = Turn & {
   sheetWanted?: SheetWanted
   /** Moto asked which points the race was, for buttons to tap (user, 2026-12-20). */
   racePointsWanted?: true
+  /** Moto asked whether it was a Gold Cup race, for Yes and No to tap (user, 2026-12-29). */
+  goldCupRaceWanted?: true
   /** The motos on the sheet, for the asker to tap theirs (user, 2026-12-20). */
   motoChoices?: string[]
   /** The moto sheet sent with this turn, as read: sent with later questions. */
@@ -237,6 +240,7 @@ export function keptConversation(now = new Date()): ShownTurn[] {
         riderPoints,
         sheetWanted,
         racePointsWanted,
+        goldCupRaceWanted,
         motoChoices,
         sheet,
         outlines,
@@ -252,6 +256,9 @@ export function keptConversation(now = new Date()): ShownTurn[] {
           ...(link && { riderPoints: link }),
           ...(wanted && { sheetWanted: wanted }),
           ...(racePointsWanted === true && { racePointsWanted: true as const }),
+          ...(goldCupRaceWanted === true && {
+            goldCupRaceWanted: true as const,
+          }),
           ...motoChoicesOf(motoChoices),
           ...(typeof sheet === 'string' && { sheet }),
           ...outlinesOf(outlines),

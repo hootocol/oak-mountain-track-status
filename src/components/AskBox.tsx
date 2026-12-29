@@ -1,7 +1,6 @@
 import {
   Fragment,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -21,6 +20,7 @@ import {
   sentSheet,
   shortMotoLabel,
 } from '../../shared/motoSheets'
+import { GOLD_CUP_RACE_ANSWERS } from '../../shared/motoPoints'
 import { shrinkPhoto, thumbnailOf } from '../sheetPhoto'
 import { SheetReading } from './SheetReading'
 import {
@@ -37,12 +37,13 @@ import { AnswerText } from './AnswerText'
 import { Link } from '../router'
 import {
   AskWords,
-  MOTO_TOPICS,
+  MOTO_IDEAS,
   addSheet,
   noClass,
   seeRider,
-  someExamples,
+  someIdea,
 } from './askWords'
+import { QuestionWheel } from './QuestionWheel'
 import { PencilIcon, PhotoIcon, SendIcon } from './icons'
 import { MotoBot } from './MotoBot'
 import { reducedMotion } from '../reducedMotion'
@@ -110,25 +111,22 @@ function SheetButtons({
 }
 
 /**
- * A button for each race's points, when Moto asks which the race was: moto
- * sheets don't print them, and a tap beats typing or saying it (user,
- * 2026-12-20). The one tapped is sent as the answer.
+ * Buttons to tap an answer Moto asked for, rather than type or say it
+ * (user, 2026-12-20): the race's points, or whether it was a Gold Cup race
+ * (user, 2026-12-29). The one tapped is sent as the answer.
  */
-function RacePointsButtons({
-  turn,
+function TapButtons({
+  label,
+  answers,
   onPick,
 }: {
-  turn: Shown
+  label: string
+  answers: readonly { short: string; words: string }[]
   onPick: (words: string) => void
 }) {
-  if (!turn.racePointsWanted) return null
   return (
-    <div
-      className="ask__race-points"
-      role="group"
-      aria-label={AskWords.RACE_POINTS}
-    >
-      {SHEET_RACE_POINTS.map(({ short, words }) => (
+    <div className="ask__race-points" role="group" aria-label={label}>
+      {answers.map(({ short, words }) => (
         <button
           key={words}
           type="button"
@@ -256,10 +254,8 @@ export function AskBox({
   } | null>(null)
   // The end of the conversation, just above the box: in the pane it scrolls in.
   const end = useRef<HTMLDivElement>(null)
-  // What to suggest asking, until something is asked.
-  const [examples] = useState(someExamples)
-  const tryId = useId()
-  const topicsId = useId()
+  // The question the wheel opens on, until something is asked.
+  const [firstIdea] = useState(someIdea)
   // Set at once, unlike `busy`, so a second ask in the same moment is turned away.
   const asking = useRef(false)
 
@@ -280,7 +276,7 @@ export function AskBox({
   // Started afresh: ready to type the next question in. (`fresh` is set when
   // the box opens: New conversation opens a new one.)
   useEffect(() => {
-    // From the top, with the examples; the box is in view at the bottom.
+    // From the top, with the wheel of questions; the box is in view at the bottom.
     if (fresh) box.current?.focus({ preventScroll: true })
   }, [fresh])
 
@@ -415,6 +411,7 @@ export function AskBox({
       riderPoints: reply.riderPoints,
       sheetWanted: reply.sheetWanted,
       racePointsWanted: reply.racePointsWanted,
+      goldCupRaceWanted: reply.goldCupRaceWanted,
       motoChoices: reply.motoChoices,
       sheet: reply.sheet,
       outlines: reply.outlines,
@@ -459,6 +456,7 @@ export function AskBox({
       riderPoints: reply.riderPoints,
       sheetWanted: reply.sheetWanted,
       racePointsWanted: reply.racePointsWanted,
+      goldCupRaceWanted: reply.goldCupRaceWanted,
       motoChoices: reply.motoChoices,
     })
     return reply.answer
@@ -513,50 +511,20 @@ export function AskBox({
     <div className="ask">
       <p className="ask__note">{AskWords.NOTE}</p>
       {empty && (
-        <div className="ask__topics">
-          <p className="ask__try-label" id={topicsId}>
-            {AskWords.TOPICS}
-          </p>
-          {/* Two copies end to end, so the strip scrolls round without a gap. */}
-          <div className="ask__topics-window">
-            <div className="ask__topics-strip">
-              {[false, true].map((copy) => (
-                <ul
-                  key={String(copy)}
-                  className="ask__topics-list"
-                  aria-labelledby={copy ? undefined : topicsId}
-                  aria-hidden={copy || undefined}
-                >
-                  {MOTO_TOPICS.map((topic) => (
-                    <li key={topic}>{topic}</li>
-                  ))}
-                </ul>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-      {empty && (
         <div className="ask__try">
-          <p className="ask__try-label" id={tryId}>
-            {AskWords.TRY}
+          <p className="ask__try-label" aria-hidden="true">
+            {AskWords.IDEAS}
           </p>
-          <ul className="ask__examples" aria-labelledby={tryId}>
-            {examples.map((example) => (
-              <li key={example}>
-                <button
-                  type="button"
-                  className="ask__example"
-                  onClick={() => {
-                    write(example)
-                    void ask(example)
-                  }}
-                >
-                  {example}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <QuestionWheel
+            label={AskWords.IDEAS}
+            hint={AskWords.IDEAS_HINT}
+            questions={MOTO_IDEAS}
+            start={firstIdea}
+            onAsk={(idea) => {
+              write(idea)
+              void ask(idea)
+            }}
+          />
         </div>
       )}
       {/* New messages are read out by screen readers as they arrive. */}
@@ -618,9 +586,17 @@ export function AskBox({
                       onPick={(moto) => void ask(moto)}
                     />
                   )}
-                  {last && !busy && (
-                    <RacePointsButtons
-                      turn={turn}
+                  {last && !busy && turn.racePointsWanted && (
+                    <TapButtons
+                      label={AskWords.RACE_POINTS}
+                      answers={SHEET_RACE_POINTS}
+                      onPick={(words) => void ask(words)}
+                    />
+                  )}
+                  {last && !busy && turn.goldCupRaceWanted && (
+                    <TapButtons
+                      label={AskWords.GOLD_CUP_RACE}
+                      answers={GOLD_CUP_RACE_ANSWERS}
                       onPick={(words) => void ask(words)}
                     />
                   )}

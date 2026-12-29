@@ -71,7 +71,7 @@ describe("the forecast's answers on a fixed set of weather", () => {
       (_, n) => `WINDY_MPH = ${Number(n) + 6}`,
     ],
     ['the hot limit', 'high >= HOT_F', 'high > HOT_F'],
-    ['the cold limit', 'high < COLD_F', 'high <= COLD_F'],
+    ['the cold limit', 'high <= COLD_F', 'high < COLD_F'],
     [
       'the daily drain',
       /DRAIN_PER_DAY = ([\d.]+)/,

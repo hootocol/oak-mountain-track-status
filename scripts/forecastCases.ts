@@ -35,7 +35,7 @@ const DAYS_BACK = 7
 const DAYS_AHEAD = 5
 
 /** °F: each side of the cold and hot limits, and well inside each warmth. */
-const HIGHS = [38, 45, 49, 50, 55, 65, 75, 79, 80, 90]
+const HIGHS = [38, 40, 41, 45, 55, 65, 75, 79, 80, 90]
 const RAIN_IN = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2]
 const NIGHT_IN = [
   0.05, 0.1, 0.15, 0.19, 0.2, 0.21, 0.24, 0.25, 0.29, 0.3, 0.34, 0.35, 0.4, 0.5,

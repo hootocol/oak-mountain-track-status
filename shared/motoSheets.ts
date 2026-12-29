@@ -625,7 +625,10 @@ function asText(
   )
 }
 
-const UNREAD = '?'
+/** What the sheet's text says of something not read. */
+export const UNREAD = '?'
+export const NAME_NOT_READ = 'name not read'
+export const SKILL_NOT_READ = 'age and skill not read'
 const RACE = /^Race at track (\S+) on ([^:]+):/m
 
 /**
@@ -666,8 +669,14 @@ const LABEL_JOIN = ', '
 export const shortMotoLabel = (label: string): string =>
   label.startsWith(MOTO_WORD) ? label.split(LABEL_JOIN)[0] : label
 
-/** Each class's first line, as Moto is given a sheet. */
-const CLASS_HEAD = /^Race at track \S+ on [^:\n]+: class (.+?), moto (\S+?), /gm
+/**
+ * Each class's first line, as Moto is given a sheet (`describeSheet`): its
+ * date, class, moto number and riders, read back by `sheetMotos` and by the
+ * points of a moto's riders (shared/motoPoints).
+ */
+export const CLASS_LINE =
+  /^Race at track \S+ on ([^:\n]+): class (.+?), moto (\S+?), \S+ groups?, (\S+) riders/
+const CLASS_HEAD = new RegExp(CLASS_LINE.source, 'gm')
 
 /**
  * The motos on a sheet, as Moto is given it, in order: for the asker to tap
@@ -675,7 +684,7 @@ const CLASS_HEAD = /^Race at track \S+ on [^:\n]+: class (.+?), moto (\S+?), /gm
  * and class, as the sheet shows them; the class alone when the number wasn't read.
  */
 export function sheetMotos(text: string): string[] {
-  return [...text.matchAll(CLASS_HEAD)].map(([, name, moto]) =>
+  return [...text.matchAll(CLASS_HEAD)].map(([, , name, moto]) =>
     motoLabel(name, moto === UNREAD ? null : moto),
   )
 }
@@ -907,12 +916,12 @@ function riderLine(rider: SheetRider): string {
     .map((lane) => lane ?? UNREAD)
     .join(', ')
   return [
-    `- ${plain(rider.name) ?? 'name not read'}, ${bikeNumber(rider)}`,
+    `- ${plain(rider.name) ?? NAME_NOT_READ}, ${bikeNumber(rider)}`,
     where ? ` (${where})` : '',
     ': ',
     ageProf
       ? `${ageProf}${group ? `, own group ${group}` : ''}`
-      : 'age and skill not read',
+      : SKILL_NOT_READ,
     lanes ? `; lanes ${lanes}` : '',
     rider.main?.trim() ? `; main ${rider.main.trim()}` : '',
   ].join('')

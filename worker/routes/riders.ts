@@ -42,12 +42,19 @@ export async function ridersRoute(
   const today = trackDate(at)
   await countUse(SEARCHES, request, env, today)
   const query = new URL(request.url).searchParams
-  return reply(
-    await searchRiders(
-      env,
-      (query.get(SearchQuery.NAME) ?? '').slice(0, LONGEST_NAME),
-      today,
-      query.get(SearchQuery.SEASON) ?? '',
-    ),
+  const found = await searchRiders(
+    env,
+    (query.get(SearchQuery.NAME) ?? '').slice(0, LONGEST_NAME),
+    today,
+    query.get(SearchQuery.SEASON) ?? '',
   )
+  // The profile number is for Moto's race history look; the page needs none.
+  return reply({
+    ...found,
+    riders: found.riders.map(({ name, from, rankings }) => ({
+      name,
+      from,
+      rankings,
+    })),
+  })
 }

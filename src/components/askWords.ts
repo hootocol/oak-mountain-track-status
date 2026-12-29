@@ -10,8 +10,10 @@ export const AskWords = {
   HEADING: 'Ask Moto anything about BMX',
   LABEL: 'Your question',
   PLACEHOLDER: "When's the next clinic?",
-  TRY: 'Try asking',
-  TOPICS: 'Ask Moto about',
+  /** The wheel of everything Moto can answer (user, 2026-12-29). */
+  IDEAS: 'Things to ask Moto',
+  IDEAS_HINT:
+    'Flick the list, or use the up and down arrow keys, to turn it. Tap the question in the middle to ask it.',
   ROUGH_DRIVING: DRIVING_REMINDER,
   ASK: 'Ask',
   CHANGE: 'Change question',
@@ -28,6 +30,8 @@ export const AskWords = {
   SHEET_TIP: 'Take it straight on, with the whole class in the photo.',
   /** The buttons to tap the race's points (user, 2026-12-20). */
   RACE_POINTS: "The race's points",
+  /** The buttons to tap whether it was a Gold Cup race (user, 2026-12-29). */
+  GOLD_CUP_RACE: 'Whether it was a Gold Cup race',
   /** The buttons to tap the asker's moto on a sheet (user, 2026-12-20). */
   WHICH_MOTO: 'Which moto is yours',
   SHEET_UNREAD: "Couldn't open that photo. Try taking it again.",
@@ -49,80 +53,54 @@ export const secondsSoFar = (seconds: number) =>
 export const seeRider = (rider: string) => `See ${rider}'s points`
 
 /**
- * Questions the box suggests (D31), a few at a time, to show what Moto knows.
- * About this track: its days, costs, gear, the weather and how to start.
+ * Everything Moto can answer, as questions on the wheel (user, 2026-12-29:
+ * "a more comprehensive list"): the track, racing and its rules, moto
+ * sheets, points and standings, then the series and other tracks.
  */
-export const TRACK_EXAMPLES = [
+export const MOTO_IDEAS = [
   'Is the track open today?',
+  "What's the track forecast for this weekend?",
+  'Will it rain at practice this week?',
   "When's the next race?",
+  "When's practice this week?",
   "When's the next free clinic?",
   'What does a race cost?',
-  'What should my kid wear to ride?',
-  'Can we borrow a bike and helmet?',
+  "I'm new here. What should I know?",
   'How can I start racing at any age?',
   "What's the Strider class?",
-  'Will it rain at practice this week?',
-  'Can we just come ride when there is no race?',
-  'How do I get to the track?',
-] as const
-
-/** About BMX beyond the track: the rules, the nationals, the Gold Cup, other tracks. */
-export const BMX_EXAMPLES = [
+  'What should my kid wear to ride?',
+  'Can we borrow a bike and helmet?',
+  'What size bike does my kid need?',
+  "Can we just come ride when there's no race?",
+  'How do I find the track in the park?',
+  'How does a race day work?',
   'How does a BMX moto work?',
-  'How does a rider move up from novice?',
+  'How does a rider move up from Novice?',
   'Can I race a cruiser too?',
   'Why was I put in that moto?',
-  'When are the BMX nationals?',
-  'Which nationals are closest to Alabama?',
+  'What do I need to know for my moto?',
+  'Would a win in my moto count toward moving up?',
+  'What is each place in my moto worth?',
+  'How many Gold Cup points is each place in my moto worth?',
+  'How many points do the riders in my moto have?',
+  "How many Gold Cup qualifiers have my moto's riders raced?",
+  'Who leads the Alabama district standings?',
+  'Where does my rider rank in the standings?',
+  'Who was ranked second in 10 Boys NAG last year?',
   "When is Oak Mountain's Gold Cup qualifier?",
   'When and where is the next Southeast Gold Cup race?',
-  "Where's the nearest other BMX track?",
-  "Which BMX races are within 3 hours' drive?",
+  'Who can race the Gold Cup Finals?',
+  'When are the BMX nationals?',
+  'Which nationals are closest to Alabama?',
   'Which indoor nationals are within a 7-hour drive?',
+  "Which BMX races are within 3 hours' drive?",
+  'Where can I race a multi-point this weekend?',
+  "Where's the nearest other BMX track?",
   'What BMX tracks are in Georgia?',
-  'Who leads the Alabama district standings?',
 ] as const
 
-export const EXAMPLES = [...TRACK_EXAMPLES, ...BMX_EXAMPLES] as const
-
-/** What Moto can answer, scrolling by slowly for ideas (user, 2026-12-13). */
-export const MOTO_TOPICS = [
-  'Track forecast',
-  'Is the track open today',
-  'The track schedule',
-  'Free clinics for new riders',
-  'Race costs',
-  'What to wear',
-  'Loaner bikes and helmets',
-  'The Strider class',
-  'Weather at the track',
-  'USA BMX rules',
-  'Classes and moving up',
-  'The 2027 nationals',
-  'Gold Cup locations',
-  'Races within a drive',
-  'Other BMX tracks',
-  'Rider points and standings',
-  'Directions to the track',
-] as const
-
-/** How many examples show at once: half about the track, half about BMX. */
-export const EXAMPLES_SHOWN = 4
-
-const pick = (from: readonly string[], count: number): string[] => {
-  const left = [...from]
-  const picked: string[] = []
-  while (picked.length < count) {
-    picked.push(left.splice(Math.floor(Math.random() * left.length), 1)[0])
-  }
-  return picked
-}
-
-/** A few examples, picked afresh each time the box opens. */
-export function someExamples(): string[] {
-  const half = EXAMPLES_SHOWN / 2
-  return [...pick(TRACK_EXAMPLES, half), ...pick(BMX_EXAMPLES, half)]
-}
+/** The question the wheel opens on: a different one each time Moto opens. */
+export const someIdea = () => Math.floor(Math.random() * MOTO_IDEAS.length)
 
 /**
  * What Moto's bubble says after its first hi, one now and then, each in turn

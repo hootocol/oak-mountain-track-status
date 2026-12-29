@@ -50,6 +50,14 @@ import {
   type SheetReader,
 } from '../motoSheets'
 import { readPlanned } from '../outlook'
+import {
+  GOLD_CUP_PLACES_LOOKUP,
+  GOLD_CUP_RACE_ASKED,
+  GOLD_CUP_RACE_REQUEST,
+  MOTO_POINTS_LOOKUP,
+  lookUpGoldCupPlaces,
+  lookUpMotoPoints,
+} from '../motoPointsLookup'
 import { POINTS_LOOKUP, lookUpPoints } from '../pointsLookup'
 import { NEAR_LOOKUP, lookUpRacesNear } from '../racesNearLookup'
 import { knownTracks } from '../usaBmxTracks'
@@ -224,6 +232,8 @@ async function answered(
   let sheetWanted: SheetWanted | null = null
   // Whether Moto asked which points the race was (user, 2026-12-20).
   let racePointsWanted = false
+  // Whether Moto asked if it was a Gold Cup race (user, 2026-12-29).
+  let goldCupRaceWanted = false
   // The motos Moto asked the asker to pick from, if it did (user, 2026-12-20).
   let motoChoices: string[] | null = null
   try {
@@ -262,6 +272,37 @@ async function answered(
             return MOTO_CHOICE_ASKED
           },
         },
+        // A moto's riders' points need a sheet: offered only with one, so
+        // most questions carry fewer tools (user, 2026-12-29).
+        ...(sheets.length === 0
+          ? []
+          : [
+              {
+                ...GOLD_CUP_RACE_REQUEST,
+                run: async () => {
+                  goldCupRaceWanted = true
+                  return GOLD_CUP_RACE_ASKED
+                },
+              },
+              {
+                ...GOLD_CUP_PLACES_LOOKUP,
+                run: async (input: unknown) =>
+                  lookUpGoldCupPlaces(sheets, input),
+              },
+              {
+                ...MOTO_POINTS_LOOKUP,
+                run: async (input: unknown) =>
+                  lookUpMotoPoints(env, sheets, input, today, {
+                    tracks: () => (tracks ??= knownTracks(env)),
+                    noted: (error) =>
+                      noteError(
+                        env,
+                        "A rider's race history wasn't read:",
+                        error,
+                      ),
+                  }),
+              },
+            ]),
         {
           ...POINTS_LOOKUP,
           run: async (input: unknown) => {
@@ -305,6 +346,7 @@ async function answered(
   const link = riderPoints as RiderPointsLink | null
   const wanted = sheetWanted as SheetWanted | null
   const pointsAsked = racePointsWanted as boolean
+  const goldCupAsked = goldCupRaceWanted as boolean
   const motos = motoChoices as string[] | null
   // So a photo is taken only of the sheet Moto asked for.
   if (wanted) await rememberAnswer(env, today, sheetAsked(wanted, said))
@@ -315,6 +357,7 @@ async function answered(
     ...(link && { riderPoints: link }),
     ...(wanted && { sheetWanted: wanted }),
     ...(pointsAsked && { racePointsWanted: true as const }),
+    ...(goldCupAsked && { goldCupRaceWanted: true as const }),
     ...(motos && { motoChoices: motos }),
   }
 }

@@ -198,6 +198,60 @@ describe('Moto asks for the moto sheet a question needs (user, 2026-12-16)', () 
   })
 })
 
+// The points of a moto's riders, and Gold Cup places, need a sheet: Moto
+// is offered them only with one (user, 2026-12-29).
+describe("Moto's lookups for a moto's riders (user, 2026-12-29)", () => {
+  const MOTO_TOOLS = [
+    'ask_gold_cup_race',
+    'gold_cup_points_by_place',
+    'look_up_moto_points',
+  ]
+  const offered = (q: Question) =>
+    (q.lookups ?? []).map((lookup) => lookup.tool.name)
+
+  it('offers them with a sheet, and not without one', async () => {
+    await json(await post(ASK_PATH, { question: 'Next race?' }))
+    for (const tool of MOTO_TOOLS) expect(offered(asked[0])).not.toContain(tool)
+    const sheet = await sheetRead()
+    await json(
+      await post(ASK_PATH, { question: 'Their points?', sheets: [sheet] }),
+    )
+    for (const tool of MOTO_TOOLS)
+      expect(offered(asked.at(-1)!)).toContain(tool)
+  })
+
+  it('works out Gold Cup places from the sheet carried', async () => {
+    const sheet = await sheetRead()
+    let said = ''
+    deps.ask = async (q) => {
+      said = await q
+        .lookups!.find((l) => l.tool.name === 'gold_cup_points_by_place')!
+        .run({ moto: '23' })
+      return 'Answer.'
+    }
+    await json(
+      await post(ASK_PATH, { question: 'Gold Cup places?', sheets: [sheet] }),
+    )
+    expect(said).toContain('Gold Cup points by place for Moto 23, 14 Expert')
+    expect(said).toContain('earn Expert points: First 20, Second 19')
+  })
+
+  it('has the page show Yes and No when Moto asks whether it was a Gold Cup race', async () => {
+    const sheet = await sheetRead()
+    deps.ask = async (q) => {
+      await q.lookups!.find((l) => l.tool.name === 'ask_gold_cup_race')!.run({})
+      return 'Was it a Gold Cup race?'
+    }
+    const reply = await json(
+      await post(ASK_PATH, { question: 'Gold Cup places?', sheets: [sheet] }),
+    )
+    expect(reply).toEqual({
+      answer: 'Was it a Gold Cup race?',
+      goldCupRaceWanted: true,
+    })
+  })
+})
+
 // Sheets don't print a race's points, so the asker taps one (user, 2026-12-20).
 describe("Moto asks the race's points with buttons (user, 2026-12-20)", () => {
   it('has the page show the buttons with an answer that asks', async () => {

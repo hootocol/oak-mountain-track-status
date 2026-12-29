@@ -21,14 +21,7 @@ import {
   keptConversation,
 } from '../ask'
 import { AskBox } from './AskBox'
-import {
-  AskWords,
-  BMX_EXAMPLES,
-  EXAMPLES,
-  EXAMPLES_SHOWN,
-  MOTO_TOPICS,
-  TRACK_EXAMPLES,
-} from './askWords'
+import { AskWords, MOTO_IDEAS } from './askWords'
 
 vi.mock('../sheetPhoto', () => ({ shrinkPhoto: vi.fn(), thumbnailOf: vi.fn() }))
 
@@ -62,44 +55,6 @@ const refused = (error: string, status: number) =>
 const question = () => screen.getByRole('textbox', { name: AskWords.LABEL })
 const askButton = () => screen.getByRole('button', { name: AskWords.ASK })
 
-describe('the topics Moto knows', () => {
-  const topics = () => screen.getByRole('list', { name: AskWords.TOPICS })
-
-  it('lists them for ideas, including the ones the user named', () => {
-    render(<AskBox />)
-    const shown = within(topics())
-      .getAllByRole('listitem')
-      .map((item) => item.textContent)
-    expect(shown).toEqual([...MOTO_TOPICS])
-    for (const topic of [
-      'Track forecast',
-      'USA BMX rules',
-      'The track schedule',
-      'Gold Cup locations',
-      'Races within a drive',
-      'Rider points and standings',
-    ])
-      expect(shown).toContain(topic)
-  })
-
-  it('scrolls by with a second copy that screen readers skip', () => {
-    const { container } = render(<AskBox />)
-    const strip = container.querySelector('.ask__topics-strip')!
-    const lists = strip.querySelectorAll('ul')
-    expect(lists).toHaveLength(2)
-    expect(lists[1].getAttribute('aria-hidden')).toBe('true')
-  })
-
-  it('goes once a question is asked, with the examples', async () => {
-    fakeAnswers(answered('Saturday.'))
-    render(<AskBox />)
-    await userEvent.type(question(), 'Next race?')
-    await userEvent.click(askButton())
-    await screen.findByText('Saturday.')
-    expect(screen.queryByRole('list', { name: AskWords.TOPICS })).toBeNull()
-  })
-})
-
 describe('the note under Moto', () => {
   it('says questions are kept 30 days, without who asked (user, 2026-12-13)', () => {
     render(<AskBox />)
@@ -111,104 +66,67 @@ describe('the note under Moto', () => {
   })
 })
 
-describe('example questions', () => {
-  const examples = () =>
-    within(screen.getByRole('list', { name: AskWords.TRY })).getAllByRole(
-      'button',
-    )
+// Everything Moto can answer, on a wheel to flick (user, 2026-12-29), in
+// place of a few sample questions and a strip of topics.
+describe('the wheel of things to ask Moto', () => {
+  const wheel = () => screen.getByRole('list', { name: AskWords.IDEAS })
+  const middle = () =>
+    within(wheel())
+      .getAllByRole('button')
+      .find((b) => b.getAttribute('aria-current') === 'true')!
 
-  it('suggests a few different questions Moto can answer', () => {
-    // However the picks fall, none comes up twice.
+  it('holds every idea, a fuller list than before', () => {
+    render(<AskBox />)
+    expect(
+      within(wheel())
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual([...MOTO_IDEAS])
+    expect(MOTO_IDEAS.length).toBeGreaterThanOrEqual(35)
+    expect(new Set(MOTO_IDEAS).size).toBe(MOTO_IDEAS.length)
+  })
+
+  it("covers the user's own: points in a moto, Gold Cup places and qualifiers, drives, nationals, standings", () => {
+    for (const idea of [
+      'How many points do the riders in my moto have?',
+      'How many Gold Cup points is each place in my moto worth?',
+      "How many Gold Cup qualifiers have my moto's riders raced?",
+      "Which BMX races are within 3 hours' drive?",
+      'Which indoor nationals are within a 7-hour drive?',
+      'When and where is the next Southeast Gold Cup race?',
+      'Who leads the Alabama district standings?',
+      'Why was I put in that moto?',
+    ])
+      expect(MOTO_IDEAS).toContain(idea)
+  })
+
+  it('opens on a different one each time', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const { unmount } = render(<AskBox />)
+    const half = middle().textContent
+    unmount()
     vi.spyOn(Math, 'random').mockReturnValue(0)
     render(<AskBox />)
-    const shown = examples().map((button) => button.textContent)
-    expect(shown).toHaveLength(EXAMPLES_SHOWN)
-    expect(new Set(shown).size).toBe(EXAMPLES_SHOWN)
-    for (const example of shown) expect(EXAMPLES).toContain(example)
+    expect(middle().textContent).toBe(MOTO_IDEAS[0])
+    expect(half).toBe(MOTO_IDEAS[Math.floor(MOTO_IDEAS.length / 2)])
   })
 
-  it('always shows some about BMX beyond the track, and some about the track', () => {
-    for (const pick of [0, 0.5, 0.999]) {
-      vi.spyOn(Math, 'random').mockReturnValue(pick)
-      const { unmount } = render(<AskBox />)
-      const shown = examples().map((button) => button.textContent ?? '')
-      const wider = shown.filter((q) =>
-        (BMX_EXAMPLES as readonly string[]).includes(q),
-      )
-      const ours = shown.filter((q) =>
-        (TRACK_EXAMPLES as readonly string[]).includes(q),
-      )
-      expect(wider).toHaveLength(EXAMPLES_SHOWN / 2)
-      expect(ours).toHaveLength(EXAMPLES_SHOWN / 2)
-      unmount()
-    }
-  })
-
-  it('suggests questions on the rules, the nationals, the Gold Cup and other tracks', () => {
-    const wider = BMX_EXAMPLES.join(' ')
-    for (const topic of [
-      /rule|novice|cruiser/i,
-      /national/i,
-      /Gold Cup/,
-      /track/,
-    ])
-      expect(wider).toMatch(topic)
-  })
-
-  it("suggests the user's own: races within a drive, planning nationals, and the next Gold Cup", () => {
-    expect(BMX_EXAMPLES).toContain("Which BMX races are within 3 hours' drive?")
-    // Shortened from the user's own, word for word, which was too long for a
-    // button (user, 2026-12-13).
-    expect(BMX_EXAMPLES).toContain(
-      'Which indoor nationals are within a 7-hour drive?',
-    )
-    expect(BMX_EXAMPLES).toContain(
-      'When and where is the next Southeast Gold Cup race?',
-    )
-  })
-
-  it('suggests asking about points and standings (user, 2026-12-16)', () => {
-    expect(BMX_EXAMPLES).toContain('Who leads the Alabama district standings?')
-  })
-
-  it('suggests asking why you were put in a moto, not about jumping the gate (user, 2026-12-17)', () => {
-    expect(BMX_EXAMPLES).toContain('Why was I put in that moto?')
-    expect(BMX_EXAMPLES).not.toContain(
-      'What happens if a rider jumps the gate?',
-    )
-  })
-
-  it('keeps every example short enough for a button (user, 2026-12-13)', () => {
-    for (const example of [...TRACK_EXAMPLES, ...BMX_EXAMPLES]) {
-      expect(example.length).toBeLessThanOrEqual(60)
-    }
-  })
-
-  it('suggests different ones on different openings', () => {
-    const seen = new Set<string | null>()
-    for (let i = 0; i < 20; i++) {
-      const { unmount } = render(<AskBox />)
-      for (const button of examples()) seen.add(button.textContent)
-      unmount()
-    }
-    expect(seen.size).toBeGreaterThan(EXAMPLES_SHOWN)
-  })
-
-  it('asks one when it is tapped', async () => {
+  it('asks the one in the middle when it is tapped, and goes once asking starts', async () => {
     const fetch = fakeAnswers(answered('Saturday.'))
     render(<AskBox />)
-    const example = examples()[0]
-    const asked = example.textContent!
-    await userEvent.click(example)
+    const asked = middle().textContent!
+    await userEvent.click(middle())
     expect(await screen.findByText('Saturday.')).toBeVisible()
     const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
     expect(JSON.parse(init.body as string).question).toBe(asked)
-    // Once asking has started, the suggestions have done their job.
-    expect(screen.queryByRole('list', { name: AskWords.TRY })).toBeNull()
+    expect(screen.queryByRole('list', { name: AskWords.IDEAS })).toBeNull()
   })
 
-  it('are all questions Moto takes', () => {
-    for (const example of EXAMPLES) expect(questionProblem(example)).toBeNull()
+  it('are all questions Moto takes, short enough for a row', () => {
+    for (const idea of MOTO_IDEAS) {
+      expect(questionProblem(idea)).toBeNull()
+      expect(idea.length).toBeLessThanOrEqual(60)
+    }
   })
 })
 
@@ -792,6 +710,57 @@ describe("the race's points, when Moto asks (user, 2026-12-20)", () => {
     ])
     render(<AskBox />)
     expect(pointsButtons()).toHaveLength(4)
+  })
+})
+
+// A moto sheet doesn't say whether it was a Gold Cup race: tap Yes or No
+// (user, 2026-12-29).
+describe('whether it was a Gold Cup race, when Moto asks (user, 2026-12-29)', () => {
+  const goldCupButtons = () =>
+    within(
+      screen.getByRole('group', { name: AskWords.GOLD_CUP_RACE }),
+    ).getAllByRole('button')
+
+  it('offers Yes and No, and sends the one tapped as the answer', async () => {
+    const fetch = fakeAnswers(
+      Response.json({
+        answer: 'Was it a Gold Cup race?',
+        goldCupRaceWanted: true,
+      }),
+      answered('1st is worth 20 Gold Cup points.'),
+    )
+    render(<AskBox />)
+    await userEvent.type(
+      question(),
+      'What Gold Cup points is each place worth?',
+    )
+    await userEvent.click(askButton())
+    await screen.findByText('Was it a Gold Cup race?')
+    expect(goldCupButtons().map((button) => button.textContent)).toEqual([
+      'Yes',
+      'No',
+    ])
+    await userEvent.click(screen.getByRole('button', { name: 'Yes' }))
+    await screen.findByText('1st is worth 20 Gold Cup points.')
+    const [, init] = fetch.mock.calls[1] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).question).toBe(
+      'Yes, it was a Gold Cup race',
+    )
+    expect(
+      screen.queryByRole('group', { name: AskWords.GOLD_CUP_RACE }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('still offers them when Moto is opened again', () => {
+    keepConversation([
+      {
+        question: 'Gold Cup points?',
+        answer: 'Was it a Gold Cup race?',
+        goldCupRaceWanted: true,
+      },
+    ])
+    render(<AskBox />)
+    expect(goldCupButtons()).toHaveLength(2)
   })
 })
 

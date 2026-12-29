@@ -349,6 +349,8 @@ export interface Ranking {
 /** A rider found: their name, where they're from if known, every ranking. */
 export interface RiderPoints {
   name: string
+  /** USA BMX's profile number, when the lists show one: for their race history. */
+  profile?: number
   from: string | null
   rankings: Ranking[]
 }
@@ -404,7 +406,12 @@ export function groupRiders(found: readonly FoundRanking[]): RiderPoints[] {
       ranked
     let rider = riders.get(key)
     if (!rider) {
-      rider = { name: riderName(first, last), from: null, rankings: [] }
+      rider = {
+        name: riderName(first, last),
+        ...(profile !== null && { profile }),
+        from: null,
+        rankings: [],
+      }
       riders.set(key, rider)
       if (profile === null) {
         const name = nameOf(ranked)

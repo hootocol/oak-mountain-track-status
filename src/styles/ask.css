@@ -397,101 +397,102 @@
   font-weight: 700;
 }
 
-.ask__examples {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+/*
+ * Everything Moto can answer, on a wheel (user, 2026-12-29): flick it, and
+ * the question in the middle is the one chosen, with one above and one below.
+ */
+.wheel {
+  --wheel-row: 3.5rem;
+  position: relative;
+}
+
+/* The middle row's band: where a tap asks. */
+.wheel::before {
+  content: '';
+  position: absolute;
+  inset: var(--wheel-row) 0 auto;
+  height: var(--wheel-row);
+  border: 2px solid var(--plate);
+  border-radius: 12px;
+  background: var(--paper);
+  pointer-events: none;
+}
+
+.wheel__list {
+  position: relative;
+  height: calc(var(--wheel-row) * 3);
   margin: 0;
-  padding: 0;
+  padding: var(--wheel-row) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
   list-style: none;
-}
-
-/* What Moto knows, scrolling by slowly (user, 2026-12-13). */
-.ask__topics {
-  margin-top: 1rem;
-}
-
-/* The strip's window: it fades at the edges, the label above it doesn't. */
-.ask__topics-window {
-  overflow: hidden;
+  perspective: 600px;
   mask-image: linear-gradient(
-    to right,
+    to bottom,
     transparent,
-    #000 8%,
-    #000 92%,
+    #000 30%,
+    #000 70%,
     transparent
   );
 }
 
-.ask__topics-strip {
+.wheel__list::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel__row {
+  height: var(--wheel-row);
+  scroll-snap-align: center;
+}
+
+.wheel__question {
   display: flex;
-  width: max-content;
-  animation: ask-topics 70s linear infinite;
-}
-
-.ask__topics:hover .ask__topics-strip {
-  animation-play-state: paused;
-}
-
-.ask__topics-list {
-  display: flex;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0 0.5rem 0 0;
-  list-style: none;
-}
-
-.ask__topics-list li {
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
-  background: var(--plate);
-  color: #1d1d1d;
-  font-weight: 700;
-  font-size: 0.9rem;
-  white-space: nowrap;
-}
-
-@keyframes ask-topics {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-/* Without motion, the topics simply wrap, all in view. */
-@media (prefers-reduced-motion: reduce) {
-  .ask__topics-window {
-    mask-image: none;
-  }
-
-  .ask__topics-strip {
-    width: auto;
-    animation: none;
-  }
-
-  .ask__topics-list {
-    flex-wrap: wrap;
-  }
-
-  .ask__topics-list[aria-hidden='true'] {
-    display: none;
-  }
-}
-
-.ask__example {
-  padding: 0.5rem 0.85rem;
-  border: 1px solid var(--rule);
-  border-radius: 14px 14px 14px 4px;
-  background: var(--paper);
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 0.85rem;
+  border: 0;
+  background: none;
   color: var(--ink);
   font: inherit;
   font-weight: 600;
+  line-height: 1.2;
   text-align: left;
   cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    opacity 0.15s ease;
 }
 
-.ask__example:hover:not(:disabled) {
-  border-color: var(--plate);
-  box-shadow: inset 0 0 0 1px var(--plate);
+/* The ones above and below lean away, as if round a wheel. */
+.wheel__row[data-place='-1'] .wheel__question,
+.wheel__row[data-place='-2'] .wheel__question {
+  opacity: 0.6;
+  transform: rotateX(28deg) scale(0.92);
+}
+
+.wheel__row[data-place='1'] .wheel__question,
+.wheel__row[data-place='2'] .wheel__question {
+  opacity: 0.6;
+  transform: rotateX(-28deg) scale(0.92);
+}
+
+.wheel__row[data-place='0'] .wheel__question {
+  font-weight: 800;
+}
+
+.wheel__question:focus-visible {
+  outline: 3px solid var(--pine);
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wheel__question {
+    transition: none;
+  }
 }
 
 /* At the top, as a text app's notice above a conversation. */

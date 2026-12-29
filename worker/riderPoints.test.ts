@@ -609,6 +609,7 @@ describe('finding a rider by name (D44)', () => {
       riders: [
         {
           name: 'Braden Beebe',
+          profile: 77,
           from: null,
           rankings: [
             ranking(PointsKind.DISTRICT, 'AL01', 'Boys', 3),

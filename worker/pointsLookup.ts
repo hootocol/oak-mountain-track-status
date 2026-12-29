@@ -126,7 +126,7 @@ interface Copy {
   finals: Set<string>
 }
 
-async function copyOf(env: Env): Promise<Copy> {
+export async function copyOf(env: Env): Promise<Copy> {
   const row = await env.DB.prepare(
     `SELECT done_on, seasons,
        (SELECT json_group_array(season) FROM points_season) AS finals
@@ -140,11 +140,11 @@ async function copyOf(env: Env): Promise<Copy> {
 }
 
 /** A season's standings as Moto names them: final once they are. */
-const standingsWords = (season: string, copy: Copy) =>
+export const standingsWords = (season: string, copy: Copy) =>
   `USA BMX's ${copy.finals.has(season) ? 'final ' : ''}${season}`
 
 /** When a season was read, or that it's still coming in. */
-function readWords(season: string, copy: Copy) {
+export function readWords(season: string, copy: Copy) {
   if (!copy.seasons.includes(season))
     return ' (still coming in to this site, so some may be missing)'
   if (copy.finals.has(season) || copy.readOn === null) return ''
@@ -293,7 +293,7 @@ function ridersFound(
   }
 }
 
-const rankingLine = (r: Ranking) =>
+export const rankingLine = (r: Ranking) =>
   `${KIND_WORDS[r.kind]} ${listWords(r.kind, r.area, r.group)}: ${ordinal(r.place)}, ${points(r.points)}`
 
 async function listAnswer(

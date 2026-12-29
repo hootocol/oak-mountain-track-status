@@ -309,6 +309,7 @@ describe("putting a rider's rankings together", () => {
     expect(riders).toEqual([
       {
         name: 'Ana Ruiz',
+        profile: 88,
         from: null,
         rankings: [
           {
@@ -323,6 +324,7 @@ describe("putting a rider's rankings together", () => {
       },
       {
         name: 'Braden Beebe',
+        profile: 77,
         from: 'Pelham, AL',
         rankings: [
           {

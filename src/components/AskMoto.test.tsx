@@ -408,7 +408,9 @@ describe('a new conversation', () => {
     expect(newOne()).toHaveAttribute('title', AskWords.START_OVER)
     await userEvent.click(newOne()!)
     expect(screen.queryByText('Saturday.')).not.toBeInTheDocument()
-    expect(screen.getByRole('list', { name: AskWords.TRY })).toBeInTheDocument()
+    expect(
+      screen.getByRole('list', { name: AskWords.IDEAS }),
+    ).toBeInTheDocument()
     expect(box()).toHaveFocus()
     expect(newOne()).toBeNull()
     // Moto starts afresh too: nothing earlier goes with the next question.
