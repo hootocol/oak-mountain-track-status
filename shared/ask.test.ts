@@ -246,13 +246,37 @@ describe('what the track guide says', () => {
       'Mini',
       'Junior',
       'Expert',
+      'Expert XL',
       'Pro',
       'Pro XL',
       'Pro XXL',
       'Pro XXXL',
     ])
     expect(TRACK_GUIDE).toContain(
-      'smallest to largest: Micro Mini, Mini, Junior, Expert, Pro, Pro XL, Pro XXL and Pro XXXL.',
+      'smallest to largest: Micro Mini, Mini, Junior, Expert, Expert XL, Pro, Pro XL, Pro XXL and Pro XXXL.',
+    )
+  })
+
+  // "No matter what we put here, it's going to be seen as wrong" (user,
+  // 2026-12-29): no chart and no sizing up, only a loaner at the track.
+  it('explains sizes, gives no chart, never says size up, and sends everyone to try a loaner', () => {
+    expect(TRACK_GUIDE).toMatch(/never give a height or age chart/i)
+    expect(TRACK_GUIDE).toMatch(/never suggest a bigger or a smaller size/i)
+    // Nor name one for a rider, as Moto knows sizes from elsewhere (review).
+    expect(TRACK_GUIDE).toMatch(
+      /never name a size for a particular rider, from their height, age or anything else/i,
+    )
+    expect(TRACK_GUIDE).not.toMatch(
+      /height matters more than age|seems to fit/i,
+    )
+    expect(TRACK_GUIDE).toMatch(/found by riding one, not from their height/)
+    expect(TRACK_GUIDE).toMatch(/Once a size is found on a loaner, J&R/)
+    expect(TRACK_GUIDE).not.toMatch(/lean toward the bigger|too small/i)
+    expect(TRACK_GUIDE).toMatch(
+      /always, whatever the rider's height or age, .*try a loaner bike at the track.*the best way to tell the right size/i,
+    )
+    expect(TRACK_GUIDE).not.toMatch(
+      /compare the top tube lengths on the bike maker's size chart/,
     )
   })
 
@@ -266,6 +290,8 @@ describe('what the track guide says', () => {
     expect(TRACK_GUIDE).toMatch(
       /Pro and bigger use 20 x 1\.4-inch tires or wider; 20 x 1\.75 is common/,
     )
+    // Expert XL sits between the two (user, 2026-12-29): the bike shop says.
+    expect(TRACK_GUIDE).toMatch(/For an Expert XL's tires, ask J&R Bicycles/)
     expect(TRACK_GUIDE).toMatch(
       /Maxxis DTH on the back and a Maxxis Torch on the front/,
     )
