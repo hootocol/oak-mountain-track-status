@@ -99,9 +99,25 @@ describe('what the track guide says', () => {
 
   // Moto must never tell a rider the gear isn't needed just to ride (user,
   // 2026-12-17): recommended every ride, required at sanctioned events.
-  it('always encourages long sleeves, long pants and closed-toed shoes', () => {
+  // Gloves added as recommended gear, a way to avoid injury (user, 2026-12-29).
+  it('always encourages long sleeves, long pants and closed-toed shoes, and gloves', () => {
     expect(RIDER_GEAR).toBe(
-      "Wear long sleeves, long pants and closed-toed shoes every time you ride, for safety. They're required at races and other sanctioned events.",
+      "Wear long sleeves, long pants and closed-toed shoes every time you ride, for safety. They're required at races and other sanctioned events. Gloves are recommended, not required: they help avoid hand injuries in a fall.",
+    )
+    expect(ASK_RULES).toContain(
+      "- Gloves: recommend them as a way to avoid injury, as they help avoid hand injuries in a fall. Never say they're required.",
+    )
+    // Live, Moto said "a full-face helmet is required to race", from what it
+    // knows: either is fine at Oak Mountain (user, 2026-12-29).
+    expect(TRACK_GUIDE).toContain(
+      'An open-face or full-face helmet is fine, to ride or to race; full-face is recommended.',
+    )
+    expect(ASK_RULES).toContain(
+      '- Helmets: an open-face or a full-face helmet is fine, to ride or to race. Never say a full-face helmet is required.',
+    )
+    // Said once, in the gear line, not again after the helmets.
+    expect(TRACK_GUIDE).not.toContain(
+      'Gloves are recommended but not required.',
     )
     expect(ASK_RULES).toContain(
       "- Long sleeves, long pants and closed-toed shoes: always encourage them for safety, every time anyone rides, and say they're required at races and other sanctioned events. Never say they aren't required, or are only for races, to just ride or practice.",

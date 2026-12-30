@@ -13,10 +13,11 @@ export const CLINIC_COACH = 'Coach Donna'
 /**
  * What every rider should wear, new or not (D29): encouraged every ride,
  * required at races and other sanctioned events, and never said to be
- * optional for just riding (user, 2026-12-17).
+ * optional for just riding (user, 2026-12-17). Gloves are recommended, as a
+ * way to avoid injury, not required (user, 2026-12-29).
  */
 export const RIDER_GEAR =
-  "Wear long sleeves, long pants and closed-toed shoes every time you ride, for safety. They're required at races and other sanctioned events."
+  "Wear long sleeves, long pants and closed-toed shoes every time you ride, for safety. They're required at races and other sanctioned events. Gloves are recommended, not required: they help avoid hand injuries in a fall."
 
 /**
  * Where the loaner bikes and helmets are, free: the track's events, not
