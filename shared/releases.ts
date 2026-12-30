@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.23.2',
+    date: '2026-12-29',
+    title: 'A clearer answer on bike sizes',
+    fixed: [
+      {
+        what: 'Asked what size bike a rider needs, Moto now explains how BMX bikes are sized, from Micro Mini to Pro XXXXL, then invites you to try a free loaner at the track.',
+      },
+    ],
+  },
+  {
     version: '1.23.1',
     date: '2026-12-29',
     title: 'Finding the right size bike',
