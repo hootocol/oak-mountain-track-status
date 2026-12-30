@@ -216,6 +216,7 @@ export function TrackOutlook({
   return (
     <section className="panel outlook" aria-labelledby="outlook-heading">
       <h2 id="outlook-heading">{OutlookWords.HEADING}</h2>
+      <p className="outlook__lede">{OutlookWords.LEDE}</p>
       <OutlookRow
         days={days}
         label={OutlookWords.LIST}

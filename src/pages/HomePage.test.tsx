@@ -79,9 +79,29 @@ describe('the track status', () => {
         name: /^Track status: ?Open$/,
       }),
     ).toBeInTheDocument()
-    expect(region).toHaveTextContent('Updated today at 7:42 am')
+    // The status says it's today's, right above the word (user, 2026-12-30).
+    const day = within(region).getByText('Today · Saturday, Dec 19')
+    expect(
+      day.compareDocumentPosition(
+        within(region).getByRole('heading', { name: /^Track status: ?Open$/ }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(region).toHaveTextContent('Status since today at 7:42 am')
     expect(region).toHaveTextContent("It's a great day to spend at the track.")
     expect(region).not.toHaveTextContent('Oak Mountain State Park')
+  })
+
+  // Evening at the track is already tomorrow in UTC: the status is still
+  // today's at the track (user, 2026-12-30).
+  it("dates the status by the track's day, not UTC's, in the evening", async () => {
+    vi.setSystemTime(new Date('2026-12-20T03:00:00Z')) // 9 pm Saturday
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-19T20:00:00Z' },
+    })
+    render(<HomePage />)
+    const region = await status()
+    expect(region).toHaveTextContent('Today · Saturday, Dec 19')
+    expect(region).toHaveTextContent('Status since today at 2:00 pm')
   })
 
   it('says why the track is closed, and to check back', async () => {
@@ -100,7 +120,9 @@ describe('the track status', () => {
     ).toBeInTheDocument()
     expect(region).toHaveTextContent('Wet track')
     expect(region).toHaveTextContent('Check back later.')
-    expect(region).toHaveTextContent('Updated yesterday at 5:05 pm')
+    expect(region).toHaveTextContent('Today · Saturday, Dec 19')
+    // Set on an earlier day, it's still today's status (user, 2026-12-30).
+    expect(region).toHaveTextContent('Status since yesterday at 5:05 pm')
   })
 
   it('says when it is closed for track work', async () => {
@@ -130,8 +152,10 @@ describe('the track status', () => {
       '9:00 amPractice & registrationUntil 10:30 am',
       '10:30 amRacingRight after practice',
     ])
+    expect(region).toHaveTextContent('Today · Saturday, Dec 19')
+    expect(region).not.toHaveTextContent('Today at the track')
     // An old "open" isn't news on race day.
-    expect(region).not.toHaveTextContent('Updated')
+    expect(region).not.toHaveTextContent('Status since')
   })
 
   it('makes a makeup race day a makeup race day (user, 2026-12-15; D42)', async () => {
@@ -229,6 +253,8 @@ describe('the track status', () => {
         name: /^Track status: ?Practice tonight!$/,
       }),
     ).toBeInTheDocument()
+    expect(region).toHaveTextContent('Today · Saturday, Dec 19')
+    expect(region).not.toHaveTextContent('Today at the track')
     expect(await todaysTimes()).toEqual([
       '5:00 pmPractice starts',
       '7:00 pmPractice ends',
@@ -289,7 +315,7 @@ describe('the track status', () => {
       within(region).getByText('The track is still open for riding.'),
     ).toBeInTheDocument()
     expect(region).not.toHaveTextContent(/State Park/)
-    expect(region).toHaveTextContent('Updated today at 7:42 am')
+    expect(region).toHaveTextContent('Status since today at 7:42 am')
   })
 
   it("says so when the status can't load, and how to try again (user, 2026-12-13)", async () => {
@@ -333,6 +359,8 @@ describe('a phone on weak signal (user, 2026-12-13)', () => {
       ),
     ).toBeVisible()
     await statusSays('Open')
+    // Remembered from this morning, it's still today's (user, 2026-12-30).
+    expect(await status()).toHaveTextContent('Today \u00b7 Saturday, Dec 19')
     expect(actions().getByRole('button', { name: 'Try again' })).toBeVisible()
     expect(actions().queryByRole('link')).toBeNull()
     // Signal back: the status as it is now, and the note gone.
@@ -639,6 +667,10 @@ describe('the 7-day track forecast (user, 2026-12-13)', () => {
     // Past the weather's last day: nothing to say yet.
     expect(days[6]).toHaveTextContent('Saturday, December 26: No forecast yet')
     expect(region).toHaveTextContent("It's only a forecast, not set in stone")
+    // What it is, first thing under the heading (user, 2026-12-30).
+    expect(
+      within(region).getByText("Moto's best guess for the next 7 days"),
+    ).toBeInTheDocument()
   })
 
   it("still shows the operator's days when the weather can't be read", async () => {

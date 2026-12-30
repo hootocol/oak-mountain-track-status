@@ -45,6 +45,7 @@ export function HomePage() {
           status={reply?.status ?? null}
           error={error}
           now={now}
+          checkedAt={reply ? checkedAt : null}
         />
         {/* After the status, so it's read first; drawn behind it all the same.
             On a holiday, the holiday's picture takes the weather picture's place

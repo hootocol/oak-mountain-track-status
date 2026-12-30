@@ -2,6 +2,8 @@ import { OutlookKind, PlannedForecast } from '../../shared/outlook'
 /** What the 7-day track forecast says (user, 2026-12-13). */
 export const OutlookWords = {
   HEADING: 'Track forecast',
+  /** What it is, first thing under the heading (user, 2026-12-30). */
+  LEDE: "Moto's best guess for the next 7 days",
   LIST: 'The next 7 days',
   NOTE: "Tap a day to see why. Moto works it out from the rain and the track's plans. It's only a forecast, not set in stone: the status at the top is the real answer.",
   /** A day opened: why it says what it does (user, 2026-12-13). */

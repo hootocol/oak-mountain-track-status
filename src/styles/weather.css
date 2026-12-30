@@ -30,13 +30,20 @@
   /* In front of the scene, and of the corner weather picture's tap. */
   position: relative;
   z-index: 1;
-  margin: 0.5rem 0 0.75rem;
+  margin: 1.25rem 0 0.75rem;
 }
 
 .top .outlook > h2 {
-  margin-bottom: 0.6rem;
+  margin-bottom: 0.2rem;
   color: var(--paper);
   font-size: 1.35rem;
+}
+
+/* What the row is (user, 2026-12-30): a guess, not the status. */
+.top .outlook__lede {
+  margin: 0 0 0.6rem;
+  color: var(--on-dark);
+  font-size: 0.95rem;
 }
 
 .top .outlook__note {

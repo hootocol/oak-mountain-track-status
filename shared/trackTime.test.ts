@@ -9,6 +9,7 @@ import {
   shiftClock,
   formatDayMonth,
   formatShortDate,
+  formatTodayDate,
   formatTrackDate,
   formatUpdated,
   isClockTime,
@@ -82,6 +83,11 @@ describe('writing dates and times for riders', () => {
 
   it('names the month a date is in', () => {
     expect(formatMonth('2027-01-09')).toBe('January 2027')
+  })
+
+  it("writes today's date for the status, the weekday whole (user, 2026-12-30)", () => {
+    expect(formatTodayDate('2026-12-30')).toBe('Wednesday, Dec 30')
+    expect(formatTodayDate('2027-09-29')).toBe('Wednesday, Sep 29')
   })
 
   it('writes a race date short', () => {

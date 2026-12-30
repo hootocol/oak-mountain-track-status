@@ -97,8 +97,8 @@
 }
 
 /* What's new (user, 2026-12-13): a quiet line once per release, not a banner. */
-/* A quiet rounded strip on the dark green, like the "Updated" chip below
-   it, so header, notice and status read as one (user, 2026-12-13). */
+/* A quiet rounded strip on the dark green, like the status's "Status since"
+   chip, so header, notice and status read as one (user, 2026-12-13). */
 .whats-new-spot {
   background: var(--pine-deep);
 }

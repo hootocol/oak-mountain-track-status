@@ -105,6 +105,21 @@ const shortDateWithYear = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 })
 
+const weekdayLongDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  weekday: 'long',
+  month: 'short',
+  day: 'numeric',
+})
+
+/**
+ * `'2026-12-30'` as `'Wednesday, Dec 30'`: today's date on the status (user,
+ * 2026-12-30), short enough for one line on a phone.
+ */
+export function formatTodayDate(date: string): string {
+  return weekdayLongDate.format(calendarDay(date))
+}
+
 /** `'2026-12-19'` as `'Saturday, December 19'`. */
 export function formatTrackDate(date: string): string {
   return longDate.format(calendarDay(date))

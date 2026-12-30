@@ -2,7 +2,11 @@ import { NO_PRACTICE_NOTE, practiceWhen } from '../../shared/practice'
 import { MakeupWords, makeupNote } from '../../shared/races'
 import type { StatusChange, TrackViewState } from '../../shared/track'
 import { CLOSURE_REASON, TrackView } from '../../shared/track'
-import { formatUpdated } from '../../shared/trackTime'
+import {
+  formatTodayDate,
+  formatUpdated,
+  trackDate,
+} from '../../shared/trackTime'
 import { raceSlots } from '../raceSlots'
 import { TimeSlots } from './TimeSlots'
 
@@ -12,6 +16,23 @@ interface Props {
   status: StatusChange | null
   error: string | null
   now: Date
+  /** When the status shown was loaded; null until it has. */
+  checkedAt: string | null
+}
+
+/**
+ * The status is today's, said on it (user, 2026-12-30): riders took the dated
+ * forecast row for the status and looked there for today. When it was set
+ * reads "Status since", so a status set days ago still reads as today's
+ * (user, 2026-12-30).
+ */
+export const StatusWords = {
+  TODAY: (date: string) => `Today \u00b7 ${formatTodayDate(date)}`,
+  SINCE: (when: string) => `Status since ${when}`,
+} as const
+
+function Today({ date }: { date: string }) {
+  return <p className="hero__today">{StatusWords.TODAY(date)}</p>
 }
 
 function Chip({ children }: { children: string }) {
@@ -33,8 +54,14 @@ function Word({ children }: { children: string }) {
 }
 
 /** The answer to "can I ride today?", big enough to read from the parking lot. */
-export function StatusHero({ view, status, error, now }: Props) {
-  const updated = status && `Updated ${formatUpdated(status.changedAt, now)}`
+export function StatusHero({ view, status, error, now, checkedAt }: Props) {
+  const today = trackDate(now)
+  // Only a status loaded today is today's: a page left open past midnight
+  // with no signal still shows yesterday's (review, 2026-12-30).
+  const day = checkedAt !== null &&
+    trackDate(new Date(checkedAt)) === today && <Today date={today} />
+  const updated =
+    status && StatusWords.SINCE(formatUpdated(status.changedAt, now))
 
   if (view === null) {
     return (
@@ -54,7 +81,7 @@ export function StatusHero({ view, status, error, now }: Props) {
     const note = makeupNote(view.race)
     return (
       <section className="hero" aria-labelledby="status-word">
-        <Chip>Today at the track</Chip>
+        {day}
         <Word>{note ? MakeupWords.RACE_DAY : 'Race day!'}</Word>
         {note && <p className="hero__why">{note}</p>}
         <TimeSlots slots={raceSlots(view.race)} label="Today's times" tiles />
@@ -66,7 +93,7 @@ export function StatusHero({ view, status, error, now }: Props) {
     const { practice } = view
     return (
       <section className="hero" aria-labelledby="status-word">
-        <Chip>Today at the track</Chip>
+        {day}
         <Word>{`Practice ${practiceWhen(practice)}!`}</Word>
         <TimeSlots
           slots={[
@@ -83,7 +110,7 @@ export function StatusHero({ view, status, error, now }: Props) {
   if (view.kind === TrackView.CLOSED) {
     return (
       <section className="hero" aria-labelledby="status-word">
-        {updated && <Chip>{updated}</Chip>}
+        {day}
         <Word>Closed</Word>
         <p className="hero__why">{CLOSURE_REASON[view.reason]}.</p>
         {view.noPractice && (
@@ -92,13 +119,14 @@ export function StatusHero({ view, status, error, now }: Props) {
           </p>
         )}
         <p className="hero__sub">Check back later.</p>
+        {updated && <Chip>{updated}</Chip>}
       </section>
     )
   }
 
   return (
     <section className="hero" aria-labelledby="status-word">
-      {updated && <Chip>{updated}</Chip>}
+      {day}
       <Word>Open</Word>
       {view.kind === TrackView.NO_PRACTICE ? (
         <>
@@ -113,6 +141,7 @@ export function StatusHero({ view, status, error, now }: Props) {
           <p className="hero__sub">It's a great day to spend at the track.</p>
         </>
       )}
+      {updated && <Chip>{updated}</Chip>}
     </section>
   )
 }

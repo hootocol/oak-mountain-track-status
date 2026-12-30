@@ -64,6 +64,28 @@
   padding-top: 1rem;
 }
 
+/* Today's date on the status (user, 2026-12-30), right above the word, so
+   the status reads as today's and the forecast as the days after. */
+.hero__today {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(1.15rem, 6vw, 1.6rem);
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--paper);
+}
+
+.hero__today + .hero__word {
+  margin-top: 0.4rem;
+}
+
+/* When the track set it: under the words, after the answer. */
+.hero .chip {
+  margin-top: 0.9rem;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
