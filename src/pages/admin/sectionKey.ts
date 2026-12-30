@@ -5,6 +5,7 @@ export const SECTION_KEY_PREFIX = 'admin-section:'
 export const AdminSectionId = {
   TRACK_FORECAST: 'track-forecast',
   PRACTICE: 'practice',
+  CLOSURE_LOG: 'closure-log',
   TRACK_CAMERAS: 'track-cameras',
   FENCE_ALERTS: 'fence-alerts',
   VISITORS: 'visitors',

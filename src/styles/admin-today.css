@@ -639,3 +639,71 @@
   gap: 0.5rem;
   min-height: 44px;
 }
+
+/* The closure log on Today (user, 2026-12-30): each line's Edit and Delete,
+   and the form or the question under it. */
+.closure-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.closure-actions .button {
+  flex: 1 1 0;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  white-space: nowrap;
+}
+
+.closure-form,
+.closure-ask {
+  grid-column: 1 / -1;
+  margin: 0.35rem 0 0;
+  padding: 0.75rem 0.85rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--mist);
+}
+
+.closure-ask {
+  background: #fdf0ef;
+}
+
+.closure-ask p {
+  margin: 0 0 0.5rem;
+}
+
+.closure-ask .button--danger {
+  border-color: var(--problem);
+  background: var(--problem);
+  color: var(--paper);
+}
+
+.closure-form__field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.closure-form__label {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
+.closure-form input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  min-height: 2.5rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  font: inherit;
+}
+
+.closure-form .muted {
+  margin: 0 0 0.6rem;
+}

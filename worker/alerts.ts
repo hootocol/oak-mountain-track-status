@@ -122,11 +122,14 @@ export function siteKey(env: Env): JsonWebKey | null {
  * The statements that queue the alert for a change, to go in the change's own
  * batch. An alert still waiting for the same thing is replaced, keeping what
  * it changed from, and none is queued if that's where things are again.
+ * `onlyWaiting` queues nothing new: a fixed closure (D53) corrects an alert
+ * still waiting, but one already sent stands.
  */
 export async function alertStatements(
   env: Env,
   change: AlertChange,
   now: Date,
+  { onlyWaiting = false }: { onlyWaiting?: boolean } = {},
 ): Promise<D1PreparedStatement[]> {
   if (siteKey(env) === null) return []
   const waiting = await env.DB.prepare(
@@ -134,6 +137,7 @@ export async function alertStatements(
   )
     .bind(change.tag)
     .first<{ id: number; was: string }>()
+  if (onlyWaiting && !waiting) return []
   const was = waiting?.was ?? change.was
   const statements: D1PreparedStatement[] = []
   if (waiting) {

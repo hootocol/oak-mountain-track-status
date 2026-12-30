@@ -12,7 +12,13 @@ import {
   type ReviewTurn,
   type ForecastChange,
 } from '../shared/forecastReview'
-import { AdminPath, ApiPath, racePath, raceStatePath } from '../shared/apiPaths'
+import {
+  AdminPath,
+  ApiPath,
+  closurePath,
+  racePath,
+  raceStatePath,
+} from '../shared/apiPaths'
 import { ContentType, Header, Method } from '../shared/http'
 import {
   OutlookPath,
@@ -24,7 +30,7 @@ import {
   type AdminAlertTopic,
   type AlertTopic,
 } from '../shared/alerts'
-import type { Closure } from '../shared/closures'
+import type { Closure, ClosureFix } from '../shared/closures'
 import { searchQuery, type RiderSearch } from '../shared/riderPoints'
 import {
   RaceState,
@@ -113,6 +119,17 @@ export interface TrackReply {
 
 export class ApiError extends Error {}
 
+/** The closure log, and when it began: the first status change kept. */
+export interface ClosureLog {
+  closures: Closure[]
+  since: string | null
+}
+
+/** The log after a fix, with the status it leaves. */
+export interface FixedLog extends ClosureLog {
+  status: StatusChange | null
+}
+
 const OFFLINE = "Couldn't reach the site. Check your connection and try again."
 const FAILED = 'Something went wrong. Try again in a minute.'
 
@@ -169,7 +186,13 @@ export const api = {
       PushPath.TOPICS,
       send(Method.POST, { endpoint }),
     ),
-  closures: () => call<{ closures: Closure[] }>(ApiPath.CLOSURES),
+  closures: () => call<ClosureLog>(ApiPath.CLOSURES),
+  /** Fixes a closure's reason or times (user, 2026-12-30). */
+  fixClosure: (id: number, fix: ClosureFix) =>
+    call<FixedLog>(closurePath(id), send(Method.POST, fix)),
+  /** Deletes a closure set by mistake. */
+  deleteClosure: (id: number) =>
+    call<FixedLog>(closurePath(id), send(Method.DELETE)),
   /** Riders' points by name (D44). */
   riders: (name: string, season: string | null = null) =>
     call<RiderSearch>(`${ApiPath.RIDERS}?${searchQuery(name, season)}`),

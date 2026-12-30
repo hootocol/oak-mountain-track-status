@@ -31,6 +31,24 @@ export function trackTimeOfDay(now: Date): string {
   return atTrack(now).time
 }
 
+/** A wall-clock reading as if it were UTC, in milliseconds. */
+const asUtc = (date: string, time: string) => Date.parse(`${date}T${time}:00Z`)
+
+/**
+ * The instant the track's clock reads `time` on `date`, as an ISO string: the
+ * other way from `atTrack`, daylight saving and all. Corrected twice, since
+ * the offset may change between the guess and the answer.
+ */
+export function trackInstant(date: string, time: string): string {
+  const wanted = asUtc(date, time)
+  let at = wanted
+  for (let i = 0; i < 2; i++) {
+    const seen = atTrack(new Date(at))
+    at += wanted - asUtc(seen.date, seen.time)
+  }
+  return new Date(at).toISOString()
+}
+
 /** A date's shape, `YYYY-MM-DD`, whether or not it's a real day. */
 export const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/

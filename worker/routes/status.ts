@@ -5,7 +5,7 @@ import {
   trackAlert,
 } from '../../shared/alerts'
 import { AdminPath, ApiPath, adminRoute } from '../../shared/apiPaths'
-import { closureLog } from '../../shared/closures'
+import { closureLog, type StatusRecord } from '../../shared/closures'
 import { Method } from '../../shared/http'
 import { FenceProblem } from '../../shared/fence'
 import {
@@ -16,11 +16,20 @@ import {
 import { addDays, trackDate } from '../../shared/trackTime'
 import { alertStatements } from '../alerts'
 import type { Env } from '../api'
+import {
+  OpKind,
+  planDelete,
+  planEdit,
+  statusAfter,
+  type Op,
+} from '../closureEdits'
 import { readPlanned } from '../outlook'
 import { ApiProblem, Problem, allow, body, reply } from './http'
 import { practiceOn, races } from './schedule'
 
 const STATUS_ROUTE = adminRoute(AdminPath.STATUS)
+/** One closure, by the id of its first change (user, 2026-12-30). */
+const CLOSURE_ROUTE = new RegExp(`^${adminRoute(AdminPath.CLOSURES)}/(\\d+)$`)
 
 /** The status as each change was saved. */
 interface StatusRow {
@@ -39,13 +48,108 @@ const latestStatus = (env: Env) =>
     'SELECT status, changed_at FROM status_change ORDER BY id DESC LIMIT 1',
   ).first<StatusRow>()
 
-/** Every status change, oldest first. */
-export async function changes(env: Env): Promise<StatusChange[]> {
+/** Every status change, oldest first, with its id. */
+export async function changes(env: Env): Promise<StatusRecord[]> {
   // All of them: a few hundred a year at most.
   const { results } = await env.DB.prepare(
-    'SELECT status, changed_at FROM status_change ORDER BY id',
-  ).all<StatusRow>()
-  return results.map(toStatusChange)
+    'SELECT id, status, changed_at FROM status_change ORDER BY id',
+  ).all<StatusRow & { id: number }>()
+  return results.map((row) => ({ id: row.id, ...toStatusChange(row) }))
+}
+
+/** The closure log, and when the log began: the first change kept. */
+async function closures(env: Env) {
+  const all = await changes(env)
+  return { closures: closureLog(all), since: all[0]?.changedAt ?? null }
+}
+
+/** A fix's rows as statements. */
+function opStatements(env: Env, ops: readonly Op[]) {
+  return ops.map((op) =>
+    op.kind === OpKind.DELETE
+      ? env.DB.prepare('DELETE FROM status_change WHERE id = ?').bind(op.id)
+      : env.DB.prepare(
+          `UPDATE status_change SET status = COALESCE(?, status),
+             changed_at = COALESCE(?, changed_at) WHERE id = ?`,
+        ).bind(op.status ?? null, op.changedAt ?? null, op.id),
+  )
+}
+
+/**
+ * Today's practice alert still waiting says whether the track is open (user,
+ * 2026-12-22): written for the status it was queued under, it's rewritten for
+ * this one. Only that very message, so nothing else waiting under its tag (a
+ * taken-back notice) is touched.
+ */
+async function practiceRewrite(
+  env: Env,
+  now: Date,
+  was: TrackStatus | null,
+  is: TrackStatus,
+): Promise<D1PreparedStatement[]> {
+  const practice = await practiceOn(env, trackDate(now))
+  if (!practice) return []
+  const before = JSON.stringify(practiceAlert(practice, was))
+  const after = JSON.stringify(practiceAlert(practice, is))
+  if (before === after) return []
+  return [
+    env.DB.prepare(
+      `UPDATE push_alert SET message = ?
+       WHERE tag = ? AND message = ? AND sent_to IS NULL AND is_done = 0`,
+    ).bind(after, AlertTag.practice(practice.date), before),
+  ]
+}
+
+/**
+ * The operator fixes a closure's reason or times, or deletes one set by
+ * mistake (user, 2026-12-30); the log, the chart and the status follow. A
+ * correction, so no new rider alert goes; one still waiting takes the fixed
+ * reason (review, 2026-12-30).
+ */
+async function closureAdmin(
+  request: Request,
+  env: Env,
+  now: Date,
+  id: number,
+): Promise<Response> {
+  allow(request, Method.POST, Method.DELETE)
+  const log = await changes(env)
+  const ops =
+    request.method === Method.DELETE
+      ? planDelete(log, id)
+      : planEdit(log, id, await fixSent(request), now)
+  const was = log.at(-1)?.status ?? null
+  const is = statusAfter(log, ops)
+  const alerts =
+    is === null || is === was
+      ? []
+      : [
+          ...(await alertStatements(
+            env,
+            {
+              topic: AlertTopic.TRACK,
+              tag: AlertTag.track(),
+              was: was ?? '',
+              is,
+              alert: trackAlert(is),
+            },
+            now,
+            { onlyWaiting: true },
+          )),
+          ...(await practiceRewrite(env, now, was, is)),
+        ]
+  await env.DB.batch([...opStatements(env, ops), ...alerts])
+  const latest = await latestStatus(env)
+  return reply({
+    ...(await closures(env)),
+    status: latest ? toStatusChange(latest) : null,
+  })
+}
+
+/** A closure's fix as sent: its reason and times. */
+async function fixSent(request: Request) {
+  const { reason, from, to } = await body(request)
+  return { reason, from, to }
 }
 
 /**
@@ -76,7 +180,7 @@ export async function statusRoute(
   if (path !== ApiPath.TRACK && path !== ApiPath.CLOSURES) return null
   allow(request, Method.GET)
   if (path === ApiPath.TRACK) return reply(await readTrack(env, trackDate(now)))
-  return reply({ closures: closureLog(await changes(env)) })
+  return reply(await closures(env))
 }
 
 /** The operator sets the status, or null for any other admin route. */
@@ -87,6 +191,8 @@ export async function statusAdmin(
   now: Date,
   route: string,
 ): Promise<Response | null> {
+  const closure = CLOSURE_ROUTE.exec(route)
+  if (closure) return await closureAdmin(request, env, now, Number(closure[1]))
   if (route !== STATUS_ROUTE) return null
   allow(request, Method.POST)
   const { status, fenceAlerts } = await body(request)
@@ -97,17 +203,6 @@ export async function statusAdmin(
   const closing = status !== TrackStatus.OPEN
   const changedAt = now.toISOString()
   const was = await latestStatus(env)
-  // Today's practice alert still waiting says whether the track is open
-  // (user, 2026-12-22): written for the status it was queued under, it's
-  // rewritten for this one. Only that very message, so nothing else
-  // waiting under its tag (a taken-back notice) is touched.
-  const practice = await practiceOn(env, trackDate(now))
-  const before = practice
-    ? JSON.stringify(practiceAlert(practice, was?.status ?? null))
-    : null
-  const after = practice
-    ? JSON.stringify(practiceAlert(practice, status))
-    : null
   await env.DB.batch([
     env.DB.prepare(
       'INSERT INTO status_change (status, changed_at, changed_by) VALUES (?, ?, ?)',
@@ -130,14 +225,7 @@ export async function statusAdmin(
       },
       now,
     )),
-    ...(practice && before !== after
-      ? [
-          env.DB.prepare(
-            `UPDATE push_alert SET message = ?
-             WHERE tag = ? AND message = ? AND sent_to IS NULL AND is_done = 0`,
-          ).bind(after, AlertTag.practice(practice.date), before),
-        ]
-      : []),
+    ...(await practiceRewrite(env, now, was?.status ?? null, status)),
   ])
   return reply({ status, changedAt })
 }

@@ -58,16 +58,27 @@ export function landsOn(
 }
 
 /**
+ * Marks something whose sideways swipes are its own, not the page's: the
+ * closure calendar's months (user, 2026-12-30).
+ */
+export const OWN_SWIPE = { 'data-own-swipe': '' } as const
+
+/**
  * Whether a touch on `target` belongs to something else: typing, sideways
- * scrolling, an open sheet (its dimmed backdrop too), or looking across a
- * zoomed-in page.
+ * scrolling, something that swipes on its own, an open sheet (its dimmed
+ * backdrop too), or looking across a zoomed-in page.
  */
 export function isTaken(target: EventTarget | null): boolean {
   if (document.querySelector('[aria-modal="true"]')) return true
   // Zoomed in, a drag looks across the page.
   if (zoomedIn()) return true
   if (!(target instanceof Element)) return false
-  if (target.closest('input, textarea, select, [contenteditable]')) return true
+  if (
+    target.closest(
+      'input, textarea, select, [contenteditable], [data-own-swipe]',
+    )
+  )
+    return true
   for (let at: Element | null = target; at; at = at.parentElement) {
     const { overflowX } = getComputedStyle(at)
     if (

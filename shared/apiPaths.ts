@@ -18,6 +18,7 @@ export const AdminPath = {
   /** An admin page still open, for who's on them right now (D26). */
   HERE: `${ADMIN_API}/here`,
   STATUS: `${ADMIN_API}/status`,
+  CLOSURES: `${ADMIN_API}/closures`,
   PRACTICE: `${ADMIN_API}/practice`,
   RACES: `${ADMIN_API}/races`,
   /** Postponed races not made up yet, past ones too (user, 2026-12-15). */
@@ -26,6 +27,9 @@ export const AdminPath = {
 
 /** One race, to remove it. */
 export const racePath = (date: string) => `${AdminPath.RACES}/${date}`
+
+/** One closure in the log, by the id of its first change (user, 2026-12-30). */
+export const closurePath = (id: number) => `${AdminPath.CLOSURES}/${id}`
 
 /** One race's state: on, postponed or cancelled. */
 export const raceStatePath = (date: string) => `${racePath(date)}/state`

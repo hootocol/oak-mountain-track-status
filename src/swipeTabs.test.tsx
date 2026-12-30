@@ -7,6 +7,7 @@ import { SwipePages } from './SwipePages'
 import {
   COMMIT_SHARE,
   EDGE_PX,
+  OWN_SWIPE,
   SLIDE_MS,
   SWIPE_MIN_PX,
   landsOn,
@@ -239,6 +240,19 @@ describe('swiping on the page', () => {
     // Something that could scroll but has nothing to: a swipe there counts.
     swipe(screen.getByTestId('fits'), 300, -100)
     await vi.waitFor(() => expect(window.location.pathname).toBe('/find'))
+  })
+
+  // The closure calendar's months (user, 2026-12-30).
+  it('leaves alone a swipe on something that swipes on its own', () => {
+    render(
+      <Pages>
+        <div {...OWN_SWIPE}>
+          <p data-testid="month">December</p>
+        </div>
+      </Pages>,
+    )
+    swipe(screen.getByTestId('month'), 300, -100)
+    expect(shown('/find')).toBe(false)
   })
 
   it('leaves alone any swipe while a sheet is open, on its dimmed backdrop too', () => {

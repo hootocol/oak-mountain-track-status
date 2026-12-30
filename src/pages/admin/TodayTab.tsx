@@ -18,6 +18,7 @@ import { Path } from '../../navigation'
 import { Link } from '../../router'
 import { AdminSection } from './AdminSection'
 import { AdminSectionId } from './sectionKey'
+import { ClosureLogSection } from './ClosureLogSection'
 import type { AdminTools } from './tools'
 import { TrackCameras } from './TrackCameras'
 import { FenceAlerts } from './FenceAlerts'
@@ -308,6 +309,8 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
           </div>
         </div>
       )}
+
+      <ClosureLogSection tools={tools} />
 
       {/* The track photos (D45). */}
       <TrackCameras />

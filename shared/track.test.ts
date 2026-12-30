@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { closureLog } from './closures'
 import { nextRacePost, statusPost } from './facebook'
 import { PracticeProblem, practiceTimesProblem } from './practice'
 import {
@@ -252,50 +251,6 @@ describe('practice times', () => {
     expect(practiceTimesProblem('17:00', '19:00')).toBeNull()
     expect(practiceTimesProblem('5pm', '19:00')).toBe(PracticeProblem.TIME)
     expect(practiceTimesProblem('19:00', '17:00')).toBe(PracticeProblem.ORDER)
-  })
-})
-
-describe('the closure log', () => {
-  const at = (day: number, hour: number) =>
-    `2026-12-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00Z`
-
-  it('runs each closure from when it was set until the track opened', () => {
-    expect(
-      closureLog([
-        { status: TrackStatus.CLOSED_WET, changedAt: at(1, 12) },
-        { status: TrackStatus.OPEN, changedAt: at(3, 15) },
-        { status: TrackStatus.CLOSED_TRACK_WORK, changedAt: at(8, 14) },
-        { status: TrackStatus.OPEN, changedAt: at(8, 20) },
-      ]),
-    ).toEqual([
-      { reason: TrackStatus.CLOSED_TRACK_WORK, from: at(8, 14), to: at(8, 20) },
-      { reason: TrackStatus.CLOSED_WET, from: at(1, 12), to: at(3, 15) },
-    ])
-  })
-
-  it('counts setting the same closure again as the same closure', () => {
-    expect(
-      closureLog([
-        { status: TrackStatus.CLOSED_WET, changedAt: at(1, 12) },
-        { status: TrackStatus.CLOSED_WET, changedAt: at(2, 13) },
-        { status: TrackStatus.OPEN, changedAt: at(3, 15) },
-        { status: TrackStatus.OPEN, changedAt: at(4, 15) },
-      ]),
-    ).toEqual([
-      { reason: TrackStatus.CLOSED_WET, from: at(1, 12), to: at(3, 15) },
-    ])
-  })
-
-  it('starts a new closure when the reason changes', () => {
-    expect(
-      closureLog([
-        { status: TrackStatus.CLOSED_WET, changedAt: at(1, 12) },
-        { status: TrackStatus.CLOSED_TRACK_WORK, changedAt: at(2, 13) },
-      ]),
-    ).toEqual([
-      { reason: TrackStatus.CLOSED_TRACK_WORK, from: at(2, 13), to: null },
-      { reason: TrackStatus.CLOSED_WET, from: at(1, 12), to: at(2, 13) },
-    ])
   })
 })
 

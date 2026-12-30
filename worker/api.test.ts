@@ -6,6 +6,7 @@ import { RacePoints, RaceProblem } from '../shared/races'
 import { RidersProblem } from '../shared/riderPoints'
 import { RaceState, TrackStatus, type Race } from '../shared/track'
 import { AdminPath } from '../shared/apiPaths'
+import { ClosureProblem } from '../shared/closures'
 import {
   MOTO_LIMITS_PATH,
   MOTO_LIMIT_TIMES,
@@ -136,13 +137,122 @@ describe('the public track status', () => {
     ])
   })
 
-  it('keeps a log of closures', async () => {
+  it('keeps a log of closures, and when the log began', async () => {
+    expect(await json(call('GET', '/api/closures'))).toEqual({
+      closures: [],
+      since: null,
+    })
     await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
     expect(await json(call('GET', '/api/closures'))).toEqual({
       closures: [
-        { reason: TrackStatus.CLOSED_WET, from: NOW.toISOString(), to: null },
+        {
+          id: 1,
+          reason: TrackStatus.CLOSED_WET,
+          from: NOW.toISOString(),
+          to: null,
+        },
       ],
+      since: NOW.toISOString(),
     })
+  })
+})
+
+describe('fixing the closure log (user, 2026-12-30)', () => {
+  const at = (iso: string) => ({ now: () => new Date(iso) })
+  const set = (status: string, iso: string) =>
+    handle(
+      new Request(SITE + '/admin/api/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      }),
+      env,
+      at(iso),
+    )
+  const WET_FROM = '2026-12-10T15:00:00.000Z'
+  const WET_TO = '2026-12-11T15:00:00.000Z'
+
+  beforeEach(async () => {
+    await set(TrackStatus.OPEN, '2026-12-01T15:00:00.000Z')
+    await set(TrackStatus.CLOSED_WET, WET_FROM)
+    await set(TrackStatus.OPEN, WET_TO)
+  })
+
+  it("changes a closure's reason and times, for the log riders see", async () => {
+    const fixed = {
+      reason: TrackStatus.CLOSED_TRACK_WORK,
+      from: '2026-12-10T16:30:00.000Z',
+      to: '2026-12-11T14:00:00.000Z',
+    }
+    const response = await call('POST', '/admin/api/closures/2', fixed)
+    expect(response.status).toBe(200)
+    const log = {
+      closures: [{ id: 2, ...fixed }],
+      since: '2026-12-01T15:00:00.000Z',
+    }
+    expect(await response.json()).toEqual({
+      ...log,
+      status: { status: TrackStatus.OPEN, changedAt: fixed.to },
+    })
+    expect(await json(call('GET', '/api/closures'))).toEqual(log)
+  })
+
+  it('deletes a closure set by mistake', async () => {
+    const response = await call('DELETE', '/admin/api/closures/2')
+    expect(response.status).toBe(200)
+    expect((await json(response)).closures).toEqual([])
+    expect(await json(call('GET', '/api/closures'))).toEqual({
+      closures: [],
+      since: '2026-12-01T15:00:00.000Z',
+    })
+  })
+
+  it("fixes the closure going on now, and the track's status with it", async () => {
+    await set(TrackStatus.CLOSED_WET, '2026-12-18T13:00:00.000Z')
+    const response = await call('POST', '/admin/api/closures/4', {
+      reason: TrackStatus.CLOSED_TRACK_WORK,
+      from: '2026-12-18T12:00:00.000Z',
+      to: null,
+    })
+    expect((await json(response)).status).toEqual({
+      status: TrackStatus.CLOSED_TRACK_WORK,
+      changedAt: '2026-12-18T12:00:00.000Z',
+    })
+    expect((await json(call('GET', '/api/track'))).status).toEqual({
+      status: TrackStatus.CLOSED_TRACK_WORK,
+      changedAt: '2026-12-18T12:00:00.000Z',
+    })
+    // Still going on: it can't be deleted, and the track stays closed.
+    const refused = await call('DELETE', '/admin/api/closures/4')
+    expect(refused.status).toBe(409)
+    expect(await refused.json()).toEqual({ error: ClosureProblem.STILL_CLOSED })
+    expect((await json(call('GET', '/api/track'))).status.status).toBe(
+      TrackStatus.CLOSED_TRACK_WORK,
+    )
+  })
+
+  it('says why a change was turned away, and changes nothing', async () => {
+    const response = await call('POST', '/admin/api/closures/2', {
+      reason: TrackStatus.CLOSED_WET,
+      from: WET_TO,
+      to: WET_FROM,
+    })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: ClosureProblem.ORDER })
+    const missing = await call('DELETE', '/admin/api/closures/3')
+    expect(missing.status).toBe(404)
+    expect(await missing.json()).toEqual({ error: ClosureProblem.NOT_FOUND })
+    expect(await json(call('GET', '/api/closures'))).toEqual({
+      closures: [
+        { id: 2, reason: TrackStatus.CLOSED_WET, from: WET_FROM, to: WET_TO },
+      ],
+      since: '2026-12-01T15:00:00.000Z',
+    })
+  })
+
+  it('takes no other way of asking', async () => {
+    const response = await call('GET', '/admin/api/closures/2')
+    expect(response.status).toBe(405)
   })
 })
 
@@ -602,6 +712,12 @@ describe('the admin API', () => {
         { isOn: true, start: '17:00', end: '19:00' },
       ],
       ['DELETE', '/admin/api/races/2026-12-19'],
+      [
+        'POST',
+        '/admin/api/closures/1',
+        { reason: TrackStatus.CLOSED_WET, from: NOW.toISOString(), to: null },
+      ],
+      ['DELETE', '/admin/api/closures/1'],
     ] as const) {
       const response = await call(method, path, body)
       expect(response.status).toBe(403)

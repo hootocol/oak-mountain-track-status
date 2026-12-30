@@ -302,6 +302,38 @@ describe('sending alerts', () => {
     ])
   })
 
+  // Fixing the reason of the closure going on now (review, 2026-12-30).
+  it('gives alerts still waiting the fixed reason, and sends none for a fix after they went', async () => {
+    await subscribe('a', [AlertTopic.TRACK, AlertTopic.PRACTICE])
+    await call('POST', '/admin/api/practice', {
+      isOn: false,
+      start: '17:00',
+      end: '19:00',
+    })
+    await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
+    const fix = (reason: string) =>
+      call('POST', '/admin/api/closures/1', {
+        reason,
+        from: NOW.toISOString(),
+        to: null,
+      })
+    expect((await fix(TrackStatus.CLOSED_TRACK_WORK)).status).toBe(200)
+    await run(minutesLater(2))
+    expect(sent.map((one) => one.body).sort()).toEqual(
+      [
+        trackAlert(TrackStatus.CLOSED_TRACK_WORK).body,
+        practiceAlert(
+          { date: '2026-12-18', start: '17:00', end: '19:00', isOn: false },
+          TrackStatus.CLOSED_TRACK_WORK,
+        ).body,
+      ].sort(),
+    )
+    // Once they've gone, a fix is a correction: nothing more is sent.
+    expect((await fix(TrackStatus.CLOSED_WET)).status).toBe(200)
+    await run(minutesLater(10))
+    expect(sent).toHaveLength(2)
+  })
+
   it('rewrites it back when the track opens again before it goes', async () => {
     await call('POST', '/admin/api/status', { status: TrackStatus.CLOSED_WET })
     await subscribe('a', [AlertTopic.PRACTICE])

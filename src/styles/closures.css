@@ -1,34 +1,216 @@
-/* Closure log */
+/* Closure log (user, 2026-12-30): a month on a calendar, then each closure in a line. */
 
-.closures {
-  list-style: none;
-  padding: 0;
+.cal-wrap {
+  margin: 1.5rem 0 2rem;
 }
 
-.closure {
-  --tint: var(--wet);
-  margin-bottom: 1rem;
-  padding: 0.9rem 1.1rem;
-  border-left: 8px solid var(--tint);
+.cal {
+  max-width: 24rem;
+  padding: 0.7rem 0.7rem 0.6rem;
+  border: 1px solid var(--rule);
   border-radius: var(--radius);
-  background: var(--mist);
 }
 
-.closure--closed_track_work {
-  --tint: var(--work);
+.cal__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
 }
 
-.closure p {
-  margin: 0;
-}
-
-.closure__reason {
-  font-weight: 700;
-  font-size: 1.15rem;
+.cal__name {
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-style: italic;
+  font-weight: 800;
+  text-transform: uppercase;
   color: var(--ink);
 }
 
-.closure__length {
-  margin-top: 0.25rem;
+.cal__go {
+  min-height: 2.5rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cal__go:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  touch-action: pan-y;
+}
+
+.cal__weekday {
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* A day's square: its color says how it went, its number which day. */
+.cal__day {
+  --fill: transparent;
+  --tint: transparent;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fill);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cal__key {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: var(--fill);
+}
+
+.cal__day--closed_wet {
+  --fill: var(--wet);
+  --tint: var(--wet-tint);
+}
+
+.cal__day--closed_track_work {
+  --fill: var(--work);
+  --tint: var(--work-tint);
+}
+
+.cal__day--all.cal__day--closed_wet {
+  color: var(--paper);
+}
+
+/* Part of the day: half the square. */
+.cal__day--part {
+  background: linear-gradient(135deg, var(--fill) 50%, var(--tint) 50%);
+}
+
+.cal__day--open {
+  background: var(--open-tint);
+  box-shadow: inset 0 0 0 1px #c9e6d6;
+}
+
+.cal__day--none {
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: #9aa8a2;
+}
+
+.cal__day--today {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.cal__day[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.cal__sum {
+  margin: 0.55rem 0 0;
+  font-size: 0.9rem;
   font-weight: 600;
+}
+
+.cal__note {
+  max-width: 32rem;
+  margin: 0.6rem 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background: var(--mist);
+  font-size: 0.95rem;
+}
+
+.cal__note--hint {
+  color: var(--muted);
+}
+
+.cal__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0.4rem 0 0.6rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.cal__legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Every closure, a line each. */
+.closure-month {
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.closure-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.closure-line {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.7rem;
+  align-items: baseline;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.closure-line__reason {
+  justify-self: start;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.closure-line__reason--closed_wet {
+  background: var(--wet-tint);
+  color: var(--wet);
+}
+
+.closure-line__reason--closed_track_work {
+  background: var(--work-tint);
+  color: var(--work-ink);
+}
+
+.closure-line__when {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  font-size: 0.95rem;
+}
+
+.closure-line__length {
+  font-size: 0.92rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.closure-line__length--now {
+  color: var(--wet);
 }

@@ -16,8 +16,22 @@ import {
   isTrackDate,
   saturdaysIn,
   trackDate,
+  trackInstant,
   utcMinute,
 } from './trackTime'
+
+describe('a time at the track, as an instant', () => {
+  it("turns the track's date and time into an instant, across daylight saving", () => {
+    expect(trackInstant('2026-12-22', '15:05')).toBe('2026-12-22T21:05:00.000Z')
+    expect(trackInstant('2026-07-04', '08:00')).toBe('2026-07-04T13:00:00.000Z')
+    // The days the clocks change, in 2026: March 8 and November 1.
+    expect(trackInstant('2026-03-08', '19:00')).toBe('2026-03-09T00:00:00.000Z')
+    // Just after the clocks go forward: the first guess lands an hour out.
+    expect(trackInstant('2026-03-08', '03:30')).toBe('2026-03-08T08:30:00.000Z')
+    expect(trackInstant('2026-11-01', '08:00')).toBe('2026-11-01T14:00:00.000Z')
+    expect(trackInstant('2026-12-31', '23:30')).toBe('2027-01-01T05:30:00.000Z')
+  })
+})
 
 describe('a moment as the site keeps it', () => {
   it('is UTC to the minute', () => {

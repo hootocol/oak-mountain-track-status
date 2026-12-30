@@ -1,5 +1,5 @@
-import { Happened, type GradedDay } from '../../shared/forecastAccuracy'
 // @vitest-environment jsdom
+import { Happened, type GradedDay } from '../../shared/forecastAccuracy'
 import {
   act,
   cleanup,
@@ -12,6 +12,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PracticeProblem } from '../../shared/practice'
+import { ClosureProblem } from '../../shared/closures'
 import { ADMIN_APP } from '../adminApp'
 import { RaceProblem, USUAL_RACE, RacePoints } from '../../shared/races'
 import type { Race } from '../../shared/track'
@@ -565,6 +566,296 @@ describe('today: folded to its sections (user, 2026-12-20)', () => {
     expect(isOpen('Visitors')).toBe(true)
     expect(
       within(section('Visitors')).getByText('Getting alerts'),
+    ).toBeVisible()
+  })
+})
+
+describe('today: the closure log (user, 2026-12-30)', () => {
+  const WET = TrackStatus.CLOSED_WET
+  const WORK = TrackStatus.CLOSED_TRACK_WORK
+  // 3:05 pm Monday, December 7, to 9:57 am Wednesday, December 9.
+  const FINISHED = {
+    id: 2,
+    reason: WET,
+    from: '2026-12-07T21:05:00.000Z',
+    to: '2026-12-09T15:57:00.000Z',
+  }
+  // Since 6:40 am today.
+  const GOING = {
+    id: 5,
+    reason: WORK,
+    from: '2026-12-11T12:40:00.000Z',
+    to: null,
+  }
+  const section = () => screen.getByRole('region', { name: 'Closure log' })
+  const row = (text: RegExp) =>
+    within(section())
+      .getAllByRole('listitem')
+      .find((item) => text.test(item.textContent ?? ''))!
+
+  it('folds to a line saying how many there are', async () => {
+    await open({ closures: [FINISHED] }, Path.ADMIN, { folded: true })
+    const head = within(section().querySelector('summary')!)
+    expect(await head.findByText('1 closure on the log')).toBeVisible()
+  })
+
+  it("fixes a closure's reason and times", async () => {
+    const user = await open({ closures: [FINISHED], since: FINISHED.from })
+    const wet = await within(section()).findByText(/Mon, Dec 7, 3:05 pm/)
+    await user.click(
+      within(wet.closest('li')!).getByRole('button', { name: 'Edit' }),
+    )
+    const form = within(section()).getByRole('group', {
+      name: 'Fix the closure',
+    })
+    expect(within(form).getByLabelText('Closed, date')).toHaveValue(
+      '2026-12-07',
+    )
+    expect(within(form).getByLabelText('Closed, time')).toHaveValue('15:05')
+    expect(within(form).getByLabelText('Reopened, date')).toHaveValue(
+      '2026-12-09',
+    )
+    expect(within(form).getByLabelText('Reopened, time')).toHaveValue('09:57')
+    await user.click(within(form).getByRole('button', { name: 'Track work' }))
+    fireEvent.change(within(form).getByLabelText('Closed, time'), {
+      target: { value: '16:30' },
+    })
+    await user.click(within(form).getByRole('button', { name: 'Save closure' }))
+    expect(site.calls).toContainEqual({
+      method: 'POST',
+      path: '/admin/api/closures/2',
+      body: {
+        reason: WORK,
+        from: '2026-12-07T22:30:00.000Z',
+        to: '2026-12-09T15:57:00.000Z',
+      },
+    })
+    expect(
+      await screen.findByText(
+        'Saved. Riders see the fixed closure on the log and the chart.',
+      ),
+    ).toBeVisible()
+    expect(row(/Track work/)).toHaveTextContent(
+      'Mon, Dec 7, 4:30 pm to Wed, Dec 9, 9:57 am',
+    )
+    expect(
+      within(section()).queryByRole('group', { name: 'Fix the closure' }),
+    ).toBeNull()
+  })
+
+  // Kept to the second, the form only to the minute (found in the browser).
+  it('keeps a time not changed exactly as it was', async () => {
+    const kept = {
+      ...FINISHED,
+      from: '2026-12-07T21:05:31.250Z',
+      to: '2026-12-09T15:57:44.000Z',
+    }
+    const user = await open({ closures: [kept] })
+    await within(section()).findByText(/Mon, Dec 7/)
+    await user.click(
+      within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
+    )
+    const form = within(section()).getByRole('group', {
+      name: 'Fix the closure',
+    })
+    fireEvent.change(within(form).getByLabelText('Reopened, time'), {
+      target: { value: '10:15' },
+    })
+    await user.click(within(form).getByRole('button', { name: 'Save closure' }))
+    expect(site.calls).toContainEqual({
+      method: 'POST',
+      path: '/admin/api/closures/2',
+      body: {
+        reason: WET,
+        from: '2026-12-07T21:05:31.250Z',
+        to: '2026-12-09T16:15:00.000Z',
+      },
+    })
+  })
+
+  it('says why a fix was turned away, and keeps the form', async () => {
+    const user = await open({ closures: [FINISHED] })
+    await within(section()).findByText(/Mon, Dec 7/)
+    await user.click(
+      within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
+    )
+    const form = within(section()).getByRole('group', {
+      name: 'Fix the closure',
+    })
+    fireEvent.change(within(form).getByLabelText('Reopened, date'), {
+      target: { value: '2026-12-06' },
+    })
+    await user.click(within(form).getByRole('button', { name: 'Save closure' }))
+    expect(await screen.findByText(ClosureProblem.ORDER)).toBeVisible()
+    expect(
+      site.calls.some((c) => c.path.startsWith('/admin/api/closures/')),
+    ).toBe(false)
+    await user.click(within(form).getByRole('button', { name: 'Cancel' }))
+    expect(
+      within(section()).queryByRole('group', { name: 'Fix the closure' }),
+    ).toBeNull()
+  })
+
+  it('asks before deleting one, then takes it off', async () => {
+    const user = await open({ closures: [FINISHED] })
+    await within(section()).findByText(/Mon, Dec 7/)
+    await user.click(
+      within(row(/Wet track/)).getByRole('button', { name: 'Delete' }),
+    )
+    expect(
+      within(section()).getByText(
+        'Delete this closure? It comes off the log and the chart for good.',
+      ),
+    ).toBeVisible()
+    await user.click(within(section()).getByRole('button', { name: 'Keep it' }))
+    expect(site.calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(
+      within(row(/Wet track/)).getByRole('button', { name: 'Delete' }),
+    )
+    await user.click(
+      within(section()).getByRole('button', { name: 'Delete closure' }),
+    )
+    expect(site.calls).toContainEqual({
+      method: 'DELETE',
+      path: '/admin/api/closures/2',
+      body: undefined,
+    })
+    expect(await screen.findByText('Deleted the closure.')).toBeVisible()
+    expect(within(section()).getByText('No closures yet.')).toBeVisible()
+  })
+
+  // A reload started before a fix answers after it (review, 2026-12-30).
+  it("doesn't show a log older than the last fix", async () => {
+    const user = await open({
+      closures: [GOING, FINISHED],
+      status: { status: WORK, changedAt: GOING.from },
+    })
+    await within(section()).findByText(/Since Fri, Dec 11, 6:40 am/)
+    let release = () => {}
+    site.holdClosures = new Promise((done) => (release = done))
+    // Fixing the start moves the status's time, so the log is asked again.
+    await user.click(within(row(/Since/)).getByRole('button', { name: 'Edit' }))
+    let form = within(section()).getByRole('group', { name: 'Fix the closure' })
+    fireEvent.change(within(form).getByLabelText('Closed, time'), {
+      target: { value: '06:30' },
+    })
+    await user.click(within(form).getByRole('button', { name: 'Save closure' }))
+    await within(section()).findByText(/Since Fri, Dec 11, 6:30 am/)
+    // A second fix before that answers.
+    await user.click(
+      within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
+    )
+    form = within(section()).getByRole('group', { name: 'Fix the closure' })
+    await user.click(within(form).getByRole('button', { name: 'Track work' }))
+    await user.click(within(form).getByRole('button', { name: 'Save closure' }))
+    await waitFor(() =>
+      expect(within(section()).queryByText(/Wet track/)).toBeNull(),
+    )
+    site.holdClosures = null
+    await act(async () => release())
+    await act(async () => {})
+    expect(within(section()).queryByText(/Wet track/)).toBeNull()
+  })
+
+  // The status set on Today asks the log again; a fix comes between.
+  const askedAgainWhileFixing = async (fixWorks: boolean) => {
+    const user = await open({ closures: [FINISHED] })
+    await within(section()).findByText(/Mon, Dec 7/)
+    let release = () => {}
+    site.holdClosures = new Promise((done) => (release = done))
+    site.closures = [GOING, FINISHED]
+    await user.click(screen.getByRole('button', { name: 'Closed: work' }))
+    await user.click(
+      within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
+    )
+    const form = within(section()).getByRole('group', {
+      name: 'Fix the closure',
+    })
+    if (!fixWorks) site.failNext.set('/admin/api/closures/2', 'Not now.')
+    await user.click(within(form).getByRole('button', { name: 'Save closure' }))
+    await screen.findByText(
+      fixWorks
+        ? 'Saved. Riders see the fixed closure on the log and the chart.'
+        : 'Not now.',
+    )
+    return async () => {
+      site.holdClosures = null
+      await act(async () => release())
+      await act(async () => {})
+    }
+  }
+
+  it('still takes the log asked for before a fix that was turned away', async () => {
+    const letGo = await askedAgainWhileFixing(false)
+    await letGo()
+    expect(
+      within(section()).getByText(/Since Fri, Dec 11, 6:40 am/),
+    ).toBeVisible()
+  })
+
+  it("doesn't call the log unloaded when a reload asked before a fix fails", async () => {
+    const letGo = await askedAgainWhileFixing(true)
+    site.failClosures = true
+    await letGo()
+    expect(
+      within(section()).queryByText("Couldn't load the closure log."),
+    ).toBeNull()
+  })
+
+  // The log a fix gives back is loaded (review, 2026-12-30).
+  it('takes back "couldn\'t load" once a fix saves', async () => {
+    const user = await open({ closures: [FINISHED] })
+    await within(section()).findByText(/Mon, Dec 7/)
+    site.failClosures = true
+    await user.click(screen.getByRole('button', { name: 'Closed: work' }))
+    expect(await within(section()).findByRole('alert')).toHaveTextContent(
+      "Couldn't load the closure log.",
+    )
+    site.failClosures = false
+    await user.click(
+      within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
+    )
+    const form = within(section()).getByRole('group', {
+      name: 'Fix the closure',
+    })
+    await user.click(within(form).getByRole('button', { name: 'Track work' }))
+    await user.click(within(form).getByRole('button', { name: 'Save closure' }))
+    await screen.findByText(
+      'Saved. Riders see the fixed closure on the log and the chart.',
+    )
+    expect(within(section()).queryByRole('alert')).toBeNull()
+  })
+
+  it('lets the closure going on now have its reason or start fixed, but not be deleted', async () => {
+    const user = await open({
+      closures: [GOING, FINISHED],
+      status: { status: WORK, changedAt: GOING.from },
+    })
+    await within(section()).findByText(/Since Fri, Dec 11, 6:40 am/)
+    const going = row(/Since/)
+    expect(within(going).queryByRole('button', { name: 'Delete' })).toBeNull()
+    await user.click(within(going).getByRole('button', { name: 'Edit' }))
+    const form = within(section()).getByRole('group', {
+      name: 'Fix the closure',
+    })
+    expect(within(form).queryByLabelText('Reopened, date')).toBeNull()
+    expect(
+      within(form).getByText(
+        'The closure going on now can have its reason or start fixed. To reopen, use the status buttons on Today.',
+      ),
+    ).toBeVisible()
+    await user.click(within(form).getByRole('button', { name: 'Wet track' }))
+    await user.click(within(form).getByRole('button', { name: 'Save closure' }))
+    expect(site.calls).toContainEqual({
+      method: 'POST',
+      path: '/admin/api/closures/5',
+      body: { reason: WET, from: GOING.from, to: null },
+    })
+    // The status card follows.
+    expect(
+      await within(
+        screen.getByRole('region', { name: 'Track status' }),
+      ).findByText('Wet track'),
     ).toBeVisible()
   })
 })

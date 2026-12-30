@@ -59,6 +59,8 @@ export interface FakeSite {
   /** Today's practice, if announced. */
   practice: Practice | null
   closures: Closure[]
+  /** When the closure log began. */
+  since: string | null
   /** Riders USA BMX's standings hold (D44), and the day they were read. */
   riders: RiderPoints[]
   pointsReadOn: string | null
@@ -84,6 +86,10 @@ export interface FakeSite {
   failNext: Map<string, string>
   /** While set, track status replies wait for it, answering as of when asked. */
   holdTrack: Promise<void> | null
+  /** While set, closure log replies wait for it, answering as of when asked. */
+  holdClosures: Promise<void> | null
+  /** Closure log replies fail, once let go by `holdClosures`. */
+  failClosures: boolean
   /** While set, alert subscription replies wait for it. */
   holdSubscription: Promise<void> | null
   /** While set, rider searches wait for it. */
@@ -123,6 +129,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     races: [],
     practice: null,
     closures: [],
+    since: null,
     riders: [],
     pointsReadOn: '2026-12-16',
     ridersMore: false,
@@ -142,6 +149,8 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     failNext: new Map(),
     stillHere: 0,
     holdTrack: null,
+    holdClosures: null,
+    failClosures: false,
     holdSubscription: null,
     holdRiders: null,
     pushKey: PUSH_KEY,
@@ -351,8 +360,12 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             riders,
           })
         }
-        case `${Method.GET} ${ApiPath.CLOSURES}`:
-          return reply({ closures: site.closures })
+        case `${Method.GET} ${ApiPath.CLOSURES}`: {
+          const body = { closures: site.closures, since: site.since }
+          if (site.holdClosures) await site.holdClosures
+          if (site.failClosures) return reply({ error: 'Nothing here.' }, 500)
+          return reply(body)
+        }
         case `${Method.GET} ${AdminPath.VISITS}`:
           return reply(site.visits)
         case `${Method.GET} ${AdminPath.ME}`:
@@ -462,6 +475,25 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             : r,
         )
         return reply({ races: byDate() })
+      }
+      // Like the API: a fix rewrites the closure, and the status if it's
+      // the one going on now; a delete takes it off.
+      const fixed = new RegExp(`^${AdminPath.CLOSURES}/(\\d+)$`).exec(
+        url.pathname,
+      )
+      if (fixed && (method === Method.POST || method === Method.DELETE)) {
+        const id = Number(fixed[1])
+        site.closures =
+          method === Method.DELETE
+            ? site.closures.filter((c) => c.id !== id)
+            : site.closures.map((c) => (c.id === id ? { id, ...body } : c))
+        const going = site.closures.find((c) => c.id === id && c.to === null)
+        if (going) site.status = { status: going.reason, changedAt: going.from }
+        return reply({
+          closures: site.closures,
+          since: site.since,
+          status: site.status,
+        })
       }
       const removal = new RegExp(`^${AdminPath.RACES}/(.+)$`).exec(url.pathname)
       if (method === Method.DELETE && removal) {

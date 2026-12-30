@@ -930,11 +930,13 @@ describe('the facts sent with a question', () => {
     const text = facts({
       closures: [
         {
+          id: 3,
           reason: TrackStatus.CLOSED_TRACK_WORK,
           from: '2026-12-15T14:00:00Z',
           to: null,
         },
         {
+          id: 1,
           reason: TrackStatus.CLOSED_WET,
           from: '2026-12-01T12:00:00Z',
           to: '2026-12-03T15:00:00Z',
