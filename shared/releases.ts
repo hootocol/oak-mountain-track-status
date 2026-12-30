@@ -38,6 +38,25 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.24.0',
+    date: '2026-12-30',
+    title: 'A year of closures at a glance',
+    newThings: [
+      {
+        what: 'See a month of track closures at a glance: each day shows whether the track was closed all day, part of the day, or open, back through the last year.',
+        how: 'Open Closure log, then swipe or use the arrows to change the month, and tap a day to see why and when it closed.',
+      },
+    ],
+    improved: [
+      {
+        what: 'The closure log now lists each closure in one line, by month, with when it ran and how long.',
+      },
+      {
+        what: "For track staff: fix a closure's reason or times, or delete one set by mistake, from the Closure log on the admin's Today tab.",
+      },
+    ],
+  },
+  {
     version: '1.23.6',
     date: '2026-12-30',
     title: "Today's status, clearly today's",
