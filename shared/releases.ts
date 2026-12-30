@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.23.3',
+    date: '2026-12-29',
+    title: 'A bike size chart from real riders',
+    improved: [
+      {
+        what: "Ask Moto what size bike a rider needs: it gives the track's height chart, made from real riders, and invites you to try a free loaner at the track.",
+      },
+    ],
+  },
+  {
     version: '1.23.2',
     date: '2026-12-29',
     title: 'A clearer answer on bike sizes',
