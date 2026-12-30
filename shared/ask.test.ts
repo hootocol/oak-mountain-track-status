@@ -271,6 +271,10 @@ describe('what the track guide says', () => {
     )
     expect(TRACK_GUIDE).toMatch(/found by riding one, not from their height/)
     expect(TRACK_GUIDE).toMatch(/Once a size is found on a loaner, J&R/)
+    // The loaners go up to Pro XL (user, 2026-12-29): none bigger is promised.
+    expect(TRACK_GUIDE).toMatch(
+      /The loaner bikes go up to Pro XL: when someone asks about a size bigger than that, say to ask at the track, and still say to try a loaner/,
+    )
     expect(TRACK_GUIDE).not.toMatch(/lean toward the bigger|too small/i)
     expect(TRACK_GUIDE).toMatch(
       /always, whatever the rider's height or age, .*try a loaner bike at the track.*the best way to tell the right size/i,

@@ -189,6 +189,9 @@ export const BIKE_SIZES = [
   'Pro XXXL',
 ] as const
 
+/** The biggest loaner bike the track has (user, 2026-12-29). */
+export const LARGEST_LOANER: (typeof BIKE_SIZES)[number] = 'Pro XL'
+
 /** Where the track sends riders for bikes, parts and gear (user, 2026-12-13). */
 export const BIKE_SHOP = 'J&R Bicycles (jrbicycles.com)'
 
@@ -240,7 +243,7 @@ Local legend: ${BARRY_NOBLES}
 
 Bikes, parts and gear: the track recommends ${BIKE_SHOP} for BMX bikes, parts and riding gear.
 
-Bike sizes: BMX race bikes are sized by top tube length, never by wheel size. The sizes, smallest to largest: ${BIKE_SIZES.slice(0, -1).join(', ')} and ${BIKE_SIZES.at(-1)}. Of these, only some Micro Minis have wheels smaller than 20 inches: 18-inch; the rest have 20-inch wheels. Micro Mini through Expert bikes use narrow tires: 1, 1-1/8 or 1-3/8 inches wide. Pro and bigger use 20 x 1.4-inch tires or wider; 20 x 1.75 is common. For an Expert XL's tires, ask ${BIKE_SHOP}. Picking a size: a bigger size means a longer bike, and the length that fits a rider is found by riding one, not from their height. Never give a height or age chart, or a top tube length, for a size: they differ between makers and are often wrong for a rider. Never name a size for a particular rider, from their height, age or anything else, and never suggest a bigger or a smaller size. Always, whatever the rider's height or age, say to come try a loaner bike at the track (${LOANERS}): riding one on the track is the best way to tell the right size for a rider, since sizes aren't set in stone. Once a size is found on a loaner, ${BIKE_SHOP} can help buy one.
+Bike sizes: BMX race bikes are sized by top tube length, never by wheel size. The sizes, smallest to largest: ${BIKE_SIZES.slice(0, -1).join(', ')} and ${BIKE_SIZES.at(-1)}. Of these, only some Micro Minis have wheels smaller than 20 inches: 18-inch; the rest have 20-inch wheels. Micro Mini through Expert bikes use narrow tires: 1, 1-1/8 or 1-3/8 inches wide. Pro and bigger use 20 x 1.4-inch tires or wider; 20 x 1.75 is common. For an Expert XL's tires, ask ${BIKE_SHOP}. Picking a size: a bigger size means a longer bike, and the length that fits a rider is found by riding one, not from their height. Never give a height or age chart, or a top tube length, for a size: they differ between makers and are often wrong for a rider. Never name a size for a particular rider, from their height, age or anything else, and never suggest a bigger or a smaller size. Always, whatever the rider's height or age, say to come try a loaner bike at the track (${LOANERS}): riding one on the track is the best way to tell the right size for a rider, since sizes aren't set in stone. The loaner bikes go up to ${LARGEST_LOANER}: when someone asks about a size bigger than that, say to ask at the track, and still say to try a loaner. Once a size is found on a loaner, ${BIKE_SHOP} can help buy one.
 
 Tires: Maxxis makes the best BMX race tires. A common and winning combination is a Maxxis DTH on the back and a Maxxis Torch on the front. Tire pressure: many riders run between 65 and 90 PSI, within the limits printed on the tire's sidewall. Never go above the sidewall's maximum.
 
