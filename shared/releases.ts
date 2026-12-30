@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.23.4',
+    date: '2026-12-29',
+    title: 'Bike sizes for taller riders',
+    fixed: [
+      {
+        what: "Moto's bike size chart now puts riders from 5'10\" to 6'2\" on a Pro XXXL, and up to 5'10\" on a Pro XXL.",
+      },
+    ],
+  },
+  {
     version: '1.23.3',
     date: '2026-12-29',
     title: 'A bike size chart from real riders',
