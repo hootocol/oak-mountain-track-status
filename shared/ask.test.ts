@@ -271,6 +271,11 @@ describe('what the track guide says', () => {
     )
     expect(TRACK_GUIDE).toMatch(/found by riding one, not from their height/)
     expect(TRACK_GUIDE).toMatch(/Once a size is found on a loaner, J&R/)
+    // Live, Moto skipped how sizes work and added gear and the track's
+    // hours (2026-12-29): the answer's order is set, and nothing else.
+    expect(TRACK_GUIDE).toMatch(
+      /Asked what size bike a rider needs, answer in this order, and with nothing else: first how BMX race bikes are sized \(by top tube length, never by wheel size, and the sizes from smallest to largest\)/,
+    )
     // The loaners go up to Pro XL (user, 2026-12-29): none bigger is promised.
     expect(TRACK_GUIDE).toMatch(
       /The loaner bikes go up to Pro XL: when someone asks about a size bigger than that, say to ask at the track, and still say to try a loaner/,
