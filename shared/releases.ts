@@ -38,6 +38,21 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.23.5',
+    date: '2026-12-29',
+    title: 'Gloves for safer riding',
+    improved: [
+      {
+        what: 'What to wear now includes gloves: recommended, not required, they help avoid hand injuries in a fall.',
+      },
+    ],
+    fixed: [
+      {
+        what: 'Moto no longer says a full-face helmet is required to race. An open-face or full-face helmet is fine; full-face is recommended.',
+      },
+    ],
+  },
+  {
     version: '1.23.4',
     date: '2026-12-29',
     title: 'Bike sizes for taller riders',
