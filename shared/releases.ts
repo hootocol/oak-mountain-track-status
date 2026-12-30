@@ -38,6 +38,29 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.23.0',
+    date: '2026-12-29',
+    title: 'Points for everyone in your moto',
+    newThings: [
+      {
+        what: 'Ask Moto how many points the riders in your moto have, from a photo of the moto sheet: district, Gold Cup in every region, and national standings.',
+        how: 'Open Ask Moto, ask "How many points do the riders in my moto have?", send a photo of the moto sheet, then tap your moto if the sheet has more than one.',
+      },
+      {
+        what: 'Moto counts the Gold Cup qualifiers each rider in your moto has raced this season, region by region.',
+        how: 'Open Ask Moto, ask "How many Gold Cup qualifiers have my moto\'s riders raced?", and send a photo of the moto sheet.',
+      },
+      {
+        what: 'Ask what each place in your moto is worth in Gold Cup points. Moto asks whether it was a Gold Cup race, and you tap Yes or No.',
+        how: 'Open Ask Moto, ask "How many Gold Cup points is each place in my moto worth?", send the moto sheet, then tap Yes or No.',
+      },
+      {
+        what: 'A wheel of everything you can ask Moto: flick through nearly 40 questions and tap the one in the middle to ask it.',
+        how: 'Open Ask Moto and flick the list under "Things to ask Moto", then tap the question in the middle.',
+      },
+    ],
+  },
+  {
     version: '1.22.10',
     date: '2026-12-24',
     title: 'A screen check for a stuck menu',
