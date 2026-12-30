@@ -38,6 +38,19 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.23.6',
+    date: '2026-12-30',
+    title: "Today's status, clearly today's",
+    improved: [
+      {
+        what: "The track status now shows today's date and how long it's been set, so it's clear it's the answer for today.",
+      },
+      {
+        what: "The track forecast now says it's Moto's best guess for the next 7 days.",
+      },
+    ],
+  },
+  {
     version: '1.23.5',
     date: '2026-12-29',
     title: 'Gloves for safer riding',
