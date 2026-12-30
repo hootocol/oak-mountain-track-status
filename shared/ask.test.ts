@@ -251,39 +251,45 @@ describe('what the track guide says', () => {
       'Pro XL',
       'Pro XXL',
       'Pro XXXL',
+      'Pro XXXXL',
     ])
     expect(TRACK_GUIDE).toContain(
-      'smallest to largest: Micro Mini, Mini, Junior, Expert, Expert XL, Pro, Pro XL, Pro XXL and Pro XXXL.',
+      'smallest to largest: Micro Mini, Mini, Junior, Expert, Expert XL, Pro, Pro XL, Pro XXL, Pro XXXL and Pro XXXXL.',
     )
   })
 
   // "No matter what we put here, it's going to be seen as wrong" (user,
   // 2026-12-29): no chart and no sizing up, only a loaner at the track.
+  // How to answer is in Moto's rules, not the guide: in the guide, Moto
+  // read a line of it out to the asker (2026-12-29).
   it('explains sizes, gives no chart, never says size up, and sends everyone to try a loaner', () => {
-    expect(TRACK_GUIDE).toMatch(/never give a height or age chart/i)
-    expect(TRACK_GUIDE).toMatch(/never suggest a bigger or a smaller size/i)
+    expect(ASK_RULES).toMatch(
+      /Asked what size bike a rider needs, say how BMX race bikes are sized \(by top tube length, never by wheel size, and the sizes from smallest to largest\), then, whatever the rider's height or age, to come try a loaner bike at the track, the best way to tell the right size, and nothing else/,
+    )
+    expect(ASK_RULES).toMatch(
+      /Never give a height or age chart or a top tube length for a size/,
+    )
     // Nor name one for a rider, as Moto knows sizes from elsewhere (review).
+    expect(ASK_RULES).toMatch(
+      /never name a size for a particular rider, from their height, age or anything else/,
+    )
+    expect(ASK_RULES).toMatch(/never suggest a bigger or a smaller size/)
+    // Told the loaners go up to Pro XL, Moto sent a 6'2" rider to one, who
+    // rides a Pro XXXL or bigger (user, 2026-12-29: "Don't mention anything
+    // about height with regard to loaner bikes").
+    expect(ASK_RULES).toMatch(
+      /never say which loaner, or whether one, suits a rider's height/,
+    )
+    const guide = TRACK_GUIDE + ASK_RULES
+    expect(guide).not.toMatch(/go up to Pro XL/)
+    expect(guide).not.toMatch(/height matters more than age|seems to fit/i)
+    expect(guide).not.toMatch(/lean toward the bigger|bike that's too small/i)
+    expect(guide).not.toMatch(/answer in this order/i)
+    expect(TRACK_GUIDE).toMatch(/found by riding one, not from a chart/)
     expect(TRACK_GUIDE).toMatch(
-      /never name a size for a particular rider, from their height, age or anything else/i,
+      /The best way to tell the right size is to try a loaner bike at the track/,
     )
-    expect(TRACK_GUIDE).not.toMatch(
-      /height matters more than age|seems to fit/i,
-    )
-    expect(TRACK_GUIDE).toMatch(/found by riding one, not from their height/)
     expect(TRACK_GUIDE).toMatch(/Once a size is found on a loaner, J&R/)
-    // Live, Moto skipped how sizes work and added gear and the track's
-    // hours (2026-12-29): the answer's order is set, and nothing else.
-    expect(TRACK_GUIDE).toMatch(
-      /Asked what size bike a rider needs, answer in this order, and with nothing else: first how BMX race bikes are sized \(by top tube length, never by wheel size, and the sizes from smallest to largest\)/,
-    )
-    // The loaners go up to Pro XL (user, 2026-12-29): none bigger is promised.
-    expect(TRACK_GUIDE).toMatch(
-      /The loaner bikes go up to Pro XL: when someone asks about a size bigger than that, say to ask at the track, and still say to try a loaner/,
-    )
-    expect(TRACK_GUIDE).not.toMatch(/lean toward the bigger|too small/i)
-    expect(TRACK_GUIDE).toMatch(
-      /always, whatever the rider's height or age, .*try a loaner bike at the track.*the best way to tell the right size/i,
-    )
     expect(TRACK_GUIDE).not.toMatch(
       /compare the top tube lengths on the bike maker's size chart/,
     )
