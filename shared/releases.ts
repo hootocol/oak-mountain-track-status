@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.23.1',
+    date: '2026-12-29',
+    title: 'Finding the right size bike',
+    improved: [
+      {
+        what: 'Ask Moto what size bike a rider needs: it explains how BMX bikes are sized and invites you to try a free loaner at the track, the best way to find the right size.',
+      },
+    ],
+  },
+  {
     version: '1.23.0',
     date: '2026-12-29',
     title: 'Points for everyone in your moto',
