@@ -199,7 +199,8 @@ export const BIKE_SIZES = [
  * with real riders"). Published charts run small, so this is drafted from the
  * operator's riders: an Expert XL at 4'11", a Pro XXL at 5'5", a Pro XXXL at
  * 6'0", and a Pro XXXL or XXXXL at 6'2". The sizes between are a draft the
- * operator chose; the sizes overlap.
+ * operator chose, then corrected: Pro XXL 5'4" to 5'10", Pro XXXL 5'10" to
+ * 6'2" (user, 2026-12-29). The sizes overlap; every height has one.
  */
 export const BIKE_SIZE_HEIGHTS: Record<(typeof BIKE_SIZES)[number], string> = {
   'Micro Mini': `under 3'10"`,
@@ -209,8 +210,8 @@ export const BIKE_SIZE_HEIGHTS: Record<(typeof BIKE_SIZES)[number], string> = {
   'Expert XL': `4'8" to 5'0"`,
   Pro: `4'11" to 5'2"`,
   'Pro XL': `5'1" to 5'4"`,
-  'Pro XXL': `5'3" to 5'8"`,
-  'Pro XXXL': `5'8" to 6'2"`,
+  'Pro XXL': `5'4" to 5'10"`,
+  'Pro XXXL': `5'10" to 6'2"`,
   'Pro XXXXL': `6'1" and up`,
 }
 

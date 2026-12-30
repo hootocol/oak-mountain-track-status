@@ -264,6 +264,30 @@ describe('what the track guide says', () => {
   // from real riders (user, 2026-12-29). The chart is drafted from the
   // operator's riders, as published charts run small. How to answer is in
   // Moto's rules, not the guide: in the guide, Moto read a line of it out.
+  // Every height has a size: moving Pro XXXL to 5'10" once left 5'9" with
+  // none (user, 2026-12-29).
+  it('gives every height from 3 to 6 and a half feet a size on the chart', () => {
+    const inches = (h: string) => {
+      const [feet, inch] = h.split(/['"]/).map(Number)
+      return feet * 12 + inch
+    }
+    const sizesFor = (height: number) =>
+      BIKE_SIZES.filter((size) => {
+        const range = BIKE_SIZE_HEIGHTS[size]
+        const [low, high] = range.match(/\d+'\d+"/g)!.map(inches)
+        if (range.startsWith('under')) return height < low
+        if (range.endsWith('and up')) return height >= low
+        return height >= low && height <= high
+      })
+    for (let height = 36; height <= 78; height++) {
+      expect(sizesFor(height), `${height} inches`).not.toEqual([])
+    }
+    expect(sizesFor(inches(`4'11"`))).toContain('Expert XL')
+    expect(sizesFor(inches(`5'5"`))).toEqual(['Pro XXL'])
+    expect(sizesFor(inches(`6'0"`))).toEqual(['Pro XXXL'])
+    expect(sizesFor(inches(`6'2"`))).toEqual(['Pro XXXL', 'Pro XXXXL'])
+  })
+
   it("gives the track's height chart, made from real riders, and sends everyone to try a loaner", () => {
     const guide = TRACK_GUIDE + ASK_RULES
     expect(guide).not.toMatch(
@@ -271,7 +295,7 @@ describe('what the track guide says', () => {
     )
     expect(Object.keys(BIKE_SIZE_HEIGHTS)).toEqual([...BIKE_SIZES])
     expect(TRACK_GUIDE).toContain(
-      `General height chart (the sizes overlap): Micro Mini under 3'10", Mini 3'8" to 4'2", Junior 4'0" to 4'6", Expert 4'4" to 4'9", Expert XL 4'8" to 5'0", Pro 4'11" to 5'2", Pro XL 5'1" to 5'4", Pro XXL 5'3" to 5'8", Pro XXXL 5'8" to 6'2" and Pro XXXXL 6'1" and up.`,
+      `General height chart (the sizes overlap): Micro Mini under 3'10", Mini 3'8" to 4'2", Junior 4'0" to 4'6", Expert 4'4" to 4'9", Expert XL 4'8" to 5'0", Pro 4'11" to 5'2", Pro XL 5'1" to 5'4", Pro XXL 5'4" to 5'10", Pro XXXL 5'10" to 6'2" and Pro XXXXL 6'1" and up.`,
     )
     // The operator's riders: Expert XL at 4'11", Pro XXL at 5'5", Pro XXXL at
     // 6'0", and at 6'2" a Pro XXXL or XXXXL, never a Pro XL.
