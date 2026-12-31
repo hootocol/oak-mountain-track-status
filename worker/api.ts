@@ -8,6 +8,7 @@ import type { SheetReader } from './motoSheets'
 import { noteError } from './siteErrors'
 import { signedIn, type AuthEnv, type KeysFor } from './auth'
 import { githubIssues, type GitHub } from './github'
+import { crewRoute, turnstile, type HumanCheck } from './crew'
 import { personRole } from './people'
 import { usaBmxAdmin, type UsaBmxAdmin } from './usaBmxAdmin'
 import { REVIEW_TIMEOUT_MS, claudeReviewer, type Reviewer } from './review'
@@ -53,6 +54,10 @@ export interface Env extends AuthEnv {
    * secret, for sending local races to USA BMX; off without it (D41).
    */
   USABMX_TOKEN?: string
+  /** Cloudflare's bot check for new volunteers (Turnstile): the secret, set as a secret. */
+  TURNSTILE_SECRET?: string
+  /** Its site key, for the sign-up page: not a secret. */
+  TURNSTILE_SITE_KEY?: string
 }
 
 export interface Deps {
@@ -72,6 +77,8 @@ export interface Deps {
   usaBmx?: UsaBmxAdmin
   /** The track's Blink cameras (D45); Blink's own, by default. */
   blink?: Blink
+  /** Cloudflare's bot check for new volunteers; Turnstile's, by default. */
+  humanCheck?: HumanCheck
 }
 
 export async function handle(
@@ -87,6 +94,7 @@ export async function handle(
     github,
     usaBmx,
     blink,
+    humanCheck = turnstile,
   }: Deps = {},
 ): Promise<Response> {
   try {
@@ -133,6 +141,7 @@ export async function handle(
         { ask, readSheet },
         weather,
       )) ??
+      (await crewRoute(request, env, pathname, at, humanCheck)) ??
       (await feedbackRoute(request, env, pathname, at)) ??
       (await visitRoute(request, env, pathname, at)) ??
       (await forecastRoute(request, env, pathname, at)) ??

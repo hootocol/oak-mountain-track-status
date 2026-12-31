@@ -1,3 +1,9 @@
+import {
+  NEW_VOLUNTEERS_PATH,
+  Review,
+  VOLUNTEERS_PATH,
+  type NewVolunteer,
+} from '../../shared/crew'
 import { CAMERAS_PATH, type TrackPhoto } from '../../shared/cameras'
 import { ACTIVITY_PATH, activityDays } from '../../shared/activity'
 import { AdminPath, ApiPath } from '../../shared/apiPaths'
@@ -128,6 +134,8 @@ export interface FakeSite {
   people: Person[]
   /** While set, the answer to who's signed in waits for it. */
   holdMe: Promise<void> | null
+  /** New volunteers, to approve or deny (PLAN item 19). */
+  newVolunteers: NewVolunteer[]
 }
 
 /** A made-up public key for alerts, as the site would give it. */
@@ -187,6 +195,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     me: { email: 'operator@example.com', role: StaffRole.OWNER, name: null },
     people: [],
     holdMe: null,
+    newVolunteers: [],
     ...start,
   }
   const peopleList = () => ({
@@ -245,6 +254,20 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       if (failure) {
         site.failNext.delete(url.pathname)
         return reply({ error: failure }, 400)
+      }
+      const review = new RegExp(
+        `^${VOLUNTEERS_PATH}/(\\d+)/(${Review.APPROVE}|${Review.DENY})$`,
+      ).exec(url.pathname)
+      if (review) {
+        site.newVolunteers = site.newVolunteers.filter(
+          (v) => v.id !== Number(review[1]),
+        )
+        return reply({ volunteers: site.newVolunteers })
+      }
+      if (
+        `${method} ${url.pathname}` === `${Method.GET} ${NEW_VOLUNTEERS_PATH}`
+      ) {
+        return reply({ volunteers: site.newVolunteers })
       }
       const personId = /^\/admin\/api\/people\/(\d+)$/.exec(url.pathname)?.[1]
       if (personId !== undefined) {

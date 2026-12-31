@@ -1,0 +1,565 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { racePath, raceStatePath } from '../shared/apiPaths'
+import {
+  CREW_PATH,
+  CrewLevel,
+  CrewProblem,
+  Job,
+  MANY_RACES,
+  MAX_NEW_A_DAY,
+  MAX_NEW_FROM_ONE_PLACE,
+  MY_CREW_PATH,
+  NEW_VOLUNTEERS_PATH,
+  VOLUNTEER_HEADER,
+  SignUpProblem,
+  VolunteerWarning,
+  approvePath,
+  denyPath,
+} from '../shared/crew'
+import { PEOPLE_PATH } from '../shared/people'
+import { RaceState } from '../shared/track'
+import { handle, type Env } from './api'
+import { ACCESS_HEADER, type KeysFor } from './auth'
+import { ApiProblem } from './routes/http'
+import { AUD, TEAM, fakeAccess } from './testing/access'
+import { fakeD1 } from './testing/fakeD1'
+
+const SITE = 'https://track.example.org'
+// Noon at the track on Wednesday, December 30, 2026.
+const NOW = new Date('2026-12-30T18:00:00Z')
+const OPERATOR = 'operator@example.com'
+const LEAD = 'chris@example.com'
+
+let sign: (email: string) => Promise<string>
+let keysFor: KeysFor
+let env: Env
+/** What Cloudflare's bot check says of the token sent; who it was asked of. */
+let human: boolean
+let checked: string[]
+
+beforeAll(async () => {
+  ;({ sign, keysFor } = await fakeAccess())
+})
+
+beforeEach(async () => {
+  env = {
+    DB: fakeD1(),
+    ACCESS_TEAM_DOMAIN: TEAM,
+    ACCESS_AUD: AUD,
+    ADMIN_EMAILS: OPERATOR,
+    TURNSTILE_SECRET: 'test-secret',
+  }
+  human = true
+  checked = []
+  for (const date of ['2026-12-20', '2027-03-06', '2027-03-13', '2027-03-20']) {
+    await env.DB.prepare(
+      `INSERT INTO race (race_date, practice_start, practice_end) VALUES (?, '18:00', '19:00')`,
+    )
+      .bind(date)
+      .run()
+  }
+})
+
+const deps = () => ({
+  now: () => NOW,
+  keysFor,
+  humanCheck: async (token: string) => {
+    checked.push(token)
+    return human
+  },
+})
+
+/** A phone's own secret, as its browser makes it. */
+const phone = (n: number) => `phone-${n}-`.padEnd(43, 'x')
+
+/** A public call, from phone `n` when given. */
+async function rider(
+  method: string,
+  path: string,
+  body?: unknown,
+  n?: number,
+  from = n === undefined ? '' : `192.0.2.${n}`,
+): Promise<Response> {
+  // Each phone on its own internet connection, unless said otherwise.
+  const headers: Record<string, string> = { 'CF-Connecting-IP': from }
+  if (n !== undefined) headers[VOLUNTEER_HEADER] = phone(n)
+  const init: RequestInit = { method, headers }
+  if (body !== undefined) {
+    init.body = JSON.stringify(body)
+    headers['Content-Type'] = 'application/json'
+  }
+  return handle(new Request(SITE + path, init), env, deps())
+}
+
+/** A staff call, signed in as `as`. */
+async function staff(
+  method: string,
+  path: string,
+  body?: unknown,
+  as = OPERATOR,
+): Promise<Response> {
+  const headers: Record<string, string> = { [ACCESS_HEADER]: await sign(as) }
+  const init: RequestInit = { method, headers }
+  if (body !== undefined) {
+    init.body = JSON.stringify(body)
+    headers['Content-Type'] = 'application/json'
+  }
+  return handle(new Request(SITE + path, init), env, deps())
+}
+
+// Test reads of the API's replies, checked by the assertions themselves.
+// oxlint-disable-next-line typescript/no-explicit-any
+async function json(response: Response | Promise<Response>): Promise<any> {
+  return (await response).json()
+}
+
+const SARAH = {
+  firstName: 'Sarah',
+  lastName: 'Mitchell',
+  phone: '(205) 555-0142',
+  showName: true,
+  likes: [Job.FINISH],
+  races: ['2027-03-06', '2027-03-13'],
+  check: 'turnstile-token',
+}
+
+const signUp = (body: Record<string, unknown>, n: number, from?: string) =>
+  rider('POST', MY_CREW_PATH, body, n, from)
+
+describe('the season, for anyone (PLAN item 19)', () => {
+  it('lists the races from today on, each needing a crew and a lead', async () => {
+    const { races, mine } = await json(rider('GET', CREW_PATH))
+    expect(races.map((r: { date: string }) => r.date)).toEqual([
+      '2027-03-06',
+      '2027-03-13',
+      '2027-03-20',
+    ])
+    expect(races[0]).toEqual({
+      date: '2027-03-06',
+      name: null,
+      registration: '18:00',
+      lead: null,
+      crew: [],
+      level: CrewLevel.SHORT,
+      short: 3,
+      open: [Job.REGISTRATION, Job.CONCESSIONS, Job.SETUP],
+    })
+    expect(mine).toBeNull()
+  })
+
+  it("shows each race's lead by the name volunteers know them by", async () => {
+    await staff('POST', PEOPLE_PATH, {
+      name: 'Chris T.',
+      email: LEAD,
+      role: 'lead',
+    })
+    await env.DB.prepare(
+      `INSERT INTO race_lead (race_date, person_id, set_at)
+       SELECT '2027-03-06', id, '' FROM person WHERE email = ?`,
+    )
+      .bind(LEAD)
+      .run()
+    const { races } = await json(rider('GET', CREW_PATH))
+    expect(races[0].lead).toBe('Chris T.')
+  })
+
+  it("leaves out races that aren't on", async () => {
+    await staff('POST', raceStatePath('2027-03-13'), {
+      state: RaceState.CANCELLED,
+    })
+    const { races } = await json(rider('GET', CREW_PATH))
+    expect(races.map((r: { date: string }) => r.date)).toEqual([
+      '2027-03-06',
+      '2027-03-20',
+    ])
+    const { mine } = await json(
+      signUp({ ...SARAH, races: ['2027-03-06', '2027-03-13'] }, 1),
+    )
+    expect(mine.races).toEqual(['2027-03-06'])
+  })
+})
+
+describe('signing up', () => {
+  it('puts a volunteer on every race picked, counted at once, by first name and initial', async () => {
+    const reply = await json(signUp(SARAH, 1))
+    expect(reply.mine).toEqual({
+      firstName: 'Sarah',
+      lastName: 'Mitchell',
+      phone: '2055550142',
+      showName: true,
+      likes: [Job.FINISH],
+      races: ['2027-03-06', '2027-03-13'],
+    })
+    expect(reply.races[0]).toMatchObject({
+      crew: ['Sarah M.'],
+      level: CrewLevel.SHORT,
+      short: 2,
+    })
+    expect(reply.races[2].crew).toEqual([])
+  })
+
+  it('knows the phone again, and shows nobody else its details', async () => {
+    await signUp(SARAH, 1)
+    expect(
+      (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
+    ).toEqual(['2027-03-06', '2027-03-13'])
+    expect((await json(rider('GET', CREW_PATH, undefined, 2))).mine).toBeNull()
+    const everyone = JSON.stringify(await json(rider('GET', CREW_PATH)))
+    expect(everyone).toContain('Sarah M.')
+    expect(everyone).not.toContain('Mitchell')
+    expect(everyone).not.toContain('0142')
+  })
+
+  it('counts a hidden name without showing it', async () => {
+    const { races } = await json(signUp({ ...SARAH, showName: false }, 1))
+    expect(races[0]).toMatchObject({ crew: [null], short: 2 })
+  })
+
+  it('changes to exactly the races picked, past races left alone', async () => {
+    await env.DB.prepare(
+      `INSERT INTO volunteer (token_hash, first_name, last_name, phone, show_name, created_at)
+       VALUES ('x', 'Old', 'Hand', '2055550100', 1, '')`,
+    ).run()
+    await signUp(SARAH, 1)
+    await env.DB.prepare(
+      `INSERT INTO crew (race_date, volunteer_id, created_at)
+       SELECT '2026-12-20', id, '' FROM volunteer WHERE first_name = 'Sarah'`,
+    ).run()
+    const { mine } = await json(
+      signUp({ ...SARAH, races: ['2027-03-20', '2027-04-01'] }, 1),
+    )
+    expect(mine.races).toEqual(['2027-03-20'])
+    // A race already run can't be signed up for after the fact, either.
+    const late = await json(
+      signUp({ ...SARAH, phone: '2055550177', races: ['2026-12-20'] }, 2),
+    )
+    expect(late.mine.races).toEqual([])
+    const past = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM crew WHERE race_date = '2026-12-20'`,
+    ).first()
+    expect(past).toEqual({ n: 1 })
+  })
+
+  it('drops every race with none picked', async () => {
+    await signUp(SARAH, 1)
+    const { mine, races } = await json(signUp({ ...SARAH, races: [] }, 1))
+    expect(mine.races).toEqual([])
+    expect(races[0].crew).toEqual([])
+  })
+
+  it('takes a volunteer off the list for good when they ask, but not a denied one', async () => {
+    await signUp(SARAH, 1)
+    const gone = await json(rider('DELETE', MY_CREW_PATH, undefined, 1))
+    expect(gone.mine).toBeNull()
+    expect(gone.races[0].crew).toEqual([])
+    const left = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM volunteer',
+    ).first()
+    expect(left).toEqual({ n: 0 })
+    await signUp(SARAH, 2)
+    const [{ id }] = (await json(staff('GET', NEW_VOLUNTEERS_PATH))).volunteers
+    await staff('POST', denyPath(id), {})
+    await rider('DELETE', MY_CREW_PATH, undefined, 2)
+    expect((await signUp(SARAH, 2)).status).toBe(403)
+    expect((await rider('DELETE', MY_CREW_PATH)).status).toBe(400)
+  })
+
+  it('says what is wrong with a sign-up it turns away', async () => {
+    const response = await signUp({ ...SARAH, phone: '555-0142' }, 1)
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: SignUpProblem.PHONE })
+  })
+
+  it("needs the phone's own secret", async () => {
+    for (const n of [undefined]) {
+      const response = await rider('POST', MY_CREW_PATH, SARAH, n)
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: CrewProblem.NO_PHONE })
+    }
+    const short = await handle(
+      new Request(SITE + MY_CREW_PATH, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          [VOLUNTEER_HEADER]: 'abc',
+        },
+        body: JSON.stringify(SARAH),
+      }),
+      env,
+      deps(),
+    )
+    expect(short.status).toBe(400)
+  })
+})
+
+describe('keeping sign-ups honest (user, 2026-12-30)', () => {
+  it("checks a new volunteer isn't a bot, once", async () => {
+    human = false
+    const bot = await signUp(SARAH, 1)
+    expect(bot.status).toBe(403)
+    expect(await bot.json()).toEqual({ error: CrewProblem.NOT_HUMAN })
+    human = true
+    expect((await signUp(SARAH, 1)).status).toBe(200)
+    human = false
+    expect((await signUp({ ...SARAH, check: undefined }, 1)).status).toBe(200)
+    expect(checked).toEqual(['turnstile-token', 'turnstile-token'])
+  })
+
+  it('takes no one new in production with the bot check not set up', async () => {
+    env.TURNSTILE_SECRET = undefined
+    const response = await signUp(SARAH, 1)
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ error: CrewProblem.NOT_SET_UP })
+  })
+
+  it('takes so many new volunteers a day, while those already in can still change', async () => {
+    for (let n = 0; n < MAX_NEW_A_DAY; n++) {
+      expect(
+        (
+          await signUp(
+            { ...SARAH, phone: `205555${String(n).padStart(4, '0')}` },
+            n,
+          )
+        ).status,
+      ).toBe(200)
+    }
+    const more = await signUp({ ...SARAH, phone: '2055559999' }, 999)
+    expect(more.status).toBe(429)
+    expect(await more.json()).toEqual({ error: CrewProblem.BUSY })
+    expect(
+      (await signUp({ ...SARAH, phone: '2055550000', races: [] }, 0)).status,
+    ).toBe(200)
+  })
+
+  it("takes a few new volunteers a day from one internet connection, so junk from one place can't lock others out", async () => {
+    for (let n = 0; n < MAX_NEW_FROM_ONE_PLACE; n++) {
+      expect(
+        (await signUp({ ...SARAH, phone: `205555000${n}` }, n, '198.51.100.7'))
+          .status,
+      ).toBe(200)
+    }
+    const more = await signUp(
+      { ...SARAH, phone: '2055559999' },
+      50,
+      '198.51.100.7',
+    )
+    expect(more.status).toBe(429)
+    expect(await more.json()).toEqual({ error: CrewProblem.BUSY_HERE })
+    expect(
+      (await signUp({ ...SARAH, phone: '2055559999' }, 50, '198.51.100.8'))
+        .status,
+    ).toBe(200)
+  })
+
+  it('flags new volunteers who signed up from the same connection the same day', async () => {
+    await signUp(SARAH, 1, '198.51.100.7')
+    await signUp({ ...SARAH, phone: '2055550177' }, 2, '198.51.100.7')
+    await signUp({ ...SARAH, phone: '2055550188' }, 3, '198.51.100.9')
+    const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+    expect(volunteers.map((v: { warnings: string[] }) => v.warnings)).toEqual([
+      [VolunteerWarning.SAME_PLACE],
+      [VolunteerWarning.SAME_PLACE],
+      [],
+    ])
+  })
+
+  it('puts an approved volunteer back on the new list when their name or number changes', async () => {
+    await signUp(SARAH, 1)
+    const [{ id }] = (await json(staff('GET', NEW_VOLUNTEERS_PATH))).volunteers
+    await staff('POST', approvePath(id), {})
+    await signUp({ ...SARAH, likes: [], races: ['2027-03-20'] }, 1)
+    expect((await json(staff('GET', NEW_VOLUNTEERS_PATH))).volunteers).toEqual(
+      [],
+    )
+    for (const change of [
+      { firstName: 'Mickey' },
+      { lastName: 'Mouse' },
+      { phone: '3125550199' },
+    ]) {
+      await staff('POST', approvePath(id), {})
+      await signUp({ ...SARAH, ...change }, 1)
+      const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+      expect(volunteers.map((v: { id: number }) => v.id)).toEqual([id])
+      await signUp(SARAH, 1)
+    }
+  })
+})
+
+describe('approving and denying new volunteers, after the fact', () => {
+  /** Sarah, then a second sign-up with her number, then a stranger. */
+  async function threeNew() {
+    await signUp(SARAH, 1)
+    await signUp({ ...SARAH, firstName: 'Sara', lastName: 'Mitchel' }, 2)
+    await signUp(
+      {
+        ...SARAH,
+        firstName: 'Kim',
+        lastName: 'Lee',
+        phone: '2055550177',
+        races: ['2027-03-20'],
+      },
+      3,
+    )
+    const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+    const id = (first: string) =>
+      volunteers.find((v: { name: string }) => v.name.startsWith(first)).id
+    return { sarah: id('Sarah'), sara: id('Sara '), kim: id('Kim') }
+  }
+
+  it('lists them for staff with their full name, number, races and what looks wrong', async () => {
+    await threeNew()
+    const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+    expect(volunteers).toEqual([
+      {
+        id: expect.any(Number),
+        name: 'Sarah Mitchell',
+        phone: '2055550142',
+        hidden: false,
+        signedUp: NOW.toISOString(),
+        races: ['2027-03-06', '2027-03-13'],
+        warnings: [VolunteerWarning.SAME_PHONE],
+      },
+      expect.objectContaining({
+        name: 'Sara Mitchel',
+        warnings: [VolunteerWarning.SAME_PHONE],
+      }),
+      expect.objectContaining({
+        name: 'Kim Lee',
+        warnings: [],
+        races: ['2027-03-20'],
+      }),
+    ])
+  })
+
+  it('flags a new volunteer on more than a few races at once', async () => {
+    const days = Array.from(
+      { length: MANY_RACES + 1 },
+      (_, i) => `2027-04-${String(i + 1).padStart(2, '0')}`,
+    )
+    for (const date of days) {
+      await env.DB.prepare(
+        `INSERT INTO race (race_date, practice_start, practice_end) VALUES (?, '18:00', '19:00')`,
+      )
+        .bind(date)
+        .run()
+    }
+    await signUp({ ...SARAH, races: days }, 1)
+    await signUp({ ...SARAH, phone: '2055550177', races: days.slice(1) }, 2)
+    const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+    expect(volunteers.map((v: { warnings: string[] }) => v.warnings)).toEqual([
+      [VolunteerWarning.MANY_RACES],
+      [],
+    ])
+  })
+
+  it('lets a race lead approve and deny too, and nobody signed out', async () => {
+    await staff('POST', PEOPLE_PATH, {
+      name: 'Chris T.',
+      email: LEAD,
+      role: 'lead',
+    })
+    const { kim } = await threeNew()
+    expect((await staff('POST', approvePath(kim), {}, LEAD)).status).toBe(200)
+    const out = await rider('GET', NEW_VOLUNTEERS_PATH)
+    expect(out.status).toBe(403)
+    expect(await out.json()).toEqual({ error: ApiProblem.SIGN_IN })
+  })
+
+  it('takes an approved volunteer off the list for good', async () => {
+    const { kim } = await threeNew()
+    const { volunteers } = await json(staff('POST', approvePath(kim), {}))
+    expect(volunteers.map((v: { name: string }) => v.name)).toEqual([
+      'Sarah Mitchell',
+      'Sara Mitchel',
+    ])
+    expect((await json(rider('GET', CREW_PATH))).races[2].crew).toEqual([
+      'Kim L.',
+    ])
+  })
+
+  it('takes a denied one off every race, and lets neither the phone nor the number back', async () => {
+    const { sara } = await threeNew()
+    const { volunteers } = await json(staff('POST', denyPath(sara), {}))
+    expect(volunteers.map((v: { name: string }) => v.name)).toEqual([
+      'Sarah Mitchell',
+      'Kim Lee',
+    ])
+    expect((await json(rider('GET', CREW_PATH))).races[0].crew).toEqual([
+      'Sarah M.',
+    ])
+    expect((await json(rider('GET', CREW_PATH, undefined, 2))).mine).toBeNull()
+    const kept = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM crew WHERE volunteer_id = ?',
+    )
+      .bind(sara)
+      .first()
+    expect(kept).toEqual({ n: 0 })
+    for (const [n, number] of [
+      [2, '2055550111'],
+      [9, SARAH.phone],
+    ] as const) {
+      const again = await signUp({ ...SARAH, phone: number }, n)
+      expect(again.status).toBe(403)
+      expect(await again.json()).toEqual({ error: CrewProblem.CLOSED })
+    }
+  })
+
+  it("doesn't lock out an approved volunteer when their duplicate is denied", async () => {
+    const { sarah, sara } = await threeNew()
+    await staff('POST', approvePath(sarah), {})
+    await staff('POST', denyPath(sara), {})
+    // Sarah, on a new phone: back on the list for staff, flagged.
+    const again = await signUp(SARAH, 9)
+    expect(again.status).toBe(200)
+    const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+    expect(volunteers).toEqual([
+      expect.objectContaining({ name: 'Kim Lee' }),
+      expect.objectContaining({
+        name: 'Sarah Mitchell',
+        warnings: [VolunteerWarning.SAME_PHONE],
+      }),
+    ])
+  })
+
+  it('says so for a volunteer it has no record of', async () => {
+    const response = await staff('POST', approvePath(99), {})
+    expect(response.status).toBe(404)
+    expect(await response.json()).toEqual({ error: CrewProblem.NO_VOLUNTEER })
+  })
+})
+
+describe('sign-ups follow the race schedule (user, 2026-12-30)', () => {
+  it('lets the crew go from a race postponed or cancelled, and its makeup starts empty', async () => {
+    await signUp(
+      { ...SARAH, races: ['2027-03-06', '2027-03-13', '2027-03-20'] },
+      1,
+    )
+    await staff('POST', raceStatePath('2027-03-06'), {
+      state: RaceState.POSTPONED,
+      postponedTo: '2027-03-27',
+    })
+    await staff('POST', raceStatePath('2027-03-13'), {
+      state: RaceState.CANCELLED,
+    })
+    const { mine, races } = await json(rider('GET', CREW_PATH, undefined, 1))
+    expect(mine.races).toEqual(['2027-03-20'])
+    expect(
+      races.find((r: { date: string }) => r.date === '2027-03-27'),
+    ).toMatchObject({ name: 'Makeup race', crew: [] })
+    // Put back on, it still has no one: they may have made other plans.
+    await staff('POST', raceStatePath('2027-03-13'), { state: RaceState.ON })
+    expect(
+      (await json(rider('GET', CREW_PATH))).races.find(
+        (r: { date: string }) => r.date === '2027-03-13',
+      ).crew,
+    ).toEqual([])
+  })
+
+  it('takes a removed race out of every sign-up', async () => {
+    await signUp(SARAH, 1)
+    await staff('DELETE', racePath('2027-03-06'))
+    expect(
+      (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
+    ).toEqual(['2027-03-13'])
+  })
+})

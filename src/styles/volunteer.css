@@ -1,0 +1,291 @@
+/* The volunteer sign-up (PLAN item 19; mockup agreed 2026-12-30). */
+
+.volunteer__levels {
+  margin-top: 0.6rem;
+  color: var(--on-dark-strong);
+  font-weight: 600;
+}
+
+.volunteer__note {
+  color: var(--muted);
+}
+
+.volunteer__month {
+  font-size: 1.85rem;
+  margin: 1.4rem 0 0.25rem;
+}
+
+.volunteer__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.volunteer__list li {
+  border-bottom: 1px solid var(--rule);
+}
+
+/* A race: its date plate, its help and lead, and a ring ticked when picked. */
+.volunteer__race {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 0.5rem;
+  margin: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.volunteer__race[aria-pressed='true'] {
+  background: var(--open-tint);
+}
+
+.volunteer__plate {
+  flex: none;
+  width: 3.4rem;
+  padding: 0.3rem 0.1rem 0.4rem;
+  border: 3px solid var(--ink);
+  border-radius: 10px 10px 15px 15px;
+  background: var(--plate);
+  color: var(--ink);
+  text-align: center;
+  line-height: 1;
+}
+
+.volunteer__plate span:first-child {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.volunteer__plate span:last-child {
+  display: block;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.75rem;
+}
+
+.volunteer__about {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.volunteer__name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.volunteer__level {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--problem);
+}
+
+.volunteer__level[data-bars='1'] {
+  color: var(--work-ink);
+}
+
+.volunteer__level[data-bars='2'],
+.volunteer__level[data-bars='3'] {
+  color: var(--open-ink);
+}
+
+.volunteer__bars {
+  display: flex;
+  gap: 3px;
+}
+
+.volunteer__bars span {
+  display: block;
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+  background: #d5ddd9;
+}
+
+.volunteer__bars span[data-on='true'] {
+  background: var(--ink);
+}
+
+.volunteer__lead {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.volunteer__ring {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 2px solid var(--unsure-line);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--paper);
+}
+
+.volunteer__ring[data-on='true'] {
+  border-color: var(--open);
+  background: var(--open);
+}
+
+.volunteer__more {
+  width: 100%;
+  margin-top: 1rem;
+  border-color: var(--ink);
+}
+
+/* Who's helping: a grey band under the races. */
+.volunteer__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  margin: 2rem -1.25rem 0;
+  padding: 1.5rem 1.25rem 2rem;
+  background: var(--mist);
+}
+
+.volunteer__form .volunteer__month {
+  margin-top: 0;
+}
+
+.volunteer__names {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.volunteer__names label,
+.volunteer__phone {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.volunteer__form input:not([type='checkbox']) {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.volunteer__check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.volunteer__check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--open);
+}
+
+.volunteer__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.volunteer__hint strong {
+  color: var(--text);
+}
+
+.volunteer__jobs {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.volunteer__jobs legend {
+  padding: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.volunteer__jobs legend span {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.volunteer__jobs div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.volunteer__jobs button {
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.volunteer__jobs button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.volunteer__form > .button[type='submit'] {
+  background: var(--plate);
+  border-color: var(--ink);
+  box-shadow: var(--drop);
+  font-size: 1.1rem;
+  min-height: 52px;
+}
+
+.volunteer__leave {
+  align-self: flex-start;
+  border-color: var(--ink);
+}
+
+.volunteer__error {
+  margin: 0;
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.volunteer__saved {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--open-tint);
+  color: var(--open-ink);
+  font-weight: 700;
+}

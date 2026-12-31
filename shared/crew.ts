@@ -1,0 +1,292 @@
+import { ADMIN_API, API } from './adminApp'
+import { isTrackDate } from './trackTime'
+
+/**
+ * Volunteers running races (PLAN item 19): the jobs at a race, how full its
+ * crew is, and what a sign-up holds. A volunteer signs up from their phone,
+ * whose browser keeps who they are; staff approve or deny new volunteers
+ * after the fact, so nobody waits (user, 2026-12-30).
+ */
+
+/** The jobs at a race, each in the part of the day it's done. */
+export const Job = {
+  REGISTRATION: 'registration',
+  CONCESSIONS: 'concessions',
+  SETUP: 'setup',
+  GREETER: 'greeter',
+  CORNER: 'corner',
+  ANNOUNCER: 'announcer',
+  FINISH: 'finish',
+  GATE: 'gate',
+  GRILL: 'grill',
+} as const
+export type Job = (typeof Job)[keyof typeof Job]
+
+/** Each job's name, as volunteers and leads read it, in the sign-up's order. */
+export const JOB_NAMES: Record<Job, string> = {
+  [Job.REGISTRATION]: 'Registration',
+  [Job.GREETER]: 'Greeting and loaner bikes',
+  [Job.CONCESSIONS]: 'Concessions',
+  [Job.GRILL]: 'Grilling',
+  [Job.SETUP]: 'Setup',
+  [Job.GATE]: 'Gate starter',
+  [Job.ANNOUNCER]: 'Announcing',
+  [Job.FINISH]: 'Finish line',
+  [Job.CORNER]: 'Corner worker',
+}
+const JOBS = new Set<string>(Object.values(Job))
+
+export const CrewLevel = {
+  /** Can't run yet: `short` more needed. */
+  SHORT: 'short',
+  CAN_RUN: 'can-run',
+  RUNS_WELL: 'runs-well',
+  FULL: 'full',
+} as const
+export type CrewLevel = (typeof CrewLevel)[keyof typeof CrewLevel]
+
+/**
+ * What each level needs, job by job, never by head count (PLAN item 19):
+ * can run with 3, runs well with 7, a full crew with 11. Corner workers
+ * are one a corner, up to three.
+ */
+const TIERS: readonly (readonly Job[])[] = [
+  [Job.REGISTRATION, Job.CONCESSIONS, Job.SETUP],
+  [Job.GREETER, Job.CORNER, Job.ANNOUNCER, Job.FINISH],
+  [Job.GATE, Job.CORNER, Job.CORNER, Job.GRILL],
+]
+const LEVELS = [CrewLevel.CAN_RUN, CrewLevel.RUNS_WELL, CrewLevel.FULL]
+
+export interface CrewCount {
+  level: CrewLevel
+  /** People still needed before the race can run. */
+  short: number
+  /** The jobs open for the next level, in the order they matter. */
+  open: Job[]
+}
+
+/**
+ * How full a race's crew is, from the job each person coming was given
+ * (null: not given one yet, so whatever is open, first things first). A
+ * job given sticks: a second announcer adds nothing until given another.
+ */
+export function crewLevel(jobs: readonly (Job | null)[]): CrewCount {
+  const slots = TIERS.map((tier) => tier.map(() => false))
+  const fill = (job: Job | null) => {
+    for (const [t, tier] of TIERS.entries()) {
+      const i = tier.findIndex(
+        (slot, n) => !slots[t][n] && (job === null || slot === job),
+      )
+      if (i !== -1) {
+        slots[t][i] = true
+        return
+      }
+    }
+  }
+  for (const job of jobs) if (job !== null) fill(job)
+  for (const job of jobs) if (job === null) fill(null)
+  const openIn = (t: number) => TIERS[t].filter((_, n) => !slots[t][n])
+  const first = openIn(0)
+  if (first.length > 0) {
+    return { level: CrewLevel.SHORT, short: first.length, open: first }
+  }
+  for (let t = 1; t < TIERS.length; t++) {
+    const open = openIn(t)
+    if (open.length > 0) return { level: LEVELS[t - 1], short: 0, open }
+  }
+  return { level: CrewLevel.FULL, short: 0, open: [] }
+}
+
+/** The name families see: a first name and last initial, or none if hidden. */
+export const shownName = (
+  firstName: string,
+  lastName: string,
+  showName: boolean,
+): string | null => (showName ? withInitial(firstName, lastName) : null)
+
+/** `'Sarah'` and `"'t Hooft"` as `'Sarah T.'`; no letter, no initial. */
+const withInitial = (firstName: string, lastName: string) => {
+  const initial = /\p{L}/u.exec(lastName)?.[0]
+  return initial ? `${firstName} ${initial.toUpperCase()}.` : firstName
+}
+
+/** The name track staff see (user, 2026-12-30: "Full name + phone"). */
+export const staffName = (firstName: string, lastName: string) =>
+  `${firstName} ${lastName}`
+
+/** `'2055550142'` as `'(205) 555-0142'`. */
+export const formatPhone = (digits: string) =>
+  `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
+
+/** Where volunteers sign up, and see each race's crew. */
+export const CREW_PATH = `${API}/crew`
+/** A phone's own sign-ups, sent and changed. */
+export const MY_CREW_PATH = `${CREW_PATH}/mine`
+/** Who a volunteer is: a secret their browser makes and keeps. */
+export const VOLUNTEER_HEADER = 'X-Volunteer'
+
+/** Letters, at most, in a first or last name. */
+export const MAX_NAME_PART = 30
+/** Races at most in one sign-up: a season has about 40. */
+export const MAX_RACES = 60
+
+export const SignUpProblem = {
+  FIRST_NAME: `Give your first name, up to ${MAX_NAME_PART} letters.`,
+  LAST_NAME: `Give your last name, up to ${MAX_NAME_PART} letters.`,
+  PHONE: 'Give a mobile number with its area code, like (205) 555-0142.',
+  SHOW_NAME: 'Say whether to show your name on the race page.',
+  LIKES: "Those aren't jobs at the track.",
+  RACES: 'Pick races from the schedule.',
+} as const
+
+export interface SignUp {
+  firstName: string
+  lastName: string
+  /** Ten digits, a US mobile number. */
+  phone: string
+  showName: boolean
+  likes: Job[]
+  /** Every race this phone is helping at: those not here are dropped. */
+  races: string[]
+}
+
+/** A line break, a control character, or one that shows nothing. */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
+
+function namePart(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const part = value.trim()
+  return part !== '' && part.length <= MAX_NAME_PART && !UNSEEN.test(part)
+    ? part.replace(/\s+/g, ' ')
+    : null
+}
+
+/** A US number's ten digits, a leading 1 dropped, or null. */
+export function phoneDigits(value: unknown): string | null {
+  if (typeof value !== 'string' || /[^\d\s().+-]/.test(value)) return null
+  const digits = value.replace(/\D/g, '')
+  const ten =
+    digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits
+  return /^[2-9]\d{9}$/.test(ten) ? ten : null
+}
+
+/** A sign-up as sent, tidied, or what's wrong with it. */
+export function readSignUp(
+  input: Record<string, unknown>,
+): { signUp: SignUp } | { problem: string } {
+  const firstName = namePart(input.firstName)
+  if (firstName === null) return { problem: SignUpProblem.FIRST_NAME }
+  const lastName = namePart(input.lastName)
+  if (lastName === null) return { problem: SignUpProblem.LAST_NAME }
+  const phone = phoneDigits(input.phone)
+  if (phone === null) return { problem: SignUpProblem.PHONE }
+  const { showName, likes, races } = input
+  if (typeof showName !== 'boolean') return { problem: SignUpProblem.SHOW_NAME }
+  if (!Array.isArray(likes) || !likes.every((j) => JOBS.has(j))) {
+    return { problem: SignUpProblem.LIKES }
+  }
+  if (!Array.isArray(races) || !races.every((d) => isTrackDate(d))) {
+    return { problem: SignUpProblem.RACES }
+  }
+  const days = [...new Set(races as string[])]
+  if (days.length > MAX_RACES) return { problem: SignUpProblem.RACES }
+  return {
+    signUp: {
+      firstName,
+      lastName,
+      phone,
+      showName,
+      likes: [...new Set(likes as Job[])],
+      races: days,
+    },
+  }
+}
+
+/** A phone's own secret, as its browser makes it: 32 to 64 letters. */
+export const isVolunteerToken = (value: unknown): value is string =>
+  typeof value === 'string' && /^[A-Za-z0-9_-]{32,64}$/.test(value)
+
+/**
+ * New volunteers the site takes in a day, all phones together: far more
+ * than a busy sign-up night, so a mess stays small (user, 2026-12-30).
+ */
+export const MAX_NEW_A_DAY = 60
+/** New volunteers a day from one internet connection: a family, say. */
+export const MAX_NEW_FROM_ONE_PLACE = 3
+/** More races than this in one new sign-up is flagged for staff to look at. */
+export const MANY_RACES = 10
+
+export const CrewProblem = {
+  NO_PHONE:
+    "This browser can't sign up: it doesn't keep anything for the site.",
+  NOT_HUMAN: "The site couldn't check you're a person. Try again.",
+  NOT_SET_UP: "Signing up isn't open yet.",
+  BUSY: 'A lot of people signed up today. Try again tomorrow.',
+  BUSY_HERE:
+    'A lot of people signed up from this internet connection today. Try again tomorrow, or on your phone without Wi-Fi.',
+  CLOSED: "This phone can't sign up. Talk to the track staff.",
+  NO_VOLUNTEER: "That volunteer isn't on the list.",
+} as const
+
+/** What staff are told to look at in a new volunteer. */
+export const VolunteerWarning = {
+  /** Another volunteer has the same mobile number. */
+  SAME_PHONE: 'same-phone',
+  /** Signed up the same day from the same internet connection as another. */
+  SAME_PLACE: 'same-place',
+  /** Signed up for more than MANY_RACES races. */
+  MANY_RACES: 'many-races',
+} as const
+export type VolunteerWarning =
+  (typeof VolunteerWarning)[keyof typeof VolunteerWarning]
+
+/** New volunteers, for staff to approve or deny after the fact. */
+export const VOLUNTEERS_PATH = `${ADMIN_API}/volunteers`
+export const NEW_VOLUNTEERS_PATH = `${VOLUNTEERS_PATH}/new`
+/** What staff do with a new volunteer, as the last part of its address. */
+export const Review = { APPROVE: 'approve', DENY: 'deny' } as const
+export type Review = (typeof Review)[keyof typeof Review]
+const reviewPath = (id: number, review: Review) =>
+  `${VOLUNTEERS_PATH}/${id}/${review}`
+export const approvePath = (id: number) => reviewPath(id, Review.APPROVE)
+export const denyPath = (id: number) => reviewPath(id, Review.DENY)
+
+/** A new volunteer, as staff see them. */
+export interface NewVolunteer {
+  id: number
+  name: string
+  /** Ten digits. */
+  phone: string
+  /** Families see "A volunteer" instead of a name. */
+  hidden: boolean
+  signedUp: string
+  races: string[]
+  warnings: VolunteerWarning[]
+}
+
+/** A race's crew, as anyone sees it. */
+export interface CrewRace extends CrewCount {
+  date: string
+  /** As the schedule shows it (a makeup says so); null for a local race. */
+  name: string | null
+  /** When practice & registration starts. */
+  registration: string
+  /** The race lead's name, the way volunteers see it. */
+  lead: string | null
+  /** Each volunteer coming: a first name and initial, or null if hidden. */
+  crew: (string | null)[]
+}
+
+/** The season's crews, and this phone's own sign-up. */
+export interface CrewSeason {
+  /** Cloudflare's bot check's site key, or null where it isn't set up. */
+  check: string | null
+  races: CrewRace[]
+  mine: SignUp | null
+}
+
+/** What a phone sends to sign up, or to change its sign-up. */
+export interface SignUpSent extends SignUp {
+  /** The bot check's answer, for a new volunteer. */
+  check?: string
+}

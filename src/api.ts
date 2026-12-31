@@ -1,4 +1,15 @@
 import { visitorHeader } from './visitorId'
+import { volunteerHeader } from './volunteerKey'
+import {
+  CREW_PATH,
+  MY_CREW_PATH,
+  NEW_VOLUNTEERS_PATH,
+  approvePath,
+  denyPath,
+  type CrewSeason,
+  type NewVolunteer,
+  type SignUpSent,
+} from '../shared/crew'
 import { ACCURACY_PATH, type AccuracyReply } from '../shared/forecastAccuracy'
 import { ACTIVITY_PATH, type SiteActivity } from '../shared/activity'
 import {
@@ -182,7 +193,34 @@ export interface PeopleList {
   people: Person[]
 }
 
+/** A request, with the phone's secret as a volunteer (PLAN item 19). */
+const asVolunteer = (init: RequestInit = {}): RequestInit => ({
+  ...init,
+  headers: {
+    ...(init.headers as Record<string, string>),
+    ...volunteerHeader(),
+  },
+})
+
 export const api = {
+  /** The season's crews, and this phone's sign-up. */
+  crew: () => call<CrewSeason>(CREW_PATH, asVolunteer()),
+  /** Signs this phone up for exactly these races, or changes its sign-up. */
+  signUp: (sent: SignUpSent) =>
+    call<CrewSeason>(MY_CREW_PATH, asVolunteer(send(Method.POST, sent))),
+  /** Takes this phone's volunteer off the list for good. */
+  leaveCrew: () =>
+    call<CrewSeason>(MY_CREW_PATH, asVolunteer(send(Method.DELETE))),
+  /** New volunteers, for staff to approve or deny. */
+  newVolunteers: () =>
+    call<{ volunteers: NewVolunteer[] }>(NEW_VOLUNTEERS_PATH),
+  approveVolunteer: (id: number) =>
+    call<{ volunteers: NewVolunteer[] }>(
+      approvePath(id),
+      send(Method.POST, {}),
+    ),
+  denyVolunteer: (id: number) =>
+    call<{ volunteers: NewVolunteer[] }>(denyPath(id), send(Method.POST, {})),
   track: () => call<TrackReply>(ApiPath.TRACK),
   /** Sets one of the next 7 days, or (null) puts it back to the weather's. */
   setPlanned: (date: string, forecast: PlannedForecast | null) =>

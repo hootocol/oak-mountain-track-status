@@ -47,6 +47,10 @@ export const Refused = {
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
+/** A request to the site running on this computer, never the live site. */
+export const isLocal = (request: Request) =>
+  LOCAL_HOSTS.has(new URL(request.url).hostname)
+
 /** Who's signed in to the admin, and as what. */
 export interface Staff {
   email: string
@@ -101,8 +105,7 @@ export async function signedIn(
     console.warn(Refused.NOT_ADMIN)
     return null
   }
-  const local = LOCAL_HOSTS.has(new URL(request.url).hostname)
-  return local && env.DEV_ADMIN_EMAIL
+  return isLocal(request) && env.DEV_ADMIN_EMAIL
     ? { email: env.DEV_ADMIN_EMAIL, role: StaffRole.OWNER }
     : null
 }

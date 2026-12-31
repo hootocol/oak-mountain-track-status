@@ -423,6 +423,15 @@ async function setRaceState(
       'UPDATE race SET state = ?, postponed_to = ? WHERE race_date = ?',
     ).bind(state, moveTo, race.date),
   )
+  // A race postponed or cancelled lets its crew go: they may not be free
+  // on the new day, and a makeup starts with no one (user, 2026-12-30).
+  // Telling them (PLAN item 19, still to build) must read who was on it
+  // in this same batch, before this.
+  if (state !== RaceState.ON) {
+    statements.push(
+      env.DB.prepare('DELETE FROM crew WHERE race_date = ?').bind(race.date),
+    )
+  }
   const now = { ...race, state, postponedTo: moveTo as string | null }
   statements.push(
     ...(await alertStatements(

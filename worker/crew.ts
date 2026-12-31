@@ -1,0 +1,413 @@
+import { adminRoute } from '../shared/apiPaths'
+import {
+  CREW_PATH,
+  CrewProblem,
+  MANY_RACES,
+  MAX_NEW_A_DAY,
+  MAX_NEW_FROM_ONE_PLACE,
+  MY_CREW_PATH,
+  NEW_VOLUNTEERS_PATH,
+  Review,
+  VOLUNTEERS_PATH,
+  VOLUNTEER_HEADER,
+  VolunteerWarning,
+  crewLevel,
+  isVolunteerToken,
+  readSignUp,
+  shownName,
+  staffName,
+  type CrewRace,
+  type Job,
+  type NewVolunteer,
+  type SignUp,
+} from '../shared/crew'
+import { Header, Method } from '../shared/http'
+import { raceName } from '../shared/races'
+import { RaceState } from '../shared/track'
+import { trackDate } from '../shared/trackTime'
+import type { Env } from './api'
+import { isLocal } from './auth'
+import { todaysKey } from './routes/visits'
+import {
+  Problem,
+  allow,
+  body,
+  guardChange,
+  hexDigest,
+  reply,
+} from './routes/http'
+
+/**
+ * Volunteers (PLAN item 19). Anyone signs up from their phone and counts at
+ * once; staff approve or deny new volunteers after the fact (user,
+ * 2026-12-30). A phone is known by a secret its browser keeps; only the
+ * secret's hash is kept here. Families see a first name and last initial,
+ * never the whole name or the number.
+ */
+
+/** Asks Cloudflare's bot check whether a sign-up came from a person. */
+export type HumanCheck = (
+  token: string,
+  secret: string,
+  ip: string | null,
+) => Promise<boolean>
+
+const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+const CHECK_TIMEOUT_MS = 5000
+/** Cloudflare's longest token. */
+const MAX_CHECK = 2048
+const DAY_MS = 24 * 60 * 60 * 1000
+/** Bytes kept of a connection's code: enough that two never match by chance. */
+const PLACE_BYTES = 16
+
+/** Cloudflare's Turnstile: any failure to answer counts as no. */
+export const turnstile: HumanCheck = async (token, secret, ip) => {
+  const form = new FormData()
+  form.append('secret', secret)
+  form.append('response', token)
+  if (ip !== null) form.append('remoteip', ip)
+  try {
+    const response = await fetch(SITEVERIFY, {
+      method: Method.POST,
+      body: form,
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    })
+    if (!response.ok) return false
+    const { success } = (await response.json()) as { success?: unknown }
+    return success === true
+  } catch {
+    return false
+  }
+}
+
+const VolunteerState = {
+  NEW: 'new',
+  APPROVED: 'approved',
+  DENIED: 'denied',
+} as const
+
+/** Every race from today on that's on, with its crew and lead. */
+async function season(env: Env, today: string): Promise<CrewRace[]> {
+  const [races, crew] = await env.DB.batch<Record<string, unknown>>([
+    env.DB.prepare(
+      `SELECT r.race_date, r.name, r.makeup_for, r.practice_start, p.name AS lead
+       FROM race r
+       LEFT JOIN race_lead l ON l.race_date = r.race_date
+       LEFT JOIN person p ON p.id = l.person_id
+       WHERE r.race_date >= ? AND r.state = ?
+       ORDER BY r.race_date`,
+    ).bind(today, RaceState.ON),
+    env.DB.prepare(
+      `SELECT c.race_date, c.job, v.first_name, v.last_name, v.show_name
+       FROM crew c JOIN volunteer v ON v.id = c.volunteer_id
+       WHERE c.race_date >= ? AND v.state != ?
+       ORDER BY c.race_date, c.created_at, v.id`,
+    ).bind(today, VolunteerState.DENIED),
+  ])
+  const byRace = new Map<
+    string,
+    { names: (string | null)[]; jobs: (Job | null)[] }
+  >()
+  for (const row of crew.results) {
+    const date = row.race_date as string
+    const race = byRace.get(date) ?? { names: [], jobs: [] }
+    race.names.push(
+      shownName(
+        row.first_name as string,
+        row.last_name as string,
+        row.show_name === 1,
+      ),
+    )
+    race.jobs.push((row.job as Job | null) ?? null)
+    byRace.set(date, race)
+  }
+  return races.results.map((row) => {
+    const date = row.race_date as string
+    const { names, jobs } = byRace.get(date) ?? { names: [], jobs: [] }
+    return {
+      date,
+      name: raceName({
+        name: (row.name as string | null) ?? null,
+        makeupFor: (row.makeup_for as string | null) ?? null,
+      }),
+      registration: row.practice_start as string,
+      lead: (row.lead as string | null) ?? null,
+      crew: names,
+      ...crewLevel(jobs),
+    }
+  })
+}
+
+/** What a phone signed up with, and its races from today on; null if none. */
+async function mine(
+  env: Env,
+  tokenHash: string,
+  today: string,
+): Promise<SignUp | null> {
+  const row = await env.DB.prepare(
+    `SELECT v.first_name, v.last_name, v.phone, v.show_name, v.likes,
+       (SELECT json_group_array(race_date) FROM (
+          SELECT race_date FROM crew
+          WHERE volunteer_id = v.id AND race_date >= ?2 ORDER BY race_date
+       )) AS races
+     FROM volunteer v WHERE v.token_hash = ?1 AND v.state != ?3`,
+  )
+    .bind(tokenHash, today, VolunteerState.DENIED)
+    .first<Record<string, unknown>>()
+  if (row === null) return null
+  return {
+    firstName: row.first_name as string,
+    lastName: row.last_name as string,
+    phone: row.phone as string,
+    showName: row.show_name === 1,
+    likes: JSON.parse(row.likes as string) as Job[],
+    races: JSON.parse(row.races as string) as string[],
+  }
+}
+
+/** The phone's secret, hashed, or null when it sent none. */
+async function tokenOf(request: Request): Promise<string | null> {
+  const token = request.headers.get(VOLUNTEER_HEADER)
+  return isVolunteerToken(token) ? await hexDigest(token) : null
+}
+
+async function crewReply(env: Env, today: string, tokenHash: string | null) {
+  return reply({
+    check: env.TURNSTILE_SITE_KEY ?? null,
+    races: await season(env, today),
+    mine: tokenHash === null ? null : await mine(env, tokenHash, today),
+  })
+}
+
+/** The public volunteer routes, or null for another address. */
+export async function crewRoute(
+  request: Request,
+  env: Env,
+  pathname: string,
+  now: Date,
+  humanCheck: HumanCheck,
+): Promise<Response | null> {
+  const today = trackDate(now)
+  if (pathname === CREW_PATH) {
+    allow(request, Method.GET)
+    return await crewReply(env, today, await tokenOf(request))
+  }
+  if (pathname !== MY_CREW_PATH) return null
+  allow(request, Method.POST, Method.DELETE)
+  guardChange(request)
+  const tokenHash = await tokenOf(request)
+  if (tokenHash === null) throw new Problem(400, CrewProblem.NO_PHONE)
+  if (request.method === Method.DELETE) {
+    // Off the list for good, races and all; a denied record stays, so
+    // the phone and number still can't sign up.
+    await env.DB.prepare(
+      'DELETE FROM volunteer WHERE token_hash = ? AND state != ?',
+    )
+      .bind(tokenHash, VolunteerState.DENIED)
+      .run()
+    return await crewReply(env, today, tokenHash)
+  }
+  const sent = await body(request)
+  const read = readSignUp(sent)
+  if ('problem' in read) throw new Problem(400, read.problem)
+  const { signUp } = read
+  const was = await env.DB.prepare(
+    'SELECT phone, state FROM volunteer WHERE token_hash = ?',
+  )
+    .bind(tokenHash)
+    .first<{ phone: string; state: string }>()
+  if (was?.state === VolunteerState.DENIED) {
+    throw new Problem(403, CrewProblem.CLOSED)
+  }
+  if (was === null || was.phone !== signUp.phone) {
+    // A denied number stays closed, unless someone approved holds it: then
+    // the denied one was their duplicate, and this is likely them again on
+    // a new phone, back on the list for staff and flagged.
+    const denied = await env.DB.prepare(
+      `SELECT 1 FROM volunteer WHERE phone = ?1 AND state = ?2
+         AND NOT EXISTS (
+           SELECT 1 FROM volunteer WHERE phone = ?1 AND state = ?3)`,
+    )
+      .bind(signUp.phone, VolunteerState.DENIED, VolunteerState.APPROVED)
+      .first()
+    if (denied !== null) throw new Problem(403, CrewProblem.CLOSED)
+  }
+  const cameFrom =
+    was === null ? await letIn(request, env, sent.check, now, humanCheck) : null
+  const at = now.toISOString()
+  const races = JSON.stringify(signUp.races)
+  const volunteerId = 'SELECT id FROM volunteer WHERE token_hash = ?1'
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO volunteer (token_hash, first_name, last_name, phone, show_name, likes, created_at, came_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (token_hash) DO UPDATE SET
+         -- A new name or number is a new volunteer to staff: approving
+         -- someone once doesn't let them become anyone else.
+         state = CASE
+           WHEN volunteer.first_name IS NOT excluded.first_name
+             OR volunteer.last_name IS NOT excluded.last_name
+             OR volunteer.phone IS NOT excluded.phone
+           THEN '${VolunteerState.NEW}' ELSE volunteer.state END,
+         first_name = excluded.first_name,
+         last_name = excluded.last_name,
+         phone = excluded.phone,
+         show_name = excluded.show_name,
+         likes = excluded.likes`,
+    ).bind(
+      tokenHash,
+      signUp.firstName,
+      signUp.lastName,
+      signUp.phone,
+      signUp.showName ? 1 : 0,
+      JSON.stringify(signUp.likes),
+      at,
+      cameFrom,
+    ),
+    // Races from today on not picked come off; past ones stay as they were.
+    env.DB.prepare(
+      `DELETE FROM crew WHERE volunteer_id = (${volunteerId})
+       AND race_date >= ?2 AND race_date NOT IN (SELECT value FROM json_each(?3))`,
+    ).bind(tokenHash, today, races),
+    // Only races still on, from today on; those already picked keep their job.
+    env.DB.prepare(
+      `INSERT INTO crew (race_date, volunteer_id, created_at)
+       SELECT race_date, (${volunteerId}), ?4 FROM race
+       WHERE state = ?5 AND race_date >= ?2
+         AND race_date IN (SELECT value FROM json_each(?3))
+       ON CONFLICT DO NOTHING`,
+    ).bind(tokenHash, today, races, at, RaceState.ON),
+  ])
+  return await crewReply(env, today, tokenHash)
+}
+
+/**
+ * Lets a new volunteer in, or says why not: the day's caps, for the whole
+ * site and for one internet connection, then Cloudflare's bot check.
+ * Without the check set up, only the site on this computer takes new
+ * volunteers. Gives the code for where they signed up from.
+ */
+async function letIn(
+  request: Request,
+  env: Env,
+  check: unknown,
+  now: Date,
+  humanCheck: HumanCheck,
+): Promise<string> {
+  const ip = request.headers.get(Header.CONNECTING_IP)
+  const key = await todaysKey(env, trackDate(now))
+  const cameFrom = await hexDigest(`${key}|crew|${ip ?? ''}`, PLACE_BYTES)
+  const [all, here] = await env.DB.batch<{ n: number }>([
+    env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM volunteer WHERE created_at > ?',
+    ).bind(new Date(now.getTime() - DAY_MS).toISOString()),
+    // The day's key makes a new code each day: only today's match.
+    env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM volunteer WHERE came_from = ?',
+    ).bind(cameFrom),
+  ])
+  if ((all.results[0]?.n ?? 0) >= MAX_NEW_A_DAY) {
+    throw new Problem(429, CrewProblem.BUSY)
+  }
+  if ((here.results[0]?.n ?? 0) >= MAX_NEW_FROM_ONE_PLACE) {
+    throw new Problem(429, CrewProblem.BUSY_HERE)
+  }
+  const secret = env.TURNSTILE_SECRET
+  if (!secret) {
+    if (isLocal(request)) return cameFrom
+    throw new Problem(503, CrewProblem.NOT_SET_UP)
+  }
+  const human =
+    typeof check === 'string' &&
+    check !== '' &&
+    check.length <= MAX_CHECK &&
+    (await humanCheck(check, secret, ip))
+  if (!human) throw new Problem(403, CrewProblem.NOT_HUMAN)
+  return cameFrom
+}
+
+const NEW_ROUTE = adminRoute(NEW_VOLUNTEERS_PATH)
+const REVIEW_ROUTE = new RegExp(
+  `^${adminRoute(VOLUNTEERS_PATH)}/(\\d+)/(${Review.APPROVE}|${Review.DENY})$`,
+)
+
+/** Whether a race lead may reach this admin address: they approve too. */
+export const isVolunteerAdmin = (route: string) =>
+  route === NEW_ROUTE || REVIEW_ROUTE.test(route)
+
+/** New volunteers, oldest first, with what staff should look at. */
+async function newVolunteers(env: Env, today: string): Promise<NewVolunteer[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT v.id, v.first_name, v.last_name, v.phone, v.show_name, v.created_at,
+       (SELECT json_group_array(race_date) FROM (
+          SELECT race_date FROM crew
+          WHERE volunteer_id = v.id AND race_date >= ?1 ORDER BY race_date
+       )) AS races,
+       EXISTS (SELECT 1 FROM volunteer o WHERE o.phone = v.phone AND o.id != v.id) AS same_phone,
+       EXISTS (SELECT 1 FROM volunteer o WHERE o.came_from = v.came_from AND o.id != v.id) AS same_place
+     FROM volunteer v WHERE v.state = ?2
+     ORDER BY v.created_at, v.id`,
+  )
+    .bind(today, VolunteerState.NEW)
+    .all<Record<string, unknown>>()
+  return results.map((row) => {
+    const races = JSON.parse(row.races as string) as string[]
+    const warnings: VolunteerWarning[] = []
+    if (row.same_phone === 1) warnings.push(VolunteerWarning.SAME_PHONE)
+    if (row.same_place === 1) warnings.push(VolunteerWarning.SAME_PLACE)
+    if (races.length > MANY_RACES) warnings.push(VolunteerWarning.MANY_RACES)
+    return {
+      id: row.id as number,
+      name: staffName(row.first_name as string, row.last_name as string),
+      phone: row.phone as string,
+      hidden: row.show_name !== 1,
+      signedUp: row.created_at as string,
+      races,
+      warnings,
+    }
+  })
+}
+
+/**
+ * Staff's volunteer routes: the new ones, and approving or denying one.
+ * Denying takes them off every race and keeps the record, so neither the
+ * phone nor its number signs up again.
+ */
+export async function volunteersAdmin(
+  request: Request,
+  env: Env,
+  email: string,
+  now: Date,
+  route: string,
+): Promise<Response | null> {
+  const today = trackDate(now)
+  if (route === NEW_ROUTE) {
+    allow(request, Method.GET)
+    return reply({ volunteers: await newVolunteers(env, today) })
+  }
+  const review = REVIEW_ROUTE.exec(route)
+  if (!review) return null
+  allow(request, Method.POST)
+  const id = Number(review[1])
+  const known = await env.DB.prepare('SELECT 1 FROM volunteer WHERE id = ?')
+    .bind(id)
+    .first()
+  if (known === null) throw new Problem(404, CrewProblem.NO_VOLUNTEER)
+  const at = now.toISOString()
+  if (review[2] === Review.APPROVE) {
+    await env.DB.prepare(
+      `UPDATE volunteer SET state = ?, reviewed_at = ?, reviewed_by = ?
+       WHERE id = ? AND state = ?`,
+    )
+      .bind(VolunteerState.APPROVED, at, email, id, VolunteerState.NEW)
+      .run()
+  } else {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM crew WHERE volunteer_id = ?').bind(id),
+      env.DB.prepare(
+        'UPDATE volunteer SET state = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ?',
+      ).bind(VolunteerState.DENIED, at, email, id),
+    ])
+  }
+  return reply({ volunteers: await newVolunteers(env, today) })
+}

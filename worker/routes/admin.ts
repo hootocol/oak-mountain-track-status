@@ -7,6 +7,7 @@ import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
 import type { Staff } from '../auth'
 import { peopleAdmin, staffName } from '../people'
+import { isVolunteerAdmin, volunteersAdmin } from '../crew'
 import { activityAdmin } from './activity'
 import type { Blink } from '../blink'
 import { camerasAdmin } from './cameras'
@@ -42,7 +43,7 @@ const QUESTIONS_ROUTE = adminRoute(QUESTIONS_PATH)
 const MOTO_USE_ROUTE = adminRoute(MOTO_USE_PATH)
 const MOTO_LIMITS_ROUTE = adminRoute(MOTO_LIMITS_PATH)
 
-/** All a race lead may reach besides their crews (PLAN item 19). */
+/** All a race lead may reach besides volunteers (PLAN item 19). */
 const LEAD_ROUTES = new Set([ME_ROUTE, HERE_ROUTE])
 
 /** The admin's outside helpers, each null when its key isn't set. */
@@ -71,7 +72,11 @@ export async function admin(
     if (isUpload(request, route)) guardOrigin(request)
     else guardChange(request)
   }
-  if (!seesEverything(staff.role) && !LEAD_ROUTES.has(route)) {
+  if (
+    !seesEverything(staff.role) &&
+    !LEAD_ROUTES.has(route) &&
+    !isVolunteerAdmin(route)
+  ) {
     throw new Problem(403, PeopleProblem.LEADS_ONLY)
   }
   const { email } = staff
@@ -110,6 +115,7 @@ export async function admin(
   const answered =
     (await forecastAdmin(request, env, email, now, route, weather)) ??
     (await peopleAdmin(request, env, staff, now, route)) ??
+    (await volunteersAdmin(request, env, email, now, route)) ??
     (await pushAdmin(request, env, email, now, route)) ??
     (await feedbackAdmin(request, env, now, route)) ??
     (await lessonsAdmin(request, env, now, route)) ??

@@ -1,4 +1,10 @@
 // @vitest-environment jsdom
+import {
+  NEW_VOLUNTEERS_PATH,
+  VolunteerWarning,
+  type NewVolunteer,
+} from '../../shared/crew'
+import { NewVolunteerWords } from './admin/newVolunteerWords'
 import { Happened, type GradedDay } from '../../shared/forecastAccuracy'
 import {
   act,
@@ -3545,8 +3551,74 @@ describe('people on the admin page (PLAN item 20)', () => {
         (path) =>
           path.startsWith('/admin/api/') &&
           path !== AdminPath.ME &&
-          path !== AdminPath.HERE,
+          path !== AdminPath.HERE &&
+          path !== NEW_VOLUNTEERS_PATH,
       ),
     ).toEqual([])
+    // New volunteers are theirs to approve too (user, 2026-12-30).
+    expect(
+      await screen.findByRole('region', { name: NewVolunteerWords.TITLE }),
+    ).toBeTruthy()
+  })
+})
+
+describe('new volunteers, approved or denied after the fact (PLAN item 19)', () => {
+  const volunteer = (
+    id: number,
+    name: string,
+    more: Partial<NewVolunteer> = {},
+  ) => ({
+    id,
+    name,
+    phone: '2055550142',
+    hidden: false,
+    signedUp: '2026-12-15T02:14:00Z',
+    races: ['2027-03-06', '2027-03-20'],
+    warnings: [],
+    ...more,
+  })
+  const KIM = volunteer(1, 'Kim Lee')
+  const SARA = volunteer(2, 'Sara Mitchel', {
+    hidden: true,
+    warnings: [VolunteerWarning.SAME_PHONE],
+  })
+
+  it('lists each with their number, races and what looks wrong', async () => {
+    await openRaces({ newVolunteers: [KIM, SARA] })
+    const list = await screen.findByRole('region', {
+      name: NewVolunteerWords.TITLE,
+    })
+    const kim = within(list).getByRole('listitem', { name: 'Kim Lee' })
+    expect(
+      within(kim).getByRole('link', { name: '(205) 555-0142' }),
+    ).toHaveAttribute('href', 'tel:+12055550142')
+    expect(within(kim).getByText('2 races: Mar 6, Mar 20')).toBeTruthy()
+    const sara = within(list).getByRole('listitem', { name: 'Sara Mitchel' })
+    expect(within(sara).getByText(/Name hidden from families/)).toBeTruthy()
+    expect(within(sara).getByText(/Likely the same person/)).toBeTruthy()
+    expect(within(kim).queryByText(/Name hidden/)).toBeNull()
+  })
+
+  it('approves at once, and denies only once asked', async () => {
+    const user = await openRaces({ newVolunteers: [KIM, SARA] })
+    const list = await screen.findByRole('region', {
+      name: NewVolunteerWords.TITLE,
+    })
+    const kim = within(list).getByRole('listitem', { name: 'Kim Lee' })
+    await user.click(within(kim).getByRole('button', { name: 'Approve' }))
+    expect(await within(list).findByText('Approved Kim Lee.')).toBeTruthy()
+    expect(within(list).queryByRole('listitem', { name: 'Kim Lee' })).toBeNull()
+    const sara = within(list).getByRole('listitem', { name: 'Sara Mitchel' })
+    await user.click(within(sara).getByRole('button', { name: 'Deny' }))
+    await user.click(within(sara).getByRole('button', { name: 'Keep' }))
+    expect(site.newVolunteers).toHaveLength(1)
+    await user.click(within(sara).getByRole('button', { name: 'Deny' }))
+    await user.click(
+      within(sara).getByRole('button', { name: 'Deny and remove' }),
+    )
+    expect(
+      await within(list).findByText('Denied Sara Mitchel: off every race.'),
+    ).toBeTruthy()
+    expect(within(list).getByText(NewVolunteerWords.NONE)).toBeTruthy()
   })
 })

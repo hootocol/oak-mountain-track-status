@@ -23,6 +23,7 @@ import { HomePage } from './pages/HomePage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { RiderPointsPage } from './pages/RiderPointsPage'
 import { SchedulePage } from './pages/SchedulePage'
+import { VolunteerPage } from './pages/VolunteerPage'
 import { Path, SITE_NAV_CLASS, isAdminPath, usePath } from './navigation'
 import { Link } from './router'
 import { SwipePages } from './SwipePages'
@@ -41,6 +42,8 @@ function Page({ path }: { path: string }) {
       return <ClosuresPage />
     case Path.PRIVACY:
       return <PrivacyPage />
+    case Path.VOLUNTEER:
+      return <VolunteerPage />
     default:
       return (
         <div className="page">
@@ -117,6 +120,11 @@ function RiderSite({ path }: { path: string }) {
             <p>{whatsNew.link}</p>
             <p>
               <FeedbackButton page={path} inWords />
+            </p>
+            <p>
+              <Link to={Path.VOLUNTEER} className="site-footer__link">
+                Volunteer at a race
+              </Link>
             </p>
             <p>
               <Link to={Path.PRIVACY} className="site-footer__link">

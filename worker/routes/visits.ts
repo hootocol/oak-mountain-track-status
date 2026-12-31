@@ -154,6 +154,21 @@ export async function visitorOf(
   who: { phone: string } | { admin: string } | null = null,
 ): Promise<string> {
   const agent = request.headers.get(Header.USER_AGENT) ?? ''
+  const salt = await todaysKey(env, today)
+  if (who !== null && 'phone' in who)
+    return hexDigest(`${salt}|phone|${who.phone}`, VISITOR_BYTES)
+  if (who !== null)
+    return hexDigest(`${salt}|admin|${who.admin}`, VISITOR_BYTES)
+  const address = request.headers.get(Header.CONNECTING_IP) ?? ''
+  return hexDigest(`${salt}|${address}|${agent}`, VISITOR_BYTES)
+}
+
+/**
+ * Today's secret key for one-way codes, made the first time it's asked
+ * for and thrown away the next day, so a code can't be traced back to
+ * anyone after the day it was made.
+ */
+export async function todaysKey(env: Env, today: string): Promise<string> {
   // One batch, so a visit can't read a key another visit is replacing.
   const [, , keys] = await env.DB.batch<{ salt: string }>([
     env.DB.prepare('DELETE FROM visit_salt WHERE visit_date <> ?').bind(today),
@@ -166,12 +181,7 @@ export async function visitorOf(
   ])
   const salt = keys.results[0]?.salt
   if (salt === undefined) throw new Error("Today's visit key wasn't saved.")
-  if (who !== null && 'phone' in who)
-    return hexDigest(`${salt}|phone|${who.phone}`, VISITOR_BYTES)
-  if (who !== null)
-    return hexDigest(`${salt}|admin|${who.admin}`, VISITOR_BYTES)
-  const address = request.headers.get(Header.CONNECTING_IP) ?? ''
-  return hexDigest(`${salt}|${address}|${agent}`, VISITOR_BYTES)
+  return salt
 }
 
 /**

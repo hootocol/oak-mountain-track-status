@@ -1,4 +1,3 @@
-import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { AdminAlertTopic, AlertTopic, PushPath } from '../shared/alerts'
 import { AdminPath } from '../shared/apiPaths'
@@ -14,33 +13,22 @@ import {
 } from '../shared/people'
 import { TrackStatus } from '../shared/track'
 import { handle, type Env } from './api'
-import { ACCESS_HEADER } from './auth'
+import { ACCESS_HEADER, type KeysFor } from './auth'
 import { ApiProblem } from './routes/http'
 import { fakeD1 } from './testing/fakeD1'
+import { AUD, TEAM, fakeAccess } from './testing/access'
 
-const TEAM = 'https://oakmountain.cloudflareaccess.com'
-const AUD = 'aud-tag-for-admin'
 const SITE = 'https://track.example.org'
 // Noon at the track on Wednesday, December 30, 2026.
 const NOW = new Date('2026-12-30T18:00:00Z')
 const OPERATOR = 'operator@example.com'
 
 let sign: (email: string) => Promise<string>
-let keysFor: (team: string) => ReturnType<typeof createLocalJWKSet>
+let keysFor: KeysFor
 let env: Env
 
 beforeAll(async () => {
-  const { privateKey, publicKey } = await generateKeyPair('RS256')
-  const jwk = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256' }
-  sign = (email) =>
-    new SignJWT({ email })
-      .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
-      .setIssuer(TEAM)
-      .setAudience(AUD)
-      .setIssuedAt()
-      .setExpirationTime('1h')
-      .sign(privateKey)
-  keysFor = () => createLocalJWKSet({ keys: [jwk] })
+  ;({ sign, keysFor } = await fakeAccess())
   const browser = (await crypto.subtle.generateKey(
     { name: 'ECDH', namedCurve: 'P-256' },
     true,

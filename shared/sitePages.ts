@@ -8,6 +8,8 @@ export const SitePath = {
   RIDERS: '/rider-points',
   /** What the site keeps, and why: COPPA's notice (user, 2026-12-22). */
   PRIVACY: '/privacy',
+  /** Volunteers signing up to help run races (PLAN item 19). */
+  VOLUNTEER: '/volunteer',
 } as const
 export type SitePath = (typeof SitePath)[keyof typeof SitePath]
 

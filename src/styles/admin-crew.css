@@ -124,3 +124,81 @@
   color: var(--warn-ink);
   font-size: 0.95rem;
 }
+
+/* New volunteers, approved or denied after the fact (PLAN item 19). */
+.new-volunteers__list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.new-volunteers__list li {
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.new-volunteers__list p {
+  margin: 0.2rem 0;
+}
+
+.new-volunteers__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.new-volunteers__head a {
+  color: var(--open);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.new-volunteers__name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.new-volunteers__warning {
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  background: var(--work-tint);
+  color: var(--warn-ink);
+  font-size: 0.95rem;
+}
+
+.new-volunteers__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.new-volunteers__actions p {
+  flex-basis: 100%;
+}
+
+.new-volunteers__actions .button {
+  width: auto;
+  min-height: 44px;
+}
+
+.new-volunteers__deny {
+  color: var(--problem);
+}
+
+.new-volunteers__said {
+  color: var(--open-ink);
+  font-weight: 700;
+}
+
+.new-volunteers__error {
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.new-volunteers__note {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}

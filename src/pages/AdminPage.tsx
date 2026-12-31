@@ -34,6 +34,7 @@ import { TodayTab } from './admin/TodayTab'
 import { FenceStrip } from './admin/FenceAlerts'
 import { SiteErrorsFold } from './admin/SiteErrorsFold'
 import { Trouble } from './admin/Trouble'
+import { NewVolunteers } from './admin/NewVolunteers'
 import { PeopleSection } from './admin/PeopleSection'
 import { LeadWords } from './admin/leadWords'
 import type { AdminTools, Notice, Problem } from './admin/tools'
@@ -138,10 +139,13 @@ export function AdminPage() {
   if (signIn) return shell(<Trouble problem={{ text: signIn, reload: true }} />)
   if (me !== null && lead) {
     return shell(
-      <section className="admin-card">
-        <h1 className="admin-card__title">{LeadWords.welcome(me.name)}</h1>
-        <p className="muted">{LeadWords.SOON}</p>
-      </section>,
+      <>
+        <section className="admin-card">
+          <h1 className="admin-card__title">{LeadWords.welcome(me.name)}</h1>
+          <p className="muted">{LeadWords.SOON}</p>
+        </section>
+        <NewVolunteers />
+      </>,
     )
   }
   if (me === null || reply === null) {
@@ -199,6 +203,8 @@ export function AdminPage() {
           closeSheet={closeSheet}
           problem={problem}
         />
+        {/* For everyone who signs in, race leads too (PLAN item 19). */}
+        <NewVolunteers />
         {/* Who signs in, for the operator alone (PLAN item 20). */}
         {canManagePeople(me.role) && <PeopleSection tools={tools} />}
       </>
