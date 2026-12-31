@@ -7,14 +7,15 @@ import {
 } from '../shared/crew'
 import { ADMIN_API, ADMIN_PATH } from '../shared/adminApp'
 import { noLeadAlert } from '../shared/adminAlerts'
-import { AdminAlertTopic, AlertTag } from '../shared/alerts'
+import { AdminAlertTopic, AlertTag, leadTopic } from '../shared/alerts'
 import { Header } from '../shared/http'
+import { ADMIN_ALERTS_PATH } from '../shared/weatherCheck'
 import { RaceState } from '../shared/track'
 import { handle, type Env } from './api'
 import { ACCESS_HEADER, type KeysFor } from './auth'
 import { queueNoLeadAlert } from './raceLeads'
 import { fakeD1, migration } from './testing/fakeD1'
-import { fakeSiteKey } from './testing/push'
+import { fakeBrowserKeys, fakeSiteKey } from './testing/push'
 import { AUD, TEAM, fakeAccess } from './testing/access'
 
 const SITE = 'https://track.example.org'
@@ -392,6 +393,73 @@ describe('race leads for every race (PLAN item 19)', () => {
   })
 })
 
+describe("a race lead's bell (user, 2026-12-31)", () => {
+  const PHONE = 'https://fcm.googleapis.com/fcm/send/chris-phone'
+  const bell = async (topics: string[], as = CHRIS) =>
+    staff(
+      'POST',
+      ADMIN_ALERTS_PATH,
+      { endpoint: PHONE, keys: await fakeBrowserKeys(), topics },
+      as,
+    )
+  const stored = async () =>
+    (
+      await env.DB.prepare(
+        'SELECT topic FROM push_topic WHERE endpoint = ? ORDER BY topic',
+      )
+        .bind(PHONE)
+        .all<{ topic: string }>()
+    ).results.map((row) => row.topic)
+  const { WEATHER, DROP_OUTS } = AdminAlertTopic
+
+  it('turns on the one choice a race lead has: their own races', async () => {
+    const response = await bell([DROP_OUTS])
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ on: true, topics: [DROP_OUTS] })
+    expect(await stored()).toEqual([`lead-${ids[CHRIS]}`])
+    expect(await json(bell([]))).toEqual({ on: false, topics: [] })
+    expect(await stored()).toEqual([])
+  })
+
+  it("won't give a race lead the admins' alerts", async () => {
+    expect((await bell([WEATHER])).status).toBe(400)
+    expect(await stored()).toEqual([])
+  })
+
+  it('gives an admin both, as they lead races too', async () => {
+    expect(await json(bell([WEATHER, DROP_OUTS], ANNE))).toEqual({
+      on: true,
+      topics: [WEATHER, DROP_OUTS],
+    })
+    expect(await stored()).toEqual([WEATHER, `lead-${ids[ANNE]}`])
+  })
+
+  it("leaves an admin's phone theirs, for their alerts to stop with them", async () => {
+    await bell([WEATHER], ANNE)
+    await bell([DROP_OUTS])
+    const owner = await env.DB.prepare(
+      'SELECT email FROM admin_subscriber WHERE endpoint = ?',
+    )
+      .bind(PHONE)
+      .first<{ email: string }>()
+    expect(owner?.email).toBe(ANNE)
+    expect(await stored()).toEqual([WEATHER, `lead-${ids[CHRIS]}`])
+  })
+
+  it("doesn't make a phone a race lead's on opening the bell", async () => {
+    await bell([DROP_OUTS])
+    const opened = await staff('POST', ADMIN_ALERTS_PATH, {
+      endpoint: PHONE,
+      keys: await fakeBrowserKeys(),
+    })
+    expect(await opened.json()).toEqual({ on: true, topics: [DROP_OUTS] })
+    const { results } = await env.DB.prepare(
+      'SELECT email FROM admin_subscriber',
+    ).all()
+    expect(results).toEqual([])
+  })
+})
+
 describe('The migration (0047)', () => {
   it("gives phones with the weather check's admin alerts the no race lead alert too", async () => {
     const db = fakeD1({ before: MIGRATION })
@@ -416,6 +484,52 @@ describe('The migration (0047)', () => {
       { topic: 'admin', endpoint: 'a' },
       { topic: AdminAlertTopic.NO_LEAD, endpoint: 'a' },
       { topic: 'admin-feedback', endpoint: 'b' },
+    ])
+  })
+})
+
+describe('The migration (0048)', () => {
+  it("gives each person's phones with admin alerts their own races' drop-outs too", async () => {
+    const before = '0048_drop_out_alert.sql'
+    const db = fakeD1({ before })
+    await db
+      .prepare(
+        `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
+         VALUES ('a', 'k', 'x', '2026-12-01'), ('b', 'k', 'x', '2026-12-01'),
+           ('c', 'k', 'x', '2026-12-01')`,
+      )
+      .run()
+    const anne = await db
+      .prepare(
+        `INSERT INTO person (email, name, role, created_at)
+         VALUES ('anne@example.com', 'Anne B.', 'admin', '') RETURNING id`,
+      )
+      .first<{ id: number }>()
+    // Anne's phone; one an admin turned on without a name; one without
+    // the weather check's.
+    await db
+      .prepare(
+        `INSERT INTO admin_subscriber (endpoint, email) VALUES
+           ('a', 'anne@example.com'), ('b', 'nobody@example.com'),
+           ('c', 'anne@example.com')`,
+      )
+      .run()
+    await db
+      .prepare(
+        "INSERT INTO push_topic (topic, endpoint) VALUES ('admin', 'a'), ('admin', 'b'), ('admin-feedback', 'c')",
+      )
+      .run()
+    db.exec(migration(before))
+    const { results } = await db
+      .prepare(
+        'SELECT topic, endpoint FROM push_topic ORDER BY endpoint, topic',
+      )
+      .all()
+    expect(results).toEqual([
+      { topic: 'admin', endpoint: 'a' },
+      { topic: leadTopic(anne!.id), endpoint: 'a' },
+      { topic: 'admin', endpoint: 'b' },
+      { topic: 'admin-feedback', endpoint: 'c' },
     ])
   })
 })

@@ -10,6 +10,7 @@ import {
   raceDayReminderTime,
   releaseAlert,
   type Alert,
+  type LeadTopic,
 } from '../shared/alerts'
 import { RELEASES, type Release } from '../shared/releases'
 import { TrackView, trackView } from '../shared/track'
@@ -71,7 +72,7 @@ export type AlertChange = {
   alert: Alert
 } & (
   | {
-      topic: AlertTopic | AdminAlertTopic
+      topic: AlertTopic | AdminAlertTopic | LeadTopic
       /** What it's about: one alert per tag at a time. */
       tag: string
     }

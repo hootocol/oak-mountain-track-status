@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { trackDate } from '../../shared/trackTime'
 import { useAdminApp } from '../adminApp'
 import { api, messageOf, type SignedIn } from '../api'
 import { StaffRole, canManagePeople } from '../../shared/people'
 import { AlertsBell } from '../components/AlertsBell'
 import { TappedAlert } from '../components/TappedAlert'
-import { ADMIN_ALERTS } from '../components/alertsSources'
+import { staffAlerts } from '../components/alertsSources'
 import {
   FlagIcon,
   FeedbackIcon,
@@ -54,15 +54,26 @@ const TABS: { path: string; name: string; icon: ReactNode }[] = [
 ]
 const TAB_PATHS = TABS.map((tab) => tab.path)
 
-/** The header; a race lead's has no tabs or bell, which aren't theirs, nor until it's known who's signed in. */
-function AdminHeader({ lead = false }: { lead?: boolean }) {
+/**
+ * The header for whoever is signed in (`me`): a race lead's has no tabs,
+ * which aren't theirs, and a bell for their own races (user, 2026-12-31);
+ * neither shows until it's known who's signed in.
+ */
+function AdminHeader({ me }: { me: SignedIn | null }) {
+  const role = me?.role ?? null
+  const lead = role === StaffRole.LEAD
+  const named = me?.name != null
+  const alerts = useMemo(
+    () => (role === null ? null : staffAlerts(role, named)),
+    [role, named],
+  )
   return (
     <header className="site-header admin-header">
       <Link to={Path.ADMIN} className="site-header__logo">
         <img src="/logo.svg" alt="Oak Mountain BMX" width="1474" height="942" />
         <span className="admin-header__word">Admin</span>
       </Link>
-      {!lead && (
+      {role !== null && !lead && (
         <nav className={`${SITE_NAV_CLASS} admin-nav`} aria-label="Admin">
           {TABS.map((tab) => (
             <Link key={tab.path} to={tab.path}>
@@ -83,7 +94,7 @@ function AdminHeader({ lead = false }: { lead?: boolean }) {
         >
           <ReloadIcon />
         </button>
-        {!lead && <AlertsBell source={ADMIN_ALERTS} />}
+        {alerts !== null && <AlertsBell source={alerts} />}
       </div>
     </header>
   )
@@ -130,7 +141,7 @@ export function AdminPage() {
   const lead = me?.role === StaffRole.LEAD
   const shell = (body: ReactNode) => (
     <div className="admin-app">
-      <AdminHeader lead={me === null || lead} />
+      <AdminHeader me={me} />
       <main className="admin">
         <TappedAlert />
         {body}

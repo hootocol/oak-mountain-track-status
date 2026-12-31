@@ -34,6 +34,7 @@ import type { Env } from './api'
 import { isLocal } from './auth'
 import { PushProblem, pushAddress, subscriptionProblem } from '../shared/alerts'
 import { canLead, operatorsOf } from './raceLeads'
+import { dropOuts } from './dropOuts'
 import { setTopics } from './trackDays'
 import { isBrowserKey } from './webPush'
 import { todaysKey } from './routes/visits'
@@ -287,6 +288,11 @@ export async function crewRoute(
     if (date >= today && !isAsking(date, now)) {
       throw new Problem(400, CrewProblem.NOT_ASKED_YET)
     }
+    const volunteer = await signedUp()
+    if (volunteer === null) throw new Problem(404, CrewProblem.NOT_ON_CREW)
+    const dropping = await dropOuts(env, request, volunteer.id, now, (race) =>
+      race.date === date ? sent.answer === CrewAnswer.YES : race.coming,
+    )
     // Their own race, still on, until race day ends (user, 2026-12-31).
     const { meta } = await env.DB.prepare(
       `UPDATE crew SET answer = ?1
@@ -305,6 +311,7 @@ export async function crewRoute(
       )
       .run()
     if (meta.changes === 0) throw new Problem(404, CrewProblem.NOT_ON_CREW)
+    if (dropping.length > 0) await env.DB.batch(dropping)
     return await crewReply(env, request, today, tokenHash)
   }
   if (pathname === MY_REMINDERS_PATH) {
@@ -349,6 +356,7 @@ export async function crewRoute(
     const volunteer = await signedUp()
     if (volunteer !== null) {
       await env.DB.batch([
+        ...(await dropOuts(env, request, volunteer.id, now, () => false)),
         ...dropReminders(env, volunteer.id),
         // Their reminders too: the next to sign up may be given their
         // number, and an alert already sent to it would stop theirs.
@@ -365,10 +373,10 @@ export async function crewRoute(
   if ('problem' in read) throw new Problem(400, read.problem)
   const { signUp } = read
   const was = await env.DB.prepare(
-    'SELECT phone, state FROM volunteer WHERE token_hash = ?',
+    'SELECT id, phone, state FROM volunteer WHERE token_hash = ?',
   )
     .bind(tokenHash)
-    .first<{ phone: string; state: string }>()
+    .first<{ id: number; phone: string; state: string }>()
   if (was?.state === VolunteerState.DENIED) {
     throw new Problem(403, CrewProblem.CLOSED)
   }
@@ -390,6 +398,15 @@ export async function crewRoute(
   const at = now.toISOString()
   const races = JSON.stringify(signUp.races)
   const volunteerId = 'SELECT id FROM volunteer WHERE token_hash = ?1'
+  // A race picked keeps its answer; one picked anew they're coming to.
+  const dropping =
+    was === null
+      ? []
+      : await dropOuts(env, request, was.id, now, (race) =>
+          signUp.races.includes(race.date)
+            ? !race.onCrew || race.coming
+            : false,
+        )
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO volunteer (token_hash, first_name, last_name, phone, show_name, likes, created_at, came_from, email)
@@ -434,6 +451,7 @@ export async function crewRoute(
          AND race_date IN (SELECT value FROM json_each(?3))
        ON CONFLICT DO NOTHING`,
     ).bind(tokenHash, today, races, at, RaceState.ON),
+    ...dropping,
   ])
   return await crewReply(env, request, today, tokenHash)
 }

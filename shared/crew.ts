@@ -365,6 +365,12 @@ export const NO_LEAD_ALERT: DayWindow = {
   until: '20:00',
 }
 
+/**
+ * How near a race someone dropping out tells its race lead (user,
+ * 2026-12-31): "in the last week", race day included.
+ */
+export const DROP_OUT_DAYS = 7
+
 /** Where a race's lead is set: `{ leadId }`, or `null` for none. */
 export const raceLeadPath = (date: string) => `${RACE_LEADS_PATH}/${date}`
 

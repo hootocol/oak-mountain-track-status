@@ -44,11 +44,12 @@ export const canLead = (operators: string) =>
 /**
  * The operator's emails, as JSON for `canLead`: ADMIN_EMAILS, and on a
  * localhost dev server the email it signs in as (as `signedIn` does), so a
- * DEV_ADMIN_EMAIL set by mistake never counts on the live site.
+ * DEV_ADMIN_EMAIL set by mistake never counts on the live site. With no
+ * `request`, as for a scheduled job, ADMIN_EMAILS alone.
  */
-export function operatorsOf(env: Env, request: Request): string {
+export function operatorsOf(env: Env, request?: Request): string {
   const operators = admins(env)
-  if (env.DEV_ADMIN_EMAIL && isLocal(request)) {
+  if (request && env.DEV_ADMIN_EMAIL && isLocal(request)) {
     operators.add(env.DEV_ADMIN_EMAIL.toLowerCase())
   }
   return JSON.stringify([...operators])
@@ -138,7 +139,7 @@ export async function queueNoLeadAlert(env: Env, at: Date): Promise<void> {
        AND NOT EXISTS (SELECT 1 FROM push_alert WHERE tag = ?2)`,
   )
     .bind(
-      JSON.stringify([...admins(env)]),
+      operatorsOf(env),
       AlertTag.noLead(date),
       AdminAlertTopic.NO_LEAD,
       JSON.stringify(noLeadMessage(date, NO_LEAD_ALERT.daysBefore)),

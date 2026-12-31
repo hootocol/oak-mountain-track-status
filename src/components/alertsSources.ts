@@ -1,7 +1,7 @@
 import { ADMIN_APP, SITE_APP } from '../../shared/adminApp'
 import {
-  ADMIN_ALERT_TOPICS,
   ALERT_TOPICS,
+  staffAlertTopics,
   type AdminAlertTopic,
   type AlertTopic,
 } from '../../shared/alerts'
@@ -16,6 +16,7 @@ import {
   turnOnAlerts,
   type AlertsState,
 } from '../pushAlerts'
+import { StaffRole } from '../../shared/people'
 import { AlertsWords } from './alertsWords'
 
 /** What a bell offers: its kinds of alerts, and how to read and set them. */
@@ -45,9 +46,9 @@ export const RIDER_ALERTS: AlertsSource = {
   // Checked against riders' own topics, so the parts can't be mixed up.
 } satisfies AlertsSource<AlertTopic>
 
-/** The admin page's bell (D32; user, 2026-12-15). */
+/** The admin page's bell, as an admin with a name on People has it. */
 export const ADMIN_ALERTS: AlertsSource = {
-  topics: ADMIN_ALERT_TOPICS,
+  topics: staffAlertTopics(StaffRole.ADMIN, true),
   heading: AlertsWords.ADMIN_HEADING,
   app: ADMIN_APP.title,
   invites: false,
@@ -56,3 +57,13 @@ export const ADMIN_ALERTS: AlertsSource = {
   change: changeAdminAlerts,
   turnOff: turnOffAdminAlerts,
 } satisfies AlertsSource<AdminAlertTopic>
+
+/**
+ * The admin page's bell (D32; user, 2026-12-15) for whoever is signed in
+ * as `role`, `named` once they've a name on People (staffAlertTopics): a
+ * race lead's has their own races only (user, 2026-12-31).
+ */
+export const staffAlerts = (role: StaffRole, named: boolean): AlertsSource => ({
+  ...ADMIN_ALERTS,
+  topics: staffAlertTopics(role, named),
+})

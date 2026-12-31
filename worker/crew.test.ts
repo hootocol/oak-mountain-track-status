@@ -31,7 +31,9 @@ import { AUD, TEAM, fakeAccess } from './testing/access'
 import { fakeD1 } from './testing/fakeD1'
 import { fakeBrowserKeys, fakeSiteKey } from './testing/push'
 import { toBase64Url } from '../shared/base64url'
-import { PushProblem } from '../shared/alerts'
+import { AlertTag, PushProblem, leadTopic } from '../shared/alerts'
+import { ADMIN_PATH } from '../shared/adminApp'
+import { dropOutAlert } from '../shared/adminAlerts'
 
 const SITE = 'https://track.example.org'
 // Noon at the track on Wednesday, December 30, 2026.
@@ -1084,5 +1086,222 @@ describe('sign-ups follow the race schedule (user, 2026-12-30)', () => {
     expect(
       (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
     ).toEqual(['2027-03-13'])
+  })
+})
+
+describe('a race lead hears when someone drops out near the day (user, 2026-12-31)', () => {
+  let leadId: number
+  beforeEach(async () => {
+    env.VAPID_KEY = SITE_KEY
+    await staff('POST', PEOPLE_PATH, {
+      name: 'Chris T.',
+      email: LEAD,
+      role: 'lead',
+    })
+    const row = await env.DB.prepare('SELECT id FROM person WHERE email = ?')
+      .bind(LEAD)
+      .first<{ id: number }>()
+    leadId = row!.id
+    // March 6 has a lead; March 13 has none.
+    await env.DB.prepare(
+      "INSERT INTO race_lead (race_date, person_id, set_at) VALUES ('2027-03-06', ?, '')",
+    )
+      .bind(leadId)
+      .run()
+  })
+
+  const KIM = {
+    ...SARAH,
+    firstName: 'Kim',
+    lastName: 'Lee',
+    phone: '(205) 555-0143',
+  }
+  /** Sarah and Kim on March 6 and 13; Sarah's id. */
+  async function crew() {
+    await signUp(SARAH, 1)
+    await signUp(KIM, 2)
+    const row = await env.DB.prepare(
+      "SELECT id FROM volunteer WHERE first_name = 'Sarah'",
+    ).first<{ id: number }>()
+    return row!.id
+  }
+  /** The lead's alerts still to go. */
+  const toLead = async () =>
+    (
+      await env.DB.prepare(
+        `SELECT tag, message, send_after FROM push_alert
+         WHERE topic = ? AND sent_to IS NULL AND is_done = 0`,
+      )
+        .bind(leadTopic(leadId))
+        .all<{ tag: string; message: string; send_after: string }>()
+    ).results.map((row) => ({
+      tag: row.tag,
+      sendAfter: row.send_after,
+      ...JSON.parse(row.message),
+    }))
+  const expected = (sarah: number, left: number) => ({
+    ...dropOutAlert('Sarah Mitchell', '2027-03-06', left),
+    url: ADMIN_PATH,
+    tag: AlertTag.dropOut('2027-03-06', sarah),
+    sendAfter: new Date(now.getTime() + 2 * 60_000).toISOString(),
+  })
+  const untick = (races: string[]) => signUp({ ...SARAH, races }, 1)
+
+  it('when they untick it in the last week, after the wait an undo needs', async () => {
+    const sarah = await crew()
+    // Noon, March 1: March 6 is 5 days off.
+    now = new Date('2027-03-01T18:00:00Z')
+    await untick(['2027-03-13'])
+    expect(await toLead()).toEqual([expected(sarah, 1)])
+    // Ticked again in time: nothing to say.
+    await untick(['2027-03-06', '2027-03-13'])
+    expect(await toLead()).toEqual([])
+  })
+
+  it('not further off than a week, nor for a race with no lead', async () => {
+    await crew()
+    now = new Date('2027-02-26T18:00:00Z')
+    await untick(['2027-03-13'])
+    now = new Date('2027-03-10T18:00:00Z')
+    await untick([])
+    expect(await toLead()).toEqual([])
+  })
+
+  it('a week before is still the last week', async () => {
+    const sarah = await crew()
+    now = new Date('2027-02-27T18:00:00Z')
+    await untick(['2027-03-13'])
+    expect(await toLead()).toEqual([expected(sarah, 1)])
+  })
+
+  it('when they answer "I can\'t make it", and not when they change it back in time', async () => {
+    const sarah = await crew()
+    // 10 am, March 3: the reminders have asked.
+    now = new Date('2027-03-03T16:00:00Z')
+    const answer = (answer: string) =>
+      rider('POST', MY_ANSWER_PATH, { date: '2027-03-06', answer }, 1)
+    await answer(CrewAnswer.NO)
+    expect(await toLead()).toEqual([expected(sarah, 1)])
+    await answer(CrewAnswer.YES)
+    expect(await toLead()).toEqual([])
+    // Kim gone too, then Sarah: nobody left.
+    await rider(
+      'POST',
+      MY_ANSWER_PATH,
+      { date: '2027-03-06', answer: CrewAnswer.NO },
+      2,
+    )
+    await env.DB.prepare('DELETE FROM push_alert').run()
+    await answer(CrewAnswer.NO)
+    expect(await toLead()).toEqual([expected(sarah, 0)])
+    // Unticked once they can't come anyway: not news again.
+    await env.DB.prepare('DELETE FROM push_alert').run()
+    await untick(['2027-03-13'])
+    expect(await toLead()).toEqual([])
+  })
+
+  it("not for another race that week, nor one that's gone", async () => {
+    const sarah = await crew()
+    await env.DB.prepare(
+      "INSERT INTO race_lead (race_date, person_id, set_at) VALUES ('2027-03-13', ?, ''), ('2026-12-20', ?, '')",
+    )
+      .bind(leadId, leadId)
+      .run()
+    await env.DB.prepare(
+      "INSERT INTO crew (race_date, volunteer_id, created_at) VALUES ('2026-12-20', ?, '')",
+    )
+      .bind(sarah)
+      .run()
+    // Race day, March 6: March 13 is 7 days off, December 20 long gone.
+    now = new Date('2027-03-06T16:00:00Z')
+    await rider(
+      'POST',
+      MY_ANSWER_PATH,
+      { date: '2027-03-06', answer: CrewAnswer.NO },
+      1,
+    )
+    expect((await toLead()).map((alert) => alert.tag)).toEqual([
+      AlertTag.dropOut('2027-03-06', sarah),
+    ])
+    await env.DB.prepare('DELETE FROM push_alert').run()
+    await untick(['2027-03-06', '2027-03-13'])
+    expect(await toLead()).toEqual([])
+  })
+
+  it('keeps one waiting right as they change their races, still not coming', async () => {
+    const sarah = await crew()
+    now = new Date('2027-03-03T16:00:00Z')
+    await rider(
+      'POST',
+      MY_ANSWER_PATH,
+      { date: '2027-03-06', answer: CrewAnswer.NO },
+      1,
+    )
+    // Saved again, March 6 still picked: their "no" stands.
+    await untick(['2027-03-06', '2027-03-13'])
+    expect(await toLead()).toEqual([expected(sarah, 1)])
+    await untick(['2027-03-13'])
+    expect(await toLead()).toEqual([expected(sarah, 1)])
+  })
+
+  it("not to someone who can't lead races any more", async () => {
+    const sarah = await crew()
+    // A name kept for an operator no longer on ADMIN_EMAILS, on March 13.
+    await env.DB.prepare(
+      `INSERT INTO person (email, name, role, created_at)
+       VALUES ('old@example.com', 'Old O.', NULL, '')`,
+    ).run()
+    await env.DB.prepare(
+      `INSERT INTO race_lead (race_date, person_id, set_at)
+       SELECT '2027-03-13', id, '' FROM person WHERE email = 'old@example.com'`,
+    ).run()
+    now = new Date('2027-03-06T16:00:00Z')
+    await untick([])
+    const { results } = await env.DB.prepare('SELECT tag FROM push_alert').all<{
+      tag: string
+    }>()
+    expect(results.map((row) => row.tag)).toEqual([
+      AlertTag.dropOut('2027-03-06', sarah),
+    ])
+  })
+
+  it('to the operator, once named, as to a race lead', async () => {
+    const sarah = await crew()
+    const operator = await env.DB.prepare(
+      `INSERT INTO person (email, name, role, created_at)
+       VALUES (?, 'Marsh M.', NULL, '') RETURNING id`,
+    )
+      .bind(OPERATOR)
+      .first<{ id: number }>()
+    await env.DB.prepare(
+      "INSERT INTO race_lead (race_date, person_id, set_at) VALUES ('2027-03-13', ?, '')",
+    )
+      .bind(operator!.id)
+      .run()
+    now = new Date('2027-03-10T18:00:00Z')
+    await untick(['2027-03-06'])
+    const { results } = await env.DB.prepare(
+      'SELECT topic, tag FROM push_alert',
+    ).all()
+    expect(results).toEqual([
+      {
+        topic: leadTopic(operator!.id),
+        tag: AlertTag.dropOut('2027-03-13', sarah),
+      },
+    ])
+  })
+
+  it('not when someone signs up in the last week', async () => {
+    await signUp({ ...SARAH, races: ['2027-03-13'] }, 1)
+    now = new Date('2027-03-01T18:00:00Z')
+    await untick(['2027-03-06', '2027-03-13'])
+    expect(await toLead()).toEqual([])
+  })
+
+  it('when they leave the list', async () => {
+    const sarah = await crew()
+    now = new Date('2027-03-01T18:00:00Z')
+    await rider('DELETE', MY_CREW_PATH, undefined, 1)
+    expect(await toLead()).toEqual([expected(sarah, 1)])
   })
 })

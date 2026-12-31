@@ -1,6 +1,8 @@
 import {
   ADMIN_ALERT_TOPICS,
   AdminAlertTopic,
+  leadTopic,
+  staffAlertTopics,
   subscriptionProblem,
   pushAddress,
 } from '../shared/alerts'
@@ -13,9 +15,11 @@ import {
   type WeatherCard,
 } from '../shared/weatherCheck'
 import { TrackStatus } from '../shared/track'
+import { seesEverything } from '../shared/people'
 import { addDays, trackDate, trackTimeOfDay } from '../shared/trackTime'
 import type { Weather } from '../shared/weather'
 import type { Env } from './api'
+import type { Staff } from './auth'
 import { adminAlert } from './alerts'
 import { isBrowserKey } from './webPush'
 
@@ -231,56 +235,76 @@ export async function answerWeather(
   return answer as WeatherAnswer
 }
 
-/** The admin's kinds, in the bell's order. */
+/** The admins' own kinds, in the bell's order: every admin's alike. */
 const ADMIN_TOPICS = ADMIN_ALERT_TOPICS.map((t) => t.topic)
 
 /**
- * The kinds of admin alerts `topics` asks for, in the bell's order, or null
- * if it asks for anything else. Pages from before the bell (user,
+ * The kinds of `offered` that `topics` asks for, in the bell's order, or
+ * null if it asks for anything else. Pages from before the bell (user,
  * 2026-12-15) send `on` instead: true is every kind, false none.
  */
-function adminTopicsAsked(
+function topicsAsked(
   input: Record<string, unknown>,
+  offered: readonly AdminAlertTopic[],
 ): AdminAlertTopic[] | null | undefined {
   const { topics, on } = input
   if (topics === undefined) {
-    if (on === true) return ADMIN_TOPICS
+    if (on === true) return [...offered]
     if (on === false) return []
     return undefined
   }
   if (
     !Array.isArray(topics) ||
-    !topics.every((t) => (ADMIN_TOPICS as readonly unknown[]).includes(t))
+    !topics.every((t) => (offered as readonly unknown[]).includes(t))
   )
     return null
-  return ADMIN_TOPICS.filter((t) => topics.includes(t))
+  return offered.filter((t) => topics.includes(t))
 }
 
 /**
  * Admin alerts for this phone (D32): `topics` sets which kinds it gets (none
- * turns them off); left out, just says. Rider topics on the same phone are
- * left alone. Gives back null for a subscription that isn't a browser's, or
- * a kind that isn't the admin's.
+ * turns them off); left out, just says. The kinds are those the bell offers
+ * `staff` (staffAlertTopics), with their own races' drop-outs kept as their
+ * own topic; none without a name on People, as only those lead races.
+ * Rider topics on the same phone are left alone. Gives back null for a
+ * subscription that isn't a browser's, or a kind not offered.
  */
 export async function adminAlerts(
   env: Env,
   now: Date,
   input: Record<string, unknown>,
-  email: string,
+  { email, role }: Staff,
 ): Promise<{ on: boolean; topics: AdminAlertTopic[] } | null> {
   if (subscriptionProblem({ ...input, topics: [] }) !== null) return null
-  const asked = adminTopicsAsked(input)
+  const person = await env.DB.prepare('SELECT id FROM person WHERE email = ?')
+    .bind(email.toLowerCase())
+    .first<{ id: number }>()
+  const admin = seesEverything(role)
+  const offered = staffAlertTopics(role, person !== null).map(
+    ({ topic }) => topic,
+  )
+  const kept = (topic: AdminAlertTopic) =>
+    topic === AdminAlertTopic.DROP_OUTS && person ? leadTopic(person.id) : topic
+  const asked = topicsAsked(input, offered)
   if (asked === null) return null
   const { keys } = input as { keys: { p256dh: string; auth: string } }
   if (!(await isBrowserKey(keys.p256dh))) return null
   const endpoint = pushAddress(input.endpoint as string)
   if (asked !== undefined) {
-    // Only the admin's kinds: a rider's alerts on the same phone stay.
-    const set = setTopics(env, now, endpoint, keys, ADMIN_TOPICS, asked)
+    // Only the kinds offered: a rider's alerts on the same phone stay.
+    const set = setTopics(
+      env,
+      now,
+      endpoint,
+      keys,
+      offered.map(kept),
+      asked.map(kept),
+    )
     // Whose they are, so they stop when that person's taken off (PLAN item
-    // 20). A phone shared by two admins is the last one's to turn on.
+    // 20). A phone shared by two admins is the last one's to turn on; a race
+    // lead's alerts are kept by their id, so a lead never takes it over.
     await env.DB.batch(
-      asked.length === 0
+      asked.length === 0 || !admin
         ? set
         : [
             ...set,
@@ -297,8 +321,8 @@ export async function adminAlerts(
     .bind(endpoint)
     .all<{ topic: string }>()
   const has = new Set(results.map((r) => r.topic))
-  const topics = ADMIN_TOPICS.filter((t) => has.has(t))
-  if (asked === undefined && topics.length > 0) {
+  const topics = offered.filter((t) => has.has(kept(t)))
+  if (asked === undefined && topics.length > 0 && admin) {
     // Alerts turned on before phones were kept with an email become the
     // email of whoever first opens the admin on that phone.
     await env.DB.prepare(
@@ -347,22 +371,35 @@ export function setTopics(
 /**
  * Stops admin alerts on every phone `email` turned them on for, leaving
  * that phone's rider alerts, and forgets a phone left with none.
+ * `andLeadOf`, a person's id, stops their races' drop-outs too, waiting
+ * ones and all: the next person added may be given that id.
  */
 export function dropAdminAlerts(
   env: Env,
   email: string,
+  { andLeadOf }: { andLeadOf?: number } = {},
 ): D1PreparedStatement[] {
-  const theirs = 'SELECT endpoint FROM admin_subscriber WHERE email = ?'
+  // A race lead's phones aren't kept by email: they're the ones with their
+  // drop-outs on. Null, matching no topic, when the lead's are kept.
+  const lead = andLeadOf === undefined ? null : leadTopic(andLeadOf)
+  const theirs = 'SELECT endpoint FROM admin_subscriber WHERE email = ?1'
   return [
     env.DB.prepare(
       `DELETE FROM push_topic WHERE endpoint IN (${theirs})
-       AND topic IN (${ADMIN_TOPICS.map(() => '?').join(', ')})`,
-    ).bind(email, ...ADMIN_TOPICS),
+       AND topic IN (SELECT value FROM json_each(?2))`,
+    ).bind(email, JSON.stringify(ADMIN_TOPICS)),
+    // Forgets a phone with nothing else left, its drop-outs with it.
     env.DB.prepare(
-      `DELETE FROM push_subscription WHERE endpoint IN (${theirs})
-       AND NOT EXISTS (SELECT 1 FROM push_topic t
-                       WHERE t.endpoint = push_subscription.endpoint)`,
-    ).bind(email),
+      `DELETE FROM push_subscription
+       WHERE (endpoint IN (${theirs})
+              OR endpoint IN (SELECT endpoint FROM push_topic WHERE topic = ?2))
+         AND NOT EXISTS (SELECT 1 FROM push_topic t
+                         WHERE t.endpoint = push_subscription.endpoint
+                           AND t.topic IS NOT ?2)`,
+    ).bind(email, lead),
+    ...['push_topic', 'push_alert'].map((table) =>
+      env.DB.prepare(`DELETE FROM ${table} WHERE topic = ?`).bind(lead),
+    ),
     env.DB.prepare('DELETE FROM admin_subscriber WHERE email = ?').bind(email),
   ]
 }

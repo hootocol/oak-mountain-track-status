@@ -6,6 +6,7 @@ import {
   AlertTag,
   AlertTopic,
   PushPath,
+  leadTopic,
 } from '../shared/alerts'
 import { AdminPath } from '../shared/apiPaths'
 import { ADMIN_ALERTS_PATH } from '../shared/weatherCheck'
@@ -367,7 +368,7 @@ describe('more than one person who can change the list (user, 2026-12-31)', () =
 })
 
 describe('admin alerts on a phone of someone taken off (PLAN item 20)', () => {
-  /** Sam's phone: admin alerts, and a rider's alerts too. */
+  /** Sam's phone: admin alerts, their races' drop-outs, and a rider's. */
   async function samsPhone() {
     const { sam } = await addChrisAndSam()
     await handle(
@@ -386,7 +387,11 @@ describe('admin alerts on a phone of someone taken off (PLAN item 20)', () => {
     const on = await call(
       'POST',
       ADMIN_ALERTS_PATH,
-      { endpoint: PHONE, keys: KEYS, topics: [AdminAlertTopic.WEATHER] },
+      {
+        endpoint: PHONE,
+        keys: KEYS,
+        topics: [AdminAlertTopic.WEATHER, AdminAlertTopic.DROP_OUTS],
+      },
       SAM.email,
     )
     expect(await on.json()).toMatchObject({ on: true })
@@ -403,15 +408,29 @@ describe('admin alerts on a phone of someone taken off (PLAN item 20)', () => {
 
   it('stops them when they are removed, their own alerts kept', async () => {
     const sam = await samsPhone()
-    expect(await topics()).toEqual([AdminAlertTopic.WEATHER, AlertTopic.TRACK])
+    expect(await topics()).toEqual([
+      AdminAlertTopic.WEATHER,
+      leadTopic(sam),
+      AlertTopic.TRACK,
+    ])
+    // One for them still waiting goes too: the next added may get their id.
+    await env.DB.prepare(
+      `INSERT INTO push_alert (tag, topic, was, message, send_after)
+       VALUES ('drop-out', ?, '', '{}', '')`,
+    )
+      .bind(leadTopic(sam))
+      .run()
     await call('DELETE', personPath(sam))
     expect(await topics()).toEqual([AlertTopic.TRACK])
+    expect(
+      await env.DB.prepare('SELECT COUNT(*) AS n FROM push_alert').first(),
+    ).toEqual({ n: 0 })
   })
 
-  it('stops them when they become a race lead', async () => {
+  it("keeps only their races' drop-outs when they become a race lead", async () => {
     const sam = await samsPhone()
     await call('POST', personPath(sam), { ...SAM, role: 'lead' })
-    expect(await topics()).toEqual([AlertTopic.TRACK])
+    expect(await topics()).toEqual([leadTopic(sam), AlertTopic.TRACK])
   })
 
   it('stops them when their email changes', async () => {
@@ -423,7 +442,11 @@ describe('admin alerts on a phone of someone taken off (PLAN item 20)', () => {
   it('keeps them for a change of name only', async () => {
     const sam = await samsPhone()
     await call('POST', personPath(sam), { ...SAM, name: 'Sam Kay' })
-    expect(await topics()).toEqual([AdminAlertTopic.WEATHER, AlertTopic.TRACK])
+    expect(await topics()).toEqual([
+      AdminAlertTopic.WEATHER,
+      leadTopic(sam),
+      AlertTopic.TRACK,
+    ])
   })
 
   /** Admin alerts on `phone` as `as` would turn them on. */
@@ -528,6 +551,44 @@ describe('admin alerts on a phone of someone taken off (PLAN item 20)', () => {
         'SELECT COUNT(*) AS n FROM push_subscription',
       ).first(),
     ).toEqual({ n: 0 })
+  })
+
+  describe("forgets a race lead's phone when their races' drop-outs were all it had", () => {
+    const phones = async () =>
+      (await env.DB.prepare('SELECT endpoint FROM push_subscription').all())
+        .results.length
+    /** Chris's drop-outs on his phone, Sam's weather on another. */
+    async function bells() {
+      const ids = await addChrisAndSam()
+      for (const [as, endpoint, topic] of [
+        [CHRIS.email, PHONE, AdminAlertTopic.DROP_OUTS],
+        [SAM.email, `${PHONE}-sam`, AdminAlertTopic.WEATHER],
+      ]) {
+        await call(
+          'POST',
+          ADMIN_ALERTS_PATH,
+          { endpoint, keys: KEYS, topics: [topic] },
+          as,
+        )
+      }
+      expect(await phones()).toBe(2)
+      return ids
+    }
+
+    it('when taken off', async () => {
+      const { chris } = await bells()
+      await call('DELETE', personPath(chris))
+      expect(await phones()).toBe(1)
+    })
+
+    it('when their email changes', async () => {
+      const { chris } = await bells()
+      await call('POST', personPath(chris), {
+        ...CHRIS,
+        email: 'chris.t@example.com',
+      })
+      expect(await phones()).toBe(1)
+    })
   })
 })
 

@@ -510,6 +510,8 @@ describe('admin alerts on the operator’s phone (D32)', () => {
       [WEATHER, AlertTopic.TRACK],
       ['nope'],
       'admin',
+      // Their races' drop-outs need a name on People: only those lead races.
+      [AdminAlertTopic.DROP_OUTS],
     ]) {
       const answer = await call('POST', '/admin/api/alerts', {
         endpoint: endpoint('a'),

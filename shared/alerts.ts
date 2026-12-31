@@ -1,6 +1,7 @@
 import { API } from './adminApp'
 import { fromBase64Url } from './base64url'
 import { NO_LEAD_ALERT } from './crew'
+import { seesEverything, type StaffRole } from './people'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import { MakeupWords, RaceWords, isMakeup, raceName } from './races'
 import { WHATS_NEW_URL, type Release } from './releases'
@@ -42,6 +43,12 @@ export const AdminAlertTopic = {
   MOTO_LIMITS: 'admin-moto-limits',
   /** A race in the next few days has no race lead (user, 2026-12-31). */
   NO_LEAD: 'admin-race-leads',
+  /**
+   * Someone drops out of a race the signed-in person leads, near the day
+   * (user, 2026-12-31). The bell's word for it: each person's phones keep
+   * their own topic, so each lead hears only of their races.
+   */
+  DROP_OUTS: 'admin-drop-outs',
 } as const
 export type AdminAlertTopic =
   (typeof AdminAlertTopic)[keyof typeof AdminAlertTopic]
@@ -68,6 +75,31 @@ export const ADMIN_ALERT_TOPICS: readonly {
     topic: AdminAlertTopic.NO_LEAD,
     label: `A race in the next ${NO_LEAD_ALERT.daysBefore} days has no race lead`,
   },
+]
+
+/** The topic a person's phones keep for DROP_OUTS: theirs alone. */
+export const leadTopic = (personId: number) => `lead-${personId}` as const
+export type LeadTopic = ReturnType<typeof leadTopic>
+
+/** What a race lead's bell offers: their races only. */
+export const LEAD_ALERT_TOPICS: readonly {
+  topic: AdminAlertTopic
+  label: string
+}[] = [
+  {
+    topic: AdminAlertTopic.DROP_OUTS,
+    label: 'Someone drops out of my race in the last week',
+  },
+]
+
+/**
+ * What the admin page's bell offers someone signed in as `role`: an
+ * admin's kinds to an admin, and their own races' drop-outs once they've a
+ * name on People (`named`), as only then can they lead races.
+ */
+export const staffAlertTopics = (role: StaffRole, named: boolean) => [
+  ...(seesEverything(role) ? ADMIN_ALERT_TOPICS : []),
+  ...(named ? LEAD_ALERT_TOPICS : []),
 ]
 
 /**
@@ -123,6 +155,9 @@ export const AlertTag = {
   crew: (date: string) => `crew-${date}`,
   /** A race with no race lead, to admins: one a race. */
   noLead: (date: string) => `no-lead-${date}`,
+  /** A volunteer dropping out of a race, to its lead: one each. */
+  dropOut: (date: string, volunteerId: number) =>
+    `drop-out-${date}-${volunteerId}`,
   /** One tag for all releases: a newer one replaces an older one unread. */
   release: () => 'release',
   /** One tag for all feedback: a burst sends one alert (user, 2026-12-13). */

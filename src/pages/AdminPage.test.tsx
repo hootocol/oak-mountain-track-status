@@ -2933,6 +2933,55 @@ describe("the admin page's bell (user, 2026-12-15)", () => {
   const CAMERAS = 'Blink needs signing in again, for the track photos'
   const MOTO_LIMITS = "Moto nears today's limit, the site's or one person's"
   const NO_LEAD = 'A race in the next 4 days has no race lead'
+  const DROP_OUTS = 'Someone drops out of my race in the last week'
+
+  it("gives a race lead a bell with their races' one choice (user, 2026-12-31)", async () => {
+    fakePush({ permission: 'granted' })
+    window.history.pushState(null, '', Path.ADMIN)
+    site = fakeSite({
+      me: {
+        email: 'chris@example.com',
+        role: StaffRole.LEAD,
+        name: 'Chris T.',
+      },
+    })
+    render(<AdminPage />)
+    const user = userEvent.setup()
+    const alerts = await pane(user)
+    expect(
+      alerts
+        .getAllByRole('checkbox')
+        .map((b) => b.closest('label')!.textContent),
+    ).toEqual([DROP_OUTS])
+    await user.click(alerts.getByRole('button', { name: 'Turn on alerts' }))
+    expect(
+      await alerts.findByText('Alerts are on for this phone.'),
+    ).toBeVisible()
+    expect(site.adminAlerts.get(FAKE_ENDPOINT)).toEqual([
+      AdminAlertTopic.DROP_OUTS,
+    ])
+  })
+
+  it("adds their races' drop-outs once an admin has a name on People", async () => {
+    fakePush({ permission: 'granted' })
+    const user = await open(
+      {
+        me: {
+          email: 'anne@example.com',
+          role: StaffRole.ADMIN,
+          name: 'Anne B.',
+        },
+      },
+      Path.ADMIN,
+      { signedInAs: 'anne@example.com' },
+    )
+    const alerts = await pane(user)
+    expect(
+      alerts
+        .getAllByRole('checkbox')
+        .map((b) => b.closest('label')!.textContent),
+    ).toEqual([WEATHER, FEEDBACK, CAMERAS, MOTO_LIMITS, NO_LEAD, DROP_OUTS])
+  })
 
   it('picks the kinds of admin alerts, like the riders’ bell', async () => {
     fakePush({ permission: 'granted' })

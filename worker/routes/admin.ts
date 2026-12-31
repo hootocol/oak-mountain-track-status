@@ -29,7 +29,7 @@ import {
   reply,
 } from './http'
 import { isLibraryRoute, isUpload, libraryAdmin } from './library'
-import { pushAdmin } from './push'
+import { ALERTS_ROUTE, pushAdmin } from './push'
 import { reviewAdmin, type ReviewHelpers } from './review'
 import type { UsaBmxAdmin } from '../usaBmxAdmin'
 import { scheduleAdmin } from './schedule'
@@ -45,8 +45,11 @@ const QUESTIONS_ROUTE = adminRoute(QUESTIONS_PATH)
 const MOTO_USE_ROUTE = adminRoute(MOTO_USE_PATH)
 const MOTO_LIMITS_ROUTE = adminRoute(MOTO_LIMITS_PATH)
 
-/** All a race lead may reach besides volunteers (PLAN item 19). */
-const LEAD_ROUTES = new Set([ME_ROUTE, HERE_ROUTE])
+/**
+ * All a race lead may reach besides volunteers (PLAN item 19): the bell
+ * too, which offers them only their own races' alerts.
+ */
+const LEAD_ROUTES = new Set([ME_ROUTE, HERE_ROUTE, ALERTS_ROUTE])
 
 /** The admin's outside helpers, each null when its key isn't set. */
 export interface AdminHelpers extends ReviewHelpers {
@@ -122,7 +125,7 @@ export async function admin(
     (await volunteersAdmin(request, env, email, now, route)) ??
     (await raceLeadsAdmin(request, env, staff, now, route)) ??
     (await crewsAdmin(request, env, staff, now, route)) ??
-    (await pushAdmin(request, env, email, now, route)) ??
+    (await pushAdmin(request, env, staff, now, route)) ??
     (await feedbackAdmin(request, env, now, route)) ??
     (await lessonsAdmin(request, env, now, route)) ??
     (await errorsAdmin(request, env, route)) ??

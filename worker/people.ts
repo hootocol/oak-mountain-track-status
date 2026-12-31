@@ -112,7 +112,7 @@ export async function peopleAdmin(
     if (request.method === Method.DELETE) {
       await env.DB.batch([
         ...(await leadsLost(env, Number(id), now)),
-        ...dropAdminAlerts(env, was.email),
+        ...dropAdminAlerts(env, was.email, { andLeadOf: Number(id) }),
         env.DB.prepare('DELETE FROM person WHERE id = ?').bind(Number(id)),
       ])
     } else {
@@ -121,17 +121,21 @@ export async function peopleAdmin(
         await refuseTaken(env, person.email, { evenANameOnly: true })
       }
       // Admin alerts are an admin's, on the phone of the email they used:
-      // they stop in the same step as the change.
-      const drop = person.role !== StaffRole.ADMIN || person.email !== was.email
+      // they stop in the same step as the change. Their races' drop-outs
+      // are anyone's who leads, so stop only with a new email.
+      const newEmail = person.email !== was.email
+      const drop = person.role !== StaffRole.ADMIN || newEmail
       await env.DB.batch([
         env.DB.prepare(
           'UPDATE person SET name = ?, email = ?, role = ? WHERE id = ?',
         ).bind(person.name, person.email, person.role, Number(id)),
-        ...(drop ? dropAdminAlerts(env, was.email) : []),
-        // And what a new email turned on in its past, as adding it does.
-        ...(person.email !== was.email
-          ? dropAdminAlerts(env, person.email)
+        ...(drop
+          ? dropAdminAlerts(env, was.email, {
+              andLeadOf: newEmail ? Number(id) : undefined,
+            })
           : []),
+        // And what a new email turned on in its past, as adding it does.
+        ...(newEmail ? dropAdminAlerts(env, person.email) : []),
       ])
     }
   }

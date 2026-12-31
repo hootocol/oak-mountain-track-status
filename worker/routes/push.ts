@@ -11,6 +11,7 @@ import { Method } from '../../shared/http'
 import { ADMIN_ALERTS_PATH } from '../../shared/weatherCheck'
 import { siteKey } from '../alerts'
 import type { Env } from '../api'
+import type { Staff } from '../auth'
 import { adminAlerts, setTopics } from '../trackDays'
 import { isBrowserKey, publicKeyOf } from '../webPush'
 import { Problem, allow, body, guardChange, reply } from './http'
@@ -20,7 +21,8 @@ const RIDER_TOPICS = ALERT_TOPICS.map((t) => t.topic)
 
 const PUSH_PATHS = new Set<string>(Object.values(PushPath))
 
-const ALERTS_ROUTE = adminRoute(ADMIN_ALERTS_PATH)
+/** The admin page's bell: a race lead's too, for their own races. */
+export const ALERTS_ROUTE = adminRoute(ADMIN_ALERTS_PATH)
 
 /**
  * Subscribing to alerts (D28), or null for other paths. Only the browser
@@ -64,17 +66,17 @@ export async function pushRoute(
   return reply({ topics: await topicsOf(env, endpoint) })
 }
 
-/** The operator's own alerts (D32), or null for any other admin route. */
+/** The admin page's bell (D32), or null for any other admin route. */
 export async function pushAdmin(
   request: Request,
   env: Env,
-  email: string,
+  staff: Staff,
   now: Date,
   route: string,
 ): Promise<Response | null> {
   if (route !== ALERTS_ROUTE) return null
   allow(request, Method.POST)
-  const state = await adminAlerts(env, now, await body(request), email)
+  const state = await adminAlerts(env, now, await body(request), staff)
   if (state === null) throw new Problem(400, PushProblem.SUBSCRIPTION)
   return reply(state)
 }
