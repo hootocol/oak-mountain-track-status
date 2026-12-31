@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import {
   NEW_VOLUNTEERS_PATH,
+  CREWS_PATH,
+  JOB_NAMES,
+  Job,
   RACE_LEADS_PATH,
   VolunteerWarning,
+  crewLevel,
   type NewVolunteer,
 } from '../../shared/crew'
 import { NewVolunteerWords } from './admin/newVolunteerWords'
 import { RaceLeadWords } from './admin/raceLeadWords'
+import { CrewsWords } from './admin/crewsWords'
 import { Happened, type GradedDay } from '../../shared/forecastAccuracy'
 import {
   act,
@@ -3555,12 +3560,202 @@ describe('people on the admin page (PLAN item 20)', () => {
           path !== AdminPath.ME &&
           path !== AdminPath.HERE &&
           path !== NEW_VOLUNTEERS_PATH &&
-          path !== RACE_LEADS_PATH,
+          path !== RACE_LEADS_PATH &&
+          path !== CREWS_PATH,
       ),
     ).toEqual([])
     // New volunteers are theirs to approve too (user, 2026-12-30).
     expect(
       await screen.findByRole('region', { name: NewVolunteerWords.TITLE }),
+    ).toBeTruthy()
+  })
+})
+
+describe("a race lead's crews (PLAN item 19)", () => {
+  const KIM = {
+    id: 7,
+    firstName: 'Kim',
+    lastName: 'Lee',
+    phone: '2055550100',
+    likes: [Job.ANNOUNCER],
+    job: null,
+    isNew: false,
+  }
+  const PAT = {
+    id: 8,
+    firstName: 'Pat',
+    lastName: "O'Neil",
+    phone: '2055550101',
+    likes: [],
+    job: Job.REGISTRATION,
+    isNew: true,
+  }
+  const RACE = {
+    date: '2027-03-06',
+    name: null,
+    registration: '18:00',
+    lead: 'Chris T.',
+    yours: true,
+    crew: [KIM, PAT],
+    ...crewLevel([null, Job.REGISTRATION]),
+  }
+
+  it('shows a race lead their crew, to call and give jobs', async () => {
+    window.history.pushState(null, '', Path.ADMIN)
+    site = fakeSite({
+      me: {
+        email: 'chris@example.com',
+        role: StaffRole.LEAD,
+        name: 'Chris T.',
+      },
+      crews: { everyRace: false, races: [RACE] },
+    })
+    const user = userEvent.setup()
+    render(<AdminPage />)
+    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
+    const race = await within(crews).findByRole('region', {
+      name: 'Saturday, March 6',
+    })
+    const kim = within(race).getByRole('listitem', { name: 'Kim Lee' })
+    expect(within(kim).getByText('(205) 555-0100')).toBeTruthy()
+    expect(within(kim).getByText('Likes: Announcing')).toBeTruthy()
+    expect(
+      within(kim)
+        .getByRole('link', { name: 'Call Kim Lee, (205) 555-0100' })
+        .getAttribute('href'),
+    ).toBe('tel:+12055550100')
+    expect(within(kim).queryByText(CrewsWords.NEW)).toBeNull()
+    const pat = within(race).getByRole('listitem', { name: "Pat O'Neil" })
+    expect(within(pat).getByText(CrewsWords.NEW)).toBeTruthy()
+    expect(within(pat).getByLabelText("Job for Pat O'Neil")).toHaveValue(
+      Job.REGISTRATION,
+    )
+    expect(
+      within(race).getByText(
+        CrewsWords.open(RACE.open.map((job) => JOB_NAMES[job])),
+      ),
+    ).toBeTruthy()
+    // A lead's own page doesn't repeat who leads it.
+    expect(within(race).queryByText('Race lead: Chris T.')).toBeNull()
+    await user.selectOptions(
+      within(kim).getByLabelText('Job for Kim Lee'),
+      'Announcing',
+    )
+    expect(await within(crews).findByText('Kim Lee: Announcing.')).toBeTruthy()
+    expect(site.crews.races[0].crew[0].job).toBe(Job.ANNOUNCER)
+    await user.selectOptions(
+      within(pat).getByLabelText("Job for Pat O'Neil"),
+      CrewsWords.WHEREVER,
+    )
+    expect(
+      await within(crews).findByText("Pat O'Neil: Wherever needed."),
+    ).toBeTruthy()
+    expect(site.crews.races[0].crew[1].job).toBeNull()
+  })
+
+  it('tells a race lead with no races where to pick them', async () => {
+    window.history.pushState(null, '', Path.ADMIN)
+    site = fakeSite({
+      me: {
+        email: 'chris@example.com',
+        role: StaffRole.LEAD,
+        name: 'Chris T.',
+      },
+    })
+    render(<AdminPage />)
+    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
+    expect(await within(crews).findByText(CrewsWords.NONE_YOURS)).toBeTruthy()
+  })
+
+  it('shows the operator every race, with who leads it, on the Races tab', async () => {
+    await openRaces({
+      crews: {
+        everyRace: true,
+        races: [
+          { ...RACE, yours: false },
+          {
+            ...RACE,
+            date: '2027-03-20',
+            lead: null,
+            crew: [],
+            ...crewLevel([]),
+          },
+        ],
+      },
+    })
+    const crews = await screen.findByRole('region', { name: CrewsWords.EVERY })
+    const first = await within(crews).findByRole('region', {
+      name: 'Saturday, March 6',
+    })
+    expect(within(first).getByText('Race lead: Chris T.')).toBeTruthy()
+    const second = within(crews).getByRole('region', {
+      name: 'Saturday, March 20',
+    })
+    expect(within(second).getByText(CrewsWords.NOBODY)).toBeTruthy()
+    expect(within(second).getByText('Needs a race lead')).toBeTruthy()
+  })
+
+  it("hides a crew they can't load again, rather than show it stale", async () => {
+    window.history.pushState(null, '', Path.ADMIN)
+    site = fakeSite({
+      me: {
+        email: 'chris@example.com',
+        role: StaffRole.LEAD,
+        name: 'Chris T.',
+      },
+      crews: { everyRace: false, races: [RACE] },
+      raceLeads: {
+        you: 1,
+        leads: [{ id: 1, name: 'Chris T.' }],
+        races: [{ date: '2027-03-06', name: null, leadId: 1 }],
+      },
+    })
+    const user = userEvent.setup()
+    render(<AdminPage />)
+    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
+    await within(crews).findByText('Kim Lee')
+    const fetchNow = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      new URL(String(input), 'http://localhost').pathname === CREWS_PATH
+        ? Promise.resolve(new Response('', { status: 500 }))
+        : fetchNow(input, init),
+    )
+    const leads = screen.getByRole('region', { name: RaceLeadWords.TITLE })
+    await user.selectOptions(
+      within(leads).getByLabelText('Race lead for Saturday, March 6'),
+      'No race lead yet',
+    )
+    expect(await within(crews).findByText(CrewsWords.LOAD_FAILED)).toBeTruthy()
+    expect(within(crews).queryByText('Kim Lee')).toBeNull()
+  })
+
+  it('shows a race on the crews as soon as a lead picks it', async () => {
+    window.history.pushState(null, '', Path.ADMIN)
+    site = fakeSite({
+      me: {
+        email: 'chris@example.com',
+        role: StaffRole.LEAD,
+        name: 'Chris T.',
+      },
+      raceLeads: {
+        you: 1,
+        leads: [{ id: 1, name: 'Chris T.' }],
+        races: [{ date: '2027-03-06', name: null, leadId: null }],
+      },
+    })
+    const user = userEvent.setup()
+    render(<AdminPage />)
+    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
+    await within(crews).findByText(CrewsWords.NONE_YOURS)
+    // The real site lists the race once it's theirs; the fake does now.
+    site.crews = { everyRace: false, races: [RACE] }
+    const leads = screen.getByRole('region', { name: RaceLeadWords.TITLE })
+    await user.selectOptions(
+      await within(leads).findByLabelText('Race lead for Saturday, March 6'),
+      'You (Chris T.)',
+    )
+    expect(
+      await within(crews).findByRole('region', { name: 'Saturday, March 6' }),
     ).toBeTruthy()
   })
 })

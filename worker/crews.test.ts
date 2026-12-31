@@ -1,0 +1,304 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  CREWS_PATH,
+  CrewJobProblem,
+  crewJobPath,
+  crewLevel,
+  type Job,
+} from '../shared/crew'
+import { Header } from '../shared/http'
+import { RaceState } from '../shared/track'
+import { handle, type Env } from './api'
+import { ACCESS_HEADER, type KeysFor } from './auth'
+import { fakeD1 } from './testing/fakeD1'
+import { AUD, TEAM, fakeAccess } from './testing/access'
+
+const SITE = 'https://track.example.org'
+const NOW = new Date('2026-12-30T18:00:00Z')
+const OPERATOR = 'operator@example.com'
+const CHRIS = 'chris@example.com'
+const DANA = 'dana@example.com'
+const ANNE = 'anne@example.com'
+
+let sign: (email: string) => Promise<string>
+let keysFor: KeysFor
+let env: Env
+let ids: Record<string, number>
+let vols: Record<string, number>
+
+beforeAll(async () => {
+  ;({ sign, keysFor } = await fakeAccess())
+})
+
+beforeEach(async () => {
+  env = {
+    DB: fakeD1(),
+    ACCESS_TEAM_DOMAIN: TEAM,
+    ACCESS_AUD: AUD,
+    ADMIN_EMAILS: OPERATOR,
+  }
+  for (const [date, state] of [
+    ['2026-12-20', RaceState.ON],
+    ['2027-03-06', RaceState.ON],
+    ['2027-03-13', RaceState.CANCELLED],
+    ['2027-03-20', RaceState.ON],
+  ]) {
+    await env.DB.prepare(
+      `INSERT INTO race (race_date, practice_start, practice_end, state)
+       VALUES (?, '18:00', '19:00', ?)`,
+    )
+      .bind(date, state)
+      .run()
+  }
+  ids = {}
+  vols = {}
+  for (const [email, name, role] of [
+    [CHRIS, 'Chris T.', 'lead'],
+    [DANA, 'Dana W.', 'lead'],
+    [ANNE, 'Anne B.', 'admin'],
+    [OPERATOR, 'Mark M.', null],
+    ['old@example.com', 'Old O.', null],
+  ] as [string, string, string | null][]) {
+    const row = await env.DB.prepare(
+      `INSERT INTO person (email, name, role, created_at) VALUES (?, ?, ?, '')
+       RETURNING id`,
+    )
+      .bind(email, name, role)
+      .first<{ id: number }>()
+    ids[email] = row!.id
+  }
+  for (const [date, email] of [
+    ['2027-03-06', CHRIS],
+    ['2027-03-20', DANA],
+  ]) {
+    await env.DB.prepare(
+      `INSERT INTO race_lead (race_date, person_id, set_at) VALUES (?, ?, '')`,
+    )
+      .bind(date, ids[email])
+      .run()
+  }
+  for (const [first, last, state, likes] of [
+    ['Kim', 'Lee', 'approved', ['announcer']],
+    ['Pat', "O'Neil", 'new', []],
+    ['Den', 'Ied', 'denied', []],
+  ] as [string, string, string, Job[]][]) {
+    const row = await env.DB.prepare(
+      `INSERT INTO volunteer
+         (token_hash, first_name, last_name, phone, show_name, likes, state, created_at)
+       VALUES (?, ?, ?, ?, 1, ?, ?, '2026-12-01') RETURNING id`,
+    )
+      .bind(
+        first,
+        first,
+        last,
+        `205555010${Object.keys(vols).length}`,
+        JSON.stringify(likes),
+        state,
+      )
+      .first<{ id: number }>()
+    vols[first] = row!.id
+  }
+  for (const [date, who, job, at] of [
+    ['2026-12-20', 'Kim', null, '1'],
+    ['2027-03-06', 'Kim', null, '2'],
+    ['2027-03-06', 'Pat', 'registration', '3'],
+    ['2027-03-06', 'Den', null, '4'],
+    ['2027-03-13', 'Kim', null, '5'],
+    ['2027-03-20', 'Kim', 'announcer', '6'],
+  ] as [string, string, Job | null, string][]) {
+    await env.DB.prepare(
+      `INSERT INTO crew (race_date, volunteer_id, job, created_at) VALUES (?, ?, ?, ?)`,
+    )
+      .bind(date, vols[who], job, at)
+      .run()
+  }
+})
+
+async function staff(
+  method: string,
+  path: string,
+  body?: unknown,
+  as = CHRIS,
+): Promise<Response> {
+  const headers: Record<string, string> = { [ACCESS_HEADER]: await sign(as) }
+  const init: RequestInit = { method, headers }
+  if (body !== undefined) {
+    init.body = JSON.stringify(body)
+    headers[Header.CONTENT_TYPE] = 'application/json'
+    headers.Origin = SITE
+  }
+  return handle(new Request(SITE + path, init), env, {
+    now: () => NOW,
+    keysFor,
+  })
+}
+
+// Test reads of the API's replies, checked by the assertions themselves.
+// oxlint-disable-next-line typescript/no-explicit-any
+async function json(response: Response | Promise<Response>): Promise<any> {
+  return (await response).json()
+}
+
+const setJob = (date: string, who: number, job: unknown, as = CHRIS) =>
+  staff('POST', crewJobPath(date, who), { job }, as)
+
+const jobOf = async (date: string, who: number) =>
+  (
+    await env.DB.prepare(
+      'SELECT job FROM crew WHERE race_date = ? AND volunteer_id = ?',
+    )
+      .bind(date, who)
+      .first<{ job: string | null }>()
+  )?.job
+
+const KIM = () => ({
+  id: vols.Kim,
+  firstName: 'Kim',
+  lastName: 'Lee',
+  phone: '2055550100',
+  likes: ['announcer'],
+})
+
+describe("a race lead's crews (PLAN item 19)", () => {
+  it('shows a race lead only the races they lead, with full names and numbers', async () => {
+    expect(await json(staff('GET', CREWS_PATH))).toEqual({
+      everyRace: false,
+      races: [
+        {
+          date: '2027-03-06',
+          name: null,
+          registration: '18:00',
+          lead: 'Chris T.',
+          yours: true,
+          // A denied volunteer isn't crew.
+          crew: [
+            { ...KIM(), job: null, isNew: false },
+            {
+              id: vols.Pat,
+              firstName: 'Pat',
+              lastName: "O'Neil",
+              phone: '2055550101',
+              likes: [],
+              job: 'registration',
+              isNew: true,
+            },
+          ],
+          ...crewLevel([null, 'registration']),
+        },
+      ],
+    })
+  })
+
+  it("shows a race lead with no races none, and nobody else's crew", async () => {
+    await env.DB.prepare('DELETE FROM race_lead').run()
+    expect(await json(staff('GET', CREWS_PATH))).toEqual({
+      everyRace: false,
+      races: [],
+    })
+  })
+
+  it('shows admins and the operator every race on from today', async () => {
+    for (const as of [ANNE, OPERATOR]) {
+      const got = await json(staff('GET', CREWS_PATH, undefined, as))
+      expect(got.everyRace).toBe(true)
+      expect(
+        got.races.map((r: { date: string; yours: boolean; lead: string }) => [
+          r.date,
+          r.yours,
+          r.lead,
+        ]),
+      ).toEqual([
+        ['2027-03-06', false, 'Chris T.'],
+        ['2027-03-20', false, 'Dana W.'],
+      ])
+      expect(got.races[1].crew).toEqual([
+        { ...KIM(), job: 'announcer', isNew: false },
+      ])
+    }
+  })
+
+  it('lets a race lead give their crew jobs, or wherever needed', async () => {
+    const got = await json(setJob('2027-03-06', vols.Kim, 'announcer'))
+    expect(await jobOf('2027-03-06', vols.Kim)).toBe('announcer')
+    expect(got.races[0].crew[0].job).toBe('announcer')
+    expect(got.races[0].open).toEqual(
+      crewLevel(['announcer', 'registration']).open,
+    )
+    await setJob('2027-03-06', vols.Kim, null)
+    expect(await jobOf('2027-03-06', vols.Kim)).toBeNull()
+  })
+
+  it("keeps a race lead to their own races' jobs; admins set any", async () => {
+    // Nor can they tell who's on another race's crew from the answer.
+    for (const who of [vols.Kim, vols.Pat]) {
+      const res = await setJob('2027-03-20', who, 'gate')
+      expect(res.status).toBe(403)
+      expect((await json(res)).error).toBe(CrewJobProblem.NOT_YOURS)
+    }
+    expect(await jobOf('2027-03-20', vols.Kim)).toBe('announcer')
+    for (const as of [ANNE, OPERATOR]) {
+      expect((await setJob('2027-03-20', vols.Kim, 'gate', as)).status).toBe(
+        200,
+      )
+    }
+    expect(await jobOf('2027-03-20', vols.Kim)).toBe('gate')
+  })
+
+  it("refuses a job that isn't one", async () => {
+    for (const job of ['chef', 1, undefined, 'Announcing']) {
+      const res = await setJob('2027-03-06', vols.Pat, job)
+      expect(res.status).toBe(400)
+      expect((await json(res)).error).toBe(CrewJobProblem.NO_JOB)
+    }
+    expect(await jobOf('2027-03-06', vols.Pat)).toBe('registration')
+  })
+
+  it("refuses someone not on a race's crew that's on from today", async () => {
+    for (const [date, who] of [
+      ['2027-03-06', vols.Den], // denied
+      ['2027-03-20', vols.Pat], // not signed up
+      ['2026-12-20', vols.Kim], // past
+      ['2027-03-13', vols.Kim], // cancelled
+      ['2027-04-03', vols.Kim], // not a race
+    ] as [string, number][]) {
+      const res = await setJob(date, who, 'gate', OPERATOR)
+      expect(res.status).toBe(404)
+      expect((await json(res)).error).toBe(CrewJobProblem.NO_CREW)
+    }
+    expect(await jobOf('2026-12-20', vols.Kim)).toBeNull()
+    expect(await jobOf('2027-03-13', vols.Kim)).toBeNull()
+  })
+
+  it('lets a race lead reach only the crews, not an address past them', async () => {
+    for (const path of [
+      `${crewJobPath('2027-03-06', vols.Kim)}/x`,
+      `${CREWS_PATH}x`,
+      `${CREWS_PATH}/2027-03-06`,
+    ]) {
+      expect((await staff('GET', path)).status).toBe(403)
+    }
+    expect(
+      (await staff('GET', crewJobPath('2027-03-06', vols.Kim))).status,
+    ).toBe(405)
+    expect((await staff('POST', CREWS_PATH, {})).status).toBe(405)
+  })
+
+  it("drops a race whose lead can't lead races any more", async () => {
+    await env.DB.prepare(
+      `UPDATE race_lead SET person_id = ? WHERE race_date = '2027-03-06'`,
+    )
+      .bind(ids['old@example.com'])
+      .run()
+    const got = await json(staff('GET', CREWS_PATH, undefined, ANNE))
+    expect(got.races[0].lead).toBeNull()
+    expect(got.races[0].crew).toHaveLength(2)
+  })
+
+  it('is for staff only', async () => {
+    const res = await handle(new Request(SITE + CREWS_PATH), env, {
+      now: () => NOW,
+      keysFor,
+    })
+    expect(res.status).toBe(403)
+  })
+})

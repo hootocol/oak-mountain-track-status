@@ -13,7 +13,7 @@ const FIRST_MONTHS = 2
  * Race leads for every race (PLAN item 19): anyone signed in picks who
  * leads each race, themselves or another lead, even one that has a lead.
  */
-export function RaceLeads() {
+export function RaceLeads({ onChange }: { onChange?: () => void } = {}) {
   const id = useId()
   const [leads, setLeads] = useState<Leads | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -43,6 +43,7 @@ export function RaceLeads() {
     try {
       setLeads(await api.setRaceLead(date, leadId))
       setSaid(W.saved(formatTrackDate(date), nameOf(leadId)))
+      onChange?.()
     } catch (caught) {
       setError(messageOf(caught))
     } finally {

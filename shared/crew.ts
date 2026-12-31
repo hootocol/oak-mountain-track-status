@@ -36,6 +36,10 @@ export const JOB_NAMES: Record<Job, string> = {
 }
 const JOBS = new Set<string>(Object.values(Job))
 
+/** Whether a value sent is one of the jobs. */
+export const isJob = (value: unknown): value is Job =>
+  typeof value === 'string' && JOBS.has(value)
+
 export const CrewLevel = {
   /** Can't run yet: `short` more needed. */
   SHORT: 'short',
@@ -320,4 +324,48 @@ export interface RaceLeads {
   you: number | null
   leads: LeadChoice[]
   races: LeadRace[]
+}
+
+/** The crews a race lead runs: their races', or every race's for admins. */
+export const CREWS_PATH = `${ADMIN_API}/crews`
+export const crewJobPath = (date: string, volunteerId: number) =>
+  `${CREWS_PATH}/${date}/${volunteerId}`
+
+export const CrewJobProblem = {
+  NO_CREW: "That volunteer isn't on that race's crew.",
+  NOT_YOURS: "Only the race's lead, an admin or the operator can set its jobs.",
+  NO_JOB: 'Pick a job from the list.',
+} as const
+
+/** A volunteer on a race's crew, as the race's lead sees them. */
+export interface CrewMember {
+  id: number
+  firstName: string
+  lastName: string
+  phone: string
+  likes: Job[]
+  /** The job the lead gave them, or null for wherever needed. */
+  job: Job | null
+  /** Not yet approved by staff: a first time helping, most likely. */
+  isNew: boolean
+}
+
+/** A race's crew, for its lead. */
+export interface LeadCrew extends CrewCount {
+  date: string
+  /** As the schedule shows it (a makeup says so); null for a local race. */
+  name: string | null
+  /** When practice & registration starts. */
+  registration: string
+  /** The race lead's name, or null. */
+  lead: string | null
+  /** Whether the person signed in leads it. */
+  yours: boolean
+  crew: CrewMember[]
+}
+
+export interface Crews {
+  /** Whether they see every race's crew (admins), or only their own. */
+  everyRace: boolean
+  races: LeadCrew[]
 }

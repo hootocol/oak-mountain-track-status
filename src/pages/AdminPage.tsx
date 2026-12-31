@@ -35,7 +35,7 @@ import { FenceStrip } from './admin/FenceAlerts'
 import { SiteErrorsFold } from './admin/SiteErrorsFold'
 import { Trouble } from './admin/Trouble'
 import { NewVolunteers } from './admin/NewVolunteers'
-import { RaceLeads } from './admin/RaceLeads'
+import { RaceStaffing } from './admin/Crews'
 import { PeopleSection } from './admin/PeopleSection'
 import { LeadWords } from './admin/leadWords'
 import type { AdminTools, Notice, Problem } from './admin/tools'
@@ -143,9 +143,8 @@ export function AdminPage() {
       <>
         <section className="admin-card">
           <h1 className="admin-card__title">{LeadWords.welcome(me.name)}</h1>
-          <p className="muted">{LeadWords.SOON}</p>
         </section>
-        <RaceLeads />
+        <RaceStaffing />
         <NewVolunteers />
       </>,
     )
@@ -206,7 +205,7 @@ export function AdminPage() {
           problem={problem}
         />
         {/* For everyone who signs in, race leads too (PLAN item 19). */}
-        <RaceLeads />
+        <RaceStaffing />
         <NewVolunteers />
         {/* Who signs in, for the operator alone (PLAN item 20). */}
         {canManagePeople(me.role) && <PeopleSection tools={tools} />}

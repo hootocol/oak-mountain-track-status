@@ -286,3 +286,119 @@
   margin-top: 1rem;
   font-size: 0.9rem;
 }
+
+/* A race lead's crews (PLAN item 19). */
+.crews__race {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--rule);
+}
+
+.crews__race-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.crews__race-head p {
+  margin: 0.1rem 0;
+}
+
+.crews__race-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.crews__level {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.crews__open {
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  background: var(--work-tint);
+  color: var(--warn-ink);
+}
+
+.crews__list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.crews__list li {
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.crews__list p {
+  margin: 0.15rem 0;
+}
+
+.crews__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.crews__name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.crews__new {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--plate);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* Sized to its word, beside the name, whatever the card's buttons do. */
+.crews__head .crews__call {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.crews__list select {
+  margin-top: 0.4rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.crews__more {
+  margin-top: 1rem;
+  width: auto;
+}
+
+.crews__said {
+  color: var(--open-ink);
+  font-weight: 700;
+}
+
+.crews__error {
+  color: var(--problem);
+  font-weight: 600;
+}

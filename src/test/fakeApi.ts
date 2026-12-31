@@ -1,9 +1,12 @@
 import {
   NEW_VOLUNTEERS_PATH,
+  CREWS_PATH,
   RACE_LEADS_PATH,
   Review,
   VOLUNTEERS_PATH,
   type NewVolunteer,
+  type Crews,
+  type Job,
   type RaceLeads,
 } from '../../shared/crew'
 import { CAMERAS_PATH, type TrackPhoto } from '../../shared/cameras'
@@ -140,6 +143,8 @@ export interface FakeSite {
   newVolunteers: NewVolunteer[]
   /** Race leads for every race (PLAN item 19). */
   raceLeads: RaceLeads
+  /** The crews the signed-in person runs (PLAN item 19). */
+  crews: Crews
 }
 
 /** A made-up public key for alerts, as the site would give it. */
@@ -201,6 +206,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     holdMe: null,
     newVolunteers: [],
     raceLeads: { you: null, leads: [], races: [] },
+    crews: { everyRace: false, races: [] },
     ...start,
   }
   const peopleList = () => ({
@@ -268,6 +274,27 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           (v) => v.id !== Number(review[1]),
         )
         return reply({ volunteers: site.newVolunteers })
+      }
+      if (`${method} ${url.pathname}` === `${Method.GET} ${CREWS_PATH}`) {
+        return reply(site.crews)
+      }
+      if (method === Method.POST && url.pathname.startsWith(`${CREWS_PATH}/`)) {
+        const [date, id] = url.pathname.slice(CREWS_PATH.length + 1).split('/')
+        const { job } = body as { job: Job | null }
+        site.crews = {
+          ...site.crews,
+          races: site.crews.races.map((race) =>
+            race.date !== date
+              ? race
+              : {
+                  ...race,
+                  crew: race.crew.map((member) =>
+                    member.id === Number(id) ? { ...member, job } : member,
+                  ),
+                },
+          ),
+        }
+        return reply(site.crews)
       }
       if (`${method} ${url.pathname}` === `${Method.GET} ${RACE_LEADS_PATH}`) {
         return reply(site.raceLeads)

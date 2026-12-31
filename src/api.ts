@@ -12,6 +12,10 @@ import {
   RACE_LEADS_PATH,
   raceLeadPath,
   type RaceLeads,
+  CREWS_PATH,
+  crewJobPath,
+  type Crews,
+  type Job,
 } from '../shared/crew'
 import { ACCURACY_PATH, type AccuracyReply } from '../shared/forecastAccuracy'
 import { ACTIVITY_PATH, type SiteActivity } from '../shared/activity'
@@ -218,6 +222,10 @@ export const api = {
   raceLeads: () => call<RaceLeads>(RACE_LEADS_PATH),
   setRaceLead: (date: string, leadId: number | null) =>
     call<RaceLeads>(raceLeadPath(date), send(Method.POST, { leadId })),
+  /** A race lead's crews: full names, numbers and jobs. */
+  crews: () => call<Crews>(CREWS_PATH),
+  setCrewJob: (date: string, volunteerId: number, job: Job | null) =>
+    call<Crews>(crewJobPath(date, volunteerId), send(Method.POST, { job })),
   /** New volunteers, for staff to approve or deny. */
   newVolunteers: () =>
     call<{ volunteers: NewVolunteer[] }>(NEW_VOLUNTEERS_PATH),

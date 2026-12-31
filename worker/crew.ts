@@ -81,7 +81,7 @@ export const turnstile: HumanCheck = async (token, secret, ip) => {
   }
 }
 
-const VolunteerState = {
+export const VolunteerState = {
   NEW: 'new',
   APPROVED: 'approved',
   DENIED: 'denied',
