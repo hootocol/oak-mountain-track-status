@@ -1,3 +1,4 @@
+import { clinicTitle } from '../shared/clinics'
 import { RaceWords } from '../shared/races'
 import type { Race } from '../shared/track'
 import { formatClock } from '../shared/trackTime'
@@ -7,23 +8,19 @@ export interface Slot {
   time: string
   what: string
   note: string
-  /** The free clinic, picked out from the rest. */
+  /** A free clinic, picked out from the rest. */
   isClinic?: boolean
 }
 
-/** A race day in order: the clinic if there is one, practice, then racing. */
+/** A race day in order: its clinics, earliest first, practice, then racing. */
 export function raceSlots(race: Race): Slot[] {
   return [
-    ...(race.clinic
-      ? [
-          {
-            time: race.clinic.start,
-            what: RaceWords.CLINIC,
-            note: `Until ${formatClock(race.clinic.end)}`,
-            isClinic: true,
-          },
-        ]
-      : []),
+    ...race.clinics.map((clinic) => ({
+      time: clinic.start,
+      what: clinicTitle(clinic),
+      note: `Until ${formatClock(clinic.end)}`,
+      isClinic: true,
+    })),
     {
       time: race.practiceStart,
       what: RaceWords.PRACTICE,

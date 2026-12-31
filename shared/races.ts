@@ -1,3 +1,4 @@
+import { clinicTitle, clinicsProblem, type ClinicProblem } from './clinics'
 import { RaceState, type Race } from './track'
 import {
   clockWindow,
@@ -6,9 +7,6 @@ import {
   isTrackDate,
   practiceWindow,
 } from './trackTime'
-
-/** Who runs the free clinics (D19). */
-export const CLINIC_COACH = 'Coach Donna'
 
 /**
  * What every rider should wear, new or not (D29): encouraged every ride,
@@ -42,9 +40,6 @@ export const NEW_RIDERS_INVITE = `New riders: come to the free clinic, then race
 
 /** What each part of a race day is called, wherever it's written. */
 export const RaceWords = {
-  CLINIC: `Free clinic with ${CLINIC_COACH}`,
-  /** Where there's no room for the coach's name: an alert. */
-  CLINIC_SHORT: 'Free clinic',
   PRACTICE: 'Practice & registration',
   RACING: 'Racing',
   RACING_AFTER: 'Racing starts right after',
@@ -130,11 +125,10 @@ export function raceDayLines(race: Race): string[] {
 /** A race day in order, one phrase each, for posts and the calendar. */
 export function raceDayPhrases(race: Race): string[] {
   return [
-    ...(race.clinic
-      ? [
-          `${RaceWords.CLINIC} ${clockWindow(race.clinic.start, race.clinic.end)}`,
-        ]
-      : []),
+    ...race.clinics.map(
+      (clinic) =>
+        `${clinicTitle(clinic)} ${clockWindow(clinic.start, clinic.end)}`,
+    ),
     `${RaceWords.PRACTICE} ${practiceWindow(race)}`,
     RaceWords.RACING_AFTER,
   ]
@@ -154,10 +148,6 @@ export const MAX_FEE = 1000
 export const RaceProblem = {
   TIME: 'Enter the practice & registration times.',
   ORDER: 'Practice & registration has to start before it ends.',
-  CLINIC_TIME: 'Enter both clinic times, or leave both empty for no clinic.',
-  CLINIC_ORDER: 'The clinic has to start before it ends.',
-  CLINIC_BEFORE:
-    'The clinic has to end by the time practice & registration starts.',
   NAME: `Give the race a name of ${MAX_NAME} letters at most, or leave it empty.`,
   FEE: `Enter the entry fee in whole dollars, up to $${MAX_FEE}, or leave it empty.`,
   POSTPONED_TO: 'Postpone a race to a later date, after today.',
@@ -166,22 +156,18 @@ export const RaceProblem = {
 export type RaceProblem = (typeof RaceProblem)[keyof typeof RaceProblem]
 
 /**
- * What's wrong with a race's practice & registration times, and its clinic's
- * (null or missing for none), if anything.
+ * What's wrong with a race's practice & registration times, and its
+ * clinics' (missing for none: clinicsProblem), if anything.
  */
 export function raceTimesProblem(
   start: unknown,
   end: unknown,
-  clinic: unknown = null,
-): RaceProblem | null {
+  clinics?: unknown,
+): RaceProblem | ClinicProblem | null {
   if (!isClockTime(start) || !isClockTime(end)) return RaceProblem.TIME
   // `HH:MM` strings order the same way the times do.
   if (start >= end) return RaceProblem.ORDER
-  if (clinic === null || clinic === undefined) return null
-  const { start: from, end: to } = clinic as Record<string, unknown>
-  if (!isClockTime(from) || !isClockTime(to)) return RaceProblem.CLINIC_TIME
-  if (from >= to) return RaceProblem.CLINIC_ORDER
-  return to <= start ? null : RaceProblem.CLINIC_BEFORE
+  return clinicsProblem(clinics, start)
 }
 
 /** A race's points: what a win counts for in the standings (user, 2026-12-13). */

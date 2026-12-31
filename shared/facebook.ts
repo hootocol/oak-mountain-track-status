@@ -1,3 +1,4 @@
+import { hasClinics } from './clinics'
 import { TRACK_NAME } from './place'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import {
@@ -27,7 +28,7 @@ const raceTimes = (race: Race) => raceDayLines(race).join('. ')
  * the first single point race is free.
  */
 const newRiders = (race: Race) =>
-  race.clinic ? `\n\n${NEW_RIDERS_INVITE}` : ''
+  hasClinics(race) ? `\n\n${NEW_RIDERS_INVITE}` : ''
 
 /** A ready-to-paste post for what the front page shows (D10). */
 export function statusPost(view: TrackViewState, url: string): string {

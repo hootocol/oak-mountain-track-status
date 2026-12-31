@@ -312,3 +312,94 @@
   margin: 0;
   white-space: nowrap;
 }
+
+/* A race's clinics in its sheet (user, 2026-12-31; D54): one line each with
+   Change, the open one in a green box, then a button to add each kind. */
+.clinics {
+  margin: 0;
+  padding: 0.75rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.clinics__list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clinics__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.clinics__text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.clinics__name {
+  padding: 0;
+  font-weight: 700;
+  color: var(--open);
+}
+
+.clinics .button {
+  width: auto;
+  margin-top: 0;
+  padding-block: 0.55rem;
+}
+
+.clinics__change {
+  flex: none;
+}
+
+.clinics__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.clinic-editor {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.9rem;
+  min-width: 0;
+  border: 2px solid var(--open);
+  border-radius: var(--radius);
+  background: var(--open-tint);
+}
+
+/* The box's own padding holds the name: no gap above it. */
+.clinic-editor > legend {
+  float: left;
+  width: 100%;
+}
+
+.clinic-editor .times {
+  margin: 0;
+}
+
+.clinic-editor__actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.clinic-editor__actions .button--dark {
+  flex: none;
+}
+
+.clinic-editor__actions .button--danger {
+  flex: none;
+  border-color: transparent;
+  background: none;
+}

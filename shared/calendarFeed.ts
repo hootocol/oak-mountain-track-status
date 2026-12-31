@@ -9,6 +9,7 @@ import {
   makeupNote,
   raceName,
 } from './races'
+import { clinicsPhrase, hasClinics } from './clinics'
 import { RaceState, type Race } from './track'
 import { DATE, TRACK_TIME_ZONE, shiftClock } from './trackTime'
 
@@ -95,18 +96,21 @@ const TIME_ZONE = [
 
 /**
  * `'Gold Cup at Oak Mountain BMX'`, `'Makeup race at Oak Mountain BMX'`, or
- * `'BMX race at Oak Mountain'`; and the clinic.
+ * `'BMX race at Oak Mountain'`; and its clinics.
  */
 function summary(race: Race): string {
   const name = raceName(race)
   const what = name ? `${name} at ${TRACK_NAME}` : 'BMX race at Oak Mountain'
   // A race that's off says so first: "Cancelled: ..." (D27).
   if (race.state !== RaceState.ON) return `${RaceOffWord[race.state]}: ${what}`
-  return race.clinic ? `${what}, free clinic first` : what
+  return hasClinics(race)
+    ? `${what}, ${clinicsPhrase(race.clinics).toLowerCase()} first`
+    : what
 }
 
 function event(race: Race, site: string, at: Date): string[] {
-  const start = race.clinic?.start ?? race.practiceStart
+  // Clinics are kept earliest first.
+  const start = race.clinics[0]?.start ?? race.practiceStart
   // A race that's off gives only why: no times, fee or invitation (D27).
   const off = raceOff(race)
   const note = makeupNote(race)
@@ -119,7 +123,7 @@ function event(race: Race, site: string, at: Date): string[] {
           ...raceDayPhrases(race).map((phrase) => `${phrase}.`),
           `${pointsPhrase(race.points)}.`,
           ...(race.fee === null ? [] : [`${entryPhrase(race.fee)}.`]),
-          ...(race.clinic ? ['', NEW_RIDERS_INVITE] : []),
+          ...(hasClinics(race) ? ['', NEW_RIDERS_INVITE] : []),
         ]),
     '',
     `Track status and schedule: ${site}`,

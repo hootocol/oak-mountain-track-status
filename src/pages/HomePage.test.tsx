@@ -3,7 +3,7 @@ import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLINIC_DATES } from '../navigation'
-import { RaceState, TrackStatus } from '../../shared/track'
+import { RaceState, TrackStatus, ClinicKind } from '../../shared/track'
 import { MEMBERSHIP_NOTE, RacePoints } from '../../shared/races'
 import { PlannedForecast } from '../../shared/outlook'
 import { CornerSky } from '../../shared/skyCorner'
@@ -12,13 +12,14 @@ import { SkyWords } from '../components/skyWords'
 import { fakeSite } from '../test/fakeApi'
 import { LAST_TRACK_KEY } from '../useTrack'
 import { HomePage } from './HomePage'
+import { newClinic } from '../../shared/clinics'
 
 // 10:00 am at the track on Saturday, December 19, 2026.
 const NOW = new Date('2026-12-19T16:00:00Z')
 const RACE = {
   practiceStart: '09:00',
   practiceEnd: '10:30',
-  clinic: null,
+  clinics: [],
   name: null,
   fee: null,
   points: RacePoints.SINGLE,
@@ -26,7 +27,7 @@ const RACE = {
   postponedTo: null,
   makeupFor: null,
 }
-const CLINIC = { start: '08:00', end: '09:00' }
+const CLINIC = [newClinic(ClinicKind.CLINIC, '08:00', '09:00')]
 
 beforeEach(() => {
   // A clean phone: no status remembered from another test.
@@ -227,7 +228,7 @@ describe('the track status', () => {
   })
 
   it('puts the free clinic on race day', async () => {
-    fakeSite({ races: [{ date: '2026-12-19', ...RACE, clinic: CLINIC }] })
+    fakeSite({ races: [{ date: '2026-12-19', ...RACE, clinics: CLINIC }] })
     render(<HomePage />)
     expect(await todaysTimes()).toEqual([
       '8:00 amFree clinic with Coach DonnaUntil 9:00 am',
@@ -393,7 +394,7 @@ describe('coming up', () => {
           date: '2027-01-09',
           practiceStart: '08:30',
           practiceEnd: '10:00',
-          clinic: null,
+          clinics: [],
           name: null,
           fee: null,
           points: RacePoints.SINGLE,
@@ -509,7 +510,7 @@ describe('coming up', () => {
         {
           date: '2026-12-26',
           ...RACE,
-          clinic: CLINIC,
+          clinics: CLINIC,
           state: RaceState.CANCELLED,
         },
       ],
@@ -522,8 +523,13 @@ describe('coming up', () => {
   it('lists a free clinic before a race, and invites new riders', async () => {
     fakeSite({
       races: [
-        { date: '2026-12-26', ...RACE, clinic: CLINIC },
+        { date: '2026-12-26', ...RACE, clinics: CLINIC },
         { date: '2027-01-09', ...RACE },
+        {
+          date: '2027-01-16',
+          ...RACE,
+          clinics: [newClinic(ClinicKind.STRIDER, '08:00', '09:00'), ...CLINIC],
+        },
       ],
     })
     render(<HomePage />)
@@ -532,6 +538,10 @@ describe('coming up', () => {
       '8:00 amFree clinic with Coach DonnaUntil 9:00 am',
     )
     expect(races[1]).not.toHaveTextContent('clinic')
+    // A tag for each kind (D54).
+    const tags = (race: HTMLElement) =>
+      [...race.querySelectorAll('.tag')].map((tag) => tag.textContent)
+    expect(tags(races[2])).toEqual(['Free clinic', 'Strider clinic'])
     const invite = screen.getByRole('region', { name: 'New to BMX?' })
     expect(invite).toHaveTextContent(
       'Come to a free clinic with Coach Donna, then race the same day.',

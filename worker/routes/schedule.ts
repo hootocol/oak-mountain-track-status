@@ -9,6 +9,7 @@ import { AdminPath, adminRoute } from '../../shared/apiPaths'
 import { ICS, raceCalendar } from '../../shared/calendarFeed'
 import { crewChangeAlert, makeupOffAlert } from '../../shared/crewAlerts'
 import { ContentType, Header, Method } from '../../shared/http'
+import { cleanClinics } from '../../shared/clinics'
 import { practiceTimesProblem } from '../../shared/practice'
 import {
   RacePoints,
@@ -47,14 +48,14 @@ const RACE_ROUTE = new RegExp(`^${RACES_ROUTE}/([^/]+)$`)
 const RACE_STATE_ROUTE = new RegExp(`^${RACES_ROUTE}/([^/]+)/state$`)
 
 const RACE_COLUMNS =
-  'race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points, state, postponed_to, makeup_for'
+  'race_date, practice_start, practice_end, clinics, name, fee, points, state, postponed_to, makeup_for'
 
 interface RaceRow {
   race_date: string
   practice_start: string
   practice_end: string
-  clinic_start: string | null
-  clinic_end: string | null
+  /** JSON: the race's clinics, earliest first (D54). */
+  clinics: string
   name: string | null
   fee: number | null
   points: RacePoints
@@ -68,10 +69,7 @@ function toRace(r: RaceRow): Race {
     date: r.race_date,
     practiceStart: r.practice_start,
     practiceEnd: r.practice_end,
-    clinic:
-      r.clinic_start !== null && r.clinic_end !== null
-        ? { start: r.clinic_start, end: r.clinic_end }
-        : null,
+    clinics: JSON.parse(r.clinics) as Clinic[],
     name: r.name,
     fee: r.fee,
     points: r.points,
@@ -297,8 +295,8 @@ async function announcePractice(
 interface RaceDetails {
   practiceStart: string
   practiceEnd: string
-  clinicStart: string | null
-  clinicEnd: string | null
+  /** JSON, as stored. */
+  clinics: string
   name: string | null
   fee: number | null
   /** Null: missing, from a page before points; what's set stays. */
@@ -307,18 +305,16 @@ interface RaceDetails {
 
 /** A race's details from what was sent, or the reason they can't be saved. */
 function raceDetailsOf(sent: Record<string, unknown>): RaceDetails {
-  const { practiceStart, practiceEnd, clinic, name, fee, points } = sent
+  const { practiceStart, practiceEnd, clinics = [], name, fee, points } = sent
   const problem =
-    raceTimesProblem(practiceStart, practiceEnd, clinic) ??
+    raceTimesProblem(practiceStart, practiceEnd, clinics) ??
     raceDetailsProblem(name, fee, points)
   if (problem) throw new Problem(400, problem)
-  const { start = null, end = null } = (clinic ?? {}) as Partial<Clinic>
   return {
     practiceStart: practiceStart as string,
     practiceEnd: practiceEnd as string,
-    clinicStart: start,
-    clinicEnd: end,
     // Missing means none: saving a race sets all of it.
+    clinics: JSON.stringify(cleanClinics(clinics as Clinic[])),
     name: typeof name === 'string' ? name.trim() : null,
     fee: typeof fee === 'number' ? fee : null,
     points: isRacePoints(points) ? points : null,
@@ -346,16 +342,15 @@ async function saveRaces(
     throw new Problem(400, ApiProblem.PAST)
   const details = raceDetailsOf(sent)
   const upsert = env.DB.prepare(
-    `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, COALESCE(?8, ${RacePoints.SINGLE}))
+    `INSERT INTO race (race_date, practice_start, practice_end, clinics, name, fee, points)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, COALESCE(?7, ${RacePoints.SINGLE}))
      ON CONFLICT (race_date) DO UPDATE SET
        practice_start = excluded.practice_start,
        practice_end = excluded.practice_end,
-       clinic_start = excluded.clinic_start,
-       clinic_end = excluded.clinic_end,
+       clinics = excluded.clinics,
        name = excluded.name,
        fee = excluded.fee,
-       points = COALESCE(?8, race.points)`,
+       points = COALESCE(?7, race.points)`,
   )
   await env.DB.batch(
     dates.map((date) =>
@@ -363,8 +358,7 @@ async function saveRaces(
         date,
         details.practiceStart,
         details.practiceEnd,
-        details.clinicStart,
-        details.clinicEnd,
+        details.clinics,
         details.name,
         details.fee,
         details.points,
@@ -471,14 +465,13 @@ async function setRaceState(
   if (addMakeup) {
     statements.push(
       env.DB.prepare(
-        `INSERT INTO race (race_date, practice_start, practice_end, clinic_start, clinic_end, name, fee, points, makeup_for)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO race (race_date, practice_start, practice_end, clinics, name, fee, points, makeup_for)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         moveTo,
         details?.practiceStart ?? race.practiceStart,
         details?.practiceEnd ?? race.practiceEnd,
-        details ? details.clinicStart : (race.clinic?.start ?? null),
-        details ? details.clinicEnd : (race.clinic?.end ?? null),
+        details?.clinics ?? JSON.stringify(race.clinics),
         details ? details.name : race.name,
         details ? details.fee : race.fee,
         details?.points ?? race.points,
@@ -489,14 +482,13 @@ async function setRaceState(
   if (keepMakeup && details) {
     statements.push(
       env.DB.prepare(
-        `UPDATE race SET practice_start = ?, practice_end = ?, clinic_start = ?,
-           clinic_end = ?, name = ?, fee = ?, points = COALESCE(?, points)
+        `UPDATE race SET practice_start = ?, practice_end = ?, clinics = ?,
+           name = ?, fee = ?, points = COALESCE(?, points)
          WHERE race_date = ?`,
       ).bind(
         details.practiceStart,
         details.practiceEnd,
-        details.clinicStart,
-        details.clinicEnd,
+        details.clinics,
         details.name,
         details.fee,
         details.points,

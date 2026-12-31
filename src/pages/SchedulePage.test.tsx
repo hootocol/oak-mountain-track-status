@@ -2,12 +2,15 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RaceState } from '../../shared/track'
+import { newClinic } from '../../shared/clinics'
+import { ClinicKind, RaceState } from '../../shared/track'
 import { DIRECTIONS } from '../directions'
 import { fakeSite } from '../test/fakeApi'
-import { MEMBERSHIP_NOTE, RaceWords, RacePoints } from '../../shared/races'
+import { MEMBERSHIP_NOTE, RacePoints } from '../../shared/races'
 import { CLINIC_DATES, Path } from '../navigation'
-import { CLINIC_DAY, SchedulePage } from './SchedulePage'
+import { SchedulePage } from './SchedulePage'
+
+const CLINIC_DAY = 'Free clinic, all riders welcome'
 import { ScheduleWords } from './scheduleWords'
 
 // 10:00 am at the track on Saturday, December 12, 2026.
@@ -15,7 +18,7 @@ const NOW = new Date('2026-12-12T16:00:00Z')
 const RACE = {
   practiceStart: '09:00',
   practiceEnd: '10:30',
-  clinic: null,
+  clinics: [],
   name: null,
   fee: null,
   points: RacePoints.SINGLE,
@@ -23,9 +26,9 @@ const RACE = {
   postponedTo: null,
   makeupFor: null,
 }
-const CLINIC = { start: '08:00', end: '09:00' }
+const CLINIC = [newClinic(ClinicKind.CLINIC, '08:00', '09:00')]
 const RACES = [
-  { date: '2026-12-19', ...RACE, clinic: CLINIC },
+  { date: '2026-12-19', ...RACE, clinics: CLINIC },
   { date: '2027-01-09', ...RACE, practiceStart: '12:00', practiceEnd: '13:30' },
 ]
 
@@ -76,7 +79,7 @@ describe('the race schedule', () => {
     expect(within(clinicDay).getByText(CLINIC_DAY)).toBeInTheDocument()
     const times = within(clinicDay).getByRole('list', { name: 'Times' })
     const [clinic, practice] = within(times).getAllByRole('listitem')
-    expect(clinic).toHaveTextContent(RaceWords.CLINIC)
+    expect(clinic).toHaveTextContent('Free clinic with Coach Donna')
     expect(clinic).toHaveClass('slots__slot--clinic')
     expect(practice).not.toHaveClass('slots__slot--clinic')
     // A race without one has neither.
@@ -84,6 +87,77 @@ describe('the race schedule', () => {
     const [plain] = within(january).getAllByRole('listitem')
     expect(plain).not.toHaveClass('race-card--clinic')
     expect(within(plain).queryByText(CLINIC_DAY)).toBeNull()
+  })
+
+  it('marks a day with both kinds of clinic, each in its time (D54)', async () => {
+    fakeSite({
+      races: [
+        {
+          date: '2026-12-19',
+          ...RACE,
+          practiceStart: '12:00',
+          practiceEnd: '13:30',
+          clinics: [
+            newClinic(ClinicKind.STRIDER, '10:30', '11:00'),
+            newClinic(ClinicKind.CLINIC, '11:00', '12:00'),
+          ],
+        },
+      ],
+    })
+    render(<SchedulePage />)
+    const december = await screen.findByRole('list', {
+      name: 'Races in December 2026',
+    })
+    const [day] = within(december).getAllByRole('listitem')
+    expect(day).toHaveClass('race-card--clinic')
+    expect(
+      within(day).getByText(
+        'Free clinic and strider clinic, all riders welcome',
+      ),
+    ).toBeInTheDocument()
+    const times = within(day).getByRole('list', { name: 'Times' })
+    const [strider, clinic, practice] = within(times).getAllByRole('listitem')
+    expect(strider).toHaveTextContent(
+      '10:30 amFree strider clinicUntil 11:00 am',
+    )
+    expect(clinic).toHaveTextContent(
+      '11:00 amFree clinic with Coach DonnaUntil 12:00 pm',
+    )
+    expect(strider).toHaveClass('slots__slot--clinic')
+    expect(clinic).toHaveClass('slots__slot--clinic')
+    expect(practice).not.toHaveClass('slots__slot--clinic')
+
+    await showCalendar()
+    expect(
+      screen.getByRole('button', {
+        name: 'Saturday, December 19, race with a free clinic and strider clinic',
+      }),
+    ).toBeInTheDocument()
+    // The key's mark covers either kind.
+    expect(document.querySelector('.month__key-clinic')).toHaveTextContent(
+      /^Free clinics first$/,
+    )
+  })
+
+  it('names a strider clinic alone as one (D54)', async () => {
+    fakeSite({
+      races: [
+        {
+          date: '2026-12-19',
+          ...RACE,
+          clinics: [newClinic(ClinicKind.STRIDER, '08:00', '09:00')],
+        },
+      ],
+    })
+    render(<SchedulePage />)
+    const december = await screen.findByRole('list', {
+      name: 'Races in December 2026',
+    })
+    const [day] = within(december).getAllByRole('listitem')
+    expect(
+      within(day).getByText('Free strider clinic, all riders welcome'),
+    ).toBeInTheDocument()
+    expect(day).not.toHaveTextContent('Coach Donna')
   })
 
   it("names the races and says what entry costs, when they're set", async () => {

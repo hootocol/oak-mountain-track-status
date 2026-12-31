@@ -1,6 +1,7 @@
 import { API } from './adminApp'
 import { OUTLOOK_WORDS, type PlannedDay, type PlannedForecast } from './outlook'
 import type { Closure } from './closures'
+import { CLINIC_COACH } from './clinics'
 import { COACH, CONTACT } from './contact'
 import { GOLD_CUP_2027, type Qualifier } from './goldCup'
 import { DIRECTION_STEPS, SITE_DOMAIN, TRACK_NAME, TRACK_WHERE } from './place'
@@ -12,7 +13,6 @@ import {
   type SheetWanted,
 } from './motoSheets'
 import {
-  CLINIC_COACH,
   LOANERS,
   MEMBERSHIP_NOTE,
   RIDER_GEAR,
@@ -258,7 +258,7 @@ Race series: racing locals at Oak Mountain is a great time on its own, and there
 
 Bike numbers (rulebook VIII, Rider Identification): every USA BMX member has an eight-digit serial number, their membership number; it's shown at registration and printed by their name on the day's moto sheets, or no points are given. A bike number is never the whole serial number. The last 3 digits of the serial number are a rider's default bike number, used only by a rider with no earned number; the rulebook gives no colors for its plate. An earned number is the rider's ranking at the end of a points season (glossary), each kind with its plate's colors: a district number, the rider's place in the year-end district standings, the number before their name there, so a rider ranked 308th in their district can race 308 (rulebook VI.A.15; the #1 is the most district points), black on white; a state number, white on blue for Expert, Girls Expert and Cruiser, white on green for Novice and Intermediate, used only at races in the rider's home state, never at National or Gold Cup Final weekends, until the next year's State Championship Final; a Gold Cup number, #1 to 3, black on yellow; the Race of Champions #1, white or black on red; a National Age Group number (boys 1 to 20, Girls Expert 1 to 15, Cruiser and Girls Cruiser 1 to 10), white on grey; a national number, #1 to 99, white on black; Men Pro, Women Pro and Vet Pro numbers, black on white; Men and Women Junior numbers, white on black; and UCI World #1 to 8, black on white with a small W. How many plates each series awards, and to whom, is in the rulebook. When riders in a class share a number, the track may give a letter in staging (like 1A), which stays on the plate for the day's race. The number on the bike must be the one on the moto sheet, or the rider may not be scored (rulebook XV).
 
-Clinics: free clinics with ${CLINIC_COACH} before some races, no sign-up, and every rider is welcome, not just new riders.
+Clinics: free clinics with ${CLINIC_COACH} before some races, no sign-up, and every rider is welcome, not just new riders. Some races also have a free strider clinic, for riders on strider bikes.
 
 What to wear: ${RIDER_GEAR} An open-face or full-face helmet is fine, to ride or to race; full-face is recommended.
 

@@ -18,9 +18,10 @@ import {
 import { CONTACT } from './contact'
 import { DIRECTION_STEPS } from './place'
 import { MEMBERSHIP_NOTE, RIDER_GEAR, RacePoints } from './races'
-import { RaceState, TrackStatus, type Race } from './track'
+import { RaceState, TrackStatus, type Race, ClinicKind } from './track'
 import type { BmxEvent } from './usaBmxEvents'
 import { Sky } from './weather'
+import { newClinic } from './clinics'
 
 // Noon at the track on Friday, December 18, 2026.
 const NOW = new Date('2026-12-18T18:00:00Z')
@@ -29,7 +30,7 @@ const race = (date: string, more: Partial<Race> = {}): Race => ({
   date,
   practiceStart: '12:00',
   practiceEnd: '13:30',
-  clinic: null,
+  clinics: [],
   name: null,
   fee: 10,
   points: RacePoints.SINGLE,
@@ -219,6 +220,15 @@ describe('what the track guide says', () => {
   it("keeps the forecast's reminder to forecasts", () => {
     expect(ASK_RULES).toContain(
       'Never add it to any other answer, such as one about a moto sheet.',
+    )
+  })
+
+  it('knows about strider clinics too (D54)', () => {
+    const clinics = TRACK_GUIDE.split('\n').find((line) =>
+      line.startsWith('Clinics:'),
+    )
+    expect(clinics).toBe(
+      'Clinics: free clinics with Coach Donna before some races, no sign-up, and every rider is welcome, not just new riders. Some races also have a free strider clinic, for riders on strider bikes.',
     )
   })
 
@@ -807,7 +817,7 @@ describe('the facts sent with a question', () => {
     const text = facts({
       races: [
         race('2027-06-05', {
-          clinic: { start: '11:00', end: '12:00' },
+          clinics: [newClinic(ClinicKind.CLINIC, '11:00', '12:00')],
           name: 'Gold Cup',
           fee: 35,
         }),

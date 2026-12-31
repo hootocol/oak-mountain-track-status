@@ -1,3 +1,4 @@
+import { hasClinics } from '../../shared/clinics'
 import { holidayAt } from '../../shared/holidays'
 import { isRaceOn, trackView } from '../../shared/track'
 import { trackDate, trackTimeOfDay } from '../../shared/trackTime'
@@ -70,7 +71,9 @@ export function HomePage() {
         <UpcomingRaces races={races} today={today} />
       </div>
       <div className="home">
-        {races?.some((race) => race.clinic && isRaceOn(race)) && <NewRiders />}
+        {races?.some((race) => hasClinics(race) && isRaceOn(race)) && (
+          <NewRiders />
+        )}
         <WeatherPanel weather={weather} today={today} />
         <div>
           <PracticeNote />

@@ -14,13 +14,14 @@ import {
 } from './alerts'
 import { toBase64Url } from './base64url'
 import { RacePoints } from './races'
-import { RaceState, TrackStatus, type Race } from './track'
+import { RaceState, TrackStatus, type Race, ClinicKind } from './track'
+import { newClinic } from './clinics'
 
 const RACE: Race = {
   date: '2026-12-19',
   practiceStart: '09:00',
   practiceEnd: '10:30',
-  clinic: null,
+  clinics: [],
   name: null,
   fee: 10,
   points: RacePoints.SINGLE,
@@ -134,7 +135,7 @@ describe('alert wording', () => {
       raceDayAlert({
         ...RACE,
         name: 'Gold Cup',
-        clinic: { start: '08:00', end: '09:00' },
+        clinics: [newClinic(ClinicKind.CLINIC, '08:00', '09:00')],
       }),
     ).toEqual({
       title: 'Race day: Gold Cup',
@@ -143,6 +144,30 @@ describe('alert wording', () => {
       tag: 'race-day-2026-12-19',
     })
     expect(raceDayAlert(RACE).title).toBe('Race day today!')
+  })
+
+  it('gives the clinics their times on the morning of a race, as fits (D54)', () => {
+    expect(
+      raceDayAlert({
+        ...RACE,
+        clinics: [
+          newClinic(ClinicKind.STRIDER, '07:30', '08:00'),
+          { ...newClinic(ClinicKind.CLINIC, '08:00', '09:00'), coach: null },
+        ],
+      }).body,
+    ).toBe(
+      'Free clinics from 7:30 am. Practice & registration 9:00 am to 10:30 am.',
+    )
+    // One too long to list says when it starts.
+    expect(
+      raceDayAlert({
+        ...RACE,
+        practiceStart: '08:00',
+        clinics: [newClinic(ClinicKind.STRIDER, '07:30', '08:00')],
+      }).body,
+    ).toBe(
+      'Free strider clinic from 7:30 am. Practice & registration 8:00 am to 10:30 am.',
+    )
   })
 
   it('says a makeup is a makeup, in every race alert (user, 2026-12-15; D42)', () => {

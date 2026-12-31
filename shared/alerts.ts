@@ -3,6 +3,7 @@ import { fromBase64Url } from './base64url'
 import { NO_LEAD_ALERT } from './crew'
 import { seesEverything, type StaffRole } from './people'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
+import { clinicName, clinicsName } from './clinics'
 import { MakeupWords, RaceWords, isMakeup, raceName } from './races'
 import { WHATS_NEW_URL, type Release } from './releases'
 import { RaceState, TrackStatus, type Practice, type Race } from './track'
@@ -468,10 +469,21 @@ export function raceDayAlert(race: Race): Alert {
         : `${name} today!`
       : `Race day: ${name}`
   })
-  const clinic = race.clinic
-    ? `${RaceWords.CLINIC_SHORT} ${clockWindow(race.clinic.start, race.clinic.end)}. `
-    : ''
-  const when = `${clinic}${RaceWords.PRACTICE} ${practiceWindow(race)}.`
+  // No room for the coaches' names; with no room for each clinic's times
+  // either, when the first starts (D54).
+  const practice = `${RaceWords.PRACTICE} ${practiceWindow(race)}.`
+  const listed = race.clinics
+    .map(
+      (clinic) =>
+        `${clinicName(clinic)} ${clockWindow(clinic.start, clinic.end)}. `,
+    )
+    .join('')
+  const [first] = race.clinics
+  const fits = (body: string) => characters(body).length <= ALERT_BODY_MAX
+  const when =
+    first === undefined || fits(`${listed}${practice}`)
+      ? `${listed}${practice}`
+      : `${clinicsName(race.clinics)} from ${formatClock(first.start)}. ${practice}`
   // Which race a makeup makes up, when there's room (D42): a clinic's time,
   // to act on, wins over it, so a makeup with a clinic leaves it out (its
   // title still says makeup).
@@ -480,7 +492,7 @@ export function raceDayAlert(race: Race): Alert {
     : when
   return {
     title,
-    body: characters(madeUp).length <= ALERT_BODY_MAX ? madeUp : when,
+    body: fits(madeUp) ? madeUp : when,
     url: '/',
     tag: AlertTag.raceDay(race.date),
   }

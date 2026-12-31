@@ -1,3 +1,4 @@
+import { clinicsPhrase, hasClinics } from '../../shared/clinics'
 import { MakeupWords, isMakeup, raceName, raceOff } from '../../shared/races'
 import { isRaceOn, type Race } from '../../shared/track'
 import { formatTrackDate } from '../../shared/trackTime'
@@ -14,7 +15,10 @@ function raceDayLabel(race: Race): string {
         ? MakeupWords.RACE.toLowerCase()
         : 'race'
       : `race: ${raceName(race)}`
-  return `${formatTrackDate(race.date)}, ${what}${race.clinic ? ' with a free clinic' : ''}${off ? ` (${off[0].toLowerCase()}${off.slice(1)})` : ''}`
+  const clinics = hasClinics(race)
+    ? ` with a ${clinicsPhrase(race.clinics).toLowerCase()}`
+    : ''
+  return `${formatTrackDate(race.date)}, ${what}${clinics}${off ? ` (${off[0].toLowerCase()}${off.slice(1)})` : ''}`
 }
 
 /**
@@ -65,7 +69,7 @@ export function RaceMonth({
               <button
                 key={date}
                 type="button"
-                className={`month__day month__day--race${isRaceOn(race) ? '' : ' month__day--off'}${race.clinic ? ' month__day--clinic' : ''}${isToday}`}
+                className={`month__day month__day--race${isRaceOn(race) ? '' : ' month__day--off'}${hasClinics(race) ? ' month__day--clinic' : ''}${isToday}`}
                 aria-label={raceDayLabel(race)}
                 disabled={busy}
                 onClick={() => onOpen(race)}
@@ -106,7 +110,7 @@ export function RaceMonth({
       </div>
       <p className="month__key" aria-hidden="true">
         <span className="month__key-race">Race</span>
-        <span className="month__key-clinic">Free clinic first</span>
+        <span className="month__key-clinic">Free clinics first</span>
       </p>
     </div>
   )

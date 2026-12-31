@@ -5,7 +5,8 @@ import {
   raceCalendarDate,
   raceCalendarPath,
 } from './calendarFeed'
-import { RaceState, type Race } from './track'
+import { RaceState, type Race, ClinicKind } from './track'
+import { newClinic } from './clinics'
 
 const SITE = 'https://bmxtrackstatus.com'
 const STAMP = new Date('2026-12-12T15:30:00Z')
@@ -13,7 +14,7 @@ const RACE: Race = {
   date: '2026-12-19',
   practiceStart: '09:00',
   practiceEnd: '10:30',
-  clinic: null,
+  clinics: [],
   name: null,
   fee: null,
   points: RacePoints.SINGLE,
@@ -21,7 +22,10 @@ const RACE: Race = {
   postponedTo: null,
   makeupFor: null,
 }
-const WITH_CLINIC: Race = { ...RACE, clinic: { start: '08:00', end: '09:00' } }
+const WITH_CLINIC: Race = {
+  ...RACE,
+  clinics: [newClinic(ClinicKind.CLINIC, '08:00', '09:00')],
+}
 
 /** The calendar's lines, unfolded, without the line breaks. */
 function lines(calendar: string): string[] {
@@ -111,6 +115,24 @@ describe('the race calendar riders subscribe to', () => {
     // A race that's on says nothing about it.
     const [on] = events(raceCalendar([RACE], SITE, STAMP))
     expect(on.some((l) => l.startsWith('STATUS:'))).toBe(false)
+  })
+
+  it('starts with the earliest clinic, and names both (D54)', () => {
+    const both: Race = {
+      ...RACE,
+      clinics: [
+        newClinic(ClinicKind.STRIDER, '07:30', '08:00'),
+        newClinic(ClinicKind.CLINIC, '08:00', '09:00'),
+      ],
+    }
+    const [event] = events(raceCalendar([both], SITE, STAMP))
+    expect(event).toContain('DTSTART;TZID=America/Chicago:20261219T073000')
+    expect(event).toContain(
+      'SUMMARY:BMX race at Oak Mountain\\, free clinic and strider clinic first',
+    )
+    expect(event.find((l) => l.startsWith('DESCRIPTION:'))).toMatch(
+      /^DESCRIPTION:Free strider clinic 7:30 am to 8:00 am\.\\nFree clinic with Coach Donna 8:00 am to 9:00 am\.\\nPractice/,
+    )
   })
 
   it('starts with the clinic when there is one, and invites new riders', () => {

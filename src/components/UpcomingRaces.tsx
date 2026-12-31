@@ -1,3 +1,5 @@
+import { Fragment } from 'react'
+import { clinicKinds, clinicTag } from '../../shared/clinics'
 import { USUAL_PRACTICE } from '../../shared/practice'
 import {
   LOANERS,
@@ -54,14 +56,14 @@ export function DatePlate({
   )
 }
 
-/** Marks a race with a clinic before it; the space keeps it apart when read aloud. */
-export function ClinicTag() {
-  return (
-    <>
+/** A tag for each kind of clinic a race has (D54); the spaces keep them apart when read aloud. */
+export function ClinicTags({ race }: { race: Race }) {
+  return clinicKinds(race.clinics).map((kind) => (
+    <Fragment key={kind}>
       {' '}
-      <span className="tag">Free clinic</span>{' '}
-    </>
-  )
+      <span className="tag">{clinicTag(kind)}</span>{' '}
+    </Fragment>
+  ))
 }
 
 /** Why a race is off, in place of its times (D27). */
@@ -155,7 +157,7 @@ function LaterRace({ race }: { race: Race }) {
       ) : (
         <>
           <span className="next-race__times">
-            {race.clinic && <ClinicTag />}
+            <ClinicTags race={race} />
             <b>
               <abbr title={RaceWords.PRACTICE} aria-hidden="true">
                 {PRACTICE_SHORT}

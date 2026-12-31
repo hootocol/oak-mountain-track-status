@@ -154,7 +154,7 @@ const RACE: Race = {
   date: '2026-12-19',
   practiceStart: '09:00',
   practiceEnd: '10:30',
-  clinic: null,
+  clinics: [],
   name: null,
   fee: null,
   points: RacePoints.SINGLE,

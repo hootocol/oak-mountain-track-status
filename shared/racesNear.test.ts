@@ -22,7 +22,7 @@ const race = (date: string, more: Partial<Race> = {}): Race => ({
   date,
   practiceStart: '12:00',
   practiceEnd: '13:30',
-  clinic: null,
+  clinics: [],
   name: null,
   fee: 10,
   points: RacePoints.SINGLE,

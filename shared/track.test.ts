@@ -22,13 +22,15 @@ import {
   isTrackStatus,
   nextRace,
   trackView,
+  ClinicKind,
 } from './track'
+import { ClinicProblem, newClinic } from './clinics'
 
 const race: Race = {
   date: '2026-12-19',
   practiceStart: '09:00',
   practiceEnd: '10:30',
-  clinic: null,
+  clinics: [],
   name: null,
   fee: null,
   points: RacePoints.SINGLE,
@@ -42,7 +44,10 @@ const goldCup: Race = {
   fee: 35,
   points: RacePoints.TRIPLE,
 }
-const withClinic: Race = { ...race, clinic: { start: '08:00', end: '09:00' } }
+const withClinic: Race = {
+  ...race,
+  clinics: [newClinic(ClinicKind.CLINIC, '08:00', '09:00')],
+}
 const practice: Practice = {
   date: '2026-12-15',
   start: '17:00',
@@ -222,27 +227,14 @@ describe('race times', () => {
     expect(raceTimesProblem('09:00', undefined)).toBe(RaceProblem.TIME)
   })
 
-  it('takes a clinic that ends by the time practice & registration starts', () => {
-    expect(
-      raceTimesProblem('09:00', '10:30', { start: '08:00', end: '09:00' }),
-    ).toBeNull()
-    expect(raceTimesProblem('09:00', '10:30', null)).toBeNull()
-    expect(raceTimesProblem('09:00', '10:30', undefined)).toBeNull()
-    expect(
-      raceTimesProblem('09:00', '10:30', { start: '08:00', end: '09:15' }),
-    ).toBe(RaceProblem.CLINIC_BEFORE)
-  })
-
-  it("needs a clinic's times, in order", () => {
-    expect(
-      raceTimesProblem('09:00', '10:30', { start: '', end: '08:30' }),
-    ).toBe(RaceProblem.CLINIC_TIME)
-    expect(raceTimesProblem('09:00', '10:30', '08:00')).toBe(
-      RaceProblem.CLINIC_TIME,
+  it("checks its clinics against practice & registration's start (D54)", () => {
+    const clinic = newClinic(ClinicKind.CLINIC, '08:00', '09:00')
+    expect(raceTimesProblem('09:00', '10:30', [clinic])).toBeNull()
+    expect(raceTimesProblem('09:00', '10:30')).toBeNull()
+    expect(raceTimesProblem('08:30', '10:30', [clinic])).toBe(
+      ClinicProblem.BEFORE,
     )
-    expect(
-      raceTimesProblem('09:00', '10:30', { start: '08:30', end: '08:30' }),
-    ).toBe(RaceProblem.CLINIC_ORDER)
+    expect(raceTimesProblem('09:00', '10:30', clinic)).toBe(ClinicProblem.LIST)
   })
 })
 
@@ -283,6 +275,22 @@ describe('posts for Facebook', () => {
   it('gets excited on race day', () => {
     expect(statusPost({ kind: TrackView.RACE_DAY, race }, URL)).toBe(
       "It's RACE DAY at Oak Mountain BMX! 🏁\n\nPractice & registration 9:00 am to 10:30 am. Racing starts right after! Single point.\n\nTrack status: https://example.org",
+    )
+  })
+
+  it('puts each clinic first, earliest first, with its coach (D54)', () => {
+    const both: Race = {
+      ...race,
+      clinics: [
+        {
+          ...newClinic(ClinicKind.STRIDER, '07:30', '08:00'),
+          coach: 'Coach Sam',
+        },
+        newClinic(ClinicKind.CLINIC, '08:00', '09:00'),
+      ],
+    }
+    expect(nextRacePost(both, URL)).toContain(
+      '\n\nFree strider clinic with Coach Sam 7:30 am to 8:00 am. Free clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am',
     )
   })
 

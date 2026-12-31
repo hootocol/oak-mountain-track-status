@@ -548,7 +548,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
               date,
               practiceStart: body.practiceStart,
               practiceEnd: body.practiceEnd,
-              clinic: body.clinic ?? null,
+              clinics: body.clinics ?? [],
               name: body.name ?? null,
               fee: body.fee ?? null,
               points: body.points ?? RacePoints.SINGLE,

@@ -31,7 +31,7 @@ import { ClosureProblem } from '../../shared/closures'
 import { ADMIN_APP } from '../adminApp'
 import { RaceProblem, USUAL_RACE, RacePoints } from '../../shared/races'
 import type { Race } from '../../shared/track'
-import { RaceState, TrackStatus } from '../../shared/track'
+import { RaceState, TrackStatus, ClinicKind } from '../../shared/track'
 import { AdminPath } from '../../shared/apiPaths'
 import { Method } from '../../shared/http'
 import { MOTO_LIMITS_PATH, MotoLimitProblem } from '../../shared/motoUse'
@@ -79,6 +79,7 @@ import { PEOPLE_PATH, StaffRole, personPath } from '../../shared/people'
 import { PeopleWords } from './admin/peopleWords'
 import { LeadWords } from './admin/leadWords'
 import { SLIDE_MS } from '../swipeTabs'
+import { ClinicProblem, newClinic } from '../../shared/clinics'
 
 // 8:00 am at the track on Friday, December 11, 2026.
 const NOW = new Date('2026-12-11T14:00:00Z')
@@ -88,7 +89,7 @@ const IPHONE =
 const SETUP = {
   practiceStart: '09:00',
   practiceEnd: '10:30',
-  clinic: null,
+  clinics: [],
   name: null,
   fee: null,
   points: RacePoints.SINGLE,
@@ -1718,119 +1719,163 @@ describe('races: changing one', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('adds a free clinic, an hour by default, ending when practice starts', async () => {
+  /** The race sheet's clinics, and one clinic opened in it to change. */
+  const clinicsIn = (race: ReturnType<typeof inSheet>) =>
+    within(race.getByRole('group', { name: 'Clinics first' }))
+  const clinicLines = (race: ReturnType<typeof inSheet>) =>
+    clinicsIn(race)
+      .queryAllByRole('listitem')
+      .map((line) => line.textContent)
+
+  it('adds a clinic with Coach Donna, the hour before practice (user, 2026-12-31; D54)', async () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
-    const clinic = race.getByRole('switch', { name: 'Free clinic first' })
-    expect(clinic).toHaveAttribute('aria-checked', 'false')
-    expect(clinic).toHaveAccessibleDescription(
-      'Coach Donna, ends when practice starts',
+    expect(clinicLines(race)).toEqual([])
+    await user.click(
+      clinicsIn(race).getByRole('button', { name: 'Add a clinic' }),
     )
-    expect(race.queryByRole('radiogroup', { name: 'Clinic length' })).toBeNull()
+    const opened = within(race.getByRole('group', { name: 'Free clinic' }))
+    expect(opened.getByLabelText('Coach')).toHaveValue('Coach Donna')
+    expect(opened.getByLabelText('Starts')).toHaveValue('08:00')
+    expect(opened.getByLabelText('Ends')).toHaveValue('09:00')
+    expect(
+      opened.getByText('Ends by 9:00 am, when practice & registration starts.'),
+    ).toBeInTheDocument()
+    await user.click(opened.getByRole('button', { name: 'Done' }))
+    expect(race.queryByRole('group', { name: 'Free clinic' })).toBeNull()
+    expect(clinicLines(race)).toEqual([
+      'Free clinicWith Coach Donna, 8:00 am to 9:00 amChange',
+    ])
+    // One of each kind.
+    expect(
+      clinicsIn(race).queryByRole('button', { name: 'Add a clinic' }),
+    ).toBeNull()
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(lastChange()?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...SETUP,
+      clinics: [newClinic(ClinicKind.CLINIC, '08:00', '09:00')],
+    })
+  })
+
+  it('adds a strider clinic with no coach, at any time before practice (D54)', async () => {
+    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
+    const race = await openRace(user, /December 19/)
+    await user.click(
+      clinicsIn(race).getByRole('button', { name: 'Add a strider clinic' }),
+    )
+    const opened = within(
+      race.getByRole('group', { name: 'Free strider clinic' }),
+    )
+    const coach = opened.getByLabelText('Coach')
+    expect(coach).toHaveValue('')
+    expect(coach).toHaveAttribute('placeholder', "Who's teaching, if you know")
+    await user.clear(opened.getByLabelText('Starts'))
+    await user.type(opened.getByLabelText('Starts'), '0815')
+    await user.clear(opened.getByLabelText('Ends'))
+    await user.type(opened.getByLabelText('Ends'), '0845')
+    await user.click(opened.getByRole('button', { name: 'Done' }))
+    expect(clinicLines(race)).toEqual([
+      'Free strider clinic8:15 am to 8:45 amChange',
+    ])
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(lastChange()?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...SETUP,
+      clinics: [newClinic(ClinicKind.STRIDER, '08:15', '08:45')],
+    })
+  })
+
+  it("changes a saved clinic's coach, and removes another (D54)", async () => {
+    const user = await openRaces({
+      races: [
+        {
+          date: '2026-12-19',
+          ...RACE,
+          clinics: [
+            newClinic(ClinicKind.STRIDER, '07:30', '08:00'),
+            newClinic(ClinicKind.CLINIC, '08:00', '09:00'),
+          ],
+        },
+      ],
+    })
+    const race = await openRace(user, /December 19/)
+    // Earliest first, and no more to add.
+    expect(clinicLines(race)).toEqual([
+      'Free strider clinic7:30 am to 8:00 amChange',
+      'Free clinicWith Coach Donna, 8:00 am to 9:00 amChange',
+    ])
+    expect(clinicsIn(race).queryByRole('button', { name: /^Add/ })).toBeNull()
+    const [strider, clinic] = clinicsIn(race).getAllByRole('button', {
+      name: 'Change',
+    })
+    await user.click(strider)
+    const opened = within(
+      race.getByRole('group', { name: 'Free strider clinic' }),
+    )
+    await user.type(opened.getByLabelText('Coach'), 'Coach Sam')
+    await user.click(opened.getByRole('button', { name: 'Done' }))
     await user.click(clinic)
-    const length = within(
-      race.getByRole('radiogroup', { name: 'Clinic length' }),
+    await user.click(
+      within(race.getByRole('group', { name: 'Free clinic' })).getByRole(
+        'button',
+        { name: 'Remove this clinic' },
+      ),
     )
-    expect(length.getByRole('radio', { name: '1 hour' })).toBeChecked()
-    expect(length.getByRole('radio', { name: '2 hours' })).not.toBeChecked()
-    expect(race.getByText('8:00 am to 9:00 am')).toBeInTheDocument()
+    expect(clinicLines(race)).toEqual([
+      'Free strider clinicWith Coach Sam, 7:30 am to 8:00 amChange',
+    ])
+    expect(
+      clinicsIn(race).getByRole('button', { name: 'Add a clinic' }),
+    ).toBeInTheDocument()
     await user.click(race.getByRole('button', { name: 'Save' }))
     expect(lastChange()?.body).toEqual({
       dates: ['2026-12-19'],
       ...SETUP,
-      clinic: { start: '08:00', end: '09:00' },
+      clinics: [
+        {
+          ...newClinic(ClinicKind.STRIDER, '07:30', '08:00'),
+          coach: 'Coach Sam',
+        },
+      ],
     })
   })
 
-  it('makes the clinic two hours in one tap (user, 2026-12-15)', async () => {
+  it('names no coach when the coach is emptied (D54)', async () => {
+    const user = await openRaces({
+      races: [
+        {
+          date: '2026-12-19',
+          ...RACE,
+          clinics: [newClinic(ClinicKind.CLINIC, '08:00', '09:00')],
+        },
+      ],
+    })
+    const race = await openRace(user, /December 19/)
+    await user.click(clinicsIn(race).getByRole('button', { name: 'Change' }))
+    await user.clear(race.getByLabelText('Coach'))
+    await user.click(race.getByRole('button', { name: 'Save' }))
+    expect(lastChange()?.body).toEqual({
+      dates: ['2026-12-19'],
+      ...SETUP,
+      clinics: [
+        { ...newClinic(ClinicKind.CLINIC, '08:00', '09:00'), coach: null },
+      ],
+    })
+  })
+
+  it('says a clinic has to end by practice, and saves nothing (D54)', async () => {
     const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
     const race = await openRace(user, /December 19/)
-    await user.click(race.getByRole('switch', { name: 'Free clinic first' }))
-    await user.click(race.getByRole('radio', { name: '2 hours' }))
-    expect(race.getByRole('radio', { name: '1 hour' })).not.toBeChecked()
-    expect(race.getByText('7:00 am to 9:00 am')).toBeInTheDocument()
+    await user.click(
+      clinicsIn(race).getByRole('button', { name: 'Add a clinic' }),
+    )
+    const opened = within(race.getByRole('group', { name: 'Free clinic' }))
+    await user.clear(opened.getByLabelText('Ends'))
+    await user.type(opened.getByLabelText('Ends'), '0930')
     await user.click(race.getByRole('button', { name: 'Save' }))
-    expect(lastChange()?.body).toEqual({
-      dates: ['2026-12-19'],
-      ...SETUP,
-      clinic: { start: '07:00', end: '09:00' },
-    })
-  })
-
-  it('moves the clinic with practice', async () => {
-    const user = await openRaces({ races: [{ date: '2026-12-19', ...RACE }] })
-    const race = await openRace(user, /December 19/)
-    await user.click(race.getByRole('switch', { name: 'Free clinic first' }))
-    await user.clear(race.getByLabelText('Starts'))
-    await user.type(race.getByLabelText('Starts'), '0930')
-    await user.click(race.getByRole('button', { name: 'Save' }))
-    expect(lastChange()?.body).toEqual({
-      dates: ['2026-12-19'],
-      ...SETUP,
-      practiceStart: '09:30',
-      clinic: { start: '08:30', end: '09:30' },
-    })
-  })
-
-  it('opens a saved clinic on its length', async () => {
-    const user = await openRaces({
-      races: [
-        {
-          date: '2026-12-19',
-          ...RACE,
-          clinic: { start: '07:00', end: '09:00' },
-        },
-      ],
-    })
-    const race = await openRace(user, /December 19/)
-    expect(race.getByRole('radio', { name: '2 hours' })).toBeChecked()
-  })
-
-  it("keeps a clinic's own times until a length is picked", async () => {
-    const user = await openRaces({
-      races: [
-        {
-          date: '2026-12-19',
-          ...RACE,
-          clinic: { start: '07:30', end: '08:30' },
-        },
-      ],
-    })
-    const race = await openRace(user, /December 19/)
-    expect(race.getByRole('radio', { name: '1 hour' })).not.toBeChecked()
-    expect(race.getByRole('radio', { name: '2 hours' })).not.toBeChecked()
-    expect(race.getByText('7:30 am to 8:30 am')).toBeInTheDocument()
-    await user.click(race.getByRole('button', { name: 'Save' }))
-    expect(lastChange()?.body).toEqual({
-      dates: ['2026-12-19'],
-      ...SETUP,
-      clinic: { start: '07:30', end: '08:30' },
-    })
-    await openRace(user, /December 19/)
-    await user.click(screen.getByRole('radio', { name: '1 hour' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(lastChange()?.body).toEqual({
-      dates: ['2026-12-19'],
-      ...SETUP,
-      clinic: { start: '08:00', end: '09:00' },
-    })
-  })
-
-  it('takes a clinic off', async () => {
-    const user = await openRaces({
-      races: [
-        {
-          date: '2026-12-19',
-          ...RACE,
-          clinic: { start: '08:00', end: '09:00' },
-        },
-      ],
-    })
-    const race = await openRace(user, /December 19/)
-    expect(race.getByRole('radio', { name: '1 hour' })).toBeChecked()
-    await user.click(race.getByRole('switch', { name: 'Free clinic first' }))
-    await user.click(race.getByRole('button', { name: 'Save' }))
-    expect(lastChange()?.body).toEqual({ dates: ['2026-12-19'], ...SETUP })
+    expect(screen.getByRole('alert')).toHaveTextContent(ClinicProblem.BEFORE)
+    expect(site.calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
   it('names a race, and sets the fee in one tap', async () => {
@@ -2016,7 +2061,7 @@ describe('races: changing one', () => {
       date: '2026-12-19',
       practiceStart: '08:30',
       practiceEnd: '10:00',
-      clinic: { start: '07:30', end: '08:30' },
+      clinics: [newClinic(ClinicKind.CLINIC, '07:30', '08:30')],
       name: 'Gold Cup',
       fee: 35,
       points: RacePoints.TRIPLE,

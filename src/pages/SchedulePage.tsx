@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CALENDAR_PATH, raceCalendarPath } from '../../shared/calendarFeed'
+import { clinicsPhrase, hasClinics } from '../../shared/clinics'
 import {
   NEW_RIDERS_INVITE,
   isMakeup,
@@ -37,8 +38,9 @@ import { CantReach } from '../components/CantReach'
 import { useMonth } from '../useMonth'
 import { useTrack } from '../useTrack'
 
-/** Across the top of a race with a free clinic first (D19). */
-export const CLINIC_DAY = 'Free clinic, all riders welcome'
+/** Across the top of a race with clinics first (D19, D54). */
+const clinicDay = (race: Race) =>
+  `${clinicsPhrase(race.clinics)}, all riders welcome`
 
 /**
  * Clinic days only, from the address: "See the clinic dates" opens it so,
@@ -72,7 +74,7 @@ function RaceList({ races }: { races: Race[] }) {
           <h2 className="race-schedule__month">{name}</h2>
           <ol className="race-schedule__races" aria-label={`Races in ${name}`}>
             {inMonth.map((race) => {
-              const isClinicDay = race.clinic !== null && isRaceOn(race)
+              const isClinicDay = hasClinics(race) && isRaceOn(race)
               return (
                 <li
                   key={race.date}
@@ -81,7 +83,7 @@ function RaceList({ races }: { races: Race[] }) {
                   {isClinicDay && (
                     <p className="race-card__clinic">
                       <BikeIcon />
-                      {CLINIC_DAY}
+                      {clinicDay(race)}
                     </p>
                   )}
                   <DatePlate
@@ -128,7 +130,9 @@ function RaceDetails({ race, onClose }: { race: Race; onClose: () => void }) {
               <MembershipNote />
             </>
           )}
-          {race.clinic && <p className="sheet__invite">{NEW_RIDERS_INVITE}</p>}
+          {hasClinics(race) && (
+            <p className="sheet__invite">{NEW_RIDERS_INVITE}</p>
+          )}
           <a
             className="button button--plate"
             href={raceCalendarPath(race.date)}
@@ -184,8 +188,7 @@ export function SchedulePage() {
   const month = useMonth(today)
   const [clinicsOnly, toggleClinics] = useClinicsOnly()
   const all = reply?.races ?? null
-  const races =
-    all && clinicsOnly ? all.filter((race) => race.clinic !== null) : all
+  const races = all && clinicsOnly ? all.filter(hasClinics) : all
 
   return (
     <div className="race-schedule">

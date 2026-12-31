@@ -27,11 +27,18 @@ export interface StatusChange {
   changedAt: string
 }
 
-/** A free clinic before a race's practice & registration (D19). */
+/** The kinds of clinic before a race (user, 2026-12-31; D54). */
+export const ClinicKind = { CLINIC: 'clinic', STRIDER: 'strider' } as const
+export type ClinicKind = (typeof ClinicKind)[keyof typeof ClinicKind]
+
+/** A free clinic before a race's practice & registration (D19, D54). */
 export interface Clinic {
+  kind: ClinicKind
   /** `HH:MM`, track time. */
   start: string
   end: string
+  /** Who teaches it, as riders read it ("Coach Donna"); null for none named. */
+  coach: string | null
 }
 
 /** Whether a race is still on (D27). */
@@ -53,7 +60,8 @@ export interface Race {
   /** `HH:MM`, track time. */
   practiceStart: string
   practiceEnd: string
-  clinic: Clinic | null
+  /** Its clinics, earliest first; none for no clinic (D54). */
+  clinics: Clinic[]
   /** Its event name, such as "Gold Cup"; null for a regular local race. */
   name: string | null
   /** Entry, in whole dollars (0 is free); null when not set. */
@@ -91,7 +99,7 @@ export function raceSetup(race: Race): RaceSetup {
   return {
     practiceStart: race.practiceStart,
     practiceEnd: race.practiceEnd,
-    clinic: race.clinic,
+    clinics: race.clinics,
     name: race.name,
     fee: race.fee,
     points: race.points,

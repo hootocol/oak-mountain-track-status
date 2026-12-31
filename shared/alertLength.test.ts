@@ -28,7 +28,8 @@ import { crewChangeAlert, makeupOffAlert } from './crewAlerts'
 import { CrewReminder, crewReminderAlert } from './crewReminders'
 import { MAX_NAME, RacePoints } from './races'
 import { RELEASES } from './releases'
-import { RaceState, TrackStatus, type Race } from './track'
+import { RaceState, TrackStatus, type Race, ClinicKind } from './track'
+import { newClinic } from './clinics'
 
 /**
  * Every alert reads whole on a phone's lock screen (user, 2026-12-31: "The
@@ -48,7 +49,7 @@ const RACE: Race = {
   date: '2027-09-29',
   practiceStart: '10:30',
   practiceEnd: '11:45',
-  clinic: { start: '10:30', end: '11:45' },
+  clinics: [newClinic(ClinicKind.CLINIC, '10:30', '11:45')],
   name: LONGEST_NAME,
   fee: 10,
   points: RacePoints.TRIPLE,
@@ -68,6 +69,16 @@ const LONG_CAMERA = 'Starting hill, north side by the pump track gate, new'
 const ALERTS: [string, Shown][] = [
   ...RACES_BY_STATE(),
   ['race day', raceDayAlert(RACE)],
+  [
+    'race day with both clinics',
+    raceDayAlert({
+      ...RACE,
+      clinics: [
+        newClinic(ClinicKind.STRIDER, '10:30', '11:45'),
+        newClinic(ClinicKind.CLINIC, '10:30', '11:45'),
+      ],
+    }),
+  ],
   ['makeup race day', raceDayAlert(MAKEUP)],
   ['named makeup race day', raceDayAlert(NAMED_MAKEUP)],
   ['local race day', raceDayAlert(LOCAL)],
@@ -206,7 +217,7 @@ describe('every alert reads whole on a lock screen (user, 2026-12-31)', () => {
   })
 
   it('says which race a makeup makes up, when there is room (D42)', () => {
-    expect(raceDayAlert({ ...MAKEUP, clinic: null }).body).toBe(
+    expect(raceDayAlert({ ...MAKEUP, clinics: [] }).body).toBe(
       'Makeup for Wed, Sep 22. Practice & registration 10:30 am to 11:45 am.',
     )
   })

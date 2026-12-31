@@ -40,7 +40,7 @@ describe('the lookup of tracks and races within a drive', () => {
             date: '2027-03-06',
             practiceStart: '12:00',
             practiceEnd: '13:30',
-            clinic: null,
+            clinics: [],
             name: null,
             fee: 10,
             points: RacePoints.SINGLE,

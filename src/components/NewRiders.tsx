@@ -1,9 +1,5 @@
-import {
-  CLINIC_COACH,
-  FIRST_RACE_FREE,
-  LOANERS,
-  RIDER_GEAR,
-} from '../../shared/races'
+import { CLINIC_COACH } from '../../shared/clinics'
+import { FIRST_RACE_FREE, LOANERS, RIDER_GEAR } from '../../shared/races'
 import { CLINIC_DATES } from '../navigation'
 import { Link } from '../router'
 import { BikeIcon, FlagIcon } from './icons'
