@@ -6,8 +6,9 @@ import { claudeClient, type Asker } from './ask'
 import { blinkClient, type Blink } from './blink'
 import type { SheetReader } from './motoSheets'
 import { noteError } from './siteErrors'
-import { adminEmail, type AuthEnv, type KeysFor } from './auth'
+import { signedIn, type AuthEnv, type KeysFor } from './auth'
 import { githubIssues, type GitHub } from './github'
+import { personRole } from './people'
 import { usaBmxAdmin, type UsaBmxAdmin } from './usaBmxAdmin'
 import { REVIEW_TIMEOUT_MS, claudeReviewer, type Reviewer } from './review'
 import { admin } from './routes/admin'
@@ -91,12 +92,12 @@ export async function handle(
   try {
     const { pathname } = new URL(request.url)
     if (pathname.startsWith(`${ADMIN_API}/`)) {
-      const email = await adminEmail(request, env, keysFor)
-      if (email === null) throw new Problem(403, ApiProblem.SIGN_IN)
+      const staff = await signedIn(request, env, keysFor, personRole(env))
+      if (staff === null) throw new Problem(403, ApiProblem.SIGN_IN)
       return await admin(
         request,
         env,
-        email,
+        staff,
         now(),
         adminRoute(pathname),
         weather,

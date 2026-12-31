@@ -2,8 +2,11 @@ import { AdminPath, adminRoute } from '../../shared/apiPaths'
 import { Method } from '../../shared/http'
 import { MOTO_LIMITS_PATH, MOTO_USE_PATH } from '../../shared/motoUse'
 import { QUESTIONS_PATH } from '../../shared/questionLog'
+import { PeopleProblem, seesEverything } from '../../shared/people'
 import type { Weather } from '../../shared/weather'
 import type { Env } from '../api'
+import type { Staff } from '../auth'
+import { peopleAdmin, staffName } from '../people'
 import { activityAdmin } from './activity'
 import type { Blink } from '../blink'
 import { camerasAdmin } from './cameras'
@@ -39,6 +42,9 @@ const QUESTIONS_ROUTE = adminRoute(QUESTIONS_PATH)
 const MOTO_USE_ROUTE = adminRoute(MOTO_USE_PATH)
 const MOTO_LIMITS_ROUTE = adminRoute(MOTO_LIMITS_PATH)
 
+/** All a race lead may reach besides their crews (PLAN item 19). */
+const LEAD_ROUTES = new Set([ME_ROUTE, HERE_ROUTE])
+
 /** The admin's outside helpers, each null when its key isn't set. */
 export interface AdminHelpers extends ReviewHelpers {
   /** USA BMX's track-operator admin, with the operator's key (D41). */
@@ -49,12 +55,13 @@ export interface AdminHelpers extends ReviewHelpers {
 
 /**
  * The admin's API, once its sign-in is checked: `route` is the address under
- * the admin's API. Every change comes only from this site.
+ * the admin's API. Every change comes only from this site, and a race lead
+ * reaches only their crews (PLAN item 20).
  */
 export async function admin(
   request: Request,
   env: Env,
-  email: string,
+  staff: Staff,
   now: Date,
   route: string,
   weather: () => Promise<Weather | null>,
@@ -64,12 +71,20 @@ export async function admin(
     if (isUpload(request, route)) guardOrigin(request)
     else guardChange(request)
   }
+  if (!seesEverything(staff.role) && !LEAD_ROUTES.has(route)) {
+    throw new Problem(403, PeopleProblem.LEADS_ONLY)
+  }
+  const { email } = staff
   if (isLibraryRoute(route)) {
     return await libraryAdmin(request, env, email, now, route)
   }
   if (route === ME_ROUTE) {
     allow(request, Method.GET)
-    return reply({ email })
+    return reply({
+      email,
+      role: staff.role,
+      name: await staffName(env, email),
+    })
   }
   if (route === VISITS_ROUTE) {
     allow(request, Method.GET)
@@ -94,7 +109,8 @@ export async function admin(
   }
   const answered =
     (await forecastAdmin(request, env, email, now, route, weather)) ??
-    (await pushAdmin(request, env, now, route)) ??
+    (await peopleAdmin(request, env, staff, now, route)) ??
+    (await pushAdmin(request, env, email, now, route)) ??
     (await feedbackAdmin(request, env, now, route)) ??
     (await lessonsAdmin(request, env, now, route)) ??
     (await errorsAdmin(request, env, route)) ??

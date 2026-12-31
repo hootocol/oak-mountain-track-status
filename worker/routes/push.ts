@@ -68,12 +68,13 @@ export async function pushRoute(
 export async function pushAdmin(
   request: Request,
   env: Env,
+  email: string,
   now: Date,
   route: string,
 ): Promise<Response | null> {
   if (route !== ALERTS_ROUTE) return null
   allow(request, Method.POST)
-  const state = await adminAlerts(env, now, await body(request))
+  const state = await adminAlerts(env, now, await body(request), email)
   if (state === null) throw new Problem(400, PushProblem.SUBSCRIPTION)
   return reply(state)
 }

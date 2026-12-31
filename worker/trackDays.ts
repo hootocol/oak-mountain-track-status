@@ -272,6 +272,7 @@ export async function adminAlerts(
   env: Env,
   now: Date,
   input: Record<string, unknown>,
+  email: string,
 ): Promise<{ on: boolean; topics: AdminAlertTopic[] } | null> {
   if (subscriptionProblem({ ...input, topics: [] }) !== null) return null
   const asked = adminTopicsAsked(input)
@@ -281,7 +282,20 @@ export async function adminAlerts(
   const endpoint = pushAddress(input.endpoint as string)
   if (asked !== undefined) {
     // Only the admin's kinds: a rider's alerts on the same phone stay.
-    await env.DB.batch(setTopics(env, now, endpoint, keys, ADMIN_TOPICS, asked))
+    const set = setTopics(env, now, endpoint, keys, ADMIN_TOPICS, asked)
+    // Whose they are, so they stop when that person's taken off (PLAN item
+    // 20). A phone shared by two admins is the last one's to turn on.
+    await env.DB.batch(
+      asked.length === 0
+        ? set
+        : [
+            ...set,
+            env.DB.prepare(
+              `INSERT INTO admin_subscriber (endpoint, email) VALUES (?, ?)
+               ON CONFLICT (endpoint) DO UPDATE SET email = excluded.email`,
+            ).bind(endpoint, email.toLowerCase()),
+          ],
+    )
   }
   const { results } = await env.DB.prepare(
     'SELECT topic FROM push_topic WHERE endpoint = ?',
@@ -290,6 +304,16 @@ export async function adminAlerts(
     .all<{ topic: string }>()
   const has = new Set(results.map((r) => r.topic))
   const topics = ADMIN_TOPICS.filter((t) => has.has(t))
+  if (asked === undefined && topics.length > 0) {
+    // Alerts turned on before phones were kept with an email become the
+    // email of whoever first opens the admin on that phone.
+    await env.DB.prepare(
+      `INSERT INTO admin_subscriber (endpoint, email) VALUES (?, ?)
+       ON CONFLICT (endpoint) DO NOTHING`,
+    )
+      .bind(endpoint, email.toLowerCase())
+      .run()
+  }
   return { on: topics.length > 0, topics }
 }
 
@@ -323,6 +347,29 @@ export function setTopics(
         'INSERT INTO push_topic (topic, endpoint) VALUES (?, ?)',
       ).bind(topic, endpoint),
     ),
+  ]
+}
+
+/**
+ * Stops admin alerts on every phone `email` turned them on for, leaving
+ * that phone's rider alerts, and forgets a phone left with none.
+ */
+export function dropAdminAlerts(
+  env: Env,
+  email: string,
+): D1PreparedStatement[] {
+  const theirs = 'SELECT endpoint FROM admin_subscriber WHERE email = ?'
+  return [
+    env.DB.prepare(
+      `DELETE FROM push_topic WHERE endpoint IN (${theirs})
+       AND topic IN (${ADMIN_TOPICS.map(() => '?').join(', ')})`,
+    ).bind(email, ...ADMIN_TOPICS),
+    env.DB.prepare(
+      `DELETE FROM push_subscription WHERE endpoint IN (${theirs})
+       AND NOT EXISTS (SELECT 1 FROM push_topic t
+                       WHERE t.endpoint = push_subscription.endpoint)`,
+    ).bind(email),
+    env.DB.prepare('DELETE FROM admin_subscriber WHERE email = ?').bind(email),
   ]
 }
 

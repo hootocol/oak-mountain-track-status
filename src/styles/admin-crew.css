@@ -1,0 +1,126 @@
+/* Crews, race leads and the People list (PLAN items 19 and 20) */
+
+.crew-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 0.9rem;
+  padding: 0 1rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.people p {
+  margin: 0;
+}
+
+.people > .muted {
+  margin: 0 0 0.75rem;
+}
+
+.people__you {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  background: var(--mist);
+}
+
+.people__name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.people__email {
+  overflow-wrap: anywhere;
+}
+
+.people__field {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.people__field input,
+.people__field select {
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  padding: 0 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.people__inline {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.people__inline > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.people__head {
+  align-items: center;
+}
+
+.people__inline .button {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding-block: 0;
+}
+
+.people__list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.people__person {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.people__races {
+  font-size: 0.95rem;
+}
+
+.people__add {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0.75rem;
+  padding: 1rem 0.85rem;
+  border-radius: 12px;
+  background: var(--mist);
+}
+
+.people__add-title {
+  margin: 0;
+}
+
+.people__add .button {
+  justify-self: start;
+  width: auto;
+  margin: 0;
+}
+
+.people__cloudflare {
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background: var(--work-tint);
+  color: var(--warn-ink);
+  font-size: 0.95rem;
+}

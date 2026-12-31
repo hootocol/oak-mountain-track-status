@@ -23,6 +23,7 @@ import {
   type Deps,
   type Env,
 } from './api'
+import { StaffRole } from '../shared/people'
 import type { Lookup, Question } from './ask'
 import { POINTS_LOOKUP } from './pointsLookup'
 import { NEAR_LOOKUP } from './racesNearLookup'
@@ -697,6 +698,8 @@ describe('the admin API', () => {
   it('says who is signed in', async () => {
     expect(await json(call('GET', '/admin/api/me'))).toEqual({
       email: 'operator@example.com',
+      role: StaffRole.OWNER,
+      name: null,
     })
   })
 

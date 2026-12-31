@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { trackDate } from '../../shared/trackTime'
 import { useAdminApp } from '../adminApp'
-import { api, messageOf } from '../api'
+import { api, messageOf, type SignedIn } from '../api'
+import { StaffRole, canManagePeople } from '../../shared/people'
 import { AlertsBell } from '../components/AlertsBell'
 import { TappedAlert } from '../components/TappedAlert'
 import { ADMIN_ALERTS } from '../components/alertsSources'
@@ -33,6 +34,8 @@ import { TodayTab } from './admin/TodayTab'
 import { FenceStrip } from './admin/FenceAlerts'
 import { SiteErrorsFold } from './admin/SiteErrorsFold'
 import { Trouble } from './admin/Trouble'
+import { PeopleSection } from './admin/PeopleSection'
+import { LeadWords } from './admin/leadWords'
 import type { AdminTools, Notice, Problem } from './admin/tools'
 import { whileShown } from '../visit'
 
@@ -48,21 +51,24 @@ const TABS: { path: string; name: string; icon: ReactNode }[] = [
 ]
 const TAB_PATHS = TABS.map((tab) => tab.path)
 
-function AdminHeader() {
+/** The header; a race lead's has no tabs or bell, which aren't theirs, nor until it's known who's signed in. */
+function AdminHeader({ lead = false }: { lead?: boolean }) {
   return (
     <header className="site-header admin-header">
       <Link to={Path.ADMIN} className="site-header__logo">
         <img src="/logo.svg" alt="Oak Mountain BMX" width="1474" height="942" />
         <span className="admin-header__word">Admin</span>
       </Link>
-      <nav className={`${SITE_NAV_CLASS} admin-nav`} aria-label="Admin">
-        {TABS.map((tab) => (
-          <Link key={tab.path} to={tab.path}>
-            {tab.icon}
-            {tab.name}
-          </Link>
-        ))}
-      </nav>
+      {!lead && (
+        <nav className={`${SITE_NAV_CLASS} admin-nav`} aria-label="Admin">
+          {TABS.map((tab) => (
+            <Link key={tab.path} to={tab.path}>
+              {tab.icon}
+              {tab.name}
+            </Link>
+          ))}
+        </nav>
+      )}
       {/* Alerts for the admin, picked like riders' (user, 2026-12-15). */}
       <div className="site-header__actions">
         {/* Loads everything again, for news since the page opened (user, 2026-12-16). */}
@@ -74,7 +80,7 @@ function AdminHeader() {
         >
           <ReloadIcon />
         </button>
-        <AlertsBell source={ADMIN_ALERTS} />
+        {!lead && <AlertsBell source={ADMIN_ALERTS} />}
       </div>
     </header>
   )
@@ -84,7 +90,7 @@ function AdminHeader() {
 export function AdminPage() {
   useAdminApp()
   const path = usePath().replace(/\/+$/, '')
-  const [email, setEmail] = useState<string | null>(null)
+  const [me, setMe] = useState<SignedIn | null>(null)
   const [signIn, setSignIn] = useState<string | null>(null)
   const { reply, error, update } = useTrack()
   const now = useNow()
@@ -105,7 +111,7 @@ export function AdminPage() {
 
   useEffect(() => {
     api.me().then(
-      (me) => setEmail(me.email),
+      (signedIn) => setMe(signedIn),
       (e) => setSignIn(messageOf(e)),
     )
   }, [])
@@ -118,9 +124,10 @@ export function AdminPage() {
     return whileShown(say)
   }, [])
 
+  const lead = me?.role === StaffRole.LEAD
   const shell = (body: ReactNode) => (
     <div className="admin-app">
-      <AdminHeader />
+      <AdminHeader lead={me === null || lead} />
       <main className="admin">
         <TappedAlert />
         {body}
@@ -129,7 +136,15 @@ export function AdminPage() {
   )
 
   if (signIn) return shell(<Trouble problem={{ text: signIn, reload: true }} />)
-  if (email === null || reply === null) {
+  if (me !== null && lead) {
+    return shell(
+      <section className="admin-card">
+        <h1 className="admin-card__title">{LeadWords.welcome(me.name)}</h1>
+        <p className="muted">{LeadWords.SOON}</p>
+      </section>,
+    )
+  }
+  if (me === null || reply === null) {
     return shell(<p className="muted">{error ?? 'Loading…'}</p>)
   }
 
@@ -176,13 +191,17 @@ export function AdminPage() {
   /** One tab; the ones beside it are drawn too while a swipe slides. */
   const tab = (tabPath: string) =>
     tabPath === Path.ADMIN_RACES ? (
-      <RacesTab
-        tools={tools}
-        sheet={tabPath === path ? sheet : null}
-        openSheet={openSheet}
-        closeSheet={closeSheet}
-        problem={problem}
-      />
+      <>
+        <RacesTab
+          tools={tools}
+          sheet={tabPath === path ? sheet : null}
+          openSheet={openSheet}
+          closeSheet={closeSheet}
+          problem={problem}
+        />
+        {/* Who signs in, for the operator alone (PLAN item 20). */}
+        {canManagePeople(me.role) && <PeopleSection tools={tools} />}
+      </>
     ) : tabPath === Path.ADMIN_POSTS ? (
       <PostsTab tools={tools} />
     ) : tabPath === Path.ADMIN_PHOTOS ? (
@@ -207,7 +226,7 @@ export function AdminPage() {
       <section className="admin-band" aria-label={AdminWords.BAND}>
         <FenceStrip />
         {path === Path.ADMIN && <SiteErrorsFold tools={tools} />}
-        <p className="admin__who">Signed in as {email}</p>
+        <p className="admin__who">Signed in as {me.email}</p>
       </section>
       {/* Pinned to the top of the screen, so a tap far down still shows. */}
       <div className="admin__messages">

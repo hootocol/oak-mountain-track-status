@@ -60,6 +60,9 @@ import { FenceClipWords } from '../components/fenceClipWords'
 import { ALERTS_FIRST_MS } from '../components/bubbles'
 import { AlertsWords } from '../components/alertsWords'
 import { openAllSections } from '../test/openSections'
+import { PEOPLE_PATH, StaffRole, personPath } from '../../shared/people'
+import { PeopleWords } from './admin/peopleWords'
+import { LeadWords } from './admin/leadWords'
 
 // 8:00 am at the track on Friday, December 11, 2026.
 const NOW = new Date('2026-12-11T14:00:00Z')
@@ -102,14 +105,17 @@ afterEach(() => {
 async function open(
   start: Partial<FakeSite> = {},
   path: string = Path.ADMIN,
-  { folded = false }: { folded?: boolean } = {},
+  {
+    folded = false,
+    signedInAs = 'operator@example.com',
+  }: { folded?: boolean; signedInAs?: string } = {},
 ) {
   if (!folded) openAllSections()
   window.history.pushState(null, '', path)
   site = fakeSite(start)
   const user = userEvent.setup()
   render(<AdminPage />)
-  await screen.findByText(/Signed in as operator@example.com/)
+  await screen.findByText(`Signed in as ${signedInAs}`)
   return user
 }
 
@@ -3418,5 +3424,129 @@ describe('the photo library (D39)', () => {
     expect(
       await screen.findByRole('region', { name: 'Photos and videos' }),
     ).toBeVisible()
+  })
+})
+
+describe('people on the admin page (PLAN item 20)', () => {
+  const CHRIS = {
+    id: 1,
+    name: 'Chris T.',
+    email: 'chris@example.com',
+    role: StaffRole.LEAD,
+    races: 9,
+  }
+
+  it('shows the People list to the operator, on the Races tab', async () => {
+    await openRaces({ people: [CHRIS] })
+    const people = await screen.findByRole('region', {
+      name: PeopleWords.TITLE,
+    })
+    expect(within(people).getByText('Chris T.')).toBeTruthy()
+    expect(within(people).getByText(PeopleWords.races(9))).toBeTruthy()
+    expect(within(people).getByText(PeopleWords.YOU)).toBeTruthy()
+  })
+
+  it('adds someone with what they can see', async () => {
+    const user = await openRaces()
+    const people = await screen.findByRole('region', {
+      name: PeopleWords.TITLE,
+    })
+    await user.type(within(people).getByLabelText(PeopleWords.NAME), 'Dana W.')
+    await user.type(
+      within(people).getByLabelText(PeopleWords.EMAIL),
+      'dana@example.com',
+    )
+    await user.click(
+      within(people).getByRole('button', { name: PeopleWords.ADD }),
+    )
+    expect(lastChange()).toEqual({
+      method: Method.POST,
+      path: PEOPLE_PATH,
+      body: {
+        name: 'Dana W.',
+        email: 'dana@example.com',
+        role: StaffRole.LEAD,
+      },
+    })
+    expect(await screen.findByText(PeopleWords.added('Dana W.'))).toBeTruthy()
+    expect(within(people).getByText('dana@example.com')).toBeTruthy()
+  })
+
+  it('asks before removing someone, then takes them off', async () => {
+    const user = await openRaces({ people: [CHRIS] })
+    const people = await screen.findByRole('region', {
+      name: PeopleWords.TITLE,
+    })
+    await user.click(
+      within(people).getByRole('button', {
+        name: PeopleWords.removeOf('Chris T.'),
+      }),
+    )
+    expect(changes()).toEqual([])
+    await sayYes(user, PeopleWords.REMOVE)
+    expect(lastChange()).toMatchObject({
+      method: Method.DELETE,
+      path: personPath(1),
+    })
+    await waitFor(() =>
+      expect(within(people).queryByText('Chris T.')).toBeNull(),
+    )
+  })
+
+  it("keeps the list from an admin who isn't the operator", async () => {
+    await open(
+      {
+        me: { email: 'sam@example.com', role: StaffRole.ADMIN, name: 'Sam K.' },
+      },
+      Path.ADMIN_RACES,
+      { signedInAs: 'sam@example.com' },
+    )
+    expect(screen.queryByRole('region', { name: PeopleWords.TITLE })).toBeNull()
+    expect(site.calls.some((call) => call.path === PEOPLE_PATH)).toBe(false)
+  })
+
+  it("shows no tabs or bell until it knows who's signed in", async () => {
+    let answer = () => {}
+    window.history.pushState(null, '', Path.ADMIN)
+    site = fakeSite({
+      holdMe: new Promise<void>((done) => (answer = done)),
+    })
+    render(<AdminPage />)
+    await screen.findByText('Loading…')
+    expect(screen.queryByRole('navigation', { name: 'Admin' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /alerts/i })).toBeNull()
+    await act(async () => answer())
+    expect(
+      await screen.findByRole('navigation', { name: 'Admin' }),
+    ).toBeTruthy()
+  })
+
+  it('shows a race lead only their own page: no tabs, nothing of the rest', async () => {
+    window.history.pushState(null, '', Path.ADMIN)
+    site = fakeSite({
+      me: {
+        email: 'chris@example.com',
+        role: StaffRole.LEAD,
+        name: 'Chris T.',
+      },
+    })
+    render(<AdminPage />)
+    expect(await screen.findByText(LeadWords.welcome('Chris T.'))).toBeTruthy()
+    expect(screen.queryByRole('navigation', { name: 'Admin' })).toBeNull()
+    // Every address the page asked, those the fake site answers early too.
+    const asked = vi
+      .mocked(fetch)
+      .mock.calls.map(
+        ([input]) => new URL(String(input), 'http://localhost').pathname,
+      )
+    expect(asked).toContain(AdminPath.ME)
+    expect(
+      asked.filter(
+        (path) =>
+          path.startsWith('/admin/api/') &&
+          path !== AdminPath.ME &&
+          path !== AdminPath.HERE,
+      ),
+    ).toEqual([])
   })
 })

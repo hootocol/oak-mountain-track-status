@@ -31,6 +31,14 @@ import {
   type AlertTopic,
 } from '../shared/alerts'
 import type { Closure, ClosureFix } from '../shared/closures'
+import {
+  MY_NAME_PATH,
+  PEOPLE_PATH,
+  personPath,
+  type Person,
+  type PersonInput,
+  type StaffRole,
+} from '../shared/people'
 import { searchQuery, type RiderSearch } from '../shared/riderPoints'
 import {
   RaceState,
@@ -161,6 +169,19 @@ const send = (method: Method, body?: unknown): RequestInit =>
         body: JSON.stringify(body),
       }
 
+/** Who's signed in to the admin, as what, and the name volunteers see. */
+export interface SignedIn {
+  email: string
+  role: StaffRole
+  name: string | null
+}
+
+/** The operator, then everyone else who signs in. */
+export interface PeopleList {
+  you: { email: string; name: string | null }
+  people: Person[]
+}
+
 export const api = {
   track: () => call<TrackReply>(ApiPath.TRACK),
   /** Sets one of the next 7 days, or (null) puts it back to the weather's. */
@@ -196,7 +217,18 @@ export const api = {
   /** Riders' points by name (D44). */
   riders: (name: string, season: string | null = null) =>
     call<RiderSearch>(`${ApiPath.RIDERS}?${searchQuery(name, season)}`),
-  me: () => call<{ email: string }>(AdminPath.ME),
+  me: () => call<SignedIn>(AdminPath.ME),
+  /** The People list (PLAN item 20): the operator's only. */
+  people: () => call<PeopleList>(PEOPLE_PATH),
+  addPerson: (person: PersonInput) =>
+    call<PeopleList>(PEOPLE_PATH, send(Method.POST, person)),
+  changePerson: (id: number, person: PersonInput) =>
+    call<PeopleList>(personPath(id), send(Method.POST, person)),
+  removePerson: (id: number) =>
+    call<PeopleList>(personPath(id), send(Method.DELETE)),
+  /** The operator's own name, as volunteers see it when they lead. */
+  setMyName: (name: string) =>
+    call<PeopleList>(MY_NAME_PATH, send(Method.POST, { name })),
   /** The local races USA BMX doesn't have yet (D41). */
   usaBmxRaces: () => call<UsaBmxRaces>(USA_BMX_RACES_PATH),
   /** Sends the races picked to USA BMX, saying which went (D41). */

@@ -28,6 +28,13 @@ import {
   type StatusChange,
 } from '../../shared/track'
 import { trackDate } from '../../shared/trackTime'
+import {
+  MY_NAME_PATH,
+  PEOPLE_PATH,
+  StaffRole,
+  type Person,
+  type PersonInput,
+} from '../../shared/people'
 import type { VisitCounts } from '../../shared/visits'
 import { MOTO_LESSONS_PATH } from '../../shared/motoLessons'
 import { SITE_ERRORS_PATH } from '../../shared/siteErrors'
@@ -115,6 +122,12 @@ export interface FakeSite {
   usaBmx: Set<string> | null
   /** The track photos riders see (D45). */
   trackPhotos: TrackPhoto[]
+  /** Who's signed in to the admin, and as what (PLAN item 20). */
+  me: { email: string; role: StaffRole; name: string | null }
+  /** The People list, the operator aside. */
+  people: Person[]
+  /** While set, the answer to who's signed in waits for it. */
+  holdMe: Promise<void> | null
 }
 
 /** A made-up public key for alerts, as the site would give it. */
@@ -171,8 +184,15 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     planned: [],
     usaBmx: null,
     trackPhotos: [],
+    me: { email: 'operator@example.com', role: StaffRole.OWNER, name: null },
+    people: [],
+    holdMe: null,
     ...start,
   }
+  const peopleList = () => ({
+    you: { email: site.me.email, name: site.me.name },
+    people: site.people,
+  })
   const reply = (body: unknown, status = 200) =>
     Promise.resolve(Response.json(body, { status }))
 
@@ -225,6 +245,18 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       if (failure) {
         site.failNext.delete(url.pathname)
         return reply({ error: failure }, 400)
+      }
+      const personId = /^\/admin\/api\/people\/(\d+)$/.exec(url.pathname)?.[1]
+      if (personId !== undefined) {
+        const id = Number(personId)
+        if (method === Method.DELETE) {
+          site.people = site.people.filter((p) => p.id !== id)
+        } else {
+          site.people = site.people.map((p) =>
+            p.id === id ? { ...p, ...(body as PersonInput) } : p,
+          )
+        }
+        return reply(peopleList())
       }
       const byDate = () =>
         [...site.races].sort((a, b) => a.date.localeCompare(b.date))
@@ -369,7 +401,22 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         case `${Method.GET} ${AdminPath.VISITS}`:
           return reply(site.visits)
         case `${Method.GET} ${AdminPath.ME}`:
-          return reply({ email: 'operator@example.com' })
+          if (site.holdMe) await site.holdMe
+          return reply(site.me)
+        case `${Method.GET} ${PEOPLE_PATH}`:
+          return reply(peopleList())
+        case `${Method.POST} ${PEOPLE_PATH}`: {
+          const person = body as PersonInput
+          if (site.people.some((p) => p.email === person.email)) {
+            return reply({ error: 'That email is already on the list.' }, 409)
+          }
+          const id = Math.max(0, ...site.people.map((p) => p.id)) + 1
+          site.people = [...site.people, { ...person, id, races: 0 }]
+          return reply(peopleList())
+        }
+        case `${Method.POST} ${MY_NAME_PATH}`:
+          site.me = { ...site.me, name: (body as { name: string }).name.trim() }
+          return reply(peopleList())
         case `${Method.GET} ${ADMIN_FENCE_PATH}`:
           return site.fence
             ? reply(site.fence)

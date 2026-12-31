@@ -1,6 +1,17 @@
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { ACCESS_HEADER, Refused, adminEmail } from './auth'
+import { StaffRole } from '../shared/people'
+import {
+  ACCESS_HEADER,
+  Refused,
+  signedIn,
+  type AuthEnv,
+  type KeysFor,
+} from './auth'
+
+/** The email signed in, with nobody on the People list. */
+const adminEmail = async (request: Request, env: AuthEnv, keys: KeysFor) =>
+  (await signedIn(request, env, keys))?.email ?? null
 
 const TEAM = 'https://oakmountain.cloudflareaccess.com'
 const AUD = 'aud-tag-for-admin'
@@ -147,6 +158,90 @@ describe('signing in through Cloudflare Access', () => {
         keysFor,
       ),
     ).toBeNull()
+  })
+})
+
+describe('people on the People list (PLAN item 20)', () => {
+  /** The list: Chris leads races, Sam is an admin; who was looked up. */
+  const asked: string[] = []
+  const lookUp = async (email: string) => {
+    asked.push(email)
+    return email === 'chris@example.com'
+      ? StaffRole.LEAD
+      : email === 'sam@example.com'
+        ? StaffRole.ADMIN
+        : null
+  }
+  afterEach(() => {
+    asked.length = 0
+    vi.restoreAllMocks()
+  })
+
+  it('lets them in as what the list says, by their email in any case', async () => {
+    const chris = await sign({ email: 'Chris@Example.com' })
+    expect(await signedIn(request(PROD, chris), live, keysFor, lookUp)).toEqual(
+      { email: 'Chris@Example.com', role: StaffRole.LEAD },
+    )
+    expect(asked).toEqual(['chris@example.com'])
+    const sam = await sign({ email: 'sam@example.com' })
+    expect(await signedIn(request(PROD, sam), live, keysFor, lookUp)).toEqual({
+      email: 'sam@example.com',
+      role: StaffRole.ADMIN,
+    })
+  })
+
+  it('signs the operator in as the operator, whatever the list says', async () => {
+    const token = await sign({ email: 'operator@example.com' })
+    expect(
+      await signedIn(
+        request(PROD, token),
+        live,
+        keysFor,
+        async () => StaffRole.LEAD,
+      ),
+    ).toEqual({ email: 'operator@example.com', role: StaffRole.OWNER })
+  })
+
+  it('refuses anyone else, and says why', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const stranger = await sign({ email: 'someone@example.com' })
+    expect(
+      await signedIn(request(PROD, stranger), live, keysFor, lookUp),
+    ).toBeNull()
+    expect(warn).toHaveBeenLastCalledWith(Refused.NOT_ADMIN)
+  })
+
+  it("never looks anyone up for a token Access didn't sign", async () => {
+    const forged = await otherSign({ email: 'chris@example.com' })
+    expect(
+      await signedIn(request(PROD, forged), live, keysFor, lookUp),
+    ).toBeNull()
+    expect(asked).toEqual([])
+  })
+
+  it('lets nobody in while no operator is listed, the list included', async () => {
+    const chris = await sign({ email: 'chris@example.com' })
+    for (const ADMIN_EMAILS of ['', undefined]) {
+      expect(
+        await signedIn(
+          request(PROD, chris),
+          { ...live, ADMIN_EMAILS },
+          keysFor,
+          lookUp,
+        ),
+      ).toBeNull()
+    }
+  })
+
+  it('signs the local dev server in as the operator', async () => {
+    expect(
+      await signedIn(
+        request(LOCAL),
+        { DEV_ADMIN_EMAIL: 'dev@example.com' },
+        keysFor,
+        lookUp,
+      ),
+    ).toEqual({ email: 'dev@example.com', role: StaffRole.OWNER })
   })
 })
 
