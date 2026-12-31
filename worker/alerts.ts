@@ -14,6 +14,7 @@ import { RELEASES, type Release } from '../shared/releases'
 import { TrackView, trackView } from '../shared/track'
 import { trackDate, trackTimeOfDay } from '../shared/trackTime'
 import type { Env } from './api'
+import { queueCrewReminders } from './crewReminders'
 import { readTrack } from './routes/status'
 import { pushRequest, vapid, type PushTarget } from './webPush'
 
@@ -31,12 +32,14 @@ export const SENDS_PER_RUN = 10
  * rest of the every-minute run (the weather check's look and old
  * questions, 1 each; the reminder, 5 with the track's set forecast days;
  * the release check, 1, and 1 more the run it queues, every run 9 am to
- * 8 pm while a release waits for the next day; forgetting at most 10
- * browsers; the clean-up) keeps it to 48, under the free plan's 50. The
- * weather check's own minutes (06:00 and 12:00) can go a few over in the
- * rare run that also has 7 alerts due.
+ * 8 pm while a release waits for the next day; volunteers' race reminders,
+ * 1 from 10 am to 9 pm and at most 2 more with races to remind about
+ * (worker/crewReminders.ts); forgetting at most 10 browsers; the clean-up)
+ * keeps it to 47, under the free plan's 50 (6 a run since the reminders,
+ * from 7). The weather check's own minutes (06:00 and 12:00) can go a few
+ * over in the rare run that also has 6 alerts due.
  */
-export const ALERTS_PER_RUN = 7
+export const ALERTS_PER_RUN = 6
 
 /** A push service that hasn't answered by now isn't going to. */
 const PUSH_TIMEOUT_MS = 10_000
@@ -207,6 +210,10 @@ export async function runAlerts(
   const at = now()
   const deliver = push ?? pushByFetch(key, at)
   await queueReminder(env, at)
+  // Nor do volunteers' race reminders.
+  await queueCrewReminders(env, at).catch((error: unknown) =>
+    noteError(env, "Volunteers' reminders weren't queued:", error),
+  )
   // A release alert that can't be queued never holds up the others.
   await queueRelease(env, at, releases).catch((error: unknown) =>
     noteError(env, "Release alert wasn't queued:", error),

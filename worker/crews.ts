@@ -9,6 +9,7 @@ import {
   type Job,
   type LeadCrew,
 } from '../shared/crew'
+import { CrewAnswer, isAnswerDue } from '../shared/crewReminders'
 import { Method } from '../shared/http'
 import { seesEverything } from '../shared/people'
 import { raceName } from '../shared/races'
@@ -86,16 +87,17 @@ export async function crewsAdmin(
       .bind(sent, date, Number(id))
       .run()
   }
-  return reply(await crews(env, request, staff, today, everyRace))
+  return reply(await crews(env, request, staff, now, everyRace))
 }
 
 async function crews(
   env: Env,
   request: Request,
   staff: Staff,
-  today: string,
+  now: Date,
   everyRace: boolean,
 ): Promise<Crews> {
+  const today = trackDate(now)
   const email = staff.email.toLowerCase()
   // The races they see; the crew is read for those races alone.
   const shown = `FROM race r
@@ -118,8 +120,8 @@ async function crews(
        ORDER BY r.race_date`,
     ).bind(...params),
     env.DB.prepare(
-      `SELECT c.race_date, c.job, v.id, v.first_name, v.last_name, v.phone,
-         v.likes, v.state, ${HAS_REMINDERS} AS reminders
+      `SELECT c.race_date, c.job, c.answer, v.id, v.first_name, v.last_name,
+         v.phone, v.likes, v.state, ${HAS_REMINDERS} AS reminders
        FROM crew c JOIN volunteer v ON v.id = c.volunteer_id
        WHERE c.race_date IN (SELECT r.race_date ${shown}) AND v.state != ?6
        ORDER BY c.race_date, c.created_at, v.id`,
@@ -138,6 +140,7 @@ async function crews(
       job: (row.job as Job | null) ?? null,
       isNew: row.state === VolunteerState.NEW,
       reminders: row.reminders === 1,
+      answer: (row.answer as CrewAnswer | null) ?? null,
     })
     byRace.set(date, members)
   }
@@ -155,8 +158,14 @@ async function crews(
         registration: row.practice_start as string,
         lead: (row.lead as string | null) ?? null,
         yours: row.lead_email === email,
+        asked: isAnswerDue(date, now),
         crew: members,
-        ...crewLevel(members.map((member) => member.job)),
+        // One who can't make it leaves their job open (user, 2026-12-31).
+        ...crewLevel(
+          members
+            .filter((member) => member.answer !== CrewAnswer.NO)
+            .map((member) => member.job),
+        ),
       }
     }),
   }

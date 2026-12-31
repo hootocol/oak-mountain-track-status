@@ -1,7 +1,9 @@
 import { visitorHeader } from './visitorId'
 import { volunteerHeader } from './volunteerKey'
+import type { CrewAnswer } from '../shared/crewReminders'
 import {
   CREW_PATH,
+  MY_ANSWER_PATH,
   MY_CREW_PATH,
   MY_REMINDERS_PATH,
   NEW_VOLUNTEERS_PATH,
@@ -222,6 +224,12 @@ export const api = {
   /** Takes this phone's volunteer off the list for good. */
   leaveCrew: () =>
     call<CrewSeason>(MY_CREW_PATH, asVolunteer(send(Method.DELETE))),
+  /** This phone's answer to "Still coming?" for one race. */
+  answerCrew: (date: string, answer: CrewAnswer) =>
+    call<CrewSeason>(
+      MY_ANSWER_PATH,
+      asVolunteer(send(Method.POST, { date, answer })),
+    ),
   /** A volunteer's reminders on, for this phone's alerts; or off. */
   setReminders: (subscription: PushSubscriptionJSON | null) =>
     call<CrewSeason>(

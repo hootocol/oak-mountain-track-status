@@ -8,6 +8,7 @@ import {
   MANY_RACES,
   MAX_NEW_A_DAY,
   MAX_NEW_FROM_ONE_PLACE,
+  MY_ANSWER_PATH,
   MY_CREW_PATH,
   MY_REMINDERS_PATH,
   NEW_VOLUNTEERS_PATH,
@@ -16,7 +17,9 @@ import {
   VolunteerWarning,
   approvePath,
   denyPath,
+  volunteerTopic,
 } from '../shared/crew'
+import { CrewAnswer } from '../shared/crewReminders'
 import { PEOPLE_PATH } from '../shared/people'
 import { RaceState } from '../shared/track'
 import { handle, type Env } from './api'
@@ -39,6 +42,8 @@ let env: Env
 /** What Cloudflare's bot check says of the token sent; who it was asked of. */
 let human: boolean
 let checked: string[]
+/** The time the site is called at. */
+let now: Date
 
 beforeAll(async () => {
   ;({ sign, keysFor } = await fakeAccess())
@@ -68,6 +73,7 @@ beforeEach(async () => {
   }
   human = true
   checked = []
+  now = NOW
   for (const date of ['2026-12-20', '2027-03-06', '2027-03-13', '2027-03-20']) {
     await env.DB.prepare(
       `INSERT INTO race (race_date, practice_start, practice_end) VALUES (?, '18:00', '19:00')`,
@@ -78,7 +84,7 @@ beforeEach(async () => {
 })
 
 const deps = () => ({
-  now: () => NOW,
+  now: () => now,
   keysFor,
   humanCheck: async (token: string) => {
     checked.push(token)
@@ -703,11 +709,34 @@ describe('reminders by site alerts (user, 2026-12-31)', () => {
   })
 
   it('stops them when the volunteer leaves the list, or is denied', async () => {
-    await idOf(1)
+    const gone = await idOf(1)
+    const stays = await idOf(4)
     await reminders(true)
+    // A reminder already sent them, which would stop the next one to sign
+    // up (who may be given the same number) getting theirs. Someone else's,
+    // and the riders' alerts, stay.
+    for (const [tag, topic] of [
+      [`crew-ahead-2027-03-06-${gone}`, volunteerTopic(gone)],
+      [`crew-ahead-2027-03-06-${stays}`, volunteerTopic(stays)],
+      ['track', 'track'],
+    ]) {
+      await env.DB.prepare(
+        `INSERT INTO push_alert (tag, topic, was, message, send_after, is_done)
+         VALUES (?, ?, '', '{}', '', 1)`,
+      )
+        .bind(tag, topic)
+        .run()
+    }
     await rider('DELETE', MY_CREW_PATH, undefined, 1)
     expect(await topics()).toEqual([])
     expect(await browsers()).toBe(0)
+    const { results: left } = await env.DB.prepare(
+      'SELECT tag FROM push_alert ORDER BY id',
+    ).all<{ tag: string }>()
+    expect(left.map((row) => row.tag)).toEqual([
+      `crew-ahead-2027-03-06-${stays}`,
+      'track',
+    ])
     // A phone's rider alerts stay, and so does the phone.
     await idOf(3)
     await reminders(true, 3)
@@ -725,6 +754,116 @@ describe('reminders by site alerts (user, 2026-12-31)', () => {
     await staff('POST', denyPath(id), {})
     expect(await topics()).toEqual([])
     expect(await browsers()).toBe(0)
+  })
+})
+
+describe('"Still coming?" (user, 2026-12-31)', () => {
+  const say = (date: string, answer: unknown, n = 1) =>
+    rider('POST', MY_ANSWER_PATH, { date, answer }, n)
+  // 10 am at the track, three days before the race on March 6.
+  const FIRST_REMINDER = new Date('2027-03-03T16:00:00Z')
+  const KIM = { ...SARAH, firstName: 'Kim', phone: '(205) 555-0199' }
+
+  it("takes a yes or a no, and a change, and a no isn't counted on the crew families see", async () => {
+    await signUp(SARAH, 1)
+    await signUp({ ...KIM, races: ['2027-03-06'] }, 2)
+    now = FIRST_REMINDER
+    let got = await json(say('2027-03-06', CrewAnswer.YES))
+    expect(got.answers).toEqual({ '2027-03-06': CrewAnswer.YES })
+    expect(got.races[0]).toMatchObject({
+      crew: ['Sarah M.', 'Kim M.'],
+      short: 1,
+    })
+    got = await json(say('2027-03-06', CrewAnswer.NO))
+    expect(got.answers).toEqual({ '2027-03-06': CrewAnswer.NO })
+    expect(got.races[0]).toMatchObject({ crew: ['Kim M.'], short: 2 })
+    // Still on her races, to change her answer, and on the next one.
+    expect(got.mine.races).toEqual(['2027-03-06', '2027-03-13'])
+    // Each phone has its own answers.
+    expect((await json(rider('GET', CREW_PATH, undefined, 2))).answers).toEqual(
+      {},
+    )
+    expect((await json(rider('GET', CREW_PATH))).answers).toEqual({})
+    // Saving her races again keeps her answer.
+    await signUp(SARAH, 1)
+    expect((await json(rider('GET', CREW_PATH, undefined, 1))).answers).toEqual(
+      { '2027-03-06': CrewAnswer.NO },
+    )
+    // Until race day ends.
+    now = new Date('2027-03-07T05:59:00Z')
+    expect((await say('2027-03-06', CrewAnswer.YES)).status).toBe(200)
+  })
+
+  it("turns away an answer that isn't yes or no, or for a race they aren't helping at", async () => {
+    await signUp({ ...SARAH, races: ['2027-03-06'] }, 1)
+    await signUp(KIM, 2)
+    now = FIRST_REMINDER
+    const turnedAway = async (
+      response: Promise<Response>,
+      status: number,
+      error: string,
+    ) => {
+      const got = await response
+      expect(got.status).toBe(status)
+      expect(await got.json()).toEqual({ error })
+    }
+    await turnedAway(say('2027-03-06', 'maybe'), 400, CrewProblem.NO_ANSWER)
+    // Not before the first reminder (user's choice: "From the first reminder").
+    now = new Date('2027-03-03T15:59:00Z')
+    await turnedAway(
+      say('2027-03-06', CrewAnswer.NO),
+      400,
+      CrewProblem.NOT_ASKED_YET,
+    )
+    now = FIRST_REMINDER
+    await turnedAway(say('2027-03-06', null), 400, CrewProblem.NO_ANSWER)
+    await turnedAway(say('soon', CrewAnswer.YES), 404, CrewProblem.NOT_ON_CREW)
+    // Kim's race, March 13, from its own first reminder.
+    now = new Date('2027-03-10T16:00:00Z')
+    await turnedAway(
+      say('2027-03-13', CrewAnswer.YES),
+      404,
+      CrewProblem.NOT_ON_CREW,
+    )
+    now = FIRST_REMINDER
+    await turnedAway(
+      say('2027-03-06', CrewAnswer.YES, 9),
+      404,
+      CrewProblem.NOT_ON_CREW,
+    )
+    await turnedAway(
+      rider('POST', MY_ANSWER_PATH, { date: '2027-03-06', answer: 'yes' }),
+      400,
+      CrewProblem.NO_PHONE,
+    )
+    // A race that's off, or over.
+    await staff('POST', raceStatePath('2027-03-13'), {
+      state: RaceState.CANCELLED,
+    })
+    now = new Date('2027-03-10T16:00:00Z')
+    await turnedAway(
+      say('2027-03-13', CrewAnswer.YES, 2),
+      404,
+      CrewProblem.NOT_ON_CREW,
+    )
+    now = new Date('2027-03-07T06:00:00Z')
+    await turnedAway(
+      say('2027-03-06', CrewAnswer.YES),
+      404,
+      CrewProblem.NOT_ON_CREW,
+    )
+    // One denied answers for nobody, even with a crew row left behind.
+    now = FIRST_REMINDER
+    await env.DB.prepare("UPDATE volunteer SET state = 'denied'").run()
+    await turnedAway(
+      say('2027-03-06', CrewAnswer.YES),
+      404,
+      CrewProblem.NOT_ON_CREW,
+    )
+    const answers = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM crew WHERE answer IS NOT NULL',
+    ).first<{ n: number }>()
+    expect(answers?.n).toBe(0)
   })
 })
 

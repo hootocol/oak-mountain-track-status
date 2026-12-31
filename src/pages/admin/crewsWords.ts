@@ -15,6 +15,21 @@ export const CrewsWords = {
   NO_REMINDERS: 'No reminders: call them before the race',
   WHEREVER: 'Wherever needed',
   CALL: 'Call',
+  /** Answers to "Still coming?" (user, 2026-12-31; mockup LeadAnswers). */
+  answers: (coming: number, cant: number, notYet: number) =>
+    [
+      `${coming} coming`,
+      cant > 0 ? `${cant} can't make it` : '',
+      notYet > 0
+        ? `${notYet} ${notYet === 1 ? "hasn't" : "haven't"} answered`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(', '),
+  COMING: 'Coming',
+  CANT: "Can't make it",
+  NOT_COUNTED: 'Not counted: their job is open again.',
+  NOT_ANSWERED: "Hasn't answered",
   SHOW_ALL: 'Show every race',
   likes: (jobs: string[]) => `Likes: ${jobs.join(', ')}`,
   open: (jobs: string[]) => `Open now: ${jobs.join(', ')}.`,

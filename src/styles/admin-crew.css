@@ -403,6 +403,41 @@
   font-weight: 600;
 }
 
+/* Answers to "Still coming?" (user, 2026-12-31). */
+.crews__answers {
+  margin: 0.15rem 0 0;
+  font-weight: 700;
+}
+
+.crews__answer {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.crews__answer--yes {
+  background: var(--pine);
+  color: #fff;
+}
+
+.crews__answer--no {
+  background: var(--problem);
+  color: #fff;
+}
+
+.crews__answer--none {
+  border: 2px solid var(--warn-ink);
+  color: var(--warn-ink);
+}
+
+.crews__not-counted {
+  color: var(--problem);
+  font-weight: 600;
+}
+
 .crews__no-reminders {
   color: var(--warn-ink);
   font-weight: 600;

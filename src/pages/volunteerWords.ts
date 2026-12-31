@@ -23,6 +23,17 @@ export const VolunteerWords = {
   BACK: 'Back',
   PLANS_CHANGE: 'Plans change? Come back and untick a race.',
   welcome: (first: string) => `Welcome back, ${first}`,
+  /** "Still coming?" (user, 2026-12-31): when is "today", "tomorrow" or a weekday. */
+  stillComing: (when: string) => `Still coming ${when}?`,
+  registration: (time: string) => `Registration ${time}.`,
+  YES: "Yes, I'll be there",
+  NO: "I can't make it",
+  coming: (when: string) => `You're coming ${when}. Thanks!`,
+  LEAD_SEES: 'Your race lead can see it.',
+  NOT_COMING: 'Thanks for telling us.',
+  NOT_COMING_MORE:
+    "Your race lead knows you can't make it, so they can find someone else. You're still on the list for your other races.",
+  CHANGE_ANSWER: 'Change my answer',
   HOME_INTRO:
     'Check your details are still right, then pick the races you can help at.',
   DETAILS: 'Your details',

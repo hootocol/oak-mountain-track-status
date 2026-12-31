@@ -1,4 +1,5 @@
 import { ADMIN_API, API } from './adminApp'
+import type { CrewAnswer } from './crewReminders'
 import { isTrackDate } from './trackTime'
 
 /**
@@ -128,6 +129,8 @@ export const CREW_PATH = `${API}/crew`
 export const MY_CREW_PATH = `${CREW_PATH}/mine`
 /** A volunteer's reminders, turned on or off from their phone. */
 export const MY_REMINDERS_PATH = `${MY_CREW_PATH}/reminders`
+/** A volunteer's answer to "Still coming?" for one race: `{ date, answer }`. */
+export const MY_ANSWER_PATH = `${MY_CREW_PATH}/answer`
 
 /**
  * The alert topic of one volunteer's reminders: an alert to it reaches
@@ -277,6 +280,9 @@ export const CrewProblem = {
   CLOSED: "This phone can't sign up. Talk to the track staff.",
   NO_VOLUNTEER: "That volunteer isn't on the list.",
   SIGN_UP_FIRST: 'Sign up first, then turn reminders on.',
+  NO_ANSWER: "Answer yes, or that you can't make it.",
+  NOT_ON_CREW: "You're not helping at that race.",
+  NOT_ASKED_YET: 'You can answer from 10 am, 3 days before the race.',
 } as const
 
 /** What staff are told to look at in a new volunteer. */
@@ -336,6 +342,8 @@ export interface CrewSeason {
   mine: MySignUp | null
   /** Whether this phone's volunteer gets reminders, on any phone. */
   reminders: boolean
+  /** This phone's answers to "Still coming?", by race date: none, none yet. */
+  answers: Record<string, CrewAnswer>
 }
 
 /** What a phone sends to sign up, or to change its sign-up. */
@@ -399,6 +407,8 @@ export interface CrewMember {
   isNew: boolean
   /** Whether they get the site's reminders; if not, the lead calls. */
   reminders: boolean
+  /** Their answer to "Still coming?"; null before they answer. */
+  answer: CrewAnswer | null
 }
 
 /** A race's crew, for its lead. */
@@ -412,6 +422,12 @@ export interface LeadCrew extends CrewCount {
   lead: string | null
   /** Whether the person signed in leads it. */
   yours: boolean
+  /**
+   * Whether "Still coming?" has been asked of all (from 5 pm the evening
+   * before), so one who hasn't answered shows so.
+   */
+  asked: boolean
+  /** Everyone on it; one who can't make it isn't counted, but is listed. */
   crew: CrewMember[]
 }
 

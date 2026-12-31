@@ -7,11 +7,13 @@ import {
   RACE_LEADS_PATH,
   VolunteerWarning,
   crewLevel,
+  type LeadCrew,
   type NewVolunteer,
 } from '../../shared/crew'
 import { NewVolunteerWords } from './admin/newVolunteerWords'
 import { RaceLeadWords } from './admin/raceLeadWords'
 import { CrewsWords } from './admin/crewsWords'
+import { CrewAnswer } from '../../shared/crewReminders'
 import { Happened, type GradedDay } from '../../shared/forecastAccuracy'
 import {
   act,
@@ -3638,6 +3640,7 @@ describe("a race lead's crews (PLAN item 19)", () => {
     job: null,
     isNew: false,
     reminders: true,
+    answer: null,
   }
   const PAT = {
     id: 8,
@@ -3648,6 +3651,7 @@ describe("a race lead's crews (PLAN item 19)", () => {
     job: Job.REGISTRATION,
     isNew: true,
     reminders: false,
+    answer: null,
   }
   const RACE = {
     date: '2027-03-06',
@@ -3655,9 +3659,78 @@ describe("a race lead's crews (PLAN item 19)", () => {
     registration: '18:00',
     lead: 'Chris T.',
     yours: true,
+    asked: false,
     crew: [KIM, PAT],
     ...crewLevel([null, Job.REGISTRATION]),
   }
+
+  /** Chris, a race lead, with this race's crew. */
+  const leadSees = (race: LeadCrew) => {
+    window.history.pushState(null, '', Path.ADMIN)
+    site = fakeSite({
+      me: {
+        email: 'chris@example.com',
+        role: StaffRole.LEAD,
+        name: 'Chris T.',
+      },
+      crews: { everyRace: false, races: [race] },
+    })
+    render(<AdminPage />)
+  }
+  const DANA = {
+    ...KIM,
+    id: 9,
+    firstName: 'Dana',
+    lastName: 'Wells',
+    answer: CrewAnswer.YES,
+  }
+
+  it("shows the lead who's coming, who can't make it, and who hasn't answered (user, 2026-12-31)", async () => {
+    leadSees({
+      ...RACE,
+      asked: true,
+      crew: [KIM, { ...PAT, answer: CrewAnswer.NO }, DANA],
+    })
+    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
+    const race = await within(crews).findByRole('region', {
+      name: 'Saturday, March 6',
+    })
+    expect(within(race).getByText(CrewsWords.answers(1, 1, 1))).toBeTruthy()
+    expect(CrewsWords.answers(1, 1, 1)).toBe(
+      "1 coming, 1 can't make it, 1 hasn't answered",
+    )
+    expect(CrewsWords.answers(3, 0, 2)).toBe("3 coming, 2 haven't answered")
+    const kim = within(race).getByRole('listitem', { name: 'Kim Lee' })
+    expect(within(kim).getByText(CrewsWords.NOT_ANSWERED)).toBeTruthy()
+    expect(within(kim).queryByText(CrewsWords.NOT_COUNTED)).toBeNull()
+    const pat = within(race).getByRole('listitem', { name: "Pat O'Neil" })
+    expect(within(pat).getByText(CrewsWords.CANT)).toBeTruthy()
+    expect(within(pat).getByText(CrewsWords.NOT_COUNTED)).toBeTruthy()
+    const dana = within(race).getByRole('listitem', { name: 'Dana Wells' })
+    expect(within(dana).getByText(CrewsWords.COMING)).toBeTruthy()
+    expect(within(dana).queryByText(CrewsWords.NOT_COUNTED)).toBeNull()
+  })
+
+  it('says nothing of an answer not yet given before the evening question', async () => {
+    leadSees({ ...RACE, crew: [KIM, DANA] })
+    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
+    const race = await within(crews).findByRole('region', {
+      name: 'Saturday, March 6',
+    })
+    expect(within(race).getByText(CrewsWords.answers(1, 0, 0))).toBeTruthy()
+    const kim = within(race).getByRole('listitem', { name: 'Kim Lee' })
+    expect(within(kim).queryByText(CrewsWords.NOT_ANSWERED)).toBeNull()
+    expect(within(kim).queryByText(CrewsWords.COMING)).toBeNull()
+  })
+
+  it('shows no answers line when nobody has answered or been asked', async () => {
+    leadSees(RACE)
+    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
+    const race = await within(crews).findByRole('region', {
+      name: 'Saturday, March 6',
+    })
+    expect(within(race).queryByText(/coming|hasn't answered/)).toBeNull()
+  })
 
   it('shows a race lead their crew, to call and give jobs', async () => {
     window.history.pushState(null, '', Path.ADMIN)

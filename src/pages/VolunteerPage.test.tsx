@@ -6,6 +6,7 @@ import {
   CREW_PATH,
   CrewLevel,
   Job,
+  MY_ANSWER_PATH,
   MY_CREW_PATH,
   MY_REMINDERS_PATH,
   VOLUNTEER_HEADER,
@@ -13,10 +14,11 @@ import {
   type CrewSeason,
   type SignUp,
 } from '../../shared/crew'
+import { CrewAnswer } from '../../shared/crewReminders'
 import { VOLUNTEER_KEY } from '../volunteerKey'
 import { CHECK_WAIT_MS } from '../humanCheck'
 import { VolunteerPage } from './VolunteerPage'
-import { VolunteerWords as W } from './volunteerWords'
+import { VolunteerWords as W, leadWords } from './volunteerWords'
 import { PushPath } from '../../shared/alerts'
 import { AlertsWords } from '../components/alertsWords'
 import { PUSH_KEY } from '../test/fakeApi'
@@ -57,15 +59,24 @@ let sent: { path: string; headers: Headers; body: unknown }[]
 let pushKey: string | null
 /** The site answers a change of reminders without making it. */
 let stuck: boolean
+/** The site turns an answer away with this. */
+let answerProblem: string | null
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
 
 beforeEach(() => {
-  season = { check: null, races: RACES, mine: null, reminders: false }
+  season = {
+    check: null,
+    races: RACES,
+    mine: null,
+    reminders: false,
+    answers: {},
+  }
   sent = []
   pushKey = null
   stuck = false
+  answerProblem = null
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path: string, init: RequestInit = {}) => {
@@ -75,6 +86,14 @@ beforeEach(() => {
         return pushKey === null
           ? Response.json({ error: 'Not set up' }, { status: 503 })
           : Response.json({ key: pushKey })
+      }
+      if (path === MY_ANSWER_PATH) {
+        if (answerProblem !== null)
+          return Response.json({ error: answerProblem }, { status: 404 })
+        season = {
+          ...season,
+          answers: { ...season.answers, [body.date]: body.answer },
+        }
       }
       if (path === MY_REMINDERS_PATH && !stuck) {
         season = { ...season, reminders: body.on === true }
@@ -103,6 +122,102 @@ afterEach(() => {
 })
 
 const raceButton = (name: RegExp) => screen.findByRole('button', { name })
+
+describe('"Still coming?" (user, 2026-12-31)', () => {
+  beforeEach(() => {
+    localStorage.setItem(VOLUNTEER_KEY, 'phone-1-'.padEnd(43, 'x'))
+    // Sarah helps at the race on Saturday, March 13.
+    season = { ...season, mine: SARAH }
+    vi.useFakeTimers({ toFake: ['Date'] })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  /** 10 am at the track on Wednesday, March 10: the first reminder. */
+  const FIRST_REMINDER = new Date('2027-03-10T16:00:00Z')
+
+  it('asks from the first reminder, and takes a yes, a change, and a no', async () => {
+    vi.setSystemTime(FIRST_REMINDER)
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    const card = await screen.findByRole('region', {
+      name: W.stillComing('Saturday'),
+    })
+    expect(within(card).getByText(W.registration('12:00 pm'))).toBeTruthy()
+    expect(within(card).getByText(leadWords(null))).toBeTruthy()
+    await user.click(within(card).getByRole('button', { name: W.YES }))
+    expect(await within(card).findByText(W.coming('Saturday'))).toBeTruthy()
+    expect(within(card).getByText(W.LEAD_SEES)).toBeTruthy()
+    expect(sent.find((call) => call.path === MY_ANSWER_PATH)).toMatchObject({
+      body: { date: '2027-03-13', answer: CrewAnswer.YES },
+    })
+    expect(
+      sent
+        .find((call) => call.path === MY_ANSWER_PATH)!
+        .headers.get(VOLUNTEER_HEADER),
+    ).toBe('phone-1-'.padEnd(43, 'x'))
+    await user.click(
+      within(card).getByRole('button', { name: W.CHANGE_ANSWER }),
+    )
+    await user.click(within(card).getByRole('button', { name: W.NO }))
+    expect(await within(card).findByText(W.NOT_COMING)).toBeTruthy()
+    expect(within(card).getByText(W.NOT_COMING_MORE)).toBeTruthy()
+    expect(
+      sent.filter((call) => call.path === MY_ANSWER_PATH).at(-1)?.body,
+    ).toEqual({ date: '2027-03-13', answer: CrewAnswer.NO })
+  })
+
+  it('shows an answer already given', async () => {
+    vi.setSystemTime(FIRST_REMINDER)
+    season = { ...season, answers: { '2027-03-13': CrewAnswer.NO } }
+    render(<VolunteerPage />)
+    const card = await screen.findByRole('region', {
+      name: W.stillComing('Saturday'),
+    })
+    expect(within(card).getByText(W.NOT_COMING)).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: W.YES })).toBeNull()
+  })
+
+  it('says tomorrow, and today, as the race comes', async () => {
+    // 5 pm the evening before.
+    vi.setSystemTime(new Date('2027-03-12T23:00:00Z'))
+    const { unmount } = render(<VolunteerPage />)
+    expect(
+      await screen.findByRole('region', { name: W.stillComing('tomorrow') }),
+    ).toBeTruthy()
+    unmount()
+    vi.setSystemTime(new Date('2027-03-13T15:00:00Z'))
+    render(<VolunteerPage />)
+    expect(
+      await screen.findByRole('region', { name: W.stillComing('today') }),
+    ).toBeTruthy()
+  })
+
+  it("doesn't ask before the first reminder, nor about a race they aren't helping at", async () => {
+    vi.setSystemTime(new Date('2027-03-10T15:59:00Z'))
+    const { unmount } = render(<VolunteerPage />)
+    expect(await screen.findByRole('region', { name: W.HELPING })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: W.YES })).toBeNull()
+    unmount()
+    // March 6 is three days off at 10 am on March 3, but isn't hers.
+    vi.setSystemTime(new Date('2027-03-03T16:00:00Z'))
+    render(<VolunteerPage />)
+    expect(await screen.findByRole('region', { name: W.HELPING })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: W.YES })).toBeNull()
+  })
+
+  it('says what went wrong, and keeps the question', async () => {
+    vi.setSystemTime(FIRST_REMINDER)
+    answerProblem = "You're not helping at that race."
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    const card = await screen.findByRole('region', {
+      name: W.stillComing('Saturday'),
+    })
+    await user.click(within(card).getByRole('button', { name: W.YES }))
+    expect(await within(card).findByText(answerProblem)).toBeTruthy()
+    expect(within(card).getByRole('button', { name: W.YES })).toBeTruthy()
+  })
+})
 
 describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
   beforeEach(() => {

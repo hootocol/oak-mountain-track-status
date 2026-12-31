@@ -7,6 +7,7 @@ import {
   type Job,
   type LeadCrew,
 } from '../../../shared/crew'
+import { CrewAnswer } from '../../../shared/crewReminders'
 import { RaceWords } from '../../../shared/races'
 import { formatTrackDate } from '../../../shared/trackTime'
 import { api, messageOf } from '../../api'
@@ -125,6 +126,7 @@ export function Crews({ changed = 0 }: { changed?: number }) {
                   {race.name ?? RaceWords.LOCAL}
                 </p>
                 <p className="crews__level">{levelWords(race)}</p>
+                <AnswersLine race={race} />
                 {every && <p className="muted">{leadWords(race.lead)}</p>}
               </div>
             </div>
@@ -148,6 +150,10 @@ export function Crews({ changed = 0 }: { changed?: number }) {
                           {member.isNew && (
                             <span className="crews__new">{W.NEW}</span>
                           )}
+                          <AnswerBadge
+                            answer={member.answer}
+                            asked={race.asked}
+                          />
                         </p>
                         <a
                           className="button button--quiet crews__call"
@@ -158,6 +164,9 @@ export function Crews({ changed = 0 }: { changed?: number }) {
                         </a>
                       </div>
                       <p className="muted">{phone}</p>
+                      {member.answer === CrewAnswer.NO && (
+                        <p className="crews__not-counted">{W.NOT_COUNTED}</p>
+                      )}
                       {!member.reminders && (
                         <p className="crews__no-reminders">{W.NO_REMINDERS}</p>
                       )}
@@ -200,4 +209,40 @@ export function Crews({ changed = 0 }: { changed?: number }) {
       )}
     </section>
   )
+}
+
+/**
+ * "3 coming, 1 can't make it, 1 hasn't answered" (user, 2026-12-31). Before
+ * the evening question, one not yet answered isn't counted as not answering;
+ * and with no answers at all yet there is nothing to say.
+ */
+function AnswersLine({ race }: { race: LeadCrew }) {
+  const of = (answer: CrewAnswer | null) =>
+    race.crew.filter((member) => member.answer === answer).length
+  const coming = of(CrewAnswer.YES)
+  const cant = of(CrewAnswer.NO)
+  const notYet = race.asked ? of(null) : 0
+  if (coming + cant + notYet === 0) return null
+  return <p className="crews__answers">{W.answers(coming, cant, notYet)}</p>
+}
+
+/** A volunteer's answer, as a badge by their name. */
+function AnswerBadge({
+  answer,
+  asked,
+}: {
+  answer: CrewAnswer | null
+  asked: boolean
+}) {
+  if (answer === CrewAnswer.YES)
+    return <span className="crews__answer crews__answer--yes">{W.COMING}</span>
+  if (answer === CrewAnswer.NO)
+    return <span className="crews__answer crews__answer--no">{W.CANT}</span>
+  if (asked)
+    return (
+      <span className="crews__answer crews__answer--none">
+        {W.NOT_ANSWERED}
+      </span>
+    )
+  return null
 }

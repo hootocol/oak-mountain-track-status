@@ -5,6 +5,7 @@ import {
   MANY_RACES,
   MAX_NEW_A_DAY,
   MAX_NEW_FROM_ONE_PLACE,
+  MY_ANSWER_PATH,
   MY_CREW_PATH,
   MY_REMINDERS_PATH,
   NEW_VOLUNTEERS_PATH,
@@ -24,10 +25,11 @@ import {
   type NewVolunteer,
   type MySignUp,
 } from '../shared/crew'
+import { CrewAnswer, isAsking, isCrewAnswer } from '../shared/crewReminders'
 import { Header, Method } from '../shared/http'
 import { raceName } from '../shared/races'
 import { RaceState } from '../shared/track'
-import { trackDate } from '../shared/trackTime'
+import { isTrackDate, trackDate } from '../shared/trackTime'
 import type { Env } from './api'
 import { isLocal } from './auth'
 import { PushProblem, pushAddress, subscriptionProblem } from '../shared/alerts'
@@ -112,8 +114,9 @@ async function season(
       `SELECT c.race_date, c.job, v.first_name, v.last_name, v.show_name
        FROM crew c JOIN volunteer v ON v.id = c.volunteer_id
        WHERE c.race_date >= ? AND v.state != ?
+         AND c.answer IS NOT ?
        ORDER BY c.race_date, c.created_at, v.id`,
-    ).bind(today, VolunteerState.DENIED),
+    ).bind(today, VolunteerState.DENIED, CrewAnswer.NO),
   ])
   const byRace = new Map<
     string,
@@ -173,10 +176,18 @@ async function mine(
   env: Env,
   tokenHash: string,
   today: string,
-): Promise<{ signUp: MySignUp; reminders: boolean } | null> {
+): Promise<{
+  signUp: MySignUp
+  reminders: boolean
+  answers: Record<string, CrewAnswer>
+} | null> {
   const row = await env.DB.prepare(
     `SELECT v.first_name, v.last_name, v.phone, v.email, v.show_name, v.likes,
-       ${racesOnFor('?2')} AS races, ${HAS_REMINDERS} AS reminders
+       ${racesOnFor('?2')} AS races, ${HAS_REMINDERS} AS reminders,
+       (SELECT json_group_object(c.race_date, c.answer) FROM crew c
+         JOIN race r ON r.race_date = c.race_date AND r.state = '${RaceState.ON}'
+         WHERE c.volunteer_id = v.id AND c.race_date >= ?2
+           AND c.answer IS NOT NULL) AS answers
      FROM volunteer v WHERE v.token_hash = ?1 AND v.state != ?3`,
   )
     .bind(tokenHash, today, VolunteerState.DENIED)
@@ -193,6 +204,7 @@ async function mine(
       races: JSON.parse(row.races as string) as string[],
     },
     reminders: row.reminders === 1,
+    answers: JSON.parse(row.answers as string) as Record<string, CrewAnswer>,
   }
 }
 
@@ -231,6 +243,7 @@ async function crewReply(
     races: await season(env, request, today),
     mine: own?.signUp ?? null,
     reminders: own?.reminders ?? false,
+    answers: own?.answers ?? {},
   })
 }
 
@@ -247,7 +260,12 @@ export async function crewRoute(
     allow(request, Method.GET)
     return await crewReply(env, request, today, await tokenOf(request))
   }
-  if (pathname !== MY_CREW_PATH && pathname !== MY_REMINDERS_PATH) return null
+  if (
+    pathname !== MY_CREW_PATH &&
+    pathname !== MY_REMINDERS_PATH &&
+    pathname !== MY_ANSWER_PATH
+  )
+    return null
   allow(request, Method.POST, Method.DELETE)
   guardChange(request)
   const tokenHash = await tokenOf(request)
@@ -258,6 +276,37 @@ export async function crewRoute(
     )
       .bind(tokenHash, VolunteerState.DENIED)
       .first<{ id: number }>()
+  if (pathname === MY_ANSWER_PATH) {
+    allow(request, Method.POST)
+    const sent = await body(request)
+    if (!isCrewAnswer(sent.answer))
+      throw new Problem(400, CrewProblem.NO_ANSWER)
+    // From the first reminder (user, 2026-12-31), not months ahead: a
+    // volunteer who can't make a race that far off unticks it.
+    const date = isTrackDate(sent.date) ? sent.date : ''
+    if (date >= today && !isAsking(date, now)) {
+      throw new Problem(400, CrewProblem.NOT_ASKED_YET)
+    }
+    // Their own race, still on, until race day ends (user, 2026-12-31).
+    const { meta } = await env.DB.prepare(
+      `UPDATE crew SET answer = ?1
+       WHERE race_date = ?2 AND race_date >= ?3
+         AND race_date IN (SELECT race_date FROM race WHERE state = ?4)
+         AND volunteer_id = (SELECT id FROM volunteer
+           WHERE token_hash = ?5 AND state != ?6)`,
+    )
+      .bind(
+        sent.answer,
+        date,
+        today,
+        RaceState.ON,
+        tokenHash,
+        VolunteerState.DENIED,
+      )
+      .run()
+    if (meta.changes === 0) throw new Problem(404, CrewProblem.NOT_ON_CREW)
+    return await crewReply(env, request, today, tokenHash)
+  }
   if (pathname === MY_REMINDERS_PATH) {
     allow(request, Method.POST)
     const sent = await body(request)
@@ -301,6 +350,11 @@ export async function crewRoute(
     if (volunteer !== null) {
       await env.DB.batch([
         ...dropReminders(env, volunteer.id),
+        // Their reminders too: the next to sign up may be given their
+        // number, and an alert already sent to it would stop theirs.
+        env.DB.prepare('DELETE FROM push_alert WHERE topic = ?').bind(
+          volunteerTopic(volunteer.id),
+        ),
         env.DB.prepare('DELETE FROM volunteer WHERE id = ?').bind(volunteer.id),
       ])
     }

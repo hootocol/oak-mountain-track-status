@@ -14,6 +14,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DatePlate } from '../components/DatePlate'
 import { useHumanCheck } from '../humanCheck'
 import { volunteerKey } from '../volunteerKey'
+import { StillComing } from './StillComing'
 import { VolunteerReminders } from './VolunteerReminders'
 import {
   LEVEL_BARS,
@@ -332,6 +333,7 @@ export function VolunteerPage() {
         <Hero title={W.welcome(mine.firstName)} text={W.HOME_INTRO} />
         <div className="page">
           {notes}
+          <StillComing season={season} onSeason={setSeason} />
           <section className="volunteer__card" aria-label={W.DETAILS}>
             <h2 className="volunteer__month">{W.DETAILS}</h2>
             <dl className="volunteer__details">

@@ -22,6 +22,7 @@ import {
   weatherAheadAlert,
   weatherTodayAlert,
 } from './adminAlerts'
+import { CrewReminder, crewReminderAlert } from './crewReminders'
 import { MAX_NAME, RacePoints } from './races'
 import { RELEASES } from './releases'
 import { RaceState, TrackStatus, type Race } from './track'
@@ -67,6 +68,11 @@ const ALERTS: [string, Shown][] = [
   ['makeup race day', raceDayAlert(MAKEUP)],
   ['named makeup race day', raceDayAlert(NAMED_MAKEUP)],
   ['local race day', raceDayAlert(LOCAL)],
+  // The longest weekday and month: Wednesday, September 29.
+  ...Object.values(CrewReminder).map((kind): [string, Alert] => [
+    `volunteer reminder, ${kind}`,
+    crewReminderAlert(kind, { date: RACE.date, practiceStart: '10:30' }),
+  ]),
   ['track open', trackAlert(TrackStatus.OPEN)],
   ['track wet', trackAlert(TrackStatus.CLOSED_WET)],
   ['track work', trackAlert(TrackStatus.CLOSED_TRACK_WORK)],

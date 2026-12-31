@@ -7,6 +7,7 @@ import {
   volunteerTopic,
   type Job,
 } from '../shared/crew'
+import { CrewAnswer } from '../shared/crewReminders'
 import { Header } from '../shared/http'
 import { RaceState } from '../shared/track'
 import { handle, type Env } from './api'
@@ -26,12 +27,15 @@ let keysFor: KeysFor
 let env: Env
 let ids: Record<string, number>
 let vols: Record<string, number>
+/** The time the site is called at. */
+let now: Date
 
 beforeAll(async () => {
   ;({ sign, keysFor } = await fakeAccess())
 })
 
 beforeEach(async () => {
+  now = NOW
   env = {
     DB: fakeD1(),
     ACCESS_TEAM_DOMAIN: TEAM,
@@ -129,7 +133,7 @@ async function staff(
     headers.Origin = SITE
   }
   return handle(new Request(SITE + path, init), env, {
-    now: () => NOW,
+    now: () => now,
     keysFor,
   })
 }
@@ -184,7 +188,13 @@ describe("a race lead's crews (PLAN item 19)", () => {
           yours: true,
           // A denied volunteer isn't crew.
           crew: [
-            { ...KIM(), job: null, isNew: false, reminders: true },
+            {
+              ...KIM(),
+              job: null,
+              isNew: false,
+              reminders: true,
+              answer: null,
+            },
             {
               id: vols.Pat,
               firstName: 'Pat',
@@ -194,12 +204,35 @@ describe("a race lead's crews (PLAN item 19)", () => {
               job: 'registration',
               isNew: true,
               reminders: false,
+              answer: null,
             },
           ],
+          asked: false,
           ...crewLevel([null, 'registration']),
         },
       ],
     })
+  })
+
+  it('shows each answer to "Still coming?", and who hasn\'t answered from 5 pm the evening before (user, 2026-12-31)', async () => {
+    await env.DB.prepare(
+      'UPDATE crew SET answer = ? WHERE race_date = ? AND volunteer_id = ?',
+    )
+      .bind(CrewAnswer.NO, '2027-03-06', vols.Pat)
+      .run()
+    // 4:59 pm the evening before.
+    now = new Date('2027-03-05T22:59:00Z')
+    let [race] = (await json(staff('GET', CREWS_PATH))).races
+    expect(race.asked).toBe(false)
+    expect(race.crew.map((m: { answer: string | null }) => m.answer)).toEqual([
+      null,
+      CrewAnswer.NO,
+    ])
+    // Can't make it: still on the lead's list, not counted, the job open.
+    expect(race).toMatchObject(crewLevel([null]))
+    now = new Date('2027-03-05T23:00:00Z')
+    ;[race] = (await json(staff('GET', CREWS_PATH))).races
+    expect(race.asked).toBe(true)
   })
 
   it("shows a race lead with no races none, and nobody else's crew", async () => {
@@ -225,7 +258,13 @@ describe("a race lead's crews (PLAN item 19)", () => {
         ['2027-03-20', false, 'Dana W.'],
       ])
       expect(got.races[1].crew).toEqual([
-        { ...KIM(), job: 'announcer', isNew: false, reminders: false },
+        {
+          ...KIM(),
+          job: 'announcer',
+          isNew: false,
+          reminders: false,
+          answer: null,
+        },
       ])
     }
   })
