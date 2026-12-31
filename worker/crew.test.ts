@@ -333,6 +333,15 @@ describe('keeping sign-ups honest (user, 2026-12-30)', () => {
     expect(checked).toEqual(['turnstile-token', 'turnstile-token'])
   })
 
+  it('shows the bot check only when it can be checked', async () => {
+    env.TURNSTILE_SITE_KEY = 'site-key'
+    expect((await json(rider('GET', CREW_PATH))).check).toBe('site-key')
+    // Without the secret (on this computer), a box that can't load there
+    // would only hold sign-ups up.
+    env.TURNSTILE_SECRET = undefined
+    expect((await json(rider('GET', CREW_PATH))).check).toBeNull()
+  })
+
   it('takes no one new in production with the bot check not set up', async () => {
     env.TURNSTILE_SECRET = undefined
     const response = await signUp(SARAH, 1)

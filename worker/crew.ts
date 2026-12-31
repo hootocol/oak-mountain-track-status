@@ -240,7 +240,9 @@ async function crewReply(
 ) {
   const own = tokenHash === null ? null : await mine(env, tokenHash, today)
   return reply({
-    check: env.TURNSTILE_SITE_KEY ?? null,
+    // Only when the server can check it (with the secret set): wrangler.jsonc's
+    // key reaches localhost too, where the box can't load.
+    check: env.TURNSTILE_SECRET ? (env.TURNSTILE_SITE_KEY ?? null) : null,
     races: await season(env, request, today),
     mine: own?.signUp ?? null,
     reminders: own?.reminders ?? false,

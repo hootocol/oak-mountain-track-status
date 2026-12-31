@@ -45,5 +45,8 @@
     // DEV_ADMIN_EMAIL in .dev.vars.
     "ACCESS_TEAM_DOMAIN": "https://shiny-moon-b1dc.cloudflareaccess.com",
     "ACCESS_AUD": "36e1ffd8c92a4832a2491a7e1095d23b2b8adc0b67774b91e7fdb6326dcc41d5",
+    // Cloudflare Turnstile, the bot check on volunteer sign-up: this key is
+    // public. Its secret is TURNSTILE_SECRET (`npx wrangler secret put`).
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAHLuMqNcfS-VhHb7",
   },
 }

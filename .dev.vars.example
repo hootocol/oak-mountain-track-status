@@ -5,3 +5,5 @@ DEV_ADMIN_EMAIL=you@example.com
 ACCESS_TEAM_DOMAIN=
 ACCESS_AUD=
 # Alerts (D28): add a local key with `node scripts/alert-key.mjs --dev`.
+# Leave TURNSTILE_SECRET out here: with it, the volunteer page shows the bot
+# check, which can't load on localhost.
