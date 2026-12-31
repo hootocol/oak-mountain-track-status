@@ -134,6 +134,7 @@ const SARAH = {
   firstName: 'Sarah',
   lastName: 'Mitchell',
   phone: '(205) 555-0142',
+  email: 'sarah@example.com',
   showName: true,
   likes: [Job.FINISH],
   races: ['2027-03-06', '2027-03-13'],
@@ -203,6 +204,7 @@ describe('signing up', () => {
       firstName: 'Sarah',
       lastName: 'Mitchell',
       phone: '2055550142',
+      email: 'sarah@example.com',
       showName: true,
       likes: [Job.FINISH],
       races: ['2027-03-06', '2027-03-13'],
@@ -380,11 +382,36 @@ describe('keeping sign-ups honest (user, 2026-12-30)', () => {
     ])
   })
 
+  it('joins the volunteer list with no races, and keeps a changed email', async () => {
+    const joined = await json(signUp({ ...SARAH, races: [] }, 1))
+    expect(joined.mine).toMatchObject({ races: [], email: 'sarah@example.com' })
+    expect(joined.races[0].crew).toEqual([])
+    const changed = await json(
+      signUp({ ...SARAH, email: 'Sarah.M@Example.org' }, 1),
+    )
+    expect(changed.mine.email).toBe('sarah.m@example.org')
+    const res = await signUp({ ...SARAH, email: 'sarah' }, 1)
+    expect(res.status).toBe(400)
+    expect((await json(res)).error).toBe(SignUpProblem.EMAIL)
+  })
+
+  it('has no email for a volunteer who signed up before it was asked', async () => {
+    await signUp(SARAH, 1)
+    await env.DB.prepare('UPDATE volunteer SET email = NULL').run()
+    const got = await json(rider('GET', CREW_PATH, undefined, 1))
+    expect(got.mine.email).toBeNull()
+    expect(got.mine.firstName).toBe('Sarah')
+  })
+
   it('puts an approved volunteer back on the new list when their name or number changes', async () => {
     await signUp(SARAH, 1)
     const [{ id }] = (await json(staff('GET', NEW_VOLUNTEERS_PATH))).volunteers
     await staff('POST', approvePath(id), {})
-    await signUp({ ...SARAH, likes: [], races: ['2027-03-20'] }, 1)
+    await signUp(
+      { ...SARAH, likes: [], races: ['2027-03-20'], email: 'new@example.com' },
+      1,
+    )
+    // A new email is the same person: they stay approved.
     expect((await json(staff('GET', NEW_VOLUNTEERS_PATH))).volunteers).toEqual(
       [],
     )
@@ -511,6 +538,20 @@ describe('approving and denying new volunteers, after the fact', () => {
       .bind(sara)
       .first()
     expect(kept).toEqual({ n: 0 })
+    // The name and number stay, to keep them out; the email blocks
+    // nothing, so it goes.
+    expect(
+      await env.DB.prepare(
+        'SELECT first_name, phone, email, likes FROM volunteer WHERE id = ?',
+      )
+        .bind(sara)
+        .first(),
+    ).toEqual({
+      first_name: 'Sara',
+      phone: '2055550142',
+      email: null,
+      likes: '[]',
+    })
     for (const [n, number] of [
       [2, '2055550111'],
       [9, SARAH.phone],

@@ -76,6 +76,7 @@ import { openAllSections } from '../test/openSections'
 import { PEOPLE_PATH, StaffRole, personPath } from '../../shared/people'
 import { PeopleWords } from './admin/peopleWords'
 import { LeadWords } from './admin/leadWords'
+import { SLIDE_MS } from '../swipeTabs'
 
 // 8:00 am at the track on Friday, December 11, 2026.
 const NOW = new Date('2026-12-11T14:00:00Z')
@@ -129,6 +130,9 @@ async function open(
   const user = userEvent.setup()
   render(<AdminPage />)
   await screen.findByText(`Signed in as ${signedInAs}`)
+  // The page shows before its effects run (the swipe's touch listeners
+  // among them): let them, so a test can't act on a page not yet set up.
+  await act(async () => {})
   return user
 }
 
@@ -336,18 +340,24 @@ describe('switching tabs', () => {
     await open()
     const main = screen.getByRole('main')
     const page = main.querySelector('.swipe')!
-    // A long drag, past a third of jsdom's 1024px width: a short one counts
-    // only as a flick let go within FLICK_MS, which a busy test run can miss
-    // (flicks are pinned in swipeTabs.test.tsx).
-    fireEvent.touchStart(page, { touches: [{ clientX: 900, clientY: 300 }] })
-    fireEvent.touchMove(page, { touches: [{ clientX: 400, clientY: 310 }] })
-    fireEvent.touchEnd(page, {
-      changedTouches: [{ clientX: 400, clientY: 310 }],
-    })
-    await vi.waitFor(
-      () => expect(window.location.pathname).toBe(Path.ADMIN_RACES),
-      { timeout: 3000 },
-    )
+    // A long drag, past a third of jsdom's 1024px width (flicks are pinned
+    // in swipeTabs.test.tsx). The page slides for SLIDE_MS, then moves on:
+    // the clock is stepped by hand, so a busy test run can't make it late.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      fireEvent.touchStart(page, { touches: [{ clientX: 900, clientY: 300 }] })
+      fireEvent.touchMove(page, { touches: [{ clientX: 400, clientY: 310 }] })
+      fireEvent.touchEnd(page, {
+        changedTouches: [{ clientX: 400, clientY: 310 }],
+      })
+      act(() => vi.advanceTimersByTime(SLIDE_MS))
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(
+      window.location.pathname,
+      `the swipe area was ${page.isConnected ? 'on' : 'off'} the page`,
+    ).toBe(Path.ADMIN_RACES)
   })
 
   it("doesn't carry what was done on one tab to the next", async () => {

@@ -22,7 +22,7 @@ import {
   type CrewRace,
   type Job,
   type NewVolunteer,
-  type SignUp,
+  type MySignUp,
 } from '../shared/crew'
 import { Header, Method } from '../shared/http'
 import { raceName } from '../shared/races'
@@ -173,9 +173,9 @@ async function mine(
   env: Env,
   tokenHash: string,
   today: string,
-): Promise<{ signUp: SignUp; reminders: boolean } | null> {
+): Promise<{ signUp: MySignUp; reminders: boolean } | null> {
   const row = await env.DB.prepare(
-    `SELECT v.first_name, v.last_name, v.phone, v.show_name, v.likes,
+    `SELECT v.first_name, v.last_name, v.phone, v.email, v.show_name, v.likes,
        ${racesOnFor('?2')} AS races, ${HAS_REMINDERS} AS reminders
      FROM volunteer v WHERE v.token_hash = ?1 AND v.state != ?3`,
   )
@@ -187,6 +187,7 @@ async function mine(
       firstName: row.first_name as string,
       lastName: row.last_name as string,
       phone: row.phone as string,
+      email: (row.email as string | null) ?? null,
       showName: row.show_name === 1,
       likes: JSON.parse(row.likes as string) as Job[],
       races: JSON.parse(row.races as string) as string[],
@@ -337,8 +338,8 @@ export async function crewRoute(
   const volunteerId = 'SELECT id FROM volunteer WHERE token_hash = ?1'
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO volunteer (token_hash, first_name, last_name, phone, show_name, likes, created_at, came_from)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO volunteer (token_hash, first_name, last_name, phone, show_name, likes, created_at, came_from, email)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (token_hash) DO UPDATE SET
          -- A new name or number is a new volunteer to staff: approving
          -- someone once doesn't let them become anyone else.
@@ -351,7 +352,8 @@ export async function crewRoute(
          last_name = excluded.last_name,
          phone = excluded.phone,
          show_name = excluded.show_name,
-         likes = excluded.likes`,
+         likes = excluded.likes,
+         email = excluded.email`,
     ).bind(
       tokenHash,
       signUp.firstName,
@@ -361,6 +363,7 @@ export async function crewRoute(
       JSON.stringify(signUp.likes),
       at,
       cameFrom,
+      signUp.email,
     ),
     // Races on from today not picked come off. Past races, and races off
     // the schedule (postponed or cancelled, keeping their crew), stay.
@@ -503,7 +506,10 @@ export async function volunteersAdmin(
       ...dropReminders(env, id),
       env.DB.prepare('DELETE FROM crew WHERE volunteer_id = ?').bind(id),
       env.DB.prepare(
-        'UPDATE volunteer SET state = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ?',
+        // The name and number stay to keep them out; the email and the
+        // jobs liked keep nobody out, so they go.
+        `UPDATE volunteer SET state = ?, reviewed_at = ?, reviewed_by = ?,
+           email = NULL, likes = '[]' WHERE id = ?`,
       ).bind(VolunteerState.DENIED, at, email, id),
     ])
   }

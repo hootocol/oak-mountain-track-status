@@ -98,6 +98,7 @@ describe('a sign-up', () => {
     firstName: ' Sarah ',
     lastName: 'Mitchell',
     phone: '(205) 555-0142',
+    email: ' Sarah.Mitchell@Example.com ',
     showName: true,
     likes: [Job.FINISH, Job.CORNER],
     races: ['2027-03-06', '2027-03-13'],
@@ -112,6 +113,7 @@ describe('a sign-up', () => {
       firstName: 'Sarah',
       lastName: 'Mitchell',
       phone: '2055550142',
+      email: 'sarah.mitchell@example.com',
       showName: true,
       likes: [Job.FINISH, Job.CORNER],
       races: ['2027-03-06', '2027-03-13'],
@@ -141,6 +143,65 @@ describe('a sign-up', () => {
     ]) {
       expect(read({ ...GOOD, phone })).toBe(SignUpProblem.PHONE)
     }
+  })
+
+  it('needs an email address (user, 2026-12-31: "they need to give us their email address")', () => {
+    for (const email of [
+      '',
+      '   ',
+      'sarah',
+      'sarah@',
+      '@example.com',
+      'sarah@example',
+      'sarah mitchell@example.com',
+      'sarah@@example.com',
+      'sarah@example.com, kim@example.com',
+      '<sarah@example.com>',
+      'sarah\u200b@example.com',
+      'sarah@example.com\nBcc: kim@example.com',
+      `${'s'.repeat(250)}@example.com`,
+      // Anything that could add a recipient or a header, each on its own.
+      'a,b@x.com',
+      'a;b@x.com',
+      'a<b@x.com',
+      'a>b@x.com',
+      'a"b@x.com',
+      'a(b@x.com',
+      'a)b@x.com',
+      'a\\b@x.com',
+      'a@b@x.com',
+      'a\rb@x.com',
+      // Typos that would only bounce later.
+      'sarah@example..com',
+      'sarah@.example.com',
+      '.sarah@example.com',
+      'sarah.@example.com',
+      'sa..rah@example.com',
+      'sarah@example.com:25',
+      'sarah@example.com/.x',
+      'sarah@example.123',
+      'sarah@exa_mple.com',
+      'sarah@example.com\\',
+      'sarah@-example.com',
+      'sarah@example-.com',
+      undefined,
+      7,
+    ]) {
+      expect(read({ ...GOOD, email })).toBe(SignUpProblem.EMAIL)
+    }
+    for (const email of [
+      'kim+bmx@mail.example.org',
+      "o'brien@example.com",
+      'josé@example.com',
+      'kim@my-track.example.co',
+      'k@x.io',
+    ]) {
+      expect(read({ ...GOOD, email })).toMatchObject({ email })
+    }
+  })
+
+  it('needs no races: joining the volunteer list is a sign-up too (user, 2026-12-31)', () => {
+    expect(read({ ...GOOD, races: [] })).toMatchObject({ races: [] })
   })
 
   it('takes only jobs there are, once each', () => {

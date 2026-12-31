@@ -105,7 +105,18 @@ function swipe(target: Element, x: number, dx: number) {
   move(x + dx, target)
   up(x + dx, target)
 }
+/**
+ * Past the slide: long enough to show nothing moved on. The page's own
+ * timer fires first, but the page it then draws comes later, so a test of
+ * what's drawn waits with `slidBack` instead.
+ */
 const settled = () => new Promise((done) => setTimeout(done, SLIDE_MS + 50))
+/** Waits until the page has slid back, with nothing drawn beside it. */
+const slidBack = () =>
+  vi.waitFor(() => {
+    expect(track().style.transform).toBe('')
+    expect(shown('/find')).toBe(false)
+  })
 
 describe('swiping on the page', () => {
   let now: number
@@ -166,11 +177,11 @@ describe('swiping on the page', () => {
     down(300)
     now = 1000
     move(250)
+    expect(shown('/find')).toBe(true)
     up(250)
+    await slidBack()
     await settled()
     expect(window.location.pathname).toBe('/schedule')
-    expect(shown('/find')).toBe(false)
-    expect(track().style.transform).toBe('')
   })
 
   it('at the last tab, slides halfway, showing Moto peeking out and waving', async () => {
@@ -182,10 +193,12 @@ describe('swiping on the page', () => {
     expect(deck().classList).toContain('swipe--edge')
     expect(document.querySelector('.swipe__moto--right svg')).not.toBeNull()
     up(10)
+    await vi.waitFor(() => {
+      expect(document.querySelector('.swipe__moto')).toBeNull()
+      expect(deck().classList).not.toContain('swipe--edge')
+    })
     await settled()
     expect(window.location.pathname).toBe('/closures')
-    expect(document.querySelector('.swipe__moto')).toBeNull()
-    expect(deck().classList).not.toContain('swipe--edge')
   })
 
   it('at the first tab, Moto peeks out on the left', () => {
@@ -346,12 +359,12 @@ describe('swiping on the page', () => {
     render(<Pages />)
     down(300)
     move(200)
+    expect(shown('/find')).toBe(true)
     fireEvent.touchStart(deck(), {
       touches: [...touch(200, 300), ...touch(100, 300)],
     })
+    await slidBack()
     await settled()
-    expect(track().style.transform).toBe('')
-    expect(shown('/find')).toBe(false)
     expect(window.location.pathname).toBe('/schedule')
   })
 
@@ -359,11 +372,10 @@ describe('swiping on the page', () => {
     render(<Pages />)
     down(300)
     move(200)
+    expect(shown('/find')).toBe(true)
     fireEvent.touchMove(deck(), {
       touches: [...touch(200, 300), ...touch(100, 300)],
     })
-    await settled()
-    expect(track().style.transform).toBe('')
-    expect(shown('/find')).toBe(false)
+    await slidBack()
   })
 })

@@ -1,10 +1,49 @@
 import { CrewLevel, type CrewRace } from '../../shared/crew'
 
-/** The volunteer sign-up's words (PLAN item 19; mockup agreed 2026-12-30). */
+/**
+ * The volunteer page's words (PLAN item 19; mockups agreed 2026-12-30 and
+ * 2026-12-31: the form first, then the races a month at a time).
+ */
 export const VolunteerWords = {
-  TITLE: 'Help run a race',
+  TITLE: 'Volunteer at Oak Mountain BMX',
   INTRO:
-    "There's a race nearly every weekend, March to December. Tap each one you'll be at. You don't have to pick a job: the race lead puts you where you're needed.",
+    'Races run on volunteers, nearly every weekend from March to December. Tell us who you are, then pick the races you can help at, now or later.',
+  STEP_ONE: 'Step 1 of 2: About you',
+  STEP_TWO: 'Step 2 of 2: When you can help',
+  onList: (first: string) => `You're on the list, ${first}`,
+  PICK_TITLE: 'Pick your races',
+  PICK_INTRO:
+    "Tap each race you can help at, a month at a time. You don't have to pick a job: the race lead puts you where you're needed.",
+  PREV_MONTH: 'Previous month',
+  NEXT_MONTH: 'Next month',
+  pickedCount: (inMonth: number, month: string, all: number) =>
+    `${inMonth} picked in ${month}, ${all} in all`,
+  SAVE_PICKS: 'Save my picks',
+  SKIP: 'Skip for now',
+  BACK: 'Back',
+  PLANS_CHANGE: 'Plans change? Come back and untick a race.',
+  welcome: (first: string) => `Welcome back, ${first}`,
+  HOME_INTRO:
+    'Check your details are still right, then pick the races you can help at.',
+  DETAILS: 'Your details',
+  DETAILS_INTRO: 'Change anything that has changed, then save.',
+  NAME: 'Name',
+  EMAIL: 'Email',
+  EMAIL_WHY:
+    'For workday invites and when we need help. Every email has a link to stop them.',
+  NO_EMAIL: 'None yet',
+  ADD_EMAIL:
+    'Add your email, so we can tell you about workdays and when we need help.',
+  ADD_MY_EMAIL: 'Add my email',
+  FAMILIES_SEE: 'Families see',
+  A_VOLUNTEER: 'A volunteer',
+  CHANGE_DETAILS: 'Change my details',
+  HELPING: "You're helping at",
+  NO_PICKS: "You haven't picked any races yet.",
+  PICK_RACES: 'Pick races',
+  JOIN: 'Join the volunteer list',
+  SAVE_DETAILS: 'Save my details',
+  DETAILS_SAVED: 'Your details are saved.',
   LEVELS: 'Every race shows how much help it has.',
   LOADING: 'Getting the races…',
   REMIND_ME: 'Remind me before my races',
@@ -27,26 +66,24 @@ export const VolunteerWords = {
     "tap Volunteer at a race at the bottom of the page, then Remind me. If your races aren't there, sign up there again, then take this sign-up off the list here",
   REMINDERS_FAILED: "Reminders didn't turn on. Try again in a minute.",
   NO_RACES: 'No races are on the schedule yet. Check back soon.',
-  SHOW_ALL: 'Show the rest of the season',
-  WHO: "Who's helping",
   FIRST_NAME: 'First name',
   LAST_NAME: 'Last name',
-  SHOW_NAME: 'Show my name on the race page',
-  STAFF_SEE: 'Track staff see your full name, never families.',
+  /** Only about families: leads always see the name (user, 2026-12-31). */
+  SHOW_NAME: 'Show my name to families on the race page',
+  STAFF_SEE:
+    'Your race lead and track staff always see your full name, whatever you pick here.',
   JOBS: 'Jobs you like',
   JOBS_OPTIONAL: "(you don't have to pick)",
   PHONE: 'Mobile number',
   PHONE_WHY:
     'Only track staff see it, so your race lead can reach you on race day.',
-  PICK_FIRST: 'Tap a race first',
   CHECKING: 'One moment…',
   CHECK_FAILED:
     "The check that you're a person didn't load. Check your connection, or turn off a blocker for this site, then try again.",
   CHECK_AGAIN: 'Try the check again',
   CHECK_WAITING: 'Waiting for the check',
   SAVING: 'Saving…',
-  SAVE: 'Save my races',
-  AGE: 'You need to be 18 or older; a parent signs up a teenager. Plans change? Come back and untick a race.',
+  AGE: 'You need to be 18 or older; a parent signs up a teenager.',
   /** A hidden name, in "Families see you as a volunteer." */
   ANONYMOUS: 'a volunteer',
   NO_KEY:
@@ -54,15 +91,14 @@ export const VolunteerWords = {
   LEAVE: 'Take me off the volunteer list',
   ASK_LEAVE: 'Take you off the list?',
   ASK_LEAVE_BODY:
-    'This takes you off every race and deletes your name and number from the site.',
+    'This takes you off every race and deletes your name, number and email from the site.',
   YES_LEAVE: 'Take me off',
   KEEP: 'Keep me on',
-  LEFT: "You're off the list, and your name and number are deleted.",
-  helpAt: (n: number) => `Help at ${n} ${n === 1 ? 'race' : 'races'}`,
+  LEFT: "You're off the list, and your name, number and email are deleted.",
   familiesSee: 'Families see you as',
   saved: (n: number) =>
     n === 0
-      ? "You're off every race. Thanks for letting us know."
+      ? "You're on the volunteer list, with no races picked."
       : `You're helping at ${n} ${n === 1 ? 'race' : 'races'}. Thank you!`,
 } as const
 

@@ -45,6 +45,7 @@ const SARAH: SignUp = {
   firstName: 'Sarah',
   lastName: 'Mitchell',
   phone: '2055550142',
+  email: 'sarah@example.com',
   showName: true,
   likes: [Job.FINISH],
   races: ['2027-03-13'],
@@ -134,19 +135,6 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     ).toBeTruthy()
   })
 
-  it('keeps what they were typing when reminders turn on', async () => {
-    fakePush()
-    season = { ...season, mine: SARAH }
-    const user = userEvent.setup()
-    render(<VolunteerPage />)
-    const first = await screen.findByLabelText(W.FIRST_NAME)
-    await user.clear(first)
-    await user.type(first, 'Sara')
-    await user.click(await screen.findByRole('button', { name: W.REMIND_ME }))
-    await screen.findByText(W.REMINDERS_ON)
-    expect(screen.getByLabelText(W.FIRST_NAME)).toHaveValue('Sara')
-  })
-
   it('lets a phone whose alerts were blocked since still stop reminders', async () => {
     fakePush({ permission: 'denied' })
     season = { ...season, mine: SARAH, reminders: true }
@@ -228,9 +216,7 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
       screen.getByText(new RegExp(`${W.INSTALL_FIRST_THERE}\\.$`)),
     ).toBeTruthy()
     // Not a reason to stop them signing up here.
-    expect(
-      screen.getByRole('button', { name: /Saturday, March 6/ }),
-    ).toBeTruthy()
+    expect(screen.getByLabelText(W.FIRST_NAME)).toBeTruthy()
   })
 
   it("tells an iPhone that's signed up in Safari how to get reminders", async () => {
@@ -253,7 +239,7 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     fakePush({ userAgent: IPHONE })
     season = { ...season, mine: SARAH }
     render(<VolunteerPage />)
-    await screen.findByLabelText(W.FIRST_NAME)
+    await screen.findByRole('heading', { name: W.welcome('Sarah') })
     await waitFor(() =>
       expect(sent.some((call) => call.path === PushPath.KEY)).toBe(true),
     )
@@ -294,65 +280,46 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
   })
 })
 
-describe('the season sign-up (PLAN item 19)', () => {
-  it("lists the season's races month by month, each with its help and lead", async () => {
-    render(<VolunteerPage />)
-    expect(
-      await raceButton(
-        /Saturday, March 6, Local race, Runs well, Race lead: Chris T./,
-      ),
-    ).toHaveAttribute('aria-pressed', 'false')
-    expect(
-      screen.getByRole('button', {
-        name: /March 13, Local race, Needs a race lead, No race lead yet/,
-      }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', {
-        name: /April 3, Gold Cup, Needs 2 more to run/,
-      }),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /May 1/ })).toBeNull()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Show the rest of the season' }),
-    )
-    expect(screen.getByRole('button', { name: /May 1/ })).toBeInTheDocument()
-  })
+/** Fills step 1 as Sarah and joins the list. */
+async function join(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await screen.findByLabelText('First name'), 'Sarah')
+  await user.type(screen.getByLabelText('Last name'), 'Mitchell')
+  await user.type(screen.getByLabelText(/Mobile number/), '(205) 555-0142')
+  await user.type(screen.getByLabelText(/^Email/), 'sarah@example.com')
+  await user.click(screen.getByRole('button', { name: W.JOIN }))
+  await screen.findByRole('heading', { name: W.onList('Sarah') })
+}
 
-  it('signs up for the races tapped, with the phone kept as who you are', async () => {
+const crewPosts = () => sent.filter((call) => call.path === MY_CREW_PATH)
+
+describe('the volunteer page: the form first, then the races (user, 2026-12-31)', () => {
+  it('asks who you are first, and joining puts you on the list with no races', async () => {
     const user = userEvent.setup()
     render(<VolunteerPage />)
-    const submit = await screen.findByRole('button', {
-      name: 'Tap a race first',
-    })
-    expect(submit).toBeDisabled()
-    await user.click(await raceButton(/March 6/))
-    await user.click(screen.getByRole('button', { name: /April 3/ }))
-    expect(screen.getByRole('button', { name: /March 6/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await user.type(screen.getByLabelText('First name'), 'Sarah')
-    await user.type(screen.getByLabelText('Last name'), 'Mitchell')
-    expect(screen.getByText('Sarah M.')).toBeInTheDocument()
-    expect(screen.getByText(/Families see you as/)).toHaveTextContent(
-      'Families see you as Sarah M. Track staff see your full name, never families.',
+    expect(await screen.findByText(W.STEP_ONE)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: W.TITLE })).toBeInTheDocument()
+    // "It really needs to focus on the form": no races on step 1.
+    expect(screen.queryByRole('button', { name: /March 6/ })).toBeNull()
+    expect(screen.getByLabelText(/^Email/)).toBeRequired()
+    // The site's check decides, not the browser's, which refuses
+    // "josé@…"; phones still show the email keyboard.
+    expect(screen.getByLabelText(/^Email/)).toHaveAttribute('type', 'text')
+    expect(screen.getByLabelText(/^Email/)).toHaveAttribute(
+      'inputmode',
+      'email',
     )
     await user.click(screen.getByRole('button', { name: 'Finish line' }))
-    await user.type(screen.getByLabelText(/Mobile number/), '(205) 555-0142')
-    await user.click(screen.getByRole('button', { name: 'Help at 2 races' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      "You're helping at 2 races. Thank you!",
-    )
-    const signUp = sent.find((call) => call.path === MY_CREW_PATH)!
-    expect(signUp.body).toEqual({
+    await join(user)
+    expect(crewPosts()[0].body).toEqual({
       firstName: 'Sarah',
       lastName: 'Mitchell',
       phone: '(205) 555-0142',
+      email: 'sarah@example.com',
       showName: true,
       likes: [Job.FINISH],
-      races: ['2027-03-06', '2027-04-03'],
+      races: [],
     })
+    expect(screen.getByText(W.STEP_TWO)).toBeInTheDocument()
     const key = localStorage.getItem(VOLUNTEER_KEY)
     expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/)
     // Every call to the volunteer routes says which phone it is.
@@ -364,21 +331,97 @@ describe('the season sign-up (PLAN item 19)', () => {
     expect(sent[0].path).toBe(CREW_PATH)
   })
 
-  it('keeps every race and job tapped, however quick the taps', async () => {
+  it('shows the races a month at a time, each with its help and lead, and saves the picks', async () => {
+    const user = userEvent.setup()
     render(<VolunteerPage />)
-    const march6 = await raceButton(/March 6/)
-    const april3 = screen.getByRole('button', { name: /April 3/ })
-    const finish = screen.getByRole('button', { name: 'Finish line' })
+    await join(user)
+    expect(
+      screen.getByRole('heading', { name: 'March 2027' }),
+    ).toBeInTheDocument()
+    expect(
+      await raceButton(
+        /Saturday, March 6, Local race, Runs well, Race lead: Chris T./,
+      ),
+    ).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      screen.getByRole('button', {
+        name: /March 13, Local race, Needs a race lead, No race lead yet/,
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /April 3/ })).toBeNull()
+    expect(screen.getByRole('button', { name: W.PREV_MONTH })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /March 6/ }))
+    expect(screen.getByText(W.pickedCount(1, 'March 2027', 1))).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: W.NEXT_MONTH }))
+    await user.click(
+      screen.getByRole('button', {
+        name: /April 3, Gold Cup, Needs 2 more to run/,
+      }),
+    )
+    expect(screen.getByText(W.pickedCount(1, 'April 2027', 2))).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: W.NEXT_MONTH }))
+    expect(screen.getByRole('button', { name: /May 1/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: W.NEXT_MONTH })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: W.PREV_MONTH }))
+    // A month left and come back to keeps what was tapped.
+    expect(screen.getByRole('button', { name: /April 3/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(screen.getByRole('button', { name: W.SAVE_PICKS }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      "You're helping at 2 races. Thank you!",
+    )
+    expect(crewPosts().at(-1)?.body).toMatchObject({
+      email: 'sarah@example.com',
+      races: ['2027-03-06', '2027-04-03'],
+    })
+    const helping = screen.getByRole('region', { name: W.HELPING })
+    expect(within(helping).getByText('Gold Cup')).toBeInTheDocument()
+    expect(within(helping).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('lets a new volunteer skip the races, staying on the list', async () => {
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await join(user)
+    await user.click(screen.getByRole('button', { name: /March 6/ }))
+    await user.click(screen.getByRole('button', { name: W.SKIP }))
+    expect(
+      await screen.findByRole('heading', { name: W.welcome('Sarah') }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(W.NO_PICKS)).toBeInTheDocument()
+    expect(crewPosts()).toHaveLength(1)
+    // Picking again starts from what was saved: nothing.
+    await user.click(screen.getByRole('button', { name: W.PICK_RACES }))
+    expect(screen.getByRole('button', { name: /March 6/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    expect(screen.queryByText(W.STEP_TWO)).toBeNull()
+    expect(screen.getByRole('button', { name: W.BACK })).toBeInTheDocument()
+  })
+
+  it('keeps every race and job tapped, however quick the taps', async () => {
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    const finish = await screen.findByRole('button', { name: 'Finish line' })
     const corner = screen.getByRole('button', { name: 'Corner worker' })
     act(() => {
-      march6.click()
-      april3.click()
       finish.click()
       corner.click()
     })
-    for (const tapped of [march6, april3, finish, corner]) {
-      expect(tapped).toHaveAttribute('aria-pressed', 'true')
-    }
+    expect(finish).toHaveAttribute('aria-pressed', 'true')
+    expect(corner).toHaveAttribute('aria-pressed', 'true')
+    await join(user)
+    const march6 = screen.getByRole('button', { name: /March 6/ })
+    const march13 = screen.getByRole('button', { name: /March 13/ })
+    act(() => {
+      march6.click()
+      march13.click()
+    })
+    expect(march6).toHaveAttribute('aria-pressed', 'true')
+    expect(march13).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('shows a hidden name as "a volunteer", and no made-up initial', async () => {
@@ -386,29 +429,120 @@ describe('the season sign-up (PLAN item 19)', () => {
     render(<VolunteerPage />)
     await user.type(await screen.findByLabelText('First name'), 'Sarah')
     const preview = screen.getByText(/Families see you as/)
-    expect(preview).toHaveTextContent('Families see you as Sarah. Track staff')
-    await user.click(screen.getByLabelText('Show my name on the race page'))
+    // The box is only about families: leads always see the name (user,
+    // 2026-12-31: "Track leads should always see volunteer names no
+    // matter what they check").
+    const always =
+      'Your race lead and track staff always see your full name, whatever you pick here.'
+    expect(preview).toHaveTextContent(`Families see you as Sarah. ${always}`)
+    await user.click(
+      screen.getByLabelText('Show my name to families on the race page'),
+    )
     expect(preview).toHaveTextContent(
-      'Families see you as a volunteer. Track staff',
+      `Families see you as a volunteer. ${always}`,
     )
   })
 
-  it('shows a returning phone its own sign-up, to change', async () => {
+  it('shows a returning volunteer their details and races, to confirm or change', async () => {
     season = { ...season, mine: SARAH }
     const user = userEvent.setup()
     render(<VolunteerPage />)
-    expect(await raceButton(/March 13/)).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByLabelText('First name')).toHaveValue('Sarah')
-    expect(screen.getByLabelText(/Mobile number/)).toHaveValue('(205) 555-0142')
+    expect(
+      await screen.findByRole('heading', { name: W.welcome('Sarah') }),
+    ).toBeInTheDocument()
+    const details = screen.getByRole('region', { name: W.DETAILS })
+    for (const shown of [
+      'Sarah Mitchell',
+      '(205) 555-0142',
+      'sarah@example.com',
+      'Sarah M.',
+    ]) {
+      expect(within(details).getByText(shown)).toBeInTheDocument()
+    }
+    const helping = screen.getByRole('region', { name: W.HELPING })
+    expect(within(helping).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.queryByLabelText('First name')).toBeNull()
+    await user.click(screen.getByRole('button', { name: W.CHANGE_DETAILS }))
+    expect(screen.getByLabelText(/^Email/)).toHaveValue('sarah@example.com')
     expect(screen.getByRole('button', { name: 'Finish line' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    await user.click(screen.getByRole('button', { name: /March 13/ }))
-    await user.click(screen.getByRole('button', { name: 'Save my races' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      "You're off every race.",
+    await user.clear(screen.getByLabelText(/^Email/))
+    await user.type(screen.getByLabelText(/^Email/), 'sarah@example.org')
+    await user.click(screen.getByRole('button', { name: W.SAVE_DETAILS }))
+    expect(await screen.findByRole('status')).toHaveTextContent(W.DETAILS_SAVED)
+    // Changing your details keeps your races.
+    expect(crewPosts().at(-1)?.body).toMatchObject({
+      email: 'sarah@example.org',
+      races: ['2027-03-13'],
+    })
+    expect(screen.getByText('sarah@example.org')).toBeInTheDocument()
+  })
+
+  it('puts the details back as they were on Back', async () => {
+    season = { ...season, mine: SARAH }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await user.click(
+      await screen.findByRole('button', { name: W.CHANGE_DETAILS }),
     )
+    await user.clear(screen.getByLabelText('First name'))
+    await user.type(screen.getByLabelText('First name'), 'Mickey')
+    await user.click(screen.getByRole('button', { name: W.BACK }))
+    expect(crewPosts()).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: W.CHANGE_DETAILS }))
+    expect(screen.getByLabelText('First name')).toHaveValue('Sarah')
+  })
+
+  it('asks a volunteer who signed up before email was asked for one, before races', async () => {
+    season = { ...season, mine: { ...SARAH, email: null } }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    const details = await screen.findByRole('region', { name: W.DETAILS })
+    expect(within(details).getByText(W.NO_EMAIL)).toBeInTheDocument()
+    expect(within(details).getByText(W.ADD_EMAIL)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: W.PICK_RACES }))
+    expect(screen.getByLabelText(/^Email/)).toHaveValue('')
+    expect(screen.queryByRole('button', { name: /March 13/ })).toBeNull()
+    // Email added, they go on to the races they came for.
+    await user.type(screen.getByLabelText(/^Email/), 'sarah@example.com')
+    await user.click(screen.getByRole('button', { name: W.SAVE_DETAILS }))
+    expect(
+      await screen.findByRole('button', { name: /March 13/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent(W.DETAILS_SAVED)
+    expect(crewPosts().at(-1)?.body).toMatchObject({
+      email: 'sarah@example.com',
+      races: ['2027-03-13'],
+    })
+  })
+
+  it('goes back to your page after "Add my email", even after heading for races first', async () => {
+    season = { ...season, mine: { ...SARAH, email: null } }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await user.click(await screen.findByRole('button', { name: W.PICK_RACES }))
+    await user.click(screen.getByRole('button', { name: W.BACK }))
+    await user.click(screen.getByRole('button', { name: W.ADD_MY_EMAIL }))
+    await user.type(screen.getByLabelText(/^Email/), 'sarah@example.com')
+    await user.click(screen.getByRole('button', { name: W.SAVE_DETAILS }))
+    expect(await screen.findByRole('status')).toHaveTextContent(W.DETAILS_SAVED)
+    expect(screen.queryByRole('button', { name: W.SAVE_PICKS })).toBeNull()
+  })
+
+  it('says when no races are on yet, with nothing to count or save', async () => {
+    season = { ...season, races: [] }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await join(user)
+    expect(screen.getByText(W.NO_RACES)).toBeInTheDocument()
+    expect(screen.queryByText(/picked in/)).toBeNull()
+    expect(screen.queryByRole('button', { name: W.SAVE_PICKS })).toBeNull()
+    await user.click(screen.getByRole('button', { name: W.SKIP }))
+    expect(
+      await screen.findByRole('heading', { name: W.welcome('Sarah') }),
+    ).toBeInTheDocument()
   })
 
   it('takes a volunteer off the list, once they say so', async () => {
@@ -426,41 +560,34 @@ describe('the season sign-up (PLAN item 19)', () => {
       screen.getByRole('button', { name: 'Take me off the volunteer list' }),
     )
     await user.click(screen.getByRole('button', { name: 'Take me off' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      "You're off the list, and your name and number are deleted.",
-    )
+    expect(await screen.findByRole('status')).toHaveTextContent(W.LEFT)
     expect(
       sent.filter((call) => call.path.startsWith(CREW_PATH)).at(-1),
     ).toMatchObject({ path: MY_CREW_PATH })
     expect(screen.getByLabelText('First name')).toHaveValue('')
-    expect(screen.getByRole('button', { name: /March 13/ })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    expect(screen.getByLabelText(/^Email/)).toHaveValue('')
+    expect(screen.getByText(W.STEP_ONE)).toBeInTheDocument()
   })
 
   it('says what went wrong, and keeps what was typed', async () => {
     const user = userEvent.setup()
     render(<VolunteerPage />)
-    await user.click(await raceButton(/March 6/))
-    await user.type(screen.getByLabelText('First name'), 'Sarah')
+    await user.type(await screen.findByLabelText('First name'), 'Sarah')
     await user.type(screen.getByLabelText('Last name'), 'Mitchell')
     await user.type(screen.getByLabelText(/Mobile number/), '555')
-    await user.click(screen.getByRole('button', { name: 'Help at 1 race' }))
+    await user.type(screen.getByLabelText(/^Email/), 'sarah@example.com')
+    await user.click(screen.getByRole('button', { name: W.JOIN }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Give a mobile number with its area code.',
     )
     expect(screen.getByLabelText('First name')).toHaveValue('Sarah')
+    expect(screen.queryByText(W.STEP_TWO)).toBeNull()
   })
 
   it("waits for the bot check's answer before a new volunteer can send", async () => {
     season = { ...season, check: 'site-key' }
     render(<VolunteerPage />)
     const form = (await screen.findByLabelText('First name')).closest('form')!
-    expect(
-      within(form).getByRole('button', { name: 'Tap a race first' }),
-    ).toBeDisabled()
-    await userEvent.click(await raceButton(/March 6/))
     expect(
       within(form).getByRole('button', { name: 'One moment…' }),
     ).toBeDisabled()
@@ -483,7 +610,7 @@ describe('the season sign-up (PLAN item 19)', () => {
     })
     season = { ...season, check: 'site-key' }
     render(<VolunteerPage />)
-    await userEvent.click(await raceButton(/March 6/))
+    await screen.findByLabelText('First name')
     await waitFor(() => expect(options).not.toBeNull())
     act(() => options!['error-callback']())
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -495,7 +622,7 @@ describe('the season sign-up (PLAN item 19)', () => {
     expect(reset).toHaveBeenCalledWith('widget-1')
     expect(screen.queryByRole('alert')).toBeNull()
     act(() => options!.callback('token-1'))
-    expect(screen.getByRole('button', { name: 'Help at 1 race' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: W.JOIN })).toBeEnabled()
     // The check retries by itself too: an answer clears the error.
     act(() => options!['error-callback']())
     expect(screen.getByRole('alert')).toBeInTheDocument()
@@ -510,7 +637,8 @@ describe('the season sign-up (PLAN item 19)', () => {
       )
     season = { ...season, check: 'site-key' }
     render(<VolunteerPage />)
-    await userEvent.click(await raceButton(/March 6/))
+    await screen.findByLabelText('First name')
+    await waitFor(() => expect(scripts().length).toBeGreaterThan(0))
     const failed = scripts().at(-1)!
     await act(async () => {
       failed.dispatchEvent(new Event('error'))
@@ -536,7 +664,13 @@ describe('the season sign-up (PLAN item 19)', () => {
       season = { ...season, check: 'site-key' }
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(<VolunteerPage />)
-      await user.click(await raceButton(/March 6/))
+      await screen.findByLabelText('First name')
+      // The check starts loading, and its wait with it, once the form shows.
+      await waitFor(() =>
+        expect(
+          [...document.head.querySelectorAll('script')].at(-1)?.src,
+        ).toContain('challenges.cloudflare.com'),
+      )
       expect(screen.queryByRole('alert')).toBeNull()
       const stuck = [...document.head.querySelectorAll('script')].at(-1)!
       await act(async () => vi.advanceTimersByTime(CHECK_WAIT_MS))
@@ -570,13 +704,12 @@ describe('the season sign-up (PLAN item 19)', () => {
     season = { ...season, check: 'site-key' }
     const user = userEvent.setup()
     render(<VolunteerPage />)
-    await user.click(await raceButton(/March 6/))
-    await user.type(screen.getByLabelText('First name'), 'Sarah')
-    await user.type(screen.getByLabelText('Last name'), 'Mitchell')
-    await user.type(screen.getByLabelText(/Mobile number/), '2055550142')
+    await screen.findByLabelText('First name')
     await waitFor(() => expect(options).not.toBeNull())
     act(() => options!.callback('token-1'))
-    await user.click(screen.getByRole('button', { name: 'Help at 1 race' }))
+    await join(user)
+    expect(crewPosts()[0].body).toMatchObject({ check: 'token-1' })
+    await user.click(screen.getByRole('button', { name: W.SKIP }))
     await user.click(
       await screen.findByRole('button', {
         name: 'Take me off the volunteer list',
@@ -584,7 +717,6 @@ describe('the season sign-up (PLAN item 19)', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Take me off' }))
     await screen.findByText(/You're off the list/)
-    await user.click(await raceButton(/March 6/))
     expect(screen.getByRole('button', { name: 'One moment…' })).toBeDisabled()
   })
 })

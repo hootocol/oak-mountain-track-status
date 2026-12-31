@@ -142,6 +142,8 @@ export const VOLUNTEER_HEADER = 'X-Volunteer'
 
 /** Letters, at most, in a first or last name. */
 export const MAX_NAME_PART = 30
+/** The longest email address there can be. */
+export const MAX_EMAIL = 254
 /** Races at most in one sign-up: a season has about 40. */
 export const MAX_RACES = 60
 
@@ -149,6 +151,7 @@ export const SignUpProblem = {
   FIRST_NAME: `Give your first name, up to ${MAX_NAME_PART} letters.`,
   LAST_NAME: `Give your last name, up to ${MAX_NAME_PART} letters.`,
   PHONE: 'Give a mobile number with its area code, like (205) 555-0142.',
+  EMAIL: 'Give your email address, like sarah@example.com.',
   SHOW_NAME: 'Say whether to show your name on the race page.',
   LIKES: "Those aren't jobs at the track.",
   RACES: 'Pick races from the schedule.',
@@ -159,11 +162,19 @@ export interface SignUp {
   lastName: string
   /** Ten digits, a US mobile number. */
   phone: string
+  /** Lower case, for workday invites and help-needed emails. */
+  email: string
   showName: boolean
   likes: Job[]
   /** Every race this phone is helping at: those not here are dropped. */
   races: string[]
 }
+
+/**
+ * A phone's own sign-up as the site has it: a volunteer who signed up
+ * before email was asked has none until they next save.
+ */
+export type MySignUp = Omit<SignUp, 'email'> & { email: string | null }
 
 /** A line break, a control character, or one that shows nothing. */
 const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
@@ -185,6 +196,27 @@ export function phoneDigits(value: unknown): string | null {
   return /^[2-9]\d{9}$/.test(ten) ? ten : null
 }
 
+/**
+ * One address, trimmed and in lower case, or null: a name, an @ and a
+ * domain with a dot, nothing that would make it two addresses or more.
+ */
+/**
+ * One plain address: a name part with no spaces, brackets, commas or
+ * backslashes and no dot at either end or doubled; then a domain of
+ * dot-separated letters, digits and hyphens (a hyphen never at the end of
+ * one), ending in letters. Typos like `gmail..com` would only bounce later.
+ */
+const EMAIL =
+  /^(?![.])(?!.*[.][.])[^\s@<>,;"()\\]+(?<![.])@(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?[.])+\p{L}{2,}$/u
+
+export function emailAddress(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const email = value.trim().toLowerCase()
+  return email.length <= MAX_EMAIL && !UNSEEN.test(email) && EMAIL.test(email)
+    ? email
+    : null
+}
+
 /** A sign-up as sent, tidied, or what's wrong with it. */
 export function readSignUp(
   input: Record<string, unknown>,
@@ -195,6 +227,8 @@ export function readSignUp(
   if (lastName === null) return { problem: SignUpProblem.LAST_NAME }
   const phone = phoneDigits(input.phone)
   if (phone === null) return { problem: SignUpProblem.PHONE }
+  const email = emailAddress(input.email)
+  if (email === null) return { problem: SignUpProblem.EMAIL }
   const { showName, likes, races } = input
   if (typeof showName !== 'boolean') return { problem: SignUpProblem.SHOW_NAME }
   if (!Array.isArray(likes) || !likes.every((j) => JOBS.has(j))) {
@@ -210,6 +244,7 @@ export function readSignUp(
       firstName,
       lastName,
       phone,
+      email,
       showName,
       likes: [...new Set(likes as Job[])],
       races: days,
@@ -298,7 +333,7 @@ export interface CrewSeason {
   /** Cloudflare's bot check's site key, or null where it isn't set up. */
   check: string | null
   races: CrewRace[]
-  mine: SignUp | null
+  mine: MySignUp | null
   /** Whether this phone's volunteer gets reminders, on any phone. */
   reminders: boolean
 }

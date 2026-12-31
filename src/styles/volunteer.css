@@ -1,8 +1,9 @@
 /* The volunteer sign-up (PLAN item 19; mockup agreed 2026-12-30). */
 
+/* Above the month's races, on the page, not the dark header. */
 .volunteer__levels {
-  margin-top: 0.6rem;
-  color: var(--on-dark-strong);
+  margin: 0.6rem 0 0;
+  color: var(--muted);
   font-weight: 600;
 }
 
@@ -162,6 +163,11 @@
   background: var(--mist);
 }
 
+/* First on the page, the form meets the header: no white strip between. */
+.volunteer__form:first-child {
+  margin-top: -1.75rem;
+}
+
 .volunteer__form .volunteer__month {
   margin-top: 0;
 }
@@ -315,4 +321,103 @@
 
 .volunteer__reminders .button {
   width: auto;
+}
+
+/* The volunteer page's screens (user, 2026-12-31: the form first, then the
+   races a month at a time). */
+.volunteer__step {
+  margin: 0 0 0.35rem;
+  color: var(--plate);
+  font-weight: 700;
+}
+
+.volunteer__card {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 2px solid var(--rule);
+  border-radius: 14px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.volunteer__card .volunteer__month {
+  margin: 0;
+}
+
+.volunteer__month-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.volunteer__month-bar .volunteer__month {
+  margin: 0;
+  text-align: center;
+}
+
+.volunteer__arrow {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--rule);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--pine);
+  cursor: pointer;
+}
+
+.volunteer__arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.volunteer__count {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  color: var(--pine);
+}
+
+.volunteer__details {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.4rem 1rem;
+}
+
+.volunteer__details dt {
+  color: var(--muted);
+}
+
+.volunteer__details dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.volunteer__helping {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.volunteer__helping li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.volunteer__helping li > span:last-child {
+  display: flex;
+  flex-direction: column;
 }
