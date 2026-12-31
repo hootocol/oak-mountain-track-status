@@ -44,6 +44,59 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.25.0',
+    date: '2026-12-31',
+    title: 'Volunteer at a race',
+    alert: 'Help run races: join the volunteer list and pick your races.',
+    newThings: [
+      {
+        what: 'Help run races: join the volunteer list in a minute, then pick the races you can help at, a month at a time. Every race shows how much help it has.',
+        how: 'Tap Volunteer at a race at the bottom of the page, fill in About you, then tap each race you can help at and Save my picks.',
+      },
+      {
+        what: "Volunteers can get a reminder a few days before each race they're helping at, and on the evening before a tap to say they're still coming, so the race lead knows who to expect.",
+        how: 'On the volunteer page, tap Remind me before my races. On an iPhone, add the site to your Home Screen first; the page shows how.',
+      },
+      {
+        what: "Volunteers with reminders on hear at once when their race is postponed or cancelled, with its new date when there is one, so they can help on the new date if they're free.",
+        how: 'Sign up for a race and tap Remind me before my races. A change to that race comes to the same phone.',
+      },
+      {
+        what: 'Races can now have a free strider clinic, for riders on strider bikes, as well as the free clinic, each with its own times.',
+        how: 'Open Schedule: a race with clinics names each one and when it runs, before practice.',
+      },
+    ],
+    improved: [
+      {
+        what: "Every alert is now short enough to read whole on a phone's lock screen.",
+      },
+      {
+        what: "For track staff: race leads sign in to see their races' crews, with names and numbers to call and jobs to give, and any lead can set who leads each race, on the Races tab.",
+      },
+      {
+        what: 'For track staff: New volunteers on the Races tab, to approve or deny people after they sign up, so nobody waits to help.',
+      },
+      {
+        what: 'For track staff: a Volunteer sign on the Races tab, with a QR code that opens the volunteer page, to print or download.',
+      },
+      {
+        what: 'For track staff: People on the Races tab, to add admins and race leads from the site.',
+      },
+      {
+        what: 'For track staff: an alert when a race in the next 4 days has no race lead, and for race leads, when someone drops out of their race in the last week.',
+      },
+      {
+        what: "For track staff: set each race's clinics on its race sheet, each with its own times and coach.",
+      },
+      {
+        what: 'For track staff: changing the track status now asks first, so a stray tap changes nothing.',
+      },
+      {
+        what: 'For track staff: reload any admin page left open from before this release. Going back to an earlier release of the site breaks the race schedule until this one is put back.',
+      },
+    ],
+  },
+  {
     version: '1.24.1',
     date: '2026-12-30',
     title: 'A shorter closure log for track staff',
