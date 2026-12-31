@@ -69,7 +69,7 @@ export function NewVolunteers() {
         </p>
       )}
       {list === null ? (
-        !error && <p className="muted">Loading…</p>
+        !error && <p className="muted">{W.LOADING}</p>
       ) : list.length === 0 ? (
         <p className="muted">{W.NONE}</p>
       ) : (

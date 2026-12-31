@@ -290,3 +290,34 @@ export interface SignUpSent extends SignUp {
   /** The bot check's answer, for a new volunteer. */
   check?: string
 }
+
+/** Race leads for every race (PLAN item 19): any lead sets any race's. */
+export const RACE_LEADS_PATH = `${ADMIN_API}/race-leads`
+
+/** Where a race's lead is set: `{ leadId }`, or `null` for none. */
+export const raceLeadPath = (date: string) => `${RACE_LEADS_PATH}/${date}`
+
+export const RaceLeadProblem = {
+  NO_RACE: "That race isn't on the schedule.",
+  NO_LEAD: 'Pick someone on the People list who can lead races.',
+} as const
+
+/** Someone who can lead a race: a race lead, an admin or the operator. */
+export interface LeadChoice {
+  id: number
+  name: string
+}
+
+export interface LeadRace {
+  date: string
+  /** The race's own name; null for a local race. */
+  name: string | null
+  leadId: number | null
+}
+
+export interface RaceLeads {
+  /** Who's signed in, if they can lead races. */
+  you: number | null
+  leads: LeadChoice[]
+  races: LeadRace[]
+}

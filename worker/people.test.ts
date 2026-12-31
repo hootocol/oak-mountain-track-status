@@ -213,6 +213,11 @@ describe('the People list, for the operator (PLAN item 20)', () => {
     await raceLedBy('2026-12-20', chris)
     await raceLedBy('2026-12-30', chris)
     await raceLedBy('2027-03-06', chris)
+    // A race cancelled keeps its lead, but isn't one they're leading.
+    await raceLedBy('2027-03-13', chris)
+    await env.DB.prepare(
+      `UPDATE race SET state = 'cancelled' WHERE race_date = '2027-03-13'`,
+    ).run()
     const { people } = await json(call('GET', PEOPLE_PATH))
     expect(people.find((p: { id: number }) => p.id === chris).races).toBe(2)
   })

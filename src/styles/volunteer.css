@@ -46,7 +46,8 @@
   background: var(--open-tint);
 }
 
-.volunteer__plate {
+/* A race's date as a number plate (DatePlate), wherever races are listed. */
+.date-plate {
   flex: none;
   width: 3.4rem;
   padding: 0.3rem 0.1rem 0.4rem;
@@ -58,14 +59,14 @@
   line-height: 1;
 }
 
-.volunteer__plate span:first-child {
+.date-plate span:first-child {
   display: block;
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
 }
 
-.volunteer__plate span:last-child {
+.date-plate span:last-child {
   display: block;
   font-family: var(--display);
   font-style: italic;

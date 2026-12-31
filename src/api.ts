@@ -9,6 +9,9 @@ import {
   type CrewSeason,
   type NewVolunteer,
   type SignUpSent,
+  RACE_LEADS_PATH,
+  raceLeadPath,
+  type RaceLeads,
 } from '../shared/crew'
 import { ACCURACY_PATH, type AccuracyReply } from '../shared/forecastAccuracy'
 import { ACTIVITY_PATH, type SiteActivity } from '../shared/activity'
@@ -211,6 +214,10 @@ export const api = {
   /** Takes this phone's volunteer off the list for good. */
   leaveCrew: () =>
     call<CrewSeason>(MY_CREW_PATH, asVolunteer(send(Method.DELETE))),
+  /** Race leads for every race; any staff sets any race's. */
+  raceLeads: () => call<RaceLeads>(RACE_LEADS_PATH),
+  setRaceLead: (date: string, leadId: number | null) =>
+    call<RaceLeads>(raceLeadPath(date), send(Method.POST, { leadId })),
   /** New volunteers, for staff to approve or deny. */
   newVolunteers: () =>
     call<{ volunteers: NewVolunteer[] }>(NEW_VOLUNTEERS_PATH),

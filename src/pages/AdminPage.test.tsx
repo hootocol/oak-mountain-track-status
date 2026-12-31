@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import {
   NEW_VOLUNTEERS_PATH,
+  RACE_LEADS_PATH,
   VolunteerWarning,
   type NewVolunteer,
 } from '../../shared/crew'
 import { NewVolunteerWords } from './admin/newVolunteerWords'
+import { RaceLeadWords } from './admin/raceLeadWords'
 import { Happened, type GradedDay } from '../../shared/forecastAccuracy'
 import {
   act,
@@ -3552,13 +3554,84 @@ describe('people on the admin page (PLAN item 20)', () => {
           path.startsWith('/admin/api/') &&
           path !== AdminPath.ME &&
           path !== AdminPath.HERE &&
-          path !== NEW_VOLUNTEERS_PATH,
+          path !== NEW_VOLUNTEERS_PATH &&
+          path !== RACE_LEADS_PATH,
       ),
     ).toEqual([])
     // New volunteers are theirs to approve too (user, 2026-12-30).
     expect(
       await screen.findByRole('region', { name: NewVolunteerWords.TITLE }),
     ).toBeTruthy()
+  })
+})
+
+describe('race leads for every race (PLAN item 19)', () => {
+  const LEADS = {
+    you: 1,
+    leads: [
+      { id: 1, name: 'Chris T.' },
+      { id: 2, name: 'Dana W.' },
+    ],
+    races: [
+      { date: '2027-03-06', name: null, leadId: null },
+      { date: '2027-03-13', name: 'State qualifier', leadId: 2 },
+    ],
+  }
+
+  it("lets a race lead pick their own race, or change any race's lead", async () => {
+    window.history.pushState(null, '', Path.ADMIN)
+    site = fakeSite({
+      me: {
+        email: 'chris@example.com',
+        role: StaffRole.LEAD,
+        name: 'Chris T.',
+      },
+      raceLeads: LEADS,
+    })
+    const user = userEvent.setup()
+    render(<AdminPage />)
+    const leads = await screen.findByRole('region', {
+      name: RaceLeadWords.TITLE,
+    })
+    // The card shows before its races load: wait for them.
+    expect(
+      await within(leads).findByText("You don't lead any races yet."),
+    ).toBeTruthy()
+    const march6 = await within(leads).findByLabelText(
+      'Race lead for Saturday, March 6',
+    )
+    expect(march6).toHaveValue('')
+    expect(
+      within(leads).getByLabelText('Race lead for Saturday, March 13'),
+    ).toHaveValue('2')
+    expect(within(leads).getByText('State qualifier')).toBeTruthy()
+    await user.selectOptions(march6, 'You (Chris T.)')
+    expect(
+      await within(leads).findByText('Chris T. leads Saturday, March 6.'),
+    ).toBeTruthy()
+    expect(within(leads).getByText('You lead 1 race.')).toBeTruthy()
+    expect(site.raceLeads.races[0].leadId).toBe(1)
+    await user.selectOptions(
+      within(leads).getByLabelText('Race lead for Saturday, March 13'),
+      'No race lead yet',
+    )
+    expect(
+      await within(leads).findByText(
+        'Saturday, March 13 has no race lead now.',
+      ),
+    ).toBeTruthy()
+    expect(site.raceLeads.races[1].leadId).toBeNull()
+  })
+
+  it('shows the operator the race leads too, on the Races tab', async () => {
+    await openRaces({ raceLeads: { ...LEADS, you: null } })
+    const leads = await screen.findByRole('region', {
+      name: RaceLeadWords.TITLE,
+    })
+    expect(
+      await within(leads).findByLabelText('Race lead for Saturday, March 6'),
+    ).toBeTruthy()
+    expect(within(leads).queryByText(/You lead|You don't lead/)).toBeNull()
   })
 })
 

@@ -5,6 +5,7 @@ export const NewVolunteerWords = {
   TITLE: 'New volunteers',
   INTRO:
     "They're already on their races and counted, so nobody waits on you. Approve the ones you know. Deny a fake or a duplicate, and everything it signed up for comes off.",
+  LOADING: 'Loading…',
   NONE: 'No new volunteers. New sign-ups show here, already counted on their races.',
   LOAD_FAILED: "Couldn't load the new volunteers. Reload to try again.",
   HIDDEN: 'Name hidden from families',

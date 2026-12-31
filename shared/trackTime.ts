@@ -154,6 +154,20 @@ export function formatMonth(date: string): string {
   return monthAndYear.format(calendarDay(date))
 }
 
+/** Dated things under their month (`'March 2027'`), in the order given. */
+export function byMonth<T extends { date: string }>(
+  items: readonly T[],
+): { month: string; items: T[] }[] {
+  const months: { month: string; items: T[] }[] = []
+  for (const item of items) {
+    const month = formatMonth(item.date)
+    const last = months.at(-1)
+    if (last?.month === month) last.items.push(item)
+    else months.push({ month, items: [item] })
+  }
+  return months
+}
+
 const weekdayShortDate = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
   weekday: 'short',

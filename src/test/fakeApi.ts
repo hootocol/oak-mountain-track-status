@@ -1,8 +1,10 @@
 import {
   NEW_VOLUNTEERS_PATH,
+  RACE_LEADS_PATH,
   Review,
   VOLUNTEERS_PATH,
   type NewVolunteer,
+  type RaceLeads,
 } from '../../shared/crew'
 import { CAMERAS_PATH, type TrackPhoto } from '../../shared/cameras'
 import { ACTIVITY_PATH, activityDays } from '../../shared/activity'
@@ -136,6 +138,8 @@ export interface FakeSite {
   holdMe: Promise<void> | null
   /** New volunteers, to approve or deny (PLAN item 19). */
   newVolunteers: NewVolunteer[]
+  /** Race leads for every race (PLAN item 19). */
+  raceLeads: RaceLeads
 }
 
 /** A made-up public key for alerts, as the site would give it. */
@@ -196,6 +200,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     people: [],
     holdMe: null,
     newVolunteers: [],
+    raceLeads: { you: null, leads: [], races: [] },
     ...start,
   }
   const peopleList = () => ({
@@ -263,6 +268,23 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           (v) => v.id !== Number(review[1]),
         )
         return reply({ volunteers: site.newVolunteers })
+      }
+      if (`${method} ${url.pathname}` === `${Method.GET} ${RACE_LEADS_PATH}`) {
+        return reply(site.raceLeads)
+      }
+      if (
+        method === Method.POST &&
+        url.pathname.startsWith(`${RACE_LEADS_PATH}/`)
+      ) {
+        const date = url.pathname.slice(RACE_LEADS_PATH.length + 1)
+        const { leadId } = body as { leadId: number | null }
+        site.raceLeads = {
+          ...site.raceLeads,
+          races: site.raceLeads.races.map((race) =>
+            race.date === date ? { ...race, leadId } : race,
+          ),
+        }
+        return reply(site.raceLeads)
       }
       if (
         `${method} ${url.pathname}` === `${Method.GET} ${NEW_VOLUNTEERS_PATH}`

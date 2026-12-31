@@ -5,6 +5,7 @@ import {
   formatDuration,
   formatInstant,
   datePlate,
+  byMonth,
   formatMonth,
   shiftClock,
   formatDayMonth,
@@ -127,6 +128,25 @@ describe('writing dates and times for riders', () => {
     expect(formatUpdated('2025-12-19T15:00:00Z', now)).toBe(
       'Dec 19, 2025 at 9:00 am',
     )
+  })
+})
+
+describe('dated things, month by month', () => {
+  it('groups them under their month, in the order given', () => {
+    expect(
+      byMonth([
+        { date: '2027-03-06' },
+        { date: '2027-03-20' },
+        { date: '2027-04-03' },
+      ]),
+    ).toEqual([
+      {
+        month: 'March 2027',
+        items: [{ date: '2027-03-06' }, { date: '2027-03-20' }],
+      },
+      { month: 'April 2027', items: [{ date: '2027-04-03' }] },
+    ])
+    expect(byMonth([])).toEqual([])
   })
 })
 

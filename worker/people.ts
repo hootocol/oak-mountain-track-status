@@ -11,6 +11,7 @@ import {
   type Person,
   type PersonRole,
 } from '../shared/people'
+import { RaceState } from '../shared/track'
 import { trackDate } from '../shared/trackTime'
 import { dropAdminAlerts } from './trackDays'
 import type { Env } from './api'
@@ -171,6 +172,7 @@ async function peopleList(
   const { results } = await env.DB.prepare(
     `SELECT p.id, p.name, p.email, p.role,
        (SELECT COUNT(*) FROM race_lead l
+        JOIN race r ON r.race_date = l.race_date AND r.state = '${RaceState.ON}'
         WHERE l.person_id = p.id AND l.race_date >= ?) AS races
      FROM person p WHERE p.role IS NOT NULL
      ORDER BY p.name COLLATE NOCASE, p.id`,

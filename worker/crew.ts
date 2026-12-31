@@ -27,6 +27,7 @@ import { RaceState } from '../shared/track'
 import { trackDate } from '../shared/trackTime'
 import type { Env } from './api'
 import { isLocal } from './auth'
+import { canLead, operatorsOf } from './raceLeads'
 import { todaysKey } from './routes/visits'
 import {
   Problem,
@@ -87,16 +88,20 @@ const VolunteerState = {
 } as const
 
 /** Every race from today on that's on, with its crew and lead. */
-async function season(env: Env, today: string): Promise<CrewRace[]> {
+async function season(
+  env: Env,
+  request: Request,
+  today: string,
+): Promise<CrewRace[]> {
   const [races, crew] = await env.DB.batch<Record<string, unknown>>([
     env.DB.prepare(
       `SELECT r.race_date, r.name, r.makeup_for, r.practice_start, p.name AS lead
        FROM race r
        LEFT JOIN race_lead l ON l.race_date = r.race_date
-       LEFT JOIN person p ON p.id = l.person_id
-       WHERE r.race_date >= ? AND r.state = ?
+       LEFT JOIN person p ON p.id = l.person_id AND ${canLead('?3')}
+       WHERE r.race_date >= ?1 AND r.state = ?2
        ORDER BY r.race_date`,
-    ).bind(today, RaceState.ON),
+    ).bind(today, RaceState.ON, operatorsOf(env, request)),
     env.DB.prepare(
       `SELECT c.race_date, c.job, v.first_name, v.last_name, v.show_name
        FROM crew c JOIN volunteer v ON v.id = c.volunteer_id
@@ -180,10 +185,15 @@ async function tokenOf(request: Request): Promise<string | null> {
   return isVolunteerToken(token) ? await hexDigest(token) : null
 }
 
-async function crewReply(env: Env, today: string, tokenHash: string | null) {
+async function crewReply(
+  env: Env,
+  request: Request,
+  today: string,
+  tokenHash: string | null,
+) {
   return reply({
     check: env.TURNSTILE_SITE_KEY ?? null,
-    races: await season(env, today),
+    races: await season(env, request, today),
     mine: tokenHash === null ? null : await mine(env, tokenHash, today),
   })
 }
@@ -199,7 +209,7 @@ export async function crewRoute(
   const today = trackDate(now)
   if (pathname === CREW_PATH) {
     allow(request, Method.GET)
-    return await crewReply(env, today, await tokenOf(request))
+    return await crewReply(env, request, today, await tokenOf(request))
   }
   if (pathname !== MY_CREW_PATH) return null
   allow(request, Method.POST, Method.DELETE)
@@ -214,7 +224,7 @@ export async function crewRoute(
     )
       .bind(tokenHash, VolunteerState.DENIED)
       .run()
-    return await crewReply(env, today, tokenHash)
+    return await crewReply(env, request, today, tokenHash)
   }
   const sent = await body(request)
   const read = readSignUp(sent)
@@ -289,7 +299,7 @@ export async function crewRoute(
        ON CONFLICT DO NOTHING`,
     ).bind(tokenHash, today, races, at, RaceState.ON),
   ])
-  return await crewReply(env, today, tokenHash)
+  return await crewReply(env, request, today, tokenHash)
 }
 
 /**

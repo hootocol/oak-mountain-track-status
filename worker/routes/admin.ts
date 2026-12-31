@@ -8,6 +8,7 @@ import type { Env } from '../api'
 import type { Staff } from '../auth'
 import { peopleAdmin, staffName } from '../people'
 import { isVolunteerAdmin, volunteersAdmin } from '../crew'
+import { isRaceLeadsRoute, raceLeadsAdmin } from '../raceLeads'
 import { activityAdmin } from './activity'
 import type { Blink } from '../blink'
 import { camerasAdmin } from './cameras'
@@ -75,7 +76,8 @@ export async function admin(
   if (
     !seesEverything(staff.role) &&
     !LEAD_ROUTES.has(route) &&
-    !isVolunteerAdmin(route)
+    !isVolunteerAdmin(route) &&
+    !isRaceLeadsRoute(route)
   ) {
     throw new Problem(403, PeopleProblem.LEADS_ONLY)
   }
@@ -116,6 +118,7 @@ export async function admin(
     (await forecastAdmin(request, env, email, now, route, weather)) ??
     (await peopleAdmin(request, env, staff, now, route)) ??
     (await volunteersAdmin(request, env, email, now, route)) ??
+    (await raceLeadsAdmin(request, env, staff, now, route)) ??
     (await pushAdmin(request, env, email, now, route)) ??
     (await feedbackAdmin(request, env, now, route)) ??
     (await lessonsAdmin(request, env, now, route)) ??

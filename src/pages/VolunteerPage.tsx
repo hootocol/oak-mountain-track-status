@@ -8,9 +8,10 @@ import {
   type Job,
 } from '../../shared/crew'
 import { RaceWords } from '../../shared/races'
-import { datePlate, formatMonth, formatTrackDate } from '../../shared/trackTime'
+import { byMonth, formatTrackDate } from '../../shared/trackTime'
 import { api, messageOf } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { DatePlate } from '../components/DatePlate'
 import { useHumanCheck } from '../humanCheck'
 import { volunteerKey } from '../volunteerKey'
 import {
@@ -169,7 +170,7 @@ export function VolunteerPage() {
           <p className="volunteer__note">{W.NO_RACES}</p>
         ) : (
           <div className="volunteer__races">
-            {shown.map(({ month, races }) => (
+            {shown.map(({ month, items: races }) => (
               <section key={month} aria-label={month}>
                 <h2 className="volunteer__month">{month}</h2>
                 <ul className="volunteer__list">
@@ -351,7 +352,6 @@ function RaceRow({
   picked: boolean
   onToggle: () => void
 }) {
-  const plate = datePlate(race.date)
   const level = levelWords(race)
   const name = race.name ?? RaceWords.LOCAL
   const bars = race.lead === null ? 0 : LEVEL_BARS[race.level]
@@ -363,10 +363,7 @@ function RaceRow({
       aria-label={`${formatTrackDate(race.date)}, ${name}, ${level}, ${leadWords(race.lead)}`}
       onClick={onToggle}
     >
-      <span className="volunteer__plate" aria-hidden="true">
-        <span>{plate.weekday}</span>
-        <span>{plate.day}</span>
-      </span>
+      <DatePlate date={race.date} />
       <span className="volunteer__about" aria-hidden="true">
         <span className="volunteer__name">{name}</span>
         <span className="volunteer__level" data-bars={bars}>
@@ -394,16 +391,4 @@ function RaceRow({
       </span>
     </button>
   )
-}
-
-/** The races, month by month. */
-function byMonth(races: CrewRace[]) {
-  const months: { month: string; races: CrewRace[] }[] = []
-  for (const race of races) {
-    const month = formatMonth(race.date)
-    const last = months.at(-1)
-    if (last?.month === month) last.races.push(race)
-    else months.push({ month, races: [race] })
-  }
-  return months
 }
