@@ -104,7 +104,11 @@ export function PeopleSection({
       <h2 id={`${id}-title`} className="admin-card__title">
         {PeopleWords.TITLE}
       </h2>
-      <p className="muted">{PeopleWords.INTRO}</p>
+      <p className="muted">
+        {PeopleWords.intro(
+          list.others.map((other) => other.name ?? other.email),
+        )}
+      </p>
 
       <div className="people__you">
         <p className="people__name">{PeopleWords.YOU}</p>
@@ -129,6 +133,24 @@ export function PeopleSection({
           </span>
         </label>
       </div>
+
+      {list.others.map((other) => {
+        const name = other.name ?? other.email
+        return (
+          <div
+            key={other.email}
+            className="people__you"
+            role="group"
+            aria-label={name}
+          >
+            <p className="people__name">{name}</p>
+            {other.name !== null && (
+              <p className="muted people__email">{other.email}</p>
+            )}
+            <p className="muted">{PeopleWords.OTHER_NOTE}</p>
+          </div>
+        )
+      })}
 
       <ul className="people__list">
         {list.people.map((person) => (

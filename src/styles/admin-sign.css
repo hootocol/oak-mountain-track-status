@@ -1,0 +1,114 @@
+/* The printable volunteer sign (user, 2026-12-31): one look, shown on the
+   admin page, printed on a letter page, or drawn for the download. Its
+   sizes are shares of its width (VolunteerSign.tsx), so it scales as one. */
+
+.sign-preview {
+  margin: 1rem auto;
+  max-width: 24rem;
+  container-type: inline-size;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.sign-page {
+  box-sizing: border-box;
+  width: 100cqw;
+  aspect-ratio: 816 / 1056;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  background: var(--sign-pine);
+  color: #fff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.sign-page img {
+  display: block;
+}
+
+.sign-page__heading {
+  margin: 0;
+  /* As the mockup has it, and the download draws it: not in capitals. */
+  text-transform: none;
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  color: #fff;
+}
+
+/* A line each, as on the printed page. */
+.sign-page__heading span {
+  display: block;
+}
+
+.sign-page__frame {
+  background: var(--sign-plate);
+}
+
+.sign-page__card {
+  display: flex;
+  background: #fff;
+}
+
+.sign-page__under {
+  display: flex;
+  flex-direction: column;
+}
+
+.sign-page__under p {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.sign-page__address {
+  color: var(--sign-plate);
+}
+
+.volunteer-sign__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+/* Only while printing the sign: the page holds it alone. */
+.sign-print {
+  display: none;
+}
+
+@media print {
+  html.print-sign body > :not(.sign-print) {
+    display: none !important;
+  }
+
+  html.print-sign,
+  html.print-sign body {
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+
+  /* The whole sheet where the browser takes the sign page's no margins
+     (@page sign), and within its own margins where it doesn't: as large as
+     fits, a hair under a page tall, so it never spills onto a second. */
+  html.print-sign .sign-print {
+    display: block;
+    width: min(100vw, calc(99.5vh * 816 / 1056));
+    margin: 0 auto;
+    break-inside: avoid;
+    container-type: inline-size;
+    page: sign;
+  }
+}
+
+@page sign {
+  size: letter;
+  margin: 0;
+}

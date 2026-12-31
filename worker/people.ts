@@ -8,6 +8,7 @@ import {
   canManagePeople,
   readName,
   readPerson,
+  type ListChanger,
   type Person,
   type PersonRole,
 } from '../shared/people'
@@ -20,9 +21,9 @@ import { Problem, allow, body, reply } from './routes/http'
 
 /**
  * The People list (PLAN item 20): who signs in to the admin besides the
- * operator, as an admin or a race lead. Only the operator changes it, and
- * a change counts on the person's next request, whatever Cloudflare's
- * sign-in rule still says.
+ * operators (everyone on ADMIN_EMAILS), as an admin or a race lead. Only
+ * an operator changes it, and a change counts on the person's next
+ * request, whatever Cloudflare's sign-in rule still says.
  */
 
 const PEOPLE_ROUTE = adminRoute(PEOPLE_PATH)
@@ -82,7 +83,7 @@ export async function peopleAdmin(
   } else if (id === undefined) {
     allow(request, Method.GET, Method.POST)
     if (request.method === Method.POST) {
-      const person = await sent(request, owners)
+      const person = await sent(env, request, staff, owners)
       await refuseTaken(env, person.email)
       // A name kept for an old operator is theirs to take over. Admin
       // alerts left on a phone from that email's past go: they're its
@@ -113,7 +114,7 @@ export async function peopleAdmin(
         env.DB.prepare('DELETE FROM person WHERE id = ?').bind(Number(id)),
       ])
     } else {
-      const person = await sent(request, owners)
+      const person = await sent(env, request, staff, owners)
       if (person.email !== was.email) {
         await refuseTaken(env, person.email, { evenANameOnly: true })
       }
@@ -152,23 +153,64 @@ async function refuseTaken(
   if (taken) throw new Problem(409, PeopleProblem.TAKEN)
 }
 
-/** A person sent to add or change, turned away when it can't be one. */
-async function sent(request: Request, owners: Set<string>) {
+/**
+ * A person sent to add or change, turned away when it can't be one: an
+ * email on ADMIN_EMAILS is always an admin already, yours or another's.
+ */
+async function sent(
+  env: Env,
+  request: Request,
+  staff: Staff,
+  owners: Set<string>,
+) {
   const read = readPerson(await body(request))
   if ('problem' in read) throw new Problem(400, read.problem)
-  if (owners.has(read.person.email)) {
-    throw new Problem(400, PeopleProblem.OWNER)
+  const { email } = read.person
+  if (owners.has(email)) {
+    throw new Problem(
+      400,
+      email === staff.email.toLowerCase()
+        ? PeopleProblem.OWNER
+        : PeopleProblem.canAlready((await staffName(env, email)) ?? email),
+    )
   }
   return read.person
 }
 
-/** The operator, then everyone on the list by name. */
+/**
+ * You; the others who can change the list (on ADMIN_EMAILS too), by name
+ * or email; then everyone on the list by name.
+ */
 async function peopleList(
   env: Env,
   staff: Staff,
   now: Date,
   owners: Set<string>,
-): Promise<{ you: { email: string; name: string | null }; people: Person[] }> {
+): Promise<{
+  you: { email: string; name: string | null }
+  others: ListChanger[]
+  people: Person[]
+}> {
+  const you = staff.email.toLowerCase()
+  const otherEmails = [...owners].filter((email) => email !== you)
+  const named = new Map(
+    otherEmails.length === 0
+      ? []
+      : (
+          await env.DB.prepare(
+            `SELECT email, name FROM person WHERE email IN (${otherEmails.map(() => '?').join(', ')})`,
+          )
+            .bind(...otherEmails)
+            .all<{ email: string; name: string }>()
+        ).results.map((row) => [row.email, row.name]),
+  )
+  const others = otherEmails
+    .map((email) => ({ email, name: named.get(email) ?? null }))
+    .sort((a, b) =>
+      (a.name ?? a.email).localeCompare(b.name ?? b.email, 'en', {
+        sensitivity: 'base',
+      }),
+    )
   const { results } = await env.DB.prepare(
     `SELECT p.id, p.name, p.email, p.role,
        (SELECT COUNT(*) FROM race_lead l
@@ -181,6 +223,7 @@ async function peopleList(
     .all<Person>()
   return {
     you: { email: staff.email, name: await staffName(env, staff.email) },
+    others,
     people: results.filter((p) => !owners.has(p.email)),
   }
 }

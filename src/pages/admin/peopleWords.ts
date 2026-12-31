@@ -3,11 +3,21 @@ import { StaffRole, type PersonRole } from '../../../shared/people'
 /** The People list's words (PLAN item 20), as the mockup has them. */
 export const PeopleWords = {
   TITLE: 'People',
-  INTRO:
-    'Who can sign in to the admin, and what they see. Only you can change this list. Race leads pick their own races.',
+  /** With `others`: the others who can change the list too, by name or email. */
+  intro: (others: string[]) => {
+    const all = ['you', ...others]
+    const who =
+      all.length === 1
+        ? 'you'
+        : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`
+    return `Who can sign in to the admin, and what they see. Only ${who} can change this list. Race leads pick their own races.`
+  },
   YOU: 'You',
   YOU_NOTE:
     "Admin, always. You can't be removed here, so you can't be locked out.",
+  /** Another email on ADMIN_EMAILS (user, 2026-12-31). */
+  OTHER_NOTE:
+    "Admin, always, and can change this list. Set up outside the app, so they can't be removed here.",
   YOUR_NAME: 'Your name, as volunteers see it when you lead a race',
   SAVE: 'Save name',
   NAME_SAVED: 'Your name is saved.',

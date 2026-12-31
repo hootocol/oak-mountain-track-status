@@ -10,8 +10,9 @@ export interface AuthEnv {
   /** The Access application's audience (AUD) tag. */
   ACCESS_AUD?: string
   /**
-   * The track operator, comma-separated: a secret, so the emails stay out
-   * of the public repo (`npx wrangler secret put ADMIN_EMAILS`). With none
+   * The track operators, one or more, comma-separated: a secret, so the
+   * emails stay out of the public repo
+   * (`npx wrangler secret put ADMIN_EMAILS`). With none
    * listed, nobody is let in, even with a valid Access token, nor anyone
    * on the People list (PLAN item 20).
    */

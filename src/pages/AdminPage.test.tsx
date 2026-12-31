@@ -3471,6 +3471,49 @@ describe('people on the admin page (PLAN item 20)', () => {
     expect(within(people).getByText('Chris T.')).toBeTruthy()
     expect(within(people).getByText(PeopleWords.races(9))).toBeTruthy()
     expect(within(people).getByText(PeopleWords.YOU)).toBeTruthy()
+    expect(
+      within(people).getByText(PeopleWords.intro([]), { exact: false }),
+    ).toBeTruthy()
+  })
+
+  it('shows the others who can change the list, by name or email (user, 2026-12-31)', async () => {
+    await openRaces({
+      people: [CHRIS],
+      others: [
+        { email: 'pat@example.com', name: 'Pat M.' },
+        { email: 'lee@example.com', name: null },
+      ],
+    })
+    const people = await screen.findByRole('region', {
+      name: PeopleWords.TITLE,
+    })
+    expect(PeopleWords.intro(['Pat M.', 'lee@example.com'])).toBe(
+      'Who can sign in to the admin, and what they see. Only you, Pat M. and lee@example.com can change this list. Race leads pick their own races.',
+    )
+    expect(
+      within(people).getByText(
+        PeopleWords.intro(['Pat M.', 'lee@example.com']),
+      ),
+    ).toBeTruthy()
+    const cards = within(people).getAllByRole('group', {
+      name: /^(Pat M\.|lee@example\.com)$/,
+    })
+    expect(cards).toHaveLength(2)
+    for (const card of cards) {
+      expect(within(card).getByText(PeopleWords.OTHER_NOTE)).toBeTruthy()
+      expect(within(card).queryByRole('button')).toBeNull()
+    }
+    expect(PeopleWords.OTHER_NOTE).toBe(
+      "Admin, always, and can change this list. Set up outside the app, so they can't be removed here.",
+    )
+    expect(within(cards[0]).getByText('pat@example.com')).toBeTruthy()
+    // Above the list of people the operator adds.
+    const chris = within(people).getByText('Chris T.')
+    expect(
+      cards[1].compareDocumentPosition(chris) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(PeopleWords.intro(['Pat M.'])).toContain('Only you and Pat M. can')
   })
 
   it('adds someone with what they can see', async () => {

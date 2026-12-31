@@ -23,6 +23,7 @@
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "jose": "^6.3.1",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -37,6 +38,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^29.1.1",
+    "jsqr": "^1.4.0",
     "oxlint": "^1.97.0",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2",

@@ -12,6 +12,7 @@ export const AdminSectionId = {
   SITE_UPDATES: 'site-updates',
   FORECAST_ACCURACY: 'forecast-accuracy',
   IMPROVE_FORECAST: 'improve-forecast',
+  VOLUNTEER_SIGN: 'volunteer-sign',
 } as const
 
 export type AdminSectionId =

@@ -108,6 +108,7 @@ describe('the People list, for the operator (PLAN item 20)', () => {
   it('starts with nobody but the operator', async () => {
     expect(await json(call('GET', PEOPLE_PATH))).toEqual({
       you: { email: OPERATOR, name: null },
+      others: [],
       people: [],
     })
   })
@@ -236,11 +237,102 @@ describe('the People list, for the operator (PLAN item 20)', () => {
     const reply = await json(call('POST', MY_NAME_PATH, { name: ' Marsh M. ' }))
     expect(reply).toEqual({
       you: { email: OPERATOR, name: 'Marsh M.' },
+      others: [],
       people: [],
     })
     const bad = await call('POST', MY_NAME_PATH, { name: '' })
     expect(bad.status).toBe(400)
     expect(await bad.json()).toEqual({ error: PeopleProblem.NAME })
+  })
+})
+
+describe('more than one person who can change the list (user, 2026-12-31)', () => {
+  const PAT = 'pat@example.com'
+  beforeEach(() => {
+    env.ADMIN_EMAILS = `${OPERATOR}, Pat@Example.com`
+  })
+
+  it('shows each the others, by name once they give one, off the list', async () => {
+    await addChrisAndSam()
+    let list = await json(call('GET', PEOPLE_PATH))
+    expect(list.others).toEqual([{ email: PAT, name: null }])
+    expect(list.people.map((p: { email: string }) => p.email)).toEqual([
+      CHRIS.email,
+      SAM.email,
+    ])
+    await call('POST', MY_NAME_PATH, { name: 'Pat M.' }, PAT)
+    list = await json(call('GET', PEOPLE_PATH))
+    expect(list.others).toEqual([{ email: PAT, name: 'Pat M.' }])
+    // And Pat sees the operator the same way.
+    const pats = await json(call('GET', PEOPLE_PATH, undefined, PAT))
+    expect(pats.you).toEqual({ email: PAT, name: 'Pat M.' })
+    expect(pats.others).toEqual([{ email: OPERATOR, name: null }])
+  })
+
+  it('says one of them can already change the list, by name or email', async () => {
+    const add = () =>
+      call('POST', PEOPLE_PATH, { ...CHRIS, email: 'PAT@example.com' })
+    let response = await add()
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({
+      error: PeopleProblem.canAlready(PAT),
+    })
+    await call('POST', MY_NAME_PATH, { name: 'Pat M.' }, PAT)
+    expect(await json(add())).toEqual({
+      error: PeopleProblem.canAlready('Pat M.'),
+    })
+    expect(PeopleProblem.canAlready('Pat M.')).toBe(
+      "Pat M. can already change this list: they're always an admin.",
+    )
+    // Changing someone to Pat's email: the same.
+    const { chris } = await addChrisAndSam()
+    expect(
+      await json(call('POST', personPath(chris), { ...CHRIS, email: PAT })),
+    ).toEqual({ error: PeopleProblem.canAlready('Pat M.') })
+    // Your own email still says it's yours.
+    expect(
+      await json(call('POST', PEOPLE_PATH, { ...CHRIS, email: OPERATOR })),
+    ).toEqual({ error: PeopleProblem.OWNER })
+  })
+
+  it('knows you in any case, from the email you sign in with', async () => {
+    const response = await call(
+      'GET',
+      PEOPLE_PATH,
+      undefined,
+      'Operator@Example.COM',
+    )
+    expect((await json(response)).others).toEqual([{ email: PAT, name: null }])
+    expect(
+      await json(
+        call(
+          'POST',
+          PEOPLE_PATH,
+          { ...CHRIS, email: OPERATOR },
+          'Operator@Example.COM',
+        ),
+      ),
+    ).toEqual({ error: PeopleProblem.OWNER })
+  })
+
+  it('shows one with a role kept from the list once, on their card', async () => {
+    // On the People list before going on ADMIN_EMAILS.
+    env.ADMIN_EMAILS = OPERATOR
+    await call('POST', PEOPLE_PATH, { ...SAM, email: PAT })
+    env.ADMIN_EMAILS = `${OPERATOR}, ${PAT}`
+    const list = await json(call('GET', PEOPLE_PATH))
+    expect(list.others).toEqual([{ email: PAT, name: SAM.name }])
+    expect(list.people).toEqual([])
+  })
+
+  it("turns away an admin who isn't one of them, in plain words", async () => {
+    await addChrisAndSam()
+    const response = await call('GET', PEOPLE_PATH, undefined, SAM.email)
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual({ error: PeopleProblem.OWNER_ONLY })
+    expect(PeopleProblem.OWNER_ONLY).toBe(
+      'Only someone who can change this list can do that.',
+    )
   })
 })
 

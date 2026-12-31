@@ -1,11 +1,12 @@
 import { ADMIN_API } from './adminApp'
 
 /**
- * Who may sign in to the admin besides the track operator (PLAN item 20):
- * each person's email goes on Cloudflare's sign-in rule once, by hand, and
- * on the People list here, which only the operator changes. The operator
- * is whoever's email is on ADMIN_EMAILS, a secret the app can't change, so
- * nobody can be removed or locked out from the app.
+ * Who may sign in to the admin besides the track operators (PLAN item
+ * 20): each person's email goes on Cloudflare's sign-in rule once, by
+ * hand, and on the People list here, which only an operator changes. The
+ * operators are whoever's emails are on ADMIN_EMAILS (one or more, user
+ * 2026-12-31), a secret the app can't change, so nobody can be removed or
+ * locked out from the app.
  */
 
 export const StaffRole = {
@@ -41,7 +42,10 @@ export const PeopleProblem = {
   TAKEN: 'That email is already on the list.',
   OWNER: "That's your own email: you're always an admin.",
   NO_PERSON: "That person isn't on the list.",
-  OWNER_ONLY: 'Only the track operator can change who signs in.',
+  OWNER_ONLY: 'Only someone who can change this list can do that.',
+  /** Another email on ADMIN_EMAILS, by their name or, with none, email. */
+  canAlready: (who: string) =>
+    `${who} can already change this list: they're always an admin.`,
   LEADS_ONLY: 'Race leads see only their crews.',
 } as const
 
@@ -49,6 +53,15 @@ export interface PersonInput {
   name: string
   email: string
   role: PersonRole
+}
+
+/**
+ * Someone else who can change the list: on ADMIN_EMAILS too, so set up
+ * outside the app (user, 2026-12-31). Their name once they give one.
+ */
+export interface ListChanger {
+  email: string
+  name: string | null
 }
 
 /** Someone on the list, as the operator sees them. */

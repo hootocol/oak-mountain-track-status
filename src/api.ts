@@ -54,6 +54,7 @@ import {
   MY_NAME_PATH,
   PEOPLE_PATH,
   personPath,
+  type ListChanger,
   type Person,
   type PersonInput,
   type StaffRole,
@@ -195,9 +196,11 @@ export interface SignedIn {
   name: string | null
 }
 
-/** The operator, then everyone else who signs in. */
+/** You, the other operators (on ADMIN_EMAILS), then everyone else who signs in. */
 export interface PeopleList {
   you: { email: string; name: string | null }
+  /** Others who can change the list, set up outside the app. */
+  others: ListChanger[]
   people: Person[]
 }
 

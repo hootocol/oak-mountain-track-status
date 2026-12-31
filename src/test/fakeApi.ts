@@ -43,6 +43,7 @@ import {
   MY_NAME_PATH,
   PEOPLE_PATH,
   StaffRole,
+  type ListChanger,
   type Person,
   type PersonInput,
 } from '../../shared/people'
@@ -137,6 +138,8 @@ export interface FakeSite {
   me: { email: string; role: StaffRole; name: string | null }
   /** The People list, the operator aside. */
   people: Person[]
+  /** Others who can change the list, on ADMIN_EMAILS too. */
+  others: ListChanger[]
   /** While set, the answer to who's signed in waits for it. */
   holdMe: Promise<void> | null
   /** New volunteers, to approve or deny (PLAN item 19). */
@@ -203,6 +206,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     trackPhotos: [],
     me: { email: 'operator@example.com', role: StaffRole.OWNER, name: null },
     people: [],
+    others: [],
     holdMe: null,
     newVolunteers: [],
     raceLeads: { you: null, leads: [], races: [] },
@@ -211,6 +215,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
   }
   const peopleList = () => ({
     you: { email: site.me.email, name: site.me.name },
+    others: site.others,
     people: site.people,
   })
   const reply = (body: unknown, status = 200) =>

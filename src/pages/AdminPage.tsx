@@ -35,6 +35,7 @@ import { FenceStrip } from './admin/FenceAlerts'
 import { SiteErrorsFold } from './admin/SiteErrorsFold'
 import { Trouble } from './admin/Trouble'
 import { NewVolunteers } from './admin/NewVolunteers'
+import { VolunteerSign } from './admin/VolunteerSign'
 import { RaceStaffing } from './admin/Crews'
 import { PeopleSection } from './admin/PeopleSection'
 import { LeadWords } from './admin/leadWords'
@@ -207,6 +208,7 @@ export function AdminPage() {
         {/* For everyone who signs in, race leads too (PLAN item 19). */}
         <RaceStaffing />
         <NewVolunteers />
+        <VolunteerSign />
         {/* Who signs in, for the operator alone (PLAN item 20). */}
         {canManagePeople(me.role) && <PeopleSection tools={tools} />}
       </>
