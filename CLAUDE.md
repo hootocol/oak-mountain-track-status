@@ -62,7 +62,11 @@ Every deploy is a release with notes riders read (user, 2026-12-13; PLAN D34):
   at once. To go back to a release by its tag: `git checkout vX.Y.Z`, then
   `CI=1 npm run deploy` (a tagged commit may be deployed again), then
   `git checkout main`. Neither undoes a database migration, so migrations only add
-  (never drop or rename) and older code still runs on the newer database.
+  (never drop or rename) and older code still runs on the newer database. The
+  exception is the user's call: when a schema is replaced and only this code read
+  it, the user may have the old one removed in the same release (user, 2026-12-31,
+  for clinic types, PLAN D54), accepting that a rollback past it breaks until
+  deployed forward again. Say so in that release's notes for the staff.
 
 ## Repo
 
