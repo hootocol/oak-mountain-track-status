@@ -529,7 +529,7 @@ describe('approving and denying new volunteers, after the fact', () => {
 })
 
 describe('sign-ups follow the race schedule (user, 2026-12-30)', () => {
-  it('lets the crew go from a race postponed or cancelled, and its makeup starts empty', async () => {
+  it("keeps a postponed or cancelled race's crew on it, and starts its makeup empty", async () => {
     await signUp(
       { ...SARAH, races: ['2027-03-06', '2027-03-13', '2027-03-20'] },
       1,
@@ -542,17 +542,34 @@ describe('sign-ups follow the race schedule (user, 2026-12-30)', () => {
       state: RaceState.CANCELLED,
     })
     const { mine, races } = await json(rider('GET', CREW_PATH, undefined, 1))
+    // Only races still on are hers to change, or count.
     expect(mine.races).toEqual(['2027-03-20'])
+    // The makeup doesn't take the crew: they may not be free that day.
     expect(
       races.find((r: { date: string }) => r.date === '2027-03-27'),
     ).toMatchObject({ name: 'Makeup race', crew: [] })
-    // Put back on, it still has no one: they may have made other plans.
+    const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+    expect(volunteers[0].races).toEqual(['2027-03-20'])
+    // Saving her races again leaves the ones off the schedule alone.
+    await signUp({ ...SARAH, races: ['2027-03-20'] }, 1)
+    const kept = await env.DB.prepare(
+      'SELECT race_date FROM crew ORDER BY race_date',
+    ).all()
+    expect(kept.results.map((row) => row.race_date)).toEqual([
+      '2027-03-06',
+      '2027-03-13',
+      '2027-03-20',
+    ])
+    // Put back on, its crew is back.
     await staff('POST', raceStatePath('2027-03-13'), { state: RaceState.ON })
     expect(
       (await json(rider('GET', CREW_PATH))).races.find(
         (r: { date: string }) => r.date === '2027-03-13',
       ).crew,
-    ).toEqual([])
+    ).toEqual(['Sarah M.'])
+    expect(
+      (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
+    ).toEqual(['2027-03-13', '2027-03-20'])
   })
 
   it('takes a removed race out of every sign-up', async () => {

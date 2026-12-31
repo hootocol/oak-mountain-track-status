@@ -138,6 +138,18 @@ async function season(env: Env, today: string): Promise<CrewRace[]> {
   })
 }
 
+/**
+ * SQL for the JSON list of volunteer `v`'s races from `today` (a bound
+ * parameter, e.g. `'?2'`), only those on the schedule: a postponed or
+ * cancelled race keeps its crew but isn't one they're helping at.
+ */
+const racesOnFor = (today: string) =>
+  `(SELECT json_group_array(race_date) FROM (
+     SELECT c.race_date FROM crew c
+     JOIN race r ON r.race_date = c.race_date AND r.state = '${RaceState.ON}'
+     WHERE c.volunteer_id = v.id AND c.race_date >= ${today}
+     ORDER BY c.race_date))`
+
 /** What a phone signed up with, and its races from today on; null if none. */
 async function mine(
   env: Env,
@@ -146,10 +158,7 @@ async function mine(
 ): Promise<SignUp | null> {
   const row = await env.DB.prepare(
     `SELECT v.first_name, v.last_name, v.phone, v.show_name, v.likes,
-       (SELECT json_group_array(race_date) FROM (
-          SELECT race_date FROM crew
-          WHERE volunteer_id = v.id AND race_date >= ?2 ORDER BY race_date
-       )) AS races
+       ${racesOnFor('?2')} AS races
      FROM volunteer v WHERE v.token_hash = ?1 AND v.state != ?3`,
   )
     .bind(tokenHash, today, VolunteerState.DENIED)
@@ -264,11 +273,13 @@ export async function crewRoute(
       at,
       cameFrom,
     ),
-    // Races from today on not picked come off; past ones stay as they were.
+    // Races on from today not picked come off. Past races, and races off
+    // the schedule (postponed or cancelled, keeping their crew), stay.
     env.DB.prepare(
       `DELETE FROM crew WHERE volunteer_id = (${volunteerId})
-       AND race_date >= ?2 AND race_date NOT IN (SELECT value FROM json_each(?3))`,
-    ).bind(tokenHash, today, races),
+       AND race_date >= ?2 AND race_date NOT IN (SELECT value FROM json_each(?3))
+       AND race_date IN (SELECT race_date FROM race WHERE state = ?4)`,
+    ).bind(tokenHash, today, races, RaceState.ON),
     // Only races still on, from today on; those already picked keep their job.
     env.DB.prepare(
       `INSERT INTO crew (race_date, volunteer_id, created_at)
@@ -339,10 +350,7 @@ export const isVolunteerAdmin = (route: string) =>
 async function newVolunteers(env: Env, today: string): Promise<NewVolunteer[]> {
   const { results } = await env.DB.prepare(
     `SELECT v.id, v.first_name, v.last_name, v.phone, v.show_name, v.created_at,
-       (SELECT json_group_array(race_date) FROM (
-          SELECT race_date FROM crew
-          WHERE volunteer_id = v.id AND race_date >= ?1 ORDER BY race_date
-       )) AS races,
+       ${racesOnFor('?1')} AS races,
        EXISTS (SELECT 1 FROM volunteer o WHERE o.phone = v.phone AND o.id != v.id) AS same_phone,
        EXISTS (SELECT 1 FROM volunteer o WHERE o.came_from = v.came_from AND o.id != v.id) AS same_place
      FROM volunteer v WHERE v.state = ?2

@@ -30,7 +30,8 @@ CREATE INDEX volunteer_came_from ON volunteer (came_from);
 
 -- Who's helping at each race, the job their race lead gave them (none yet:
 -- wherever needed) and their answer to "Still coming?". A race postponed or
--- cancelled lets its crew go; a race removed takes them with it.
+-- cancelled keeps its crew (its makeup starts empty); a race removed takes
+-- them with it.
 CREATE TABLE crew (
   race_date TEXT NOT NULL REFERENCES race (race_date) ON DELETE CASCADE,
   volunteer_id INTEGER NOT NULL REFERENCES volunteer (id) ON DELETE CASCADE,
