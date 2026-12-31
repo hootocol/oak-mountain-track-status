@@ -53,7 +53,9 @@ export function ClosureCalendar({
   log: readonly Closure[]
   since: string | null
 }) {
-  const now = new Date()
+  // Read once, when the calendar opens: rendering again (a tap, a swipe)
+  // keeps the same today.
+  const [now] = useState(() => new Date())
   const today = trackDate(now)
   const months = calendarMonths(since, today)
   const [shown, setShown] = useState(months.length - 1)

@@ -26,7 +26,7 @@ interface Props {
  * reads "Status since", so a status set days ago still reads as today's
  * (user, 2026-12-30).
  */
-export const StatusWords = {
+const StatusWords = {
   TODAY: (date: string) => `Today \u00b7 ${formatTodayDate(date)}`,
   SINCE: (when: string) => `Status since ${when}`,
 } as const
