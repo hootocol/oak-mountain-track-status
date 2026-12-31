@@ -402,3 +402,8 @@
   color: var(--problem);
   font-weight: 600;
 }
+
+.crews__no-reminders {
+  color: var(--warn-ink);
+  font-weight: 600;
+}

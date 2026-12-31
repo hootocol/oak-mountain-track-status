@@ -14,11 +14,14 @@ export const AlertsWords = {
   SAVED: 'Saved.',
   INSTALL:
     'On an iPhone or iPad, alerts only work from the Home Screen (iOS 16.4 or later). Add this site to your Home Screen first:',
-  /** The steps, naming the app as it shows on the Home Screen. */
-  installSteps: (app: string) => [
+  /**
+   * The steps, naming the app as it shows on the Home Screen; the last
+   * says what to do there, the bell by default.
+   */
+  installSteps: (app: string, there = 'tap the bell to turn on alerts') => [
     "Tap the Share button, the square with an arrow pointing up. If you don't see it, tap ⋯ first.",
     "Tap Add to Home Screen (scroll down if it isn't there), then tap Add.",
-    `Open ${app} from your Home Screen and tap the bell to turn on alerts.`,
+    `Open ${app} from your Home Screen and ${there}.`,
   ],
   UNSUPPORTED: "This browser can't show alerts.",
   BLOCKED:

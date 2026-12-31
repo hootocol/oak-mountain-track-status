@@ -336,13 +336,17 @@ describe('switching tabs', () => {
     await open()
     const main = screen.getByRole('main')
     const page = main.querySelector('.swipe')!
-    fireEvent.touchStart(page, { touches: [{ clientX: 300, clientY: 300 }] })
-    fireEvent.touchMove(page, { touches: [{ clientX: 150, clientY: 310 }] })
+    // A long drag, past a third of jsdom's 1024px width: a short one counts
+    // only as a flick let go within FLICK_MS, which a busy test run can miss
+    // (flicks are pinned in swipeTabs.test.tsx).
+    fireEvent.touchStart(page, { touches: [{ clientX: 900, clientY: 300 }] })
+    fireEvent.touchMove(page, { touches: [{ clientX: 400, clientY: 310 }] })
     fireEvent.touchEnd(page, {
-      changedTouches: [{ clientX: 150, clientY: 310 }],
+      changedTouches: [{ clientX: 400, clientY: 310 }],
     })
-    await vi.waitFor(() =>
-      expect(window.location.pathname).toBe(Path.ADMIN_RACES),
+    await vi.waitFor(
+      () => expect(window.location.pathname).toBe(Path.ADMIN_RACES),
+      { timeout: 3000 },
     )
   })
 
@@ -3580,6 +3584,7 @@ describe("a race lead's crews (PLAN item 19)", () => {
     likes: [Job.ANNOUNCER],
     job: null,
     isNew: false,
+    reminders: true,
   }
   const PAT = {
     id: 8,
@@ -3589,6 +3594,7 @@ describe("a race lead's crews (PLAN item 19)", () => {
     likes: [],
     job: Job.REGISTRATION,
     isNew: true,
+    reminders: false,
   }
   const RACE = {
     date: '2027-03-06',
@@ -3627,6 +3633,9 @@ describe("a race lead's crews (PLAN item 19)", () => {
     expect(within(kim).queryByText(CrewsWords.NEW)).toBeNull()
     const pat = within(race).getByRole('listitem', { name: "Pat O'Neil" })
     expect(within(pat).getByText(CrewsWords.NEW)).toBeTruthy()
+    // Pat gets no reminders, so the lead calls; Kim does.
+    expect(within(pat).getByText(CrewsWords.NO_REMINDERS)).toBeTruthy()
+    expect(within(kim).queryByText(CrewsWords.NO_REMINDERS)).toBeNull()
     expect(within(pat).getByLabelText("Job for Pat O'Neil")).toHaveValue(
       Job.REGISTRATION,
     )

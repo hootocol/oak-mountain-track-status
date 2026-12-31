@@ -158,6 +158,9 @@ export function Crews({ changed = 0 }: { changed?: number }) {
                         </a>
                       </div>
                       <p className="muted">{phone}</p>
+                      {!member.reminders && (
+                        <p className="crews__no-reminders">{W.NO_REMINDERS}</p>
+                      )}
                       {member.likes.length > 0 && (
                         <p className="muted">
                           {W.likes(member.likes.map((job) => JOB_NAMES[job]))}

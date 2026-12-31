@@ -290,3 +290,29 @@
   color: var(--open-ink);
   font-weight: 700;
 }
+
+/* A volunteer's reminders, by the site's alerts (PLAN item 19). */
+.volunteer__reminders {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 2px solid var(--rule);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.volunteer__reminders p {
+  margin: 0 0 0.6rem;
+}
+
+.volunteer__reminders ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.volunteer__reminders li + li {
+  margin-top: 0.4rem;
+}
+
+.volunteer__reminders .button {
+  width: auto;
+}

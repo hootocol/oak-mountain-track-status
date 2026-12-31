@@ -12,6 +12,7 @@ export const CrewsWords = {
   LOADING: 'Loading…',
   LOAD_FAILED: "Couldn't load the crews. Reload to try again.",
   NEW: 'New',
+  NO_REMINDERS: 'No reminders: call them before the race',
   WHEREVER: 'Wherever needed',
   CALL: 'Call',
   SHOW_ALL: 'Show every race',

@@ -7,6 +7,25 @@ export const VolunteerWords = {
     "There's a race nearly every weekend, March to December. Tap each one you'll be at. You don't have to pick a job: the race lead puts you where you're needed.",
   LEVELS: 'Every race shows how much help it has.',
   LOADING: 'Getting the races…',
+  REMIND_ME: 'Remind me before my races',
+  REMIND_WHY:
+    "A reminder a few days before each race you're helping at, and on the evening before, to say you're still coming.",
+  REMINDERS_ON: 'Reminders are on for this phone.',
+  STOP_REMINDERS: 'Stop reminders',
+  REMINDERS_OFF: 'Reminders are off. Your race lead will call you instead.',
+  NO_REMINDERS_HERE:
+    "This browser can't get reminders, so your race lead will call you instead.",
+  REMINDERS_BLOCKED:
+    "Alerts are blocked for this site. To get reminders, allow notifications for this site in your browser's settings.",
+  INSTALL_FIRST:
+    'On an iPhone or iPad, reminders only work from the Home Screen. Add this site to your Home Screen first, then sign up from there:',
+  INSTALL_FIRST_THERE:
+    'tap Volunteer at a race at the bottom of the page to sign up',
+  INSTALL_SIGNED_UP:
+    'On an iPhone or iPad, reminders only work from the Home Screen. Add this site to your Home Screen:',
+  INSTALL_SIGNED_UP_THERE:
+    "tap Volunteer at a race at the bottom of the page, then Remind me. If your races aren't there, sign up there again, then take this sign-up off the list here",
+  REMINDERS_FAILED: "Reminders didn't turn on. Try again in a minute.",
   NO_RACES: 'No races are on the schedule yet. Check back soon.',
   SHOW_ALL: 'Show the rest of the season',
   WHO: "Who's helping",

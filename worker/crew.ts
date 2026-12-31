@@ -6,16 +6,19 @@ import {
   MAX_NEW_A_DAY,
   MAX_NEW_FROM_ONE_PLACE,
   MY_CREW_PATH,
+  MY_REMINDERS_PATH,
   NEW_VOLUNTEERS_PATH,
   Review,
   VOLUNTEERS_PATH,
   VOLUNTEER_HEADER,
+  VOLUNTEER_TOPIC,
   VolunteerWarning,
   crewLevel,
   isVolunteerToken,
   readSignUp,
   shownName,
   staffName,
+  volunteerTopic,
   type CrewRace,
   type Job,
   type NewVolunteer,
@@ -27,7 +30,10 @@ import { RaceState } from '../shared/track'
 import { trackDate } from '../shared/trackTime'
 import type { Env } from './api'
 import { isLocal } from './auth'
+import { PushProblem, pushAddress, subscriptionProblem } from '../shared/alerts'
 import { canLead, operatorsOf } from './raceLeads'
+import { setTopics } from './trackDays'
+import { isBrowserKey } from './webPush'
 import { todaysKey } from './routes/visits'
 import {
   Problem,
@@ -155,28 +161,55 @@ const racesOnFor = (today: string) =>
      WHERE c.volunteer_id = v.id AND c.race_date >= ${today}
      ORDER BY c.race_date))`
 
-/** What a phone signed up with, and its races from today on; null if none. */
+/** SQL for whether volunteer `v` gets reminders, on any phone. */
+export const HAS_REMINDERS = `EXISTS (SELECT 1 FROM push_topic
+  WHERE topic = '${VOLUNTEER_TOPIC}' || v.id)`
+
+/**
+ * What a phone signed up with, its races from today on, and whether it
+ * gets reminders; null if it hasn't signed up.
+ */
 async function mine(
   env: Env,
   tokenHash: string,
   today: string,
-): Promise<SignUp | null> {
+): Promise<{ signUp: SignUp; reminders: boolean } | null> {
   const row = await env.DB.prepare(
     `SELECT v.first_name, v.last_name, v.phone, v.show_name, v.likes,
-       ${racesOnFor('?2')} AS races
+       ${racesOnFor('?2')} AS races, ${HAS_REMINDERS} AS reminders
      FROM volunteer v WHERE v.token_hash = ?1 AND v.state != ?3`,
   )
     .bind(tokenHash, today, VolunteerState.DENIED)
     .first<Record<string, unknown>>()
   if (row === null) return null
   return {
-    firstName: row.first_name as string,
-    lastName: row.last_name as string,
-    phone: row.phone as string,
-    showName: row.show_name === 1,
-    likes: JSON.parse(row.likes as string) as Job[],
-    races: JSON.parse(row.races as string) as string[],
+    signUp: {
+      firstName: row.first_name as string,
+      lastName: row.last_name as string,
+      phone: row.phone as string,
+      showName: row.show_name === 1,
+      likes: JSON.parse(row.likes as string) as Job[],
+      races: JSON.parse(row.races as string) as string[],
+    },
+    reminders: row.reminders === 1,
   }
+}
+
+/**
+ * Stops a volunteer's reminders on every phone, and forgets a phone left
+ * with no alerts; its rider alerts stay.
+ */
+function dropReminders(env: Env, volunteerId: number): D1PreparedStatement[] {
+  const topic = volunteerTopic(volunteerId)
+  return [
+    env.DB.prepare(
+      `DELETE FROM push_subscription
+       WHERE endpoint IN (SELECT endpoint FROM push_topic WHERE topic = ?1)
+       AND NOT EXISTS (SELECT 1 FROM push_topic t
+         WHERE t.endpoint = push_subscription.endpoint AND t.topic != ?1)`,
+    ).bind(topic),
+    env.DB.prepare('DELETE FROM push_topic WHERE topic = ?').bind(topic),
+  ]
 }
 
 /** The phone's secret, hashed, or null when it sent none. */
@@ -191,10 +224,12 @@ async function crewReply(
   today: string,
   tokenHash: string | null,
 ) {
+  const own = tokenHash === null ? null : await mine(env, tokenHash, today)
   return reply({
     check: env.TURNSTILE_SITE_KEY ?? null,
     races: await season(env, request, today),
-    mine: tokenHash === null ? null : await mine(env, tokenHash, today),
+    mine: own?.signUp ?? null,
+    reminders: own?.reminders ?? false,
   })
 }
 
@@ -211,19 +246,63 @@ export async function crewRoute(
     allow(request, Method.GET)
     return await crewReply(env, request, today, await tokenOf(request))
   }
-  if (pathname !== MY_CREW_PATH) return null
+  if (pathname !== MY_CREW_PATH && pathname !== MY_REMINDERS_PATH) return null
   allow(request, Method.POST, Method.DELETE)
   guardChange(request)
   const tokenHash = await tokenOf(request)
   if (tokenHash === null) throw new Problem(400, CrewProblem.NO_PHONE)
-  if (request.method === Method.DELETE) {
-    // Off the list for good, races and all; a denied record stays, so
-    // the phone and number still can't sign up.
-    await env.DB.prepare(
-      'DELETE FROM volunteer WHERE token_hash = ? AND state != ?',
+  const signedUp = () =>
+    env.DB.prepare(
+      'SELECT id FROM volunteer WHERE token_hash = ? AND state != ?',
     )
       .bind(tokenHash, VolunteerState.DENIED)
-      .run()
+      .first<{ id: number }>()
+  if (pathname === MY_REMINDERS_PATH) {
+    allow(request, Method.POST)
+    const sent = await body(request)
+    const on = sent.on === true
+    if (on) {
+      // A subscription as the rider alerts take one, with no rider topics.
+      const problem = subscriptionProblem({ ...sent, topics: [] })
+      if (problem) throw new Problem(400, problem)
+      const { keys } = sent as { keys: { p256dh: string; auth: string } }
+      if (!(await isBrowserKey(keys.p256dh))) {
+        throw new Problem(400, PushProblem.SUBSCRIPTION)
+      }
+    }
+    const volunteer = await signedUp()
+    if (volunteer === null) throw new Problem(404, CrewProblem.SIGN_UP_FIRST)
+    // A volunteer is one phone: their reminders go wherever its alerts
+    // go now, never to an address it had before, and off is off
+    // everywhere, with no subscription needed (a blocked browser too).
+    const drop = dropReminders(env, volunteer.id)
+    if (on) {
+      const topic = volunteerTopic(volunteer.id)
+      const { keys } = sent as { keys: { p256dh: string; auth: string } }
+      drop.push(
+        ...setTopics(
+          env,
+          now,
+          pushAddress(sent.endpoint as string),
+          keys,
+          [topic],
+          [topic],
+        ),
+      )
+    }
+    await env.DB.batch(drop)
+    return await crewReply(env, request, today, tokenHash)
+  }
+  if (request.method === Method.DELETE) {
+    // Off the list for good, races, reminders and all; a denied record
+    // stays, so the phone and number still can't sign up.
+    const volunteer = await signedUp()
+    if (volunteer !== null) {
+      await env.DB.batch([
+        ...dropReminders(env, volunteer.id),
+        env.DB.prepare('DELETE FROM volunteer WHERE id = ?').bind(volunteer.id),
+      ])
+    }
     return await crewReply(env, request, today, tokenHash)
   }
   const sent = await body(request)
@@ -421,6 +500,7 @@ export async function volunteersAdmin(
       .run()
   } else {
     await env.DB.batch([
+      ...dropReminders(env, id),
       env.DB.prepare('DELETE FROM crew WHERE volunteer_id = ?').bind(id),
       env.DB.prepare(
         'UPDATE volunteer SET state = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ?',

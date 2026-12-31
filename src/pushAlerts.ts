@@ -1,4 +1,5 @@
 import type { AdminAlertTopic, AlertTopic } from '../shared/alerts'
+import type { CrewSeason } from '../shared/crew'
 import { fromBase64Url } from '../shared/base64url'
 import { api } from './api'
 import { inHomeScreenApp } from './homeScreen'
@@ -166,6 +167,36 @@ export async function turnOffAlerts(): Promise<void> {
   if (subscription === null) return
   await api.saveAlerts(subscription.toJSON(), [])
 }
+
+/**
+ * Where this browser stands with a volunteer's reminders (PLAN item 19),
+ * given whether the site has them on for this volunteer.
+ */
+export const remindersNow = (on: boolean) =>
+  standing<string>(async () => (on ? [REMINDERS] : []))
+
+const REMINDERS = 'reminders'
+
+/**
+ * Asks the volunteer's permission, then turns their reminders on for this
+ * browser; call it straight from their tap. Gives the season back once on.
+ */
+export async function turnOnReminders(): Promise<
+  { refused: AlertsState<never> } | { season: CrewSeason }
+> {
+  const refused = await permission()
+  if (refused) return { refused }
+  const subscription = await subscribedBrowser()
+  return { season: await api.setReminders(subscription.toJSON()) }
+}
+
+/**
+ * Stops a volunteer's reminders, on every phone: no subscription needed,
+ * so a browser whose alerts were blocked since can stop them too. This
+ * browser's other alerts stay.
+ */
+export const turnOffReminders = (): Promise<CrewSeason> =>
+  api.setReminders(null)
 
 /** Where this browser stands with admin alerts (D32). */
 export const adminAlertsNow = () =>

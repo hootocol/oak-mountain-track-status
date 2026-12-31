@@ -16,7 +16,7 @@ import { RaceState } from '../shared/track'
 import { trackDate } from '../shared/trackTime'
 import type { Env } from './api'
 import type { Staff } from './auth'
-import { VolunteerState } from './crew'
+import { HAS_REMINDERS, VolunteerState } from './crew'
 import { canLead, operatorsOf } from './raceLeads'
 import { Problem, allow, body, reply } from './routes/http'
 
@@ -119,7 +119,7 @@ async function crews(
     ).bind(...params),
     env.DB.prepare(
       `SELECT c.race_date, c.job, v.id, v.first_name, v.last_name, v.phone,
-         v.likes, v.state
+         v.likes, v.state, ${HAS_REMINDERS} AS reminders
        FROM crew c JOIN volunteer v ON v.id = c.volunteer_id
        WHERE c.race_date IN (SELECT r.race_date ${shown}) AND v.state != ?6
        ORDER BY c.race_date, c.created_at, v.id`,
@@ -137,6 +137,7 @@ async function crews(
       likes: JSON.parse(row.likes as string) as Job[],
       job: (row.job as Job | null) ?? null,
       isNew: row.state === VolunteerState.NEW,
+      reminders: row.reminders === 1,
     })
     byRace.set(date, members)
   }

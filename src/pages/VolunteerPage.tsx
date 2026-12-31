@@ -14,6 +14,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DatePlate } from '../components/DatePlate'
 import { useHumanCheck } from '../humanCheck'
 import { volunteerKey } from '../volunteerKey'
+import { VolunteerReminders } from './VolunteerReminders'
 import {
   LEVEL_BARS,
   VolunteerWords as W,
@@ -166,6 +167,10 @@ export function VolunteerPage() {
     <div className="volunteer">
       <Hero />
       <div className="page">
+        {/* On an iPhone, sign up from the Home Screen, where reminders work. */}
+        {season.mine === null && (
+          <VolunteerReminders season={season} onSeason={setSeason} />
+        )}
         {season.races.length === 0 ? (
           <p className="volunteer__note">{W.NO_RACES}</p>
         ) : (
@@ -304,6 +309,10 @@ export function VolunteerPage() {
               <p className="volunteer__error">{W.NO_KEY}</p>
             )}
             <p className="volunteer__hint">{W.AGE}</p>
+            {season.mine !== null && (
+              // Only the season's reminders flag changes: unsaved edits stay.
+              <VolunteerReminders season={season} onSeason={setSeason} />
+            )}
             {season.mine !== null && (
               <button
                 ref={leaveButton}

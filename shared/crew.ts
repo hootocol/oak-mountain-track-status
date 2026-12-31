@@ -126,6 +126,17 @@ export const formatPhone = (digits: string) =>
 export const CREW_PATH = `${API}/crew`
 /** A phone's own sign-ups, sent and changed. */
 export const MY_CREW_PATH = `${CREW_PATH}/mine`
+/** A volunteer's reminders, turned on or off from their phone. */
+export const MY_REMINDERS_PATH = `${MY_CREW_PATH}/reminders`
+
+/**
+ * The alert topic of one volunteer's reminders: an alert to it reaches
+ * that volunteer's phone alone. Never one a rider or admin can pick.
+ */
+export const volunteerTopic = (volunteerId: number) =>
+  `${VOLUNTEER_TOPIC}${volunteerId}`
+/** The start of every volunteer's topic, for the database's own joins. */
+export const VOLUNTEER_TOPIC = 'volunteer-'
 /** Who a volunteer is: a secret their browser makes and keeps. */
 export const VOLUNTEER_HEADER = 'X-Volunteer'
 
@@ -230,6 +241,7 @@ export const CrewProblem = {
     'A lot of people signed up from this internet connection today. Try again tomorrow, or on your phone without Wi-Fi.',
   CLOSED: "This phone can't sign up. Talk to the track staff.",
   NO_VOLUNTEER: "That volunteer isn't on the list.",
+  SIGN_UP_FIRST: 'Sign up first, then turn reminders on.',
 } as const
 
 /** What staff are told to look at in a new volunteer. */
@@ -287,6 +299,8 @@ export interface CrewSeason {
   check: string | null
   races: CrewRace[]
   mine: SignUp | null
+  /** Whether this phone's volunteer gets reminders, on any phone. */
+  reminders: boolean
 }
 
 /** What a phone sends to sign up, or to change its sign-up. */
@@ -348,6 +362,8 @@ export interface CrewMember {
   job: Job | null
   /** Not yet approved by staff: a first time helping, most likely. */
   isNew: boolean
+  /** Whether they get the site's reminders; if not, the lead calls. */
+  reminders: boolean
 }
 
 /** A race's crew, for its lead. */

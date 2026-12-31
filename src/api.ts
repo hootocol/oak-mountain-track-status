@@ -3,6 +3,7 @@ import { volunteerHeader } from './volunteerKey'
 import {
   CREW_PATH,
   MY_CREW_PATH,
+  MY_REMINDERS_PATH,
   NEW_VOLUNTEERS_PATH,
   approvePath,
   denyPath,
@@ -218,6 +219,23 @@ export const api = {
   /** Takes this phone's volunteer off the list for good. */
   leaveCrew: () =>
     call<CrewSeason>(MY_CREW_PATH, asVolunteer(send(Method.DELETE))),
+  /** A volunteer's reminders on, for this phone's alerts; or off. */
+  setReminders: (subscription: PushSubscriptionJSON | null) =>
+    call<CrewSeason>(
+      MY_REMINDERS_PATH,
+      asVolunteer(
+        send(
+          Method.POST,
+          subscription === null
+            ? { on: false }
+            : {
+                endpoint: subscription.endpoint,
+                keys: subscription.keys,
+                on: true,
+              },
+        ),
+      ),
+    ),
   /** Race leads for every race; any staff sets any race's. */
   raceLeads: () => call<RaceLeads>(RACE_LEADS_PATH),
   setRaceLead: (date: string, leadId: number | null) =>

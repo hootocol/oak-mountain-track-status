@@ -4,6 +4,7 @@ import {
   CrewJobProblem,
   crewJobPath,
   crewLevel,
+  volunteerTopic,
   type Job,
 } from '../shared/crew'
 import { Header } from '../shared/http'
@@ -161,6 +162,17 @@ const KIM = () => ({
 
 describe("a race lead's crews (PLAN item 19)", () => {
   it('shows a race lead only the races they lead, with full names and numbers', async () => {
+    // Kim gets the site's reminders; Pat doesn't, so the lead calls.
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
+         VALUES ('https://fcm.googleapis.com/fcm/send/kim', 'k', 'a', '')`,
+      ),
+      env.DB.prepare(
+        `INSERT INTO push_topic (topic, endpoint)
+         VALUES (?, 'https://fcm.googleapis.com/fcm/send/kim')`,
+      ).bind(volunteerTopic(vols.Kim)),
+    ])
     expect(await json(staff('GET', CREWS_PATH))).toEqual({
       everyRace: false,
       races: [
@@ -172,7 +184,7 @@ describe("a race lead's crews (PLAN item 19)", () => {
           yours: true,
           // A denied volunteer isn't crew.
           crew: [
-            { ...KIM(), job: null, isNew: false },
+            { ...KIM(), job: null, isNew: false, reminders: true },
             {
               id: vols.Pat,
               firstName: 'Pat',
@@ -181,6 +193,7 @@ describe("a race lead's crews (PLAN item 19)", () => {
               likes: [],
               job: 'registration',
               isNew: true,
+              reminders: false,
             },
           ],
           ...crewLevel([null, 'registration']),
@@ -212,7 +225,7 @@ describe("a race lead's crews (PLAN item 19)", () => {
         ['2027-03-20', false, 'Dana W.'],
       ])
       expect(got.races[1].crew).toEqual([
-        { ...KIM(), job: 'announcer', isNew: false },
+        { ...KIM(), job: 'announcer', isNew: false, reminders: false },
       ])
     }
   })

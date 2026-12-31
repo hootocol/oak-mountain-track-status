@@ -9,6 +9,7 @@ import {
   MAX_NEW_A_DAY,
   MAX_NEW_FROM_ONE_PLACE,
   MY_CREW_PATH,
+  MY_REMINDERS_PATH,
   NEW_VOLUNTEERS_PATH,
   VOLUNTEER_HEADER,
   SignUpProblem,
@@ -23,6 +24,8 @@ import { ACCESS_HEADER, type KeysFor } from './auth'
 import { ApiProblem } from './routes/http'
 import { AUD, TEAM, fakeAccess } from './testing/access'
 import { fakeD1 } from './testing/fakeD1'
+import { toBase64Url } from '../shared/base64url'
+import { PushProblem } from '../shared/alerts'
 
 const SITE = 'https://track.example.org'
 // Noon at the track on Wednesday, December 30, 2026.
@@ -39,7 +42,21 @@ let checked: string[]
 
 beforeAll(async () => {
   ;({ sign, keysFor } = await fakeAccess())
+  const browser = (await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    ['deriveBits'],
+  )) as CryptoKeyPair
+  KEYS.p256dh = toBase64Url(
+    new Uint8Array(
+      (await crypto.subtle.exportKey('raw', browser.publicKey)) as ArrayBuffer,
+    ),
+  )
 })
+
+/** A phone's alert keys, as a browser gives them. */
+const KEYS = { p256dh: '', auth: toBase64Url(new Uint8Array(16).fill(7)) }
+const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/sarahs-phone'
 
 beforeEach(async () => {
   env = {
@@ -525,6 +542,148 @@ describe('approving and denying new volunteers, after the fact', () => {
     const response = await staff('POST', approvePath(99), {})
     expect(response.status).toBe(404)
     expect(await response.json()).toEqual({ error: CrewProblem.NO_VOLUNTEER })
+  })
+})
+
+describe('reminders by site alerts (user, 2026-12-31)', () => {
+  const reminders = (on: boolean, n = 1, endpoint = ENDPOINT) =>
+    rider('POST', MY_REMINDERS_PATH, { endpoint, keys: KEYS, on }, n)
+  const topics = async () =>
+    (
+      await env.DB.prepare(
+        'SELECT topic, endpoint FROM push_topic ORDER BY topic',
+      ).all()
+    ).results
+  const browsers = async () =>
+    (
+      (await env.DB.prepare(
+        'SELECT COUNT(*) AS n FROM push_subscription',
+      ).first()) as { n: number }
+    ).n
+  const idOf = async (n: number) => {
+    await signUp(SARAH, n)
+    const row = await env.DB.prepare(
+      'SELECT MAX(id) AS id FROM volunteer',
+    ).first<{
+      id: number
+    }>()
+    return row!.id
+  }
+
+  it("turns a volunteer's reminders on for their phone alone", async () => {
+    const id = await idOf(1)
+    await signUp({ ...SARAH, firstName: 'Kim', phone: '(205) 555-0199' }, 2)
+    const got = await json(reminders(true))
+    expect(got.reminders).toBe(true)
+    expect(got.mine.firstName).toBe('Sarah')
+    expect(await topics()).toEqual([
+      { topic: `volunteer-${id}`, endpoint: ENDPOINT },
+    ])
+    expect((await json(rider('GET', CREW_PATH, undefined, 1))).reminders).toBe(
+      true,
+    )
+    expect((await json(rider('GET', CREW_PATH, undefined, 2))).reminders).toBe(
+      false,
+    )
+    expect((await json(rider('GET', CREW_PATH))).reminders).toBe(false)
+  })
+
+  it("turns them off, leaving the phone's other alerts", async () => {
+    await idOf(1)
+    await reminders(true)
+    await env.DB.prepare(
+      `INSERT INTO push_topic (topic, endpoint) VALUES ('track', ?)`,
+    )
+      .bind(ENDPOINT)
+      .run()
+    const got = await json(reminders(false))
+    expect(got.reminders).toBe(false)
+    expect(await topics()).toEqual([{ topic: 'track', endpoint: ENDPOINT }])
+    await env.DB.prepare('DELETE FROM push_topic').run()
+    await reminders(true)
+    await reminders(false)
+    // A phone left with no alerts is forgotten.
+    expect(await browsers()).toBe(0)
+  })
+
+  it("needs a sign-up, the phone's secret and a real subscription", async () => {
+    let res = await reminders(true)
+    expect(res.status).toBe(404)
+    expect((await json(res)).error).toBe(CrewProblem.SIGN_UP_FIRST)
+    const id = await idOf(1)
+    // On already: a refused change must leave them as they were.
+    await reminders(true)
+    const before = [{ topic: `volunteer-${id}`, endpoint: ENDPOINT }]
+    res = await rider('POST', MY_REMINDERS_PATH, {
+      endpoint: ENDPOINT,
+      keys: KEYS,
+      on: true,
+    })
+    expect(res.status).toBe(400)
+    expect((await json(res)).error).toBe(CrewProblem.NO_PHONE)
+    res = await reminders(true, 1, 'https://evil.example.com/push')
+    expect(res.status).toBe(400)
+    expect((await json(res)).error).toBe(PushProblem.SERVICE)
+    expect(await topics()).toEqual(before)
+    res = await rider(
+      'POST',
+      MY_REMINDERS_PATH,
+      {
+        endpoint: ENDPOINT,
+        keys: {
+          ...KEYS,
+          // The right length, but no point on the curve: not a browser's.
+          p256dh: toBase64Url(
+            Uint8Array.from({ length: 65 }, (_, i) => (i ? i : 4)),
+          ),
+        },
+        on: true,
+      },
+      1,
+    )
+    expect(res.status).toBe(400)
+    expect(await topics()).toEqual(before)
+  })
+
+  it("stops them wherever they went, and moves them to the phone's new address", async () => {
+    const id = await idOf(1)
+    const OLD = 'https://fcm.googleapis.com/fcm/send/old-address'
+    await reminders(true, 1, OLD)
+    // The browser's subscription changes (a new site key, say).
+    await reminders(true)
+    expect(await topics()).toEqual([
+      { topic: `volunteer-${id}`, endpoint: ENDPOINT },
+    ])
+    await reminders(true, 1, OLD)
+    // Off needs no subscription at all: a blocked browser can still stop them.
+    const got = await json(rider('POST', MY_REMINDERS_PATH, { on: false }, 1))
+    expect(got.reminders).toBe(false)
+    expect(await topics()).toEqual([])
+  })
+
+  it('stops them when the volunteer leaves the list, or is denied', async () => {
+    await idOf(1)
+    await reminders(true)
+    await rider('DELETE', MY_CREW_PATH, undefined, 1)
+    expect(await topics()).toEqual([])
+    expect(await browsers()).toBe(0)
+    // A phone's rider alerts stay, and so does the phone.
+    await idOf(3)
+    await reminders(true, 3)
+    await env.DB.prepare(
+      `INSERT INTO push_topic (topic, endpoint) VALUES ('track', ?)`,
+    )
+      .bind(ENDPOINT)
+      .run()
+    await rider('DELETE', MY_CREW_PATH, undefined, 3)
+    expect(await topics()).toEqual([{ topic: 'track', endpoint: ENDPOINT }])
+    expect(await browsers()).toBe(1)
+    await env.DB.prepare('DELETE FROM push_subscription').run()
+    const id = await idOf(2)
+    await reminders(true, 2)
+    await staff('POST', denyPath(id), {})
+    expect(await topics()).toEqual([])
+    expect(await browsers()).toBe(0)
   })
 })
 
