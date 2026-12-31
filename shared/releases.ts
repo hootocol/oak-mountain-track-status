@@ -38,6 +38,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.24.1',
+    date: '2026-12-30',
+    title: 'A shorter closure log for track staff',
+    improved: [
+      {
+        what: "For track staff: the Closure log on the admin's Today tab shows one month at a time, with one line per closure, so fixing an old closure is quick however long the log grows.",
+      },
+    ],
+  },
+  {
     version: '1.24.0',
     date: '2026-12-30',
     title: 'A year of closures at a glance',
