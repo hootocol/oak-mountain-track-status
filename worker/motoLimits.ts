@@ -1,3 +1,4 @@
+import { motoPersonAlert, motoSiteAlert } from '../shared/adminAlerts'
 import { AdminAlertTopic, AlertTag } from '../shared/alerts'
 import {
   MOTO_LIMIT_TIMES,
@@ -144,8 +145,8 @@ export async function countQuestion(
       now,
       NearKind.PERSON,
       AlertTag.motoPerson(),
-      'Someone is near their Moto limit',
-      `One person has asked ${counts.mine} of their ${limits.visitor} questions today.`,
+      motoPersonAlert(counts.mine, limits.visitor).title,
+      motoPersonAlert(counts.mine, limits.visitor).body,
     )
   if (counts && near(counts.site, limits.site))
     await alertOnce(
@@ -153,8 +154,8 @@ export async function countQuestion(
       now,
       NearKind.SITE,
       AlertTag.motoSite(),
-      "Moto is near today's limit",
-      `${counts.site} of today's ${limits.site} answers are used.`,
+      motoSiteAlert(counts.site, limits.site).title,
+      motoSiteAlert(counts.site, limits.site).body,
     )
   return visitor
 }

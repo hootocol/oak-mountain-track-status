@@ -9,24 +9,15 @@ import {
 import { scrubPersonal } from '../shared/questionLog'
 import { isSitePath } from '../shared/sitePages'
 import { addDays, trackDate, utcMinute } from '../shared/trackTime'
+import { feedbackAlert } from '../shared/adminAlerts'
 import { adminAlert } from './alerts'
 import type { Env } from './api'
 
-/** The alert shows this many characters of it, at most. */
-const ALERT_CHARACTERS = 100
 /** The alert waits this long, so a burst of feedback sends one. */
 const ALERT_WAIT_MINUTES = 10
 
 /** The first day still kept: a year back, today included. */
 const keptFrom = (now: Date) => addDays(trackDate(now), 1 - FEEDBACK_KEEP_DAYS)
-
-/** The start of a note, for its alert, never splitting a character. */
-function shortened(text: string): string {
-  const characters = Array.from(text)
-  return characters.length > ALERT_CHARACTERS
-    ? `${characters.slice(0, ALERT_CHARACTERS - 1).join('')}…`
-    : text
-}
 
 /**
  * Keeps feedback a rider sent (already checked), without phone numbers or
@@ -58,8 +49,8 @@ export async function keepFeedback(
       now,
       AdminAlertTopic.FEEDBACK,
       AlertTag.feedback(),
-      'New feedback about the site',
-      shortened(text),
+      feedbackAlert(text).title,
+      feedbackAlert(text).body,
       { url: FEEDBACK_PAGE, waitMinutes: ALERT_WAIT_MINUTES },
     ),
   ])

@@ -15,6 +15,12 @@ export interface Release {
   /** Track date it went live. */
   date: string
   title: string
+  /**
+   * What its alert says (D34), for a release with something new: one
+   * line that makes sense alone and reads whole on a lock screen
+   * (ALERT_BODY_MAX, user 2026-12-31). Without it, the first new thing.
+   */
+  alert?: string
   newThings?: readonly Change[]
   improved?: readonly Change[]
   fixed?: readonly Change[]
@@ -51,6 +57,7 @@ export const RELEASES: readonly Release[] = [
     version: '1.24.0',
     date: '2026-12-30',
     title: 'A year of closures at a glance',
+    alert: 'See a year of track closures at a glance, a month at a time.',
     newThings: [
       {
         what: 'See a month of track closures at a glance: each day shows whether the track was closed all day, part of the day, or open, back through the last year.',

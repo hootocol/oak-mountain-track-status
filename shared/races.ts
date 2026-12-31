@@ -43,6 +43,8 @@ export const NEW_RIDERS_INVITE = `New riders: come to the free clinic, then race
 /** What each part of a race day is called, wherever it's written. */
 export const RaceWords = {
   CLINIC: `Free clinic with ${CLINIC_COACH}`,
+  /** Where there's no room for the coach's name: an alert. */
+  CLINIC_SHORT: 'Free clinic',
   PRACTICE: 'Practice & registration',
   RACING: 'Racing',
   RACING_AFTER: 'Racing starts right after',
@@ -119,7 +121,7 @@ export const makeupNote = (race: Pick<Race, 'makeupFor'>): string | null =>
     ? `Makeup for the race on ${formatTrackDate(race.makeupFor)}`
     : null
 
-/** A race day's phrases, a makeup's note first: for alerts, posts and calendars. */
+/** A race day's phrases, a makeup's note first: for posts. (Alerts say less, to read whole.) */
 export function raceDayLines(race: Race): string[] {
   const note = makeupNote(race)
   return [...(note ? [note] : []), ...raceDayPhrases(race)]

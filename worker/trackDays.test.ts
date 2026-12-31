@@ -221,8 +221,8 @@ describe('the morning weather check (D32)', () => {
       send_after: at('06:00').toISOString(),
     })
     expect(alert.message.title).toBe('The track may be wet today')
-    expect(alert.message.body).toContain('1.5 in of rain')
-    expect(alert.message.body).toContain('Close it?')
+    // The why is on the Today tab: the alert reads whole (user, 2026-12-31).
+    expect(alert.message.body).toBe("It isn't marked closed for wet. Close it?")
     expect(alert.message.url).toBe('/admin')
   })
 
@@ -292,7 +292,9 @@ describe('the noon heads-up about tomorrow (D32)', () => {
     expect(alerts).toHaveLength(1)
     expect(alerts[0].tag).toBe(`admin-weather-${dayFrom(1)}-ahead`)
     expect(alerts[0].message.title).toBe('Tomorrow may be wet')
-    expect(alerts[0].message.body).toContain('80%')
+    expect(alerts[0].message.body).toBe(
+      'The weather says the track will likely be closed tomorrow.',
+    )
     expect(fetched).toBe(2)
   })
 

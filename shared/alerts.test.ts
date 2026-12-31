@@ -105,7 +105,7 @@ describe('alert wording', () => {
   it('says when a race is off, moved, or back on', () => {
     expect(raceChangeAlert({ ...RACE, state: RaceState.CANCELLED })).toEqual({
       title: 'Race cancelled',
-      body: 'The race on Saturday, December 19 is cancelled.',
+      body: 'The race on Sat, Dec 19 is cancelled.',
       url: '/schedule',
       tag: 'race-2026-12-19',
     })
@@ -118,14 +118,14 @@ describe('alert wording', () => {
       }),
     ).toMatchObject({
       title: 'Race postponed',
-      body: 'The Gold Cup on Saturday, December 19 is postponed to Saturday, January 9.',
+      body: 'The Gold Cup on Sat, Dec 19 is postponed to Sat, Jan 9.',
     })
     expect(raceChangeAlert({ ...RACE, state: RaceState.POSTPONED }).body).toBe(
-      'The race on Saturday, December 19 is postponed. The new date is still to come.',
+      'The race on Sat, Dec 19 is postponed. New date to come.',
     )
     expect(raceChangeAlert(RACE)).toMatchObject({
       title: 'Race back on',
-      body: 'The race on Saturday, December 19 is back on.',
+      body: 'The race on Sat, Dec 19 is back on.',
     })
   })
 
@@ -138,7 +138,7 @@ describe('alert wording', () => {
       }),
     ).toEqual({
       title: 'Race day: Gold Cup',
-      body: 'Free clinic with Coach Donna 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am. Racing starts right after.',
+      body: 'Free clinic 8:00 am to 9:00 am. Practice & registration 9:00 am to 10:30 am.',
       url: '/',
       tag: 'race-day-2026-12-19',
     })
@@ -149,7 +149,7 @@ describe('alert wording', () => {
     const makeup = { ...RACE, date: '2027-01-09', makeupFor: '2026-12-19' }
     expect(raceDayAlert(makeup)).toMatchObject({
       title: 'Makeup race today!',
-      body: 'Makeup for the race on Saturday, December 19. Practice & registration 9:00 am to 10:30 am. Racing starts right after.',
+      body: 'Makeup for Sat, Dec 19. Practice & registration 9:00 am to 10:30 am.',
     })
     expect(raceDayAlert({ ...makeup, name: 'Gold Cup' }).title).toBe(
       'Race day: Gold Cup makeup',
@@ -158,7 +158,7 @@ describe('alert wording', () => {
       raceChangeAlert({ ...makeup, state: RaceState.CANCELLED }),
     ).toMatchObject({
       title: 'Makeup race cancelled',
-      body: 'The makeup race on Saturday, January 9 is cancelled.',
+      body: 'The makeup race on Sat, Jan 9 is cancelled.',
     })
     expect(
       raceChangeAlert({
@@ -166,9 +166,7 @@ describe('alert wording', () => {
         name: 'Gold Cup',
         state: RaceState.POSTPONED,
       }).body,
-    ).toBe(
-      'The Gold Cup makeup on Saturday, January 9 is postponed. The new date is still to come.',
-    )
+    ).toBe('The Gold Cup makeup on Sat, Jan 9 is postponed. New date to come.')
     expect(raceChangeAlert(makeup).title).toBe('Makeup race back on')
   })
 

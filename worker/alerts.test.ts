@@ -2,6 +2,8 @@ import { WHATS_NEW_URL } from '../shared/releases'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RacePoints } from '../shared/races'
 import {
+  ALERT_BODY_MAX,
+  ALERT_TITLE_MAX,
   AlertTopic,
   PushPath,
   PushProblem,
@@ -393,6 +395,40 @@ describe('sending alerts', () => {
     expect(sent[0].to).toBe(endpoint('a'))
   })
 
+  it('cuts any alert too long for a lock screen as it goes, wherever it came from (user, 2026-12-31)', async () => {
+    await subscribe('a', [AlertTopic.TRACK])
+    const long = {
+      title: 'T'.repeat(60),
+      body: '🏁'.repeat(120),
+      url: '/x',
+      tag: 't',
+    }
+    const short = { title: 'Short', body: 'Fits.', url: '/y', tag: 's' }
+    for (const message of [long, short])
+      await env.DB.prepare(
+        `INSERT INTO push_alert (tag, topic, was, message, send_after)
+         VALUES (?, ?, '', ?, ?)`,
+      )
+        .bind(
+          message.tag,
+          AlertTopic.TRACK,
+          JSON.stringify(message),
+          NOW.toISOString(),
+        )
+        .run()
+    await run(NOW)
+    expect(sent).toEqual([
+      {
+        to: endpoint('a'),
+        title: `${'T'.repeat(ALERT_TITLE_MAX - 1)}…`,
+        body: `${'🏁'.repeat(ALERT_BODY_MAX - 1)}…`,
+        url: '/x',
+        tag: 't',
+      },
+      { to: endpoint('a'), ...short },
+    ])
+  })
+
   it('alerts riders who asked when a release goes live, once (user, 2026-12-13)', async () => {
     await subscribe('a', [AlertTopic.WHATS_NEW])
     await subscribe('b', [AlertTopic.TRACK])
@@ -486,9 +522,21 @@ describe('sending alerts', () => {
         { what: 'Another', how: 'Tap it' },
       ],
     })
-    expect(alert.body).toBe(
-      "See what every race is worth. Tap to see everything that's new.",
-    )
+    expect(alert.body).toBe('See what every race is worth. Tap for more.')
+  })
+
+  it("says a release's own alert line when it has one (user, 2026-12-31)", () => {
+    const alert = releaseAlert({
+      ...NEWER,
+      alert: 'See what every race is worth',
+      newThings: [
+        {
+          what: 'A long first line that would not fit on a lock screen',
+          how: 'Open it',
+        },
+      ],
+    })
+    expect(alert.body).toBe('See what every race is worth.')
   })
 
   // Tapped, it opens the site with the release notes showing, whole (user,

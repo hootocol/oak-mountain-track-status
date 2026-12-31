@@ -149,7 +149,8 @@ describe('feedback about the site (user, 2026-12-13)', () => {
       /^Call me at \[phone\] or \[email\], or the track at 205-586-2863\./,
     )
     const [alert] = await alerts()
-    expect(Array.from(alert.message.body)).toHaveLength(100)
+    // Short enough to read whole on a lock screen (user, 2026-12-31).
+    expect(Array.from(alert.message.body)).toHaveLength(80)
     expect(alert.message.body).toMatch(/…$/)
     expect(alert.message.body).not.toContain('205-555-0123')
   })
@@ -157,7 +158,7 @@ describe('feedback about the site (user, 2026-12-13)', () => {
   it('never cuts a character in half to shorten it', async () => {
     await send({ message: '🏁'.repeat(150) })
     const [alert] = await alerts()
-    expect(alert.message.body).toBe(`${'🏁'.repeat(99)}…`)
+    expect(alert.message.body).toBe(`${'🏁'.repeat(79)}…`)
   })
 
   it("turns away feedback that's empty, too long or of a kind that isn't offered", async () => {

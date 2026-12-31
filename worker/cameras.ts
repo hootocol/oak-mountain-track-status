@@ -1,3 +1,4 @@
+import { AdminAlertWords } from '../shared/adminAlerts'
 import { AdminAlertTopic, AlertTag } from '../shared/alerts'
 import {
   CameraShown,
@@ -357,8 +358,8 @@ async function signInEnded(env: Env, now: Date) {
       now,
       AdminAlertTopic.CAMERAS,
       AlertTag.cameras(),
-      'Blink needs you to sign in again',
-      'The track photos stopped. Sign in to Blink again on the Today tab.',
+      AdminAlertWords.BLINK.title,
+      AdminAlertWords.BLINK.body,
     ),
   ])
 }

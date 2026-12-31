@@ -4,6 +4,7 @@ import {
   type AdminAlertTopic,
   AlertTopic,
   EARLIEST_REMINDER,
+  fittedMessage,
   raceDayAlert,
   raceDayReminderTime,
   releaseAlert,
@@ -254,8 +255,10 @@ export async function runAlerts(
         'UPDATE push_alert SET is_done = 1 WHERE tag = ? AND id < ? AND is_done = 0',
       ).bind(alert.tag, alert.id),
     ])
+    // Cut to read whole on a lock screen, whatever queued it.
+    const message = fittedMessage(alert.message)
     const answers = await Promise.allSettled(
-      targets.map((target) => deliver(target, alert.message)),
+      targets.map((target) => deliver(target, message)),
     )
     const turnedAway = targets.filter((_, i) => {
       const answer = answers[i]

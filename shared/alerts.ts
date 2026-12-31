@@ -1,13 +1,14 @@
 import { API } from './adminApp'
 import { fromBase64Url } from './base64url'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
-import { MakeupWords, isMakeup, raceDayLines, raceName } from './races'
+import { MakeupWords, RaceWords, isMakeup, raceName } from './races'
 import { WHATS_NEW_URL, type Release } from './releases'
 import { RaceState, TrackStatus, type Practice, type Race } from './track'
 import {
   clockWindow,
   formatClock,
-  formatTrackDate,
+  formatShortDate,
+  practiceWindow,
   shiftClock,
   trackTimeOfDay,
 } from './trackTime'
@@ -138,20 +139,115 @@ export interface Alert {
   tag: string
 }
 
-/** A release has gone live (D34): what it's called, and the site to see it. */
+/**
+ * The most an alert says, to read whole on a phone's lock screen (user,
+ * 2026-12-31: "The alerts that I get even now are too tall and get cut off
+ * and you can't see the rest of them so you don't know what they're
+ * about"): a title of one line, saying on its own what the alert is about,
+ * and about two lines under it. A tap sometimes doesn't open the app, and
+ * then the alert is lost, so the alert alone has to say it.
+ */
+export const ALERT_TITLE_MAX = 40
+export const ALERT_BODY_MAX = 80
+
+/** Splits text into what a person sees as one character each; made when first needed. */
+let graphemes: Intl.Segmenter | undefined
+
+/**
+ * Characters as a person counts them: an emoji is one, even one made of
+ * several (a family, a flag, a skin tone). The splitter is made here, not
+ * as the file loads: the rider site imports this file, and an older Safari
+ * or Firefox without it still loads the site, counting by code point
+ * (review, 2026-12-31).
+ */
+function characters(text: string): string[] {
+  if (typeof Intl.Segmenter !== 'function') return Array.from(text)
+  graphemes ??= new Intl.Segmenter('en', { granularity: 'grapheme' })
+  return Array.from(graphemes.segment(text), (part) => part.segment)
+}
+
+/** How many characters a person sees in `text` (`characters`). */
+export const characterCount = (text: string) => characters(text).length
+
+/** `text` cut to `most` characters with "…" when longer, never splitting one. */
+export function clipped(text: string, most: number): string {
+  const all = characters(text)
+  return all.length > most
+    ? `${all.slice(0, Math.max(most - 1, 0)).join('')}…`
+    : text
+}
+
+/**
+ * The words `words` makes around a name (a race's, a camera's), with the
+ * name cut short to fit in `most` characters when the whole is longer, so
+ * what the alert says around it always shows. The name appears once.
+ */
+export function fitting(
+  most: number,
+  name: string,
+  words: (name: string) => string,
+): string {
+  // What's said around the name; a name that already fits isn't cut.
+  const extra = characters(words(name)).length - characters(name).length
+  return words(clipped(name, Math.max(most - extra, 1)))
+}
+
+/** `words(race)`, with the race's event name cut short to fit (`fitting`). */
+const withRaceName = (
+  race: Race,
+  most: number,
+  words: (race: Race) => string,
+): string =>
+  race.name === null
+    ? words(race)
+    : fitting(most, race.name, (name) => words({ ...race, name }))
+
+/**
+ * An alert as it goes out, from a queued message: a title or body too long
+ * for a lock screen is cut there, whatever queued it, so no alert grows
+ * long again (user, 2026-12-31). The builders here keep within the limits
+ * on their own, cutting a name rather than the words around it; this is
+ * for anything they don't cover.
+ */
+export function fittedMessage(message: string): string {
+  let alert: unknown
+  try {
+    alert = JSON.parse(message)
+  } catch {
+    return message
+  }
+  if (typeof alert !== 'object' || alert === null || Array.isArray(alert))
+    return message
+  const { title, body } = alert as { title?: unknown; body?: unknown }
+  return JSON.stringify({
+    ...alert,
+    ...(typeof title === 'string' && {
+      title: clipped(title, ALERT_TITLE_MAX),
+    }),
+    ...(typeof body === 'string' && { body: clipped(body, ALERT_BODY_MAX) }),
+  })
+}
+
+/** A release alert's ending when the release brings more than one new thing. */
+export const MORE_NEW = 'Tap for more.'
+
 /** Text as a sentence: its own stop if it has one, else a full stop. */
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
 
 /**
- * The first new thing, said in full, so the alert explains itself; a title
- * alone ("Points on the schedule") left riders guessing (user, 2026-12-14).
+ * A release has gone live (D34): what's new, so the alert explains itself
+ * (a title alone, "Points on the schedule", left riders guessing: user,
+ * 2026-12-14). That's the release's own `alert` line, else its first new
+ * thing; with more than one new thing, "Tap for more."
  */
 export function releaseAlert(release: Release): Alert {
   const [first, ...more] = release.newThings ?? []
-  const said = sentence(first?.what ?? release.title)
+  // Its own short line, to read whole (ALERT_BODY_MAX); a release's first
+  // new thing in full is often longer.
+  const said = sentence(release.alert ?? first?.what ?? release.title)
   return {
     title: "Something's new on the site",
-    body: more.length ? `${said} Tap to see everything that's new.` : said,
+    body: more.length ? `${said} ${MORE_NEW}` : said,
     url: WHATS_NEW_URL,
     tag: AlertTag.release(),
   }
@@ -173,8 +269,14 @@ export function fenceAlert(clip: {
   const at = formatClock(trackTimeOfDay(new Date(clip.recordedAt)))
   return {
     title: "Someone's at the track",
-    // Short enough to read whole on a phone (user, 2026-12-18).
-    body: `${clip.camera} camera, ${at}, ${clip.isNightly ? 'after hours' : 'track closed'}. Tap to watch.`,
+    // Short enough to read whole on a phone (user, 2026-12-18), however
+    // long the camera's name in Blink (ALERT_BODY_MAX).
+    body: fitting(
+      ALERT_BODY_MAX,
+      clip.camera.trim() || 'A',
+      (camera) =>
+        `${camera} camera, ${at}, ${clip.isNightly ? 'after hours' : 'track closed'}. Tap to watch.`,
+    ),
     url: `/?${FENCE_CLIP_PARAM}=${clip.id}`,
     tag: AlertTag.fence(),
   }
@@ -260,28 +362,34 @@ export function practiceTakenBackAlert(date: string): Alert {
 /** A makeup race, mid-sentence. */
 const MAKEUP_IN_A_SENTENCE = MakeupWords.RACE.toLowerCase()
 
-export function raceChangeAlert(race: Race): Alert {
+const RACE_CHANGE_TITLE: Record<RaceState, string> = {
+  [RaceState.ON]: 'back on',
+  [RaceState.CANCELLED]: 'cancelled',
+  [RaceState.POSTPONED]: 'postponed',
+}
+
+/** What a race change says, given the race as named in it. */
+function raceChangeBody(race: Race): string {
   // A makeup says so, so it's never taken for a race of its own (D42).
   const name = raceName(race)
-  const which = `The ${name === MakeupWords.RACE ? MAKEUP_IN_A_SENTENCE : (name ?? 'race')} on ${formatTrackDate(race.date)}`
+  // Short dates, to read whole (ALERT_BODY_MAX).
+  const which = `The ${name === MakeupWords.RACE ? MAKEUP_IN_A_SENTENCE : (name ?? 'race')} on ${formatShortDate(race.date)}`
+  if (race.state !== RaceState.POSTPONED)
+    return `${which} is ${RACE_CHANGE_TITLE[race.state]}.`
+  return race.postponedTo === null
+    ? `${which} is postponed. New date to come.`
+    : `${which} is postponed to ${formatShortDate(race.postponedTo)}.`
+}
+
+export function raceChangeAlert(race: Race): Alert {
   const kind = isMakeup(race) ? MakeupWords.RACE : 'Race'
-  const said = (() => {
-    switch (race.state) {
-      case RaceState.ON:
-        return { title: `${kind} back on`, body: `${which} is back on.` }
-      case RaceState.CANCELLED:
-        return { title: `${kind} cancelled`, body: `${which} is cancelled.` }
-      case RaceState.POSTPONED:
-        return {
-          title: `${kind} postponed`,
-          body:
-            race.postponedTo === null
-              ? `${which} is postponed. The new date is still to come.`
-              : `${which} is postponed to ${formatTrackDate(race.postponedTo)}.`,
-        }
-    }
-  })()
-  return { ...said, url: '/schedule', tag: AlertTag.race(race.date) }
+  return {
+    title: `${kind} ${RACE_CHANGE_TITLE[race.state]}`,
+    // A long event name is cut short, never the date or what changed.
+    body: withRaceName(race, ALERT_BODY_MAX, raceChangeBody),
+    url: '/schedule',
+    tag: AlertTag.race(race.date),
+  }
 }
 
 /** How long before practice & registration the race-day reminder goes. */
@@ -299,15 +407,30 @@ export function raceDayReminderTime(race: Race): string {
 }
 
 export function raceDayAlert(race: Race): Alert {
-  const name = raceName(race)
+  // The title says which race, a makeup's too (D42), a long event name cut
+  // short; the body says when, to read whole (ALERT_BODY_MAX): the rest is
+  // on the site.
+  const title = withRaceName(race, ALERT_TITLE_MAX, (named) => {
+    const name = raceName(named)
+    return named.name === null
+      ? name === null
+        ? 'Race day today!'
+        : `${name} today!`
+      : `Race day: ${name}`
+  })
+  const clinic = race.clinic
+    ? `${RaceWords.CLINIC_SHORT} ${clockWindow(race.clinic.start, race.clinic.end)}. `
+    : ''
+  const when = `${clinic}${RaceWords.PRACTICE} ${practiceWindow(race)}.`
+  // Which race a makeup makes up, when there's room (D42): a clinic's time,
+  // to act on, wins over it, so a makeup with a clinic leaves it out (its
+  // title still says makeup).
+  const madeUp = isMakeup(race)
+    ? `Makeup for ${formatShortDate(race.makeupFor)}. ${when}`
+    : when
   return {
-    title:
-      race.name === null
-        ? name === null
-          ? 'Race day today!'
-          : `${name} today!`
-        : `Race day: ${name}`,
-    body: `${raceDayLines(race).join('. ')}.`,
+    title,
+    body: characters(madeUp).length <= ALERT_BODY_MAX ? madeUp : when,
     url: '/',
     tag: AlertTag.raceDay(race.date),
   }

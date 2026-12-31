@@ -4,6 +4,7 @@ import {
   subscriptionProblem,
   pushAddress,
 } from '../shared/alerts'
+import { weatherAheadAlert, weatherTodayAlert } from '../shared/adminAlerts'
 import { OutlookKind, outlookDays } from '../shared/outlook'
 import { OpenChance, openChances, type DayChance } from '../shared/trackDrying'
 import {
@@ -47,15 +48,6 @@ export function questionFor(
 }
 
 const ANSWERS = new Set<string>(Object.values(WeatherAnswer))
-
-const ALERT_TITLE: Record<WeatherQuestion, string> = {
-  close: 'The track may be wet today',
-  reopen: 'The track may be dry today',
-}
-const ALERT_ASK: Record<WeatherQuestion, string> = {
-  close: "It isn't marked closed for wet. Close it?",
-  reopen: "It's marked closed for wet. Reopen it?",
-}
 
 /** The track's status as last set; null before any. */
 export async function latestStatus(env: Env): Promise<TrackStatus | null> {
@@ -147,8 +139,10 @@ export async function runTrackDays(
           at,
           AdminAlertTopic.WEATHER,
           `admin-weather-${today}`,
-          ALERT_TITLE[question],
-          `${todays.why} ${ALERT_ASK[question]}`,
+          // Its why is on the Today tab: the alert only says what's
+          // asked, to read whole (ALERT_BODY_MAX, user 2026-12-31).
+          weatherTodayAlert(question).title,
+          weatherTodayAlert(question).body,
         ),
       )
     }
@@ -180,8 +174,8 @@ export async function runTrackDays(
           at,
           AdminAlertTopic.WEATHER,
           `admin-weather-${tomorrows.date}-ahead`,
-          'Tomorrow may be wet',
-          tomorrows.why,
+          weatherAheadAlert().title,
+          weatherAheadAlert().body,
         ),
       )
     }
