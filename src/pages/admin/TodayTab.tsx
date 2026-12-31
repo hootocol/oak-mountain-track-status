@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   USUAL_PRACTICE,
   practiceTimesProblem,
@@ -8,6 +8,7 @@ import type { Practice } from '../../../shared/track'
 import { TrackStatus } from '../../../shared/track'
 import { clockWindow, formatUpdated } from '../../../shared/trackTime'
 import { api } from '../../api'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import {
   CheckIcon,
   DropIcon,
@@ -64,6 +65,18 @@ const STATUS_CHOICES: {
   },
 ]
 
+type StatusChoice = (typeof STATUS_CHOICES)[number]
+
+/** Asked before a tap changes the status, so a stray one changes nothing (user, 2026-12-31). */
+const AskStatus = {
+  title: (choice: StatusChoice) => `Change the track to ${choice.label}?`,
+  // Alerts wait a couple of minutes, so changing it back sends nothing, and
+  // go out a few phones a minute (worker/alerts.ts).
+  BODY: 'Riders see it on the site right away. Phones with track alerts are told within a few minutes, unless you change it back first.',
+  YES: 'Yes, change it',
+  NO: 'Keep it as it is',
+} as const
+
 /** `'Practice is on tonight, 5:00 pm to 7:00 pm.'`, or `'No practice tonight.'` */
 function practiceSummary(practice: Practice): string {
   const when = practiceWhen(practice)
@@ -100,7 +113,20 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
     ? (fence?.settings.isOnWhenClosed ?? true)
     : closeWithFence
 
-  const setStatus = async (choice: (typeof STATUS_CHOICES)[number]) => {
+  // The status a tap asked to change to, until answered; and the button
+  // tapped, for the focus to go back to.
+  const [asking, setAsking] = useState<StatusChoice | null>(null)
+  const tapped = useRef<HTMLButtonElement | null>(null)
+  // After a yes, the button tapped is off while it saves, so the question
+  // can't put the focus back on it: it goes back once the save is done.
+  const refocus = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (busy || !refocus.current) return
+    if (refocus.current.isConnected) refocus.current.focus()
+    refocus.current = null
+  }, [busy])
+
+  const setStatus = async (choice: StatusChoice) => {
     const closing = choice.status !== TrackStatus.OPEN
     const done = await change(async () => {
       const changed = await api.setStatus(
@@ -201,13 +227,33 @@ export function TodayTab({ tools }: { tools: AdminTools }) {
               className={`now__choice now__choice--${choice.status}`}
               aria-pressed={status === choice.status}
               disabled={busy}
-              onClick={() => void setStatus(choice)}
+              onClick={(event) => {
+                tapped.current = event.currentTarget
+                // Setting it again only refreshes its time: nothing to ask.
+                if (choice.status === status) void setStatus(choice)
+                else setAsking(choice)
+              }}
             >
               {choice.icon}
               {choice.short}
             </button>
           ))}
         </div>
+        {asking && (
+          <ConfirmDialog
+            title={AskStatus.title(asking)}
+            body={AskStatus.BODY}
+            yes={AskStatus.YES}
+            no={AskStatus.NO}
+            onYes={() => {
+              refocus.current = tapped.current
+              setAsking(null)
+              void setStatus(asking)
+            }}
+            onNo={() => setAsking(null)}
+            returnFocus={tapped}
+          />
+        )}
         {fence && (
           <label className="now__fence">
             <input

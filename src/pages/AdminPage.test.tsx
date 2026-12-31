@@ -180,6 +180,16 @@ async function sayYes(user: ReturnType<typeof userEvent.setup>, yes: string) {
   await user.click(within(ask).getByRole('button', { name: yes }))
 }
 
+/** Taps a track status, and says yes when asked (user, 2026-12-31). */
+async function pickStatus(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+) {
+  await user.click(screen.getByRole('button', { name }))
+  await sayYes(user, 'Yes, change it')
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+}
+
 describe('the admin section', () => {
   it('reloads the page from the header (user, 2026-12-16)', async () => {
     await open()
@@ -379,11 +389,34 @@ describe('switching tabs', () => {
 })
 
 describe('today: setting the status', () => {
-  it('closes the track for a wet track in one tap', async () => {
+  it('asks before changing the status, so a stray tap changes nothing (user, 2026-12-31)', async () => {
     const user = await open({
       status: { status: TrackStatus.OPEN, changedAt: '2026-12-10T14:00:00Z' },
     })
     await user.click(screen.getByRole('button', { name: 'Closed: wet' }))
+    const ask = screen.getByRole('alertdialog', {
+      name: 'Change the track to Closed – wet track?',
+    })
+    expect(ask).toHaveAccessibleDescription(
+      'Riders see it on the site right away. Phones with track alerts are told within a few minutes, unless you change it back first.',
+    )
+    // Keeping it is the answer ready to tap.
+    const keep = within(ask).getByRole('button', { name: 'Keep it as it is' })
+    expect(keep).toHaveFocus()
+    await user.click(keep)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(site.calls.some((c) => c.path === '/admin/api/status')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('closes the track for a wet track once asked', async () => {
+    const user = await open({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-10T14:00:00Z' },
+    })
+    await pickStatus(user, 'Closed: wet')
     expect(site.calls).toContainEqual({
       method: 'POST',
       path: '/admin/api/status',
@@ -392,10 +425,10 @@ describe('today: setting the status', () => {
     expect(
       await screen.findByText('Saved: Closed – wet track, today at 8:00 am.'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Closed: wet' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    const wet = screen.getByRole('button', { name: 'Closed: wet' })
+    expect(wet).toHaveAttribute('aria-pressed', 'true')
+    // Back on the button tapped once saved, not lost to the page.
+    await waitFor(() => expect(wet).toHaveFocus())
   })
 
   it('closes with fence alerts unless the box is unticked (D47)', async () => {
@@ -421,7 +454,7 @@ describe('today: setting the status', () => {
     })
     expect(box).toBeChecked()
     await user.click(box)
-    await user.click(screen.getByRole('button', { name: 'Closed: work' }))
+    await pickStatus(user, 'Closed: work')
     expect(site.calls).toContainEqual({
       method: 'POST',
       path: '/admin/api/status',
@@ -446,7 +479,9 @@ describe('today: setting the status', () => {
     })
     const status = screen.getByRole('region', { name: 'Track status' })
     expect(status).toHaveTextContent('Set yesterday at 8:00 am')
+    // Nothing changes for riders, so it doesn't ask.
     await user.click(screen.getByRole('button', { name: 'Closed: wet' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(
       await screen.findByText(/Saved: Closed – wet track/),
     ).toBeInTheDocument()
@@ -456,7 +491,7 @@ describe('today: setting the status', () => {
   it("says what went wrong when it can't save", async () => {
     const user = await open()
     site.failNext.set('/admin/api/status', 'Sign in to the admin page first.')
-    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await pickStatus(user, 'Open')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Sign in to the admin page first.',
     )
@@ -799,7 +834,7 @@ describe('today: the closure log (user, 2026-12-30)', () => {
       { id: 9, reason: WET, from: '2027-01-02T13:00:00.000Z', to: null },
       ...site.closures,
     ]
-    await user.click(screen.getByRole('button', { name: 'Closed: wet' }))
+    await pickStatus(user, 'Closed: wet')
     await waitFor(() => expect(month()).toHaveDisplayValue('January 2027 · 1'))
   })
 
@@ -1011,7 +1046,7 @@ describe('today: the closure log (user, 2026-12-30)', () => {
     let release = () => {}
     site.holdClosures = new Promise((done) => (release = done))
     site.closures = [GOING, FINISHED]
-    await user.click(screen.getByRole('button', { name: 'Closed: work' }))
+    await pickStatus(user, 'Closed: work')
     await tap(user, /Wet track/)
     await user.click(
       within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
@@ -1053,7 +1088,7 @@ describe('today: the closure log (user, 2026-12-30)', () => {
     const user = await open({ closures: [FINISHED] })
     await within(section()).findByText(/Dec 7, 3:05 pm/)
     site.failClosures = true
-    await user.click(screen.getByRole('button', { name: 'Closed: work' }))
+    await pickStatus(user, 'Closed: work')
     expect(await within(section()).findByRole('alert')).toHaveTextContent(
       "Couldn't load the closure log.",
     )
@@ -1229,7 +1264,7 @@ describe('today: practice', () => {
 
   it('offers a post after the status changes too', async () => {
     const user = await open()
-    await user.click(screen.getByRole('button', { name: 'Closed: wet' }))
+    await pickStatus(user, 'Closed: wet')
     expect(await screen.findByText('Tell riders?')).toBeInTheDocument()
   })
 
@@ -1250,7 +1285,7 @@ describe('today: practice', () => {
         isOn: true,
       },
     })
-    await user.click(screen.getByRole('button', { name: 'Closed: wet' }))
+    await pickStatus(user, 'Closed: wet')
     expect(await screen.findByText('Tell riders?')).toBeInTheDocument()
     // Taking practice back, or a save that fails, doesn't undo the closure.
     site.failNext.set('/admin/api/practice', 'Sign in to the admin page first.')
@@ -2476,6 +2511,7 @@ describe('staying in step', () => {
     const wet = screen.getByRole('button', { name: 'Closed: wet' })
     site.holdTrack = null
     await user.click(wet)
+    await sayYes(user, 'Yes, change it')
     await waitFor(() => expect(wet).toHaveAttribute('aria-pressed', 'true'))
     release()
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -2498,7 +2534,7 @@ describe('staying in step', () => {
   it('offers to reload when a change fails on the way to the site', async () => {
     const user = await open()
     site.failNext.set('/admin/api/status', 'Sign in to the admin page first.')
-    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await pickStatus(user, 'Open')
     expect(
       await screen.findByRole('button', { name: 'Reload the page' }),
     ).toBeInTheDocument()
@@ -2834,7 +2870,7 @@ describe('the weather check (D32)', () => {
     ).toBeVisible()
     // One place sets the status: the card has no buttons of its own for it.
     expect(inCard().queryByRole('button', { name: /close/i })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Closed: wet' }))
+    await pickStatus(user, 'Closed: wet')
     await waitFor(() =>
       expect(site.status?.status).toBe(TrackStatus.CLOSED_WET),
     )
@@ -2918,7 +2954,7 @@ describe('the weather check (D32)', () => {
     expect(
       statusArea().getByRole('button', { name: 'Keep it closed today' }),
     ).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await pickStatus(user, 'Open')
     await waitFor(() => expect(site.status?.status).toBe(TrackStatus.OPEN))
     expect(
       statusArea().queryByRole('button', { name: 'Keep it closed today' }),
