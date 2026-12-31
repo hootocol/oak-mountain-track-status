@@ -1,4 +1,3 @@
-import { VOLUNTEER_TOPIC } from '../shared/crew'
 import {
   CrewReminder,
   crewReminderAlert,
@@ -6,7 +5,7 @@ import {
 } from '../shared/crewReminders'
 import { RaceState } from '../shared/track'
 import type { Env } from './api'
-import { VolunteerState } from './crew'
+import { Skip, alertCrew } from './crewAlerts'
 
 /**
  * Queues the race reminders due now (PLAN item 19; user, 2026-12-31): to
@@ -33,28 +32,13 @@ export async function queueCrewReminders(env: Env, at: Date): Promise<void> {
   const statements = due.flatMap(({ kind, date }) => {
     const practiceStart = startOf.get(date)
     if (practiceStart === undefined) return []
-    const alert = crewReminderAlert(kind, { date, practiceStart })
-    // One alert per volunteer: its tag is theirs, so sending one never
-    // marks another's done (runAlerts retires older alerts by tag).
     return [
-      env.DB.prepare(
-        `INSERT INTO push_alert (tag, topic, was, message, send_after)
-         SELECT ?1 || c.volunteer_id, ?2 || c.volunteer_id, '', ?3, ?4
-         FROM crew c JOIN volunteer v ON v.id = c.volunteer_id AND v.state != ?5
-         WHERE c.race_date = ?6
-           ${kind === CrewReminder.EVENING ? 'AND c.answer IS NULL' : ''}
-           AND EXISTS (SELECT 1 FROM push_topic t
-             WHERE t.topic = ?2 || c.volunteer_id)
-           AND NOT EXISTS (SELECT 1 FROM push_alert a
-             WHERE a.tag = ?1 || c.volunteer_id)`,
-      ).bind(
-        `crew-${kind}-${date}-`,
-        VOLUNTEER_TOPIC,
-        JSON.stringify(alert),
-        at.toISOString(),
-        VolunteerState.DENIED,
-        date,
-      ),
+      alertCrew(env, date, crewReminderAlert(kind, { date, practiceStart }), {
+        kind,
+        sendAfter: at,
+        unanswered: kind === CrewReminder.EVENING,
+        skip: Skip.ANY,
+      }),
     ]
   })
   if (statements.length > 0) await env.DB.batch(statements)

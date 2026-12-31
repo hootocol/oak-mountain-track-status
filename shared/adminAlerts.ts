@@ -1,4 +1,11 @@
-import { ALERT_BODY_MAX, clipped, type Alert } from './alerts'
+import {
+  ALERT_BODY_MAX,
+  ALERT_TITLE_MAX,
+  clipped,
+  fitting,
+  type Alert,
+} from './alerts'
+import { formatShortDate } from './trackTime'
 import type { WeatherQuestion } from './weatherCheck'
 
 /** What an admin alert says; where it opens is the sender's. */
@@ -45,6 +52,39 @@ export const motoPersonAlert = (
 export const motoSiteAlert = (used: number, limit: number): AdminAlertText => ({
   title: "Moto is near today's limit",
   body: `${used} of today's ${limit} answers are used.`,
+})
+
+/**
+ * To a race lead, when someone on their race's crew drops out in the last
+ * week (user, 2026-12-31): unticks it, or can't make it. `left` is who's
+ * still counted. A long name is cut short, never the date.
+ */
+export function dropOutAlert(
+  name: string,
+  date: string,
+  left: number,
+): AdminAlertText {
+  return {
+    title: fitting(
+      ALERT_TITLE_MAX,
+      name,
+      (shown) => `${shown} can't help ${formatShortDate(date)}`,
+    ),
+    body:
+      left === 0
+        ? 'Nobody left on your crew. Tap to see the race.'
+        : `${left} left on your crew. Tap to see who's coming.`,
+  }
+}
+
+/** How far off a race is, in a sentence: "4 days off", "tomorrow". */
+const howFarOff = (days: number) =>
+  days === 0 ? 'today' : days === 1 ? 'tomorrow' : `${days} days off`
+
+/** To admins, when a race `daysOff` days away has no race lead (NO_LEAD_ALERT). */
+export const noLeadAlert = (date: string, daysOff: number): AdminAlertText => ({
+  title: `No race lead for ${formatShortDate(date)}`,
+  body: `The race is ${howFarOff(daysOff)}. Tap to pick a lead or ask one to.`,
 })
 
 /** New feedback: its start, cut short with "…" when long, never splitting a character. */

@@ -1,5 +1,8 @@
+import { noLeadAlert } from '../shared/adminAlerts'
+import { AdminAlertTopic, AlertTag } from '../shared/alerts'
 import { adminRoute } from '../shared/apiPaths'
 import {
+  NO_LEAD_ALERT,
   RACE_LEADS_PATH,
   RaceLeadProblem,
   type LeadChoice,
@@ -9,7 +12,8 @@ import {
 import { Method } from '../shared/http'
 import { StaffRole } from '../shared/people'
 import { RaceState } from '../shared/track'
-import { trackDate } from '../shared/trackTime'
+import { daysBetween, trackDate, windowDue } from '../shared/trackTime'
+import { UNSENT, adminMessage, alertStatements, siteKey } from './alerts'
 import type { Env } from './api'
 import { admins, isLocal, type Staff } from './auth'
 import { Problem, allow, body, reply } from './routes/http'
@@ -52,6 +56,99 @@ export function operatorsOf(env: Env, request: Request): string {
 
 const CAN_LEAD = canLead('?1')
 
+/** Whether a race has a lead, as text, for the no-lead alert's undo. */
+const LeadSaid = { LED: 'led', NONE: 'none' } as const
+
+/** SQL for whether the race on `date` has a lead who can still lead races. */
+const hasLead = (date: string) =>
+  `EXISTS (SELECT 1 FROM race_lead l JOIN person p ON p.id = l.person_id
+     WHERE l.race_date = ${date} AND ${CAN_LEAD})`
+
+/** The alert about the race on `date`, `daysOff` days away, having no lead. */
+const noLeadMessage = (date: string, daysOff: number) =>
+  adminMessage(AlertTag.noLead(date), noLeadAlert(date, daysOff))
+
+/**
+ * A race this close losing its lead tells admins at once (user,
+ * 2026-12-31), after the wait an undo needs. Given a lead, there's nothing
+ * to say, and a no-lead alert still waiting doesn't go. Whether it `had` a
+ * lead, and whether it `has` one now.
+ */
+function leadChange(
+  env: Env,
+  date: string,
+  { had, has }: { had: boolean; has: boolean },
+  now: Date,
+): D1PreparedStatement[] {
+  const tag = AlertTag.noLead(date)
+  if (has) {
+    return [
+      env.DB.prepare(`DELETE FROM push_alert WHERE tag = ? AND ${UNSENT}`).bind(
+        tag,
+      ),
+    ]
+  }
+  const daysOff = daysBetween(trackDate(now), date)
+  if (!had || daysOff > NO_LEAD_ALERT.daysBefore) return []
+  return alertStatements(
+    env,
+    {
+      topic: AdminAlertTopic.NO_LEAD,
+      tag,
+      was: LeadSaid.LED,
+      is: LeadSaid.NONE,
+      alert: noLeadMessage(date, daysOff),
+    },
+    now,
+  )
+}
+
+/**
+ * Taking someone off People takes them off the races they lead: those in
+ * the next 4 days tell admins at once, as a lead set to none does.
+ */
+export async function leadsLost(
+  env: Env,
+  personId: number,
+  now: Date,
+): Promise<D1PreparedStatement[]> {
+  // Those further off are left to leadChange, which knows how near is near.
+  const { results } = await env.DB.prepare(
+    `SELECT r.race_date FROM race_lead l JOIN race r ON r.race_date = l.race_date
+     WHERE l.person_id = ? AND r.state = ? AND r.race_date >= ?`,
+  )
+    .bind(personId, RaceState.ON, trackDate(now))
+    .all<{ race_date: string }>()
+  return results.flatMap(({ race_date }) =>
+    leadChange(env, race_date, { had: true, has: false }, now),
+  )
+}
+
+/**
+ * At 10 am 4 days before a race on with no lead, admins hear it, once
+ * (NO_LEAD_ALERT; user, 2026-12-31). One query a run in the window.
+ */
+export async function queueNoLeadAlert(env: Env, at: Date): Promise<void> {
+  const date = windowDue(NO_LEAD_ALERT, at)
+  if (date === null || siteKey(env) === null) return
+  await env.DB.prepare(
+    `INSERT INTO push_alert (tag, topic, was, message, send_after)
+     SELECT ?2, ?3, '', ?4, ?5 FROM race
+     WHERE race_date = ?6 AND state = ?7 AND NOT ${hasLead('?6')}
+       AND NOT EXISTS (SELECT 1 FROM push_alert WHERE tag = ?2)`,
+  )
+    .bind(
+      JSON.stringify([...admins(env)]),
+      AlertTag.noLead(date),
+      AdminAlertTopic.NO_LEAD,
+      JSON.stringify(noLeadMessage(date, NO_LEAD_ALERT.daysBefore)),
+      at.toISOString(),
+      date,
+      RaceState.ON,
+    )
+    .run()
+}
+
 /** The race leads' answers, or null for any other admin route. */
 export async function raceLeadsAdmin(
   request: Request,
@@ -69,33 +166,40 @@ export async function raceLeadsAdmin(
   } else {
     allow(request, Method.POST)
     const { leadId } = await body(request)
-    const [race, lead] = await env.DB.batch([
+    const [race, lead] = await env.DB.batch<{ led: number }>([
       env.DB.prepare(
-        'SELECT 1 FROM race WHERE race_date = ? AND state = ? AND race_date >= ?',
-      ).bind(date, RaceState.ON, today),
+        `SELECT ${hasLead('?2')} AS led FROM race
+         WHERE race_date = ?2 AND state = ?3 AND race_date >= ?4`,
+      ).bind(owners, date, RaceState.ON, today),
       env.DB.prepare(
         `SELECT 1 FROM person p WHERE p.id = ?2 AND ${CAN_LEAD}`,
       ).bind(owners, Number.isInteger(leadId) ? leadId : null),
     ])
-    if (race.results.length === 0) {
+    const [had] = race.results
+    if (had === undefined) {
       throw new Problem(404, RaceLeadProblem.NO_RACE)
     }
-    if (leadId === null) {
-      await env.DB.prepare('DELETE FROM race_lead WHERE race_date = ?')
-        .bind(date)
-        .run()
-    } else {
-      if (lead.results.length === 0) {
-        throw new Problem(400, RaceLeadProblem.NO_LEAD)
-      }
-      await env.DB.prepare(
-        `INSERT INTO race_lead (race_date, person_id, set_at) VALUES (?, ?, ?)
-         ON CONFLICT (race_date) DO UPDATE SET
-           person_id = excluded.person_id, set_at = excluded.set_at`,
-      )
-        .bind(date, leadId, now.toISOString())
-        .run()
+    if (leadId !== null && lead.results.length === 0) {
+      throw new Problem(400, RaceLeadProblem.NO_LEAD)
     }
+    const statements = [
+      leadId === null
+        ? env.DB.prepare('DELETE FROM race_lead WHERE race_date = ?').bind(date)
+        : env.DB.prepare(
+            `INSERT INTO race_lead (race_date, person_id, set_at) VALUES (?, ?, ?)
+             ON CONFLICT (race_date) DO UPDATE SET
+               person_id = excluded.person_id, set_at = excluded.set_at`,
+          ).bind(date, leadId, now.toISOString()),
+    ]
+    statements.push(
+      ...leadChange(
+        env,
+        date,
+        { had: had.led === 1, has: leadId !== null },
+        now,
+      ),
+    )
+    await env.DB.batch(statements)
   }
   return reply(await raceLeads(env, staff, today, owners))
 }

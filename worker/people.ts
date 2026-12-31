@@ -14,6 +14,7 @@ import {
 } from '../shared/people'
 import { RaceState } from '../shared/track'
 import { trackDate } from '../shared/trackTime'
+import { leadsLost } from './raceLeads'
 import { dropAdminAlerts } from './trackDays'
 import type { Env } from './api'
 import { admins, type LookUpPerson, type Staff } from './auth'
@@ -110,6 +111,7 @@ export async function peopleAdmin(
     }
     if (request.method === Method.DELETE) {
       await env.DB.batch([
+        ...(await leadsLost(env, Number(id), now)),
         ...dropAdminAlerts(env, was.email),
         env.DB.prepare('DELETE FROM person WHERE id = ?').bind(Number(id)),
       ])

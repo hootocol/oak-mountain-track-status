@@ -1,7 +1,13 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { AdminAlertTopic, AlertTopic, PushPath } from '../shared/alerts'
+import { ADMIN_PATH } from '../shared/adminApp'
+import { noLeadAlert } from '../shared/adminAlerts'
+import {
+  AdminAlertTopic,
+  AlertTag,
+  AlertTopic,
+  PushPath,
+} from '../shared/alerts'
 import { AdminPath } from '../shared/apiPaths'
-import { toBase64Url } from '../shared/base64url'
 import { ADMIN_ALERTS_PATH } from '../shared/weatherCheck'
 import { MEDIA_PATH } from '../shared/media'
 import {
@@ -16,6 +22,7 @@ import { handle, type Env } from './api'
 import { ACCESS_HEADER, type KeysFor } from './auth'
 import { ApiProblem } from './routes/http'
 import { fakeD1 } from './testing/fakeD1'
+import { fakeBrowserKeys, fakeSiteKey } from './testing/push'
 import { AUD, TEAM, fakeAccess } from './testing/access'
 
 const SITE = 'https://track.example.org'
@@ -29,20 +36,14 @@ let env: Env
 
 beforeAll(async () => {
   ;({ sign, keysFor } = await fakeAccess())
-  const browser = (await crypto.subtle.generateKey(
-    { name: 'ECDH', namedCurve: 'P-256' },
-    true,
-    ['deriveBits'],
-  )) as CryptoKeyPair
-  KEYS.p256dh = toBase64Url(
-    new Uint8Array(
-      (await crypto.subtle.exportKey('raw', browser.publicKey)) as ArrayBuffer,
-    ),
-  )
+  KEYS = await fakeBrowserKeys()
+  SITE_KEY = await fakeSiteKey()
 })
 
 /** A phone's alert keys, as a browser gives them. */
-const KEYS = { p256dh: '', auth: toBase64Url(new Uint8Array(16).fill(7)) }
+let KEYS: { p256dh: string; auth: string }
+/** The site's alert key, for the tests that queue alerts. */
+let SITE_KEY: string
 const PHONE = 'https://fcm.googleapis.com/fcm/send/sams-phone'
 
 beforeEach(() => {
@@ -231,6 +232,35 @@ describe('the People list, for the operator (PLAN item 20)', () => {
     expect(
       await env.DB.prepare('SELECT COUNT(*) AS n FROM race_lead').first(),
     ).toEqual({ n: 0 })
+  })
+
+  it('tells admins at once when a race in the next 4 days loses its lead (user, 2026-12-31)', async () => {
+    env.VAPID_KEY = SITE_KEY
+    const { chris } = await addChrisAndSam()
+    await raceLedBy('2027-01-02', chris)
+    await raceLedBy('2027-01-09', chris)
+    // Nor a race that's past, or that's off.
+    await raceLedBy('2026-12-27', chris)
+    await raceLedBy('2027-01-01', chris)
+    await env.DB.prepare(
+      `UPDATE race SET state = 'cancelled' WHERE race_date = '2027-01-01'`,
+    ).run()
+    await call('DELETE', personPath(chris))
+    const { results } = await env.DB.prepare(
+      'SELECT tag, topic, message FROM push_alert',
+    ).all<{ tag: string; topic: string; message: string }>()
+    // January 2 is 3 days off; January 9 is further.
+    expect(results).toEqual([
+      {
+        tag: AlertTag.noLead('2027-01-02'),
+        topic: AdminAlertTopic.NO_LEAD,
+        message: JSON.stringify({
+          ...noLeadAlert('2027-01-02', 3),
+          url: ADMIN_PATH,
+          tag: AlertTag.noLead('2027-01-02'),
+        }),
+      },
+    ])
   })
 
   it("keeps the operator's own name, off the list", async () => {

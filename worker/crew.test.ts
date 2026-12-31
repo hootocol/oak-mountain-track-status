@@ -19,7 +19,9 @@ import {
   denyPath,
   volunteerTopic,
 } from '../shared/crew'
-import { CrewAnswer } from '../shared/crewReminders'
+import { CrewAnswer, CrewReminder } from '../shared/crewReminders'
+import { crewChangeAlert, makeupOffAlert } from '../shared/crewAlerts'
+import { CHANGE_KIND, crewAlertTag } from './crewAlerts'
 import { PEOPLE_PATH } from '../shared/people'
 import { RaceState } from '../shared/track'
 import { handle, type Env } from './api'
@@ -27,6 +29,7 @@ import { ACCESS_HEADER, type KeysFor } from './auth'
 import { ApiProblem } from './routes/http'
 import { AUD, TEAM, fakeAccess } from './testing/access'
 import { fakeD1 } from './testing/fakeD1'
+import { fakeBrowserKeys, fakeSiteKey } from './testing/push'
 import { toBase64Url } from '../shared/base64url'
 import { PushProblem } from '../shared/alerts'
 
@@ -47,20 +50,14 @@ let now: Date
 
 beforeAll(async () => {
   ;({ sign, keysFor } = await fakeAccess())
-  const browser = (await crypto.subtle.generateKey(
-    { name: 'ECDH', namedCurve: 'P-256' },
-    true,
-    ['deriveBits'],
-  )) as CryptoKeyPair
-  KEYS.p256dh = toBase64Url(
-    new Uint8Array(
-      (await crypto.subtle.exportKey('raw', browser.publicKey)) as ArrayBuffer,
-    ),
-  )
+  KEYS = await fakeBrowserKeys()
+  SITE_KEY = await fakeSiteKey()
 })
 
 /** A phone's alert keys, as a browser gives them. */
-const KEYS = { p256dh: '', auth: toBase64Url(new Uint8Array(16).fill(7)) }
+let KEYS: { p256dh: string; auth: string }
+/** The site's alert key, for the tests that queue alerts. */
+let SITE_KEY: string
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/sarahs-phone'
 
 beforeEach(async () => {
@@ -149,6 +146,10 @@ const SARAH = {
 
 const signUp = (body: Record<string, unknown>, n: number, from?: string) =>
   rider('POST', MY_CREW_PATH, body, n, from)
+
+/** Turns phone `n`'s volunteer's reminders on, or off. */
+const reminders = (on: boolean, n = 1, endpoint = ENDPOINT) =>
+  rider('POST', MY_REMINDERS_PATH, { endpoint, keys: KEYS, on }, n)
 
 describe('the season, for anyone (PLAN item 19)', () => {
   it('lists the races from today on, each needing a crew and a lead', async () => {
@@ -593,8 +594,6 @@ describe('approving and denying new volunteers, after the fact', () => {
 })
 
 describe('reminders by site alerts (user, 2026-12-31)', () => {
-  const reminders = (on: boolean, n = 1, endpoint = ENDPOINT) =>
-    rider('POST', MY_REMINDERS_PATH, { endpoint, keys: KEYS, on }, n)
   const topics = async () =>
     (
       await env.DB.prepare(
@@ -709,6 +708,7 @@ describe('reminders by site alerts (user, 2026-12-31)', () => {
   })
 
   it('stops them when the volunteer leaves the list, or is denied', async () => {
+    const RACE_DAY = '2027-03-06'
     const gone = await idOf(1)
     const stays = await idOf(4)
     await reminders(true)
@@ -716,8 +716,11 @@ describe('reminders by site alerts (user, 2026-12-31)', () => {
     // up (who may be given the same number) getting theirs. Someone else's,
     // and the riders' alerts, stay.
     for (const [tag, topic] of [
-      [`crew-ahead-2027-03-06-${gone}`, volunteerTopic(gone)],
-      [`crew-ahead-2027-03-06-${stays}`, volunteerTopic(stays)],
+      [crewAlertTag(RACE_DAY, CrewReminder.AHEAD, gone), volunteerTopic(gone)],
+      [
+        crewAlertTag(RACE_DAY, CrewReminder.AHEAD, stays),
+        volunteerTopic(stays),
+      ],
       ['track', 'track'],
     ]) {
       await env.DB.prepare(
@@ -734,7 +737,7 @@ describe('reminders by site alerts (user, 2026-12-31)', () => {
       'SELECT tag FROM push_alert ORDER BY id',
     ).all<{ tag: string }>()
     expect(left.map((row) => row.tag)).toEqual([
-      `crew-ahead-2027-03-06-${stays}`,
+      crewAlertTag(RACE_DAY, CrewReminder.AHEAD, stays),
       'track',
     ])
     // A phone's rider alerts stay, and so does the phone.
@@ -909,6 +912,170 @@ describe('sign-ups follow the race schedule (user, 2026-12-30)', () => {
     expect(
       (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
     ).toEqual(['2027-03-13', '2027-03-20'])
+  })
+
+  describe('the crew is told when their race changes (user, 2026-12-31)', () => {
+    beforeEach(() => {
+      env.VAPID_KEY = SITE_KEY
+    })
+
+    /** Phone `n`'s volunteer, signed up for `races`, reminders on. */
+    const helper = async (n: number, races: string[]) => {
+      await signUp({ ...SARAH, races }, n)
+      await reminders(true, n, `${ENDPOINT}-${n}`)
+      const row = await env.DB.prepare(
+        'SELECT MAX(id) AS id FROM volunteer',
+      ).first<{ id: number }>()
+      return row!.id
+    }
+    /** The crew alerts waiting to go, by tag. */
+    const queued = async () =>
+      Object.fromEntries(
+        (
+          await env.DB.prepare(
+            `SELECT tag, topic, message, send_after FROM push_alert
+             WHERE tag LIKE 'crew-%' AND sent_to IS NULL AND is_done = 0`,
+          ).all<{ tag: string; topic: string; message: string }>()
+        ).results.map((row) => [
+          row.tag,
+          { topic: row.topic, ...JSON.parse(row.message) },
+        ]),
+      )
+    const setState = (date: string, state: RaceState, postponedTo?: string) =>
+      staff('POST', raceStatePath(date), { state, postponedTo })
+    const change = (date: string, id: number) =>
+      crewAlertTag(date, CHANGE_KIND, id)
+
+    it('tells each with reminders on, date first, after the wait an undo needs', async () => {
+      const sarah = await helper(1, ['2027-03-06'])
+      const kim = await helper(2, ['2027-03-06', '2027-03-13'])
+      // One without reminders isn't told.
+      await signUp({ ...SARAH, races: ['2027-03-06'] }, 3)
+      await setState('2027-03-06', RaceState.POSTPONED, '2027-03-27')
+      const alert = crewChangeAlert({
+        date: '2027-03-06',
+        state: RaceState.POSTPONED,
+        postponedTo: '2027-03-27',
+      })
+      expect(await queued()).toEqual({
+        [change('2027-03-06', sarah)]: {
+          topic: volunteerTopic(sarah),
+          ...alert,
+        },
+        [change('2027-03-06', kim)]: { topic: volunteerTopic(kim), ...alert },
+      })
+      const { results } = await env.DB.prepare(
+        "SELECT DISTINCT send_after FROM push_alert WHERE tag LIKE 'crew-%'",
+      ).all<{ send_after: string }>()
+      expect(results).toEqual([
+        { send_after: new Date(now.getTime() + 2 * 60_000).toISOString() },
+      ])
+      // Moved again, then put back on, before it went: nothing to say.
+      await setState('2027-03-06', RaceState.POSTPONED, '2027-04-03')
+      expect(Object.keys(await queued())).toHaveLength(2)
+      await setState('2027-03-06', RaceState.ON)
+      expect(await queued()).toEqual({})
+      // Cancelled instead: Kim's other race isn't touched.
+      await setState('2027-03-06', RaceState.CANCELLED)
+      expect(Object.keys(await queued())).toEqual([
+        change('2027-03-06', sarah),
+        change('2027-03-06', kim),
+      ])
+      expect((await queued())[change('2027-03-06', kim)].title).toBe(
+        'Race cancelled: Sat, Mar 6',
+      )
+    })
+
+    /** What each volunteer still to be told will hear, by tag: its title. */
+    const titles = async () =>
+      Object.fromEntries(
+        Object.entries(await queued()).map(([tag, alert]) => [
+          tag,
+          alert.title,
+        ]),
+      )
+    /** A run sends `id`'s alert before the next change; the rest wait. */
+    const sent = (id: number) =>
+      env.DB.prepare(
+        "UPDATE push_alert SET sent_to = 'x', is_done = 1 WHERE tag = ?",
+      )
+        .bind(change('2027-03-06', id))
+        .run()
+    const BACK_ON = 'Race back on: Sat, Mar 6'
+    const CANCELLED = 'Race cancelled: Sat, Mar 6'
+
+    it('tells each what changed since they were last told, when some already were', async () => {
+      const sarah = await helper(1, ['2027-03-06'])
+      const kim = await helper(2, ['2027-03-06'])
+      await setState('2027-03-06', RaceState.CANCELLED)
+      await sent(sarah)
+      // Undone: Sarah heard it's off; Kim hasn't heard a thing.
+      await setState('2027-03-06', RaceState.ON)
+      expect(await titles()).toEqual({ [change('2027-03-06', sarah)]: BACK_ON })
+      // Off again, before Sarah's went: she's right; Kim needs telling.
+      await setState('2027-03-06', RaceState.CANCELLED)
+      expect(await titles()).toEqual({ [change('2027-03-06', kim)]: CANCELLED })
+      // One alert each at most, ever waiting.
+      const { n } = (await env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM push_alert WHERE tag LIKE 'crew-%' AND sent_to IS NULL`,
+      ).first<{ n: number }>())!
+      expect(n).toBe(1)
+    })
+
+    it('keeps the news waiting for the rest when the same state is saved again', async () => {
+      const sarah = await helper(1, ['2027-03-06'])
+      const kim = await helper(2, ['2027-03-06'])
+      await setState('2027-03-06', RaceState.POSTPONED, '2027-03-27')
+      await sent(sarah)
+      await setState('2027-03-06', RaceState.POSTPONED, '2027-03-27')
+      expect(await titles()).toEqual({
+        [change('2027-03-06', kim)]: 'Race postponed: Sat, Mar 6',
+      })
+    })
+
+    it('tells them again when a new date is set, even months later', async () => {
+      const sarah = await helper(1, ['2027-03-06'])
+      await setState('2027-03-06', RaceState.POSTPONED)
+      expect((await queued())[change('2027-03-06', sarah)].body).toBe(
+        "Its new date isn't set yet. We'll tell you when it is.",
+      )
+      // It went.
+      await env.DB.prepare(
+        "UPDATE push_alert SET sent_to = 'phone', is_done = 1",
+      ).run()
+      now = new Date('2027-02-20T18:00:00Z')
+      await setState('2027-03-06', RaceState.POSTPONED, '2027-05-08')
+      expect((await queued())[change('2027-03-06', sarah)]).toMatchObject({
+        title: 'Race postponed: Sat, Mar 6',
+        body: "It's now Sat, May 8. Tap to help at the new date if you're free.",
+      })
+      // That one undone in time: the one that went is no reason to say more.
+      await setState('2027-03-06', RaceState.POSTPONED)
+      expect(await queued()).toEqual({})
+    })
+
+    it("tells a dropped makeup's crew they're off it", async () => {
+      const sarah = await helper(1, ['2027-03-06'])
+      await setState('2027-03-06', RaceState.POSTPONED, '2027-03-27')
+      const kim = await helper(2, ['2027-03-27'])
+      await env.DB.prepare('DELETE FROM push_alert').run()
+      // Back on: its makeup goes, and its crew with it.
+      await setState('2027-03-06', RaceState.ON)
+      expect(await queued()).toEqual({
+        [change('2027-03-06', sarah)]: {
+          topic: volunteerTopic(sarah),
+          ...crewChangeAlert({
+            date: '2027-03-06',
+            state: RaceState.ON,
+            postponedTo: null,
+          }),
+        },
+        [change('2027-03-27', kim)]: {
+          topic: volunteerTopic(kim),
+          ...makeupOffAlert('2027-03-27'),
+        },
+      })
+    })
   })
 
   it('takes a removed race out of every sign-up', async () => {

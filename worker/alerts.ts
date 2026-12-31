@@ -1,5 +1,6 @@
 import { noteError } from './siteErrors'
 import { ADMIN_PATH } from '../shared/adminApp'
+import type { AdminAlertText } from '../shared/adminAlerts'
 import {
   type AdminAlertTopic,
   AlertTopic,
@@ -14,7 +15,9 @@ import { RELEASES, type Release } from '../shared/releases'
 import { TrackView, trackView } from '../shared/track'
 import { trackDate, trackTimeOfDay } from '../shared/trackTime'
 import type { Env } from './api'
+import { CHANGE_KIND, Skip, alertCrew, crewAlertTag } from './crewAlerts'
 import { queueCrewReminders } from './crewReminders'
+import { queueNoLeadAlert } from './raceLeads'
 import { readTrack } from './routes/status'
 import { pushRequest, vapid, type PushTarget } from './webPush'
 
@@ -34,8 +37,9 @@ export const SENDS_PER_RUN = 10
  * the release check, 1, and 1 more the run it queues, every run 9 am to
  * 8 pm while a release waits for the next day; volunteers' race reminders,
  * 1 from 10 am to 9 pm and at most 2 more with races to remind about
- * (worker/crewReminders.ts); forgetting at most 10 browsers; the clean-up)
- * keeps it to 47, under the free plan's 50 (6 a run since the reminders,
+ * (worker/crewReminders.ts); a race with no lead, 1 from 10 am to 8 pm
+ * (worker/raceLeads.ts); forgetting at most 10 browsers; the clean-up)
+ * keeps it to 48, under the free plan's 50 (6 a run since the reminders,
  * from 7). The weather check's own minutes (06:00 and 12:00) can go a few
  * over in the rare run that also has 6 alerts due.
  */
@@ -54,17 +58,35 @@ const KEEP_DAYS = 30
  */
 const TURNED_AWAY = new Set([400, 401, 403, 404, 410])
 
-/** One change, for the alert about it. */
-export interface AlertChange {
-  topic: AlertTopic
-  /** What it's about: one alert per tag at a time. */
-  tag: string
+/**
+ * One change, for the alert about it: to everyone on a topic, or to each
+ * volunteer on the crew of the race on `crewOf` (PLAN item 19), with a tag
+ * of their own (crewAlertTag).
+ */
+export type AlertChange = {
   /** What it was before, and what it is now, as comparable text. */
   was: string
   is: string
   /** What to say about the new state. */
   alert: Alert
-}
+} & (
+  | {
+      topic: AlertTopic | AdminAlertTopic
+      /** What it's about: one alert per tag at a time. */
+      tag: string
+    }
+  | { crewOf: string }
+)
+
+/** SQL for an alert that hasn't gone to anyone yet. */
+export const UNSENT = 'sent_to IS NULL AND is_done = 0'
+
+/** An admin alert's whole message: its words, where it opens, and its tag. */
+export const adminMessage = (
+  tag: string,
+  text: AdminAlertText,
+  url: string = ADMIN_PATH,
+): Alert => ({ ...text, url, tag })
 
 /**
  * An admin alert of one kind (`topic`), opening `url` (the admin page, by default); none until
@@ -87,7 +109,7 @@ export function adminAlert(
   }: { url?: string; waitMinutes?: number } = {},
 ): D1PreparedStatement[] {
   if (siteKey(env) === null) return []
-  const message = JSON.stringify({ title, body, url, tag })
+  const message = JSON.stringify(adminMessage(tag, { title, body }, url))
   if (waitMinutes === 0)
     return [
       env.DB.prepare(
@@ -101,7 +123,7 @@ export function adminAlert(
       `INSERT INTO push_alert (tag, topic, was, message, send_after)
        VALUES (?1, ?2, '', ?3, COALESCE(
          (SELECT MIN(send_after) FROM push_alert
-          WHERE tag = ?1 AND sent_to IS NULL AND is_done = 0),
+          WHERE tag = ?1 AND ${UNSENT}),
          ?4))`,
     ).bind(
       tag,
@@ -124,46 +146,67 @@ export function siteKey(env: Env): JsonWebKey | null {
 
 /**
  * The statements that queue the alert for a change, to go in the change's own
- * batch. An alert still waiting for the same thing is replaced, keeping what
- * it changed from, and none is queued if that's where things are again.
- * `onlyWaiting` queues nothing new: a fixed closure (D53) corrects an alert
- * still waiting, but one already sent stands.
+ * batch: for each phone it's for (a crew's are one each), from what that
+ * phone was last told. One still waiting started from there; for one with
+ * none waiting, it's how things were before this change. One waiting is
+ * dropped if that's where things are again, or else says the newest news,
+ * at the newest time. `onlyWaiting` queues nothing new: a fixed closure (D53)
+ * corrects an alert still waiting, but one already sent stands.
+ *
+ * Accepted (2026-12-31): "none waiting" is taken as told how things were,
+ * so a phone that missed that news (alerts turned on since, or not reached
+ * before a part-sent alert was replaced) can hear an undo of it. What it
+ * hears is still how things are now.
  */
-export async function alertStatements(
+export function alertStatements(
   env: Env,
   change: AlertChange,
   now: Date,
   { onlyWaiting = false }: { onlyWaiting?: boolean } = {},
-): Promise<D1PreparedStatement[]> {
+): D1PreparedStatement[] {
   if (siteKey(env) === null) return []
-  const waiting = await env.DB.prepare(
-    'SELECT id, was FROM push_alert WHERE tag = ? AND sent_to IS NULL AND is_done = 0',
-  )
-    .bind(change.tag)
-    .first<{ id: number; was: string }>()
-  if (onlyWaiting && !waiting) return []
-  const was = waiting?.was ?? change.was
+  const message = JSON.stringify(change.alert)
+  const sendAfter = new Date(now.getTime() + ALERT_DELAY_MINUTES * 60_000)
+  const crew = 'crewOf' in change
+  const [matches, tag] = crew
+    ? ["LIKE ?1 || '%'", crewAlertTag(change.crewOf, CHANGE_KIND)]
+    : ['= ?1', change.tag]
+  const waiting = `tag ${matches} AND ${UNSENT}`
   const statements: D1PreparedStatement[] = []
-  if (waiting) {
+  // One for each phone with none waiting, from how things were. It comes
+  // first: one whose waiting alert is dropped below must not get one here.
+  // Things back where they were drops it below as well.
+  if (!onlyWaiting) {
     statements.push(
-      env.DB.prepare('DELETE FROM push_alert WHERE id = ?').bind(waiting.id),
+      crew
+        ? alertCrew(env, change.crewOf, change.alert, {
+            kind: CHANGE_KIND,
+            sendAfter,
+            was: change.was,
+            skip: Skip.WAITING,
+          })
+        : env.DB.prepare(
+            `INSERT INTO push_alert (tag, topic, was, message, send_after)
+             SELECT ?1, ?2, ?3, ?4, ?5
+             WHERE NOT EXISTS (SELECT 1 FROM push_alert WHERE ${waiting})`,
+          ).bind(
+            change.tag,
+            change.topic,
+            change.was,
+            message,
+            sendAfter.toISOString(),
+          ),
     )
   }
-  if (was !== change.is) {
-    const sendAfter = new Date(now.getTime() + ALERT_DELAY_MINUTES * 60_000)
-    statements.push(
-      env.DB.prepare(
-        `INSERT INTO push_alert (tag, topic, was, message, send_after)
-         VALUES (?, ?, ?, ?, ?)`,
-      ).bind(
-        change.tag,
-        change.topic,
-        was,
-        JSON.stringify(change.alert),
-        sendAfter.toISOString(),
-      ),
-    )
-  }
+  statements.push(
+    env.DB.prepare(`DELETE FROM push_alert WHERE ${waiting} AND was = ?2`).bind(
+      tag,
+      change.is,
+    ),
+    env.DB.prepare(
+      `UPDATE push_alert SET message = ?2, send_after = ?3 WHERE ${waiting}`,
+    ).bind(tag, message, sendAfter.toISOString()),
+  )
   return statements
 }
 
@@ -213,6 +256,9 @@ export async function runAlerts(
   // Nor do volunteers' race reminders.
   await queueCrewReminders(env, at).catch((error: unknown) =>
     noteError(env, "Volunteers' reminders weren't queued:", error),
+  )
+  await queueNoLeadAlert(env, at).catch((error: unknown) =>
+    noteError(env, "The no race lead alert wasn't queued:", error),
   )
   // A release alert that can't be queued never holds up the others.
   await queueRelease(env, at, releases).catch((error: unknown) =>

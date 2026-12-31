@@ -1,6 +1,6 @@
 import { ADMIN_API, API } from './adminApp'
 import type { CrewAnswer } from './crewReminders'
-import { isTrackDate } from './trackTime'
+import { isTrackDate, type DayWindow } from './trackTime'
 
 /**
  * Volunteers running races (PLAN item 19): the jobs at a race, how full its
@@ -354,6 +354,16 @@ export interface SignUpSent extends SignUp {
 
 /** Race leads for every race (PLAN item 19): any lead sets any race's. */
 export const RACE_LEADS_PATH = `${ADMIN_API}/race-leads`
+
+/**
+ * When admins hear a race has no race lead (user, 2026-12-31): at 10 am 4
+ * days before, and at once when a race that close loses its lead.
+ */
+export const NO_LEAD_ALERT: DayWindow = {
+  daysBefore: 4,
+  from: '10:00',
+  until: '20:00',
+}
 
 /** Where a race's lead is set: `{ leadId }`, or `null` for none. */
 export const raceLeadPath = (date: string) => `${RACE_LEADS_PATH}/${date}`

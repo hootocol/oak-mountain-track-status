@@ -1,5 +1,6 @@
 import { API } from './adminApp'
 import { fromBase64Url } from './base64url'
+import { NO_LEAD_ALERT } from './crew'
 import { NO_PRACTICE_NOTE, practiceWhen } from './practice'
 import { MakeupWords, RaceWords, isMakeup, raceName } from './races'
 import { WHATS_NEW_URL, type Release } from './releases'
@@ -39,6 +40,8 @@ export const AdminAlertTopic = {
   CAMERAS: 'admin-cameras',
   /** Moto nears its daily limits, the site's or a person's (user, 2026-12-15). */
   MOTO_LIMITS: 'admin-moto-limits',
+  /** A race in the next few days has no race lead (user, 2026-12-31). */
+  NO_LEAD: 'admin-race-leads',
 } as const
 export type AdminAlertTopic =
   (typeof AdminAlertTopic)[keyof typeof AdminAlertTopic]
@@ -60,6 +63,10 @@ export const ADMIN_ALERT_TOPICS: readonly {
   {
     topic: AdminAlertTopic.MOTO_LIMITS,
     label: "Moto nears today's limit, the site's or one person's",
+  },
+  {
+    topic: AdminAlertTopic.NO_LEAD,
+    label: `A race in the next ${NO_LEAD_ALERT.daysBefore} days has no race lead`,
   },
 ]
 
@@ -109,6 +116,13 @@ export const AlertTag = {
   practice: (date: string) => `practice-${date}`,
   race: (date: string) => `race-${date}`,
   raceDay: (date: string) => `race-day-${date}`,
+  /**
+   * A race's alerts to its crew, each volunteer's own (PLAN item 19): a
+   * newer one, a reminder or a change, replaces an older one unread.
+   */
+  crew: (date: string) => `crew-${date}`,
+  /** A race with no race lead, to admins: one a race. */
+  noLead: (date: string) => `no-lead-${date}`,
   /** One tag for all releases: a newer one replaces an older one unread. */
   release: () => 'release',
   /** One tag for all feedback: a burst sends one alert (user, 2026-12-13). */
@@ -362,7 +376,8 @@ export function practiceTakenBackAlert(date: string): Alert {
 /** A makeup race, mid-sentence. */
 const MAKEUP_IN_A_SENTENCE = MakeupWords.RACE.toLowerCase()
 
-const RACE_CHANGE_TITLE: Record<RaceState, string> = {
+/** What happened to a race, by its state now: "postponed". */
+export const RACE_CHANGE_TITLE: Record<RaceState, string> = {
   [RaceState.ON]: 'back on',
   [RaceState.CANCELLED]: 'cancelled',
   [RaceState.POSTPONED]: 'postponed',

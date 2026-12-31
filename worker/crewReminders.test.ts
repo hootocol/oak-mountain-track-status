@@ -11,6 +11,7 @@ import { runAlerts } from './alerts'
 import type { Env } from './api'
 import { VolunteerState } from './crew'
 import { fakeD1 } from './testing/fakeD1'
+import { fakeSiteKey } from './testing/push'
 import type { PushTarget } from './webPush'
 
 /** A track time on a day in March (CST, 6 hours behind UTC). */
@@ -24,25 +25,17 @@ const OTHER_RACE = '2027-03-13'
 const AHEAD = '2027-03-03'
 const EVENING = '2027-03-05'
 
-let siteKey: JsonWebKey
+let siteKey: string
 let env: Env
 /** What went out: to which phone, and the alert. */
 let sent: (Alert & { to: string })[]
 
 beforeAll(async () => {
-  const pair = (await crypto.subtle.generateKey(
-    { name: 'ECDSA', namedCurve: 'P-256' },
-    true,
-    ['sign'],
-  )) as CryptoKeyPair
-  siteKey = (await crypto.subtle.exportKey(
-    'jwk',
-    pair.privateKey,
-  )) as JsonWebKey
+  siteKey = await fakeSiteKey()
 })
 
 beforeEach(async () => {
-  env = { DB: fakeD1(), VAPID_KEY: JSON.stringify(siteKey) }
+  env = { DB: fakeD1(), VAPID_KEY: siteKey }
   sent = []
   for (const date of [RACE, OTHER_RACE])
     await env.DB.prepare(

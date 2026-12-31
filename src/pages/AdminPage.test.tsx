@@ -2932,6 +2932,7 @@ describe("the admin page's bell (user, 2026-12-15)", () => {
   const FEEDBACK = 'Someone sends feedback'
   const CAMERAS = 'Blink needs signing in again, for the track photos'
   const MOTO_LIMITS = "Moto nears today's limit, the site's or one person's"
+  const NO_LEAD = 'A race in the next 4 days has no race lead'
 
   it('picks the kinds of admin alerts, like the riders’ bell', async () => {
     fakePush({ permission: 'granted' })
@@ -2942,14 +2943,16 @@ describe("the admin page's bell (user, 2026-12-15)", () => {
       alerts
         .getAllByRole('checkbox')
         .map((b) => b.closest('label')!.textContent),
-    ).toEqual([WEATHER, FEEDBACK, CAMERAS, MOTO_LIMITS])
+    ).toEqual([WEATHER, FEEDBACK, CAMERAS, MOTO_LIMITS, NO_LEAD])
     expect(box(alerts, WEATHER)).toBeChecked()
     expect(box(alerts, FEEDBACK)).toBeChecked()
     expect(box(alerts, CAMERAS)).toBeChecked()
     expect(box(alerts, MOTO_LIMITS)).toBeChecked()
+    expect(box(alerts, NO_LEAD)).toBeChecked()
     await user.click(box(alerts, FEEDBACK))
     await user.click(box(alerts, CAMERAS))
     await user.click(box(alerts, MOTO_LIMITS))
+    await user.click(box(alerts, NO_LEAD))
     await user.click(alerts.getByRole('button', { name: 'Turn on alerts' }))
     expect(
       await alerts.findByText('Alerts are on for this phone.'),

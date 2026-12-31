@@ -5,15 +5,20 @@ import {
   RaceLeadProblem,
   raceLeadPath,
 } from '../shared/crew'
-import { ADMIN_API } from '../shared/adminApp'
+import { ADMIN_API, ADMIN_PATH } from '../shared/adminApp'
+import { noLeadAlert } from '../shared/adminAlerts'
+import { AdminAlertTopic, AlertTag } from '../shared/alerts'
 import { Header } from '../shared/http'
 import { RaceState } from '../shared/track'
 import { handle, type Env } from './api'
 import { ACCESS_HEADER, type KeysFor } from './auth'
-import { fakeD1 } from './testing/fakeD1'
+import { queueNoLeadAlert } from './raceLeads'
+import { fakeD1, migration } from './testing/fakeD1'
+import { fakeSiteKey } from './testing/push'
 import { AUD, TEAM, fakeAccess } from './testing/access'
 
 const SITE = 'https://track.example.org'
+const MIGRATION = '0047_no_lead_alert.sql'
 const NOW = new Date('2026-12-30T18:00:00Z')
 const OPERATOR = 'operator@example.com'
 const CHRIS = 'chris@example.com'
@@ -24,12 +29,17 @@ let sign: (email: string) => Promise<string>
 let keysFor: KeysFor
 let env: Env
 let ids: Record<string, number>
+/** The time the site is called at. */
+let now: Date
+let siteKey: string
 
 beforeAll(async () => {
   ;({ sign, keysFor } = await fakeAccess())
+  siteKey = await fakeSiteKey()
 })
 
 beforeEach(async () => {
+  now = NOW
   env = {
     DB: fakeD1(),
     ACCESS_TEAM_DOMAIN: TEAM,
@@ -81,7 +91,7 @@ async function staff(
     headers.Origin = SITE
   }
   return handle(new Request(SITE + path, init), env, {
-    now: () => NOW,
+    now: () => now,
     keysFor,
   })
 }
@@ -94,6 +104,129 @@ async function json(response: Response | Promise<Response>): Promise<any> {
 
 const setLead = (date: string, leadId: number | null, as = CHRIS) =>
   staff('POST', raceLeadPath(date), { leadId }, as)
+
+describe('admins hear a race has no race lead (user, 2026-12-31)', () => {
+  beforeEach(() => {
+    env.VAPID_KEY = siteKey
+  })
+
+  /** The admin alerts about races with no lead, waiting or sent. */
+  const noLeadAlerts = async () =>
+    (
+      await env.DB.prepare(
+        `SELECT tag, topic, message, send_after FROM push_alert
+         WHERE topic = ? ORDER BY id`,
+      )
+        .bind(AdminAlertTopic.NO_LEAD)
+        .all<{ tag: string; message: string; send_after: string }>()
+    ).results.map((row) => ({
+      tag: row.tag,
+      sendAfter: row.send_after,
+      ...JSON.parse(row.message),
+    }))
+  const expected = (date: string, daysOff: number, sendAfter: Date) => ({
+    ...noLeadAlert(date, daysOff),
+    url: ADMIN_PATH,
+    tag: AlertTag.noLead(date),
+    sendAfter: sendAfter.toISOString(),
+  })
+  const after = (at: Date, minutes: number) =>
+    new Date(at.getTime() + minutes * 60_000)
+
+  it('at once when a race 4 days off or closer loses its lead, after the wait an undo needs', async () => {
+    await setLead('2027-03-06', ids[CHRIS])
+    // 9 am, 2 days before.
+    now = new Date('2027-03-04T15:00:00Z')
+    await setLead('2027-03-06', null)
+    expect(await noLeadAlerts()).toEqual([
+      expected('2027-03-06', 2, after(now, 2)),
+    ])
+    // Given one again in time: nothing to say.
+    await setLead('2027-03-06', ids[DANA])
+    expect(await noLeadAlerts()).toEqual([])
+    // Another lead instead isn't news.
+    await setLead('2027-03-06', ids[CHRIS])
+    expect(await noLeadAlerts()).toEqual([])
+    // Taking none off a race with none isn't either.
+    await setLead('2027-03-06', null)
+    await env.DB.prepare('DELETE FROM push_alert').run()
+    await setLead('2027-03-06', null)
+    expect(await noLeadAlerts()).toEqual([])
+  })
+
+  it('at once 4 days before, but not 5', async () => {
+    await setLead('2027-03-06', ids[CHRIS])
+    await setLead('2027-03-20', ids[CHRIS])
+    // 9 am, March 2: March 6 is 4 days off, March 20 further.
+    now = new Date('2027-03-02T15:00:00Z')
+    await setLead('2027-03-20', null)
+    expect(await noLeadAlerts()).toEqual([])
+    await setLead('2027-03-06', null)
+    expect(await noLeadAlerts()).toEqual([
+      expected('2027-03-06', 4, after(now, 2)),
+    ])
+    // A day earlier, it would have been 5 days off.
+    await env.DB.prepare('DELETE FROM push_alert').run()
+    await setLead('2027-03-06', ids[CHRIS])
+    now = new Date('2027-03-01T15:00:00Z')
+    await env.DB.prepare('DELETE FROM push_alert').run()
+    await setLead('2027-03-06', null)
+    expect(await noLeadAlerts()).toEqual([])
+  })
+
+  it('at 10 am 4 days before, once, a race that still has none', async () => {
+    await setLead('2027-03-20', ids[DANA])
+    const nineAm = new Date('2027-03-02T15:59:00Z')
+    await queueNoLeadAlert(env, nineAm)
+    expect(await noLeadAlerts()).toEqual([])
+    const tenAm = new Date('2027-03-02T16:00:00Z')
+    await queueNoLeadAlert(env, tenAm)
+    await queueNoLeadAlert(env, after(tenAm, 1))
+    expect(await noLeadAlerts()).toEqual([expected('2027-03-06', 4, tenAm)])
+    // March 20 has a lead; a lead who can't lead races any more doesn't count.
+    await env.DB.prepare('UPDATE person SET role = NULL WHERE email = ?')
+      .bind(DANA)
+      .run()
+    const tenAmBefore20th = new Date('2027-03-16T15:00:00Z')
+    await queueNoLeadAlert(env, tenAmBefore20th)
+    expect((await noLeadAlerts()).map((alert) => alert.tag)).toEqual([
+      AlertTag.noLead('2027-03-06'),
+      AlertTag.noLead('2027-03-20'),
+    ])
+  })
+
+  it('never when a race is given a lead, and the 10 am one waiting goes', async () => {
+    // 9 am, 2 days before a race with none: picking a lead isn't news.
+    now = new Date('2027-03-04T15:00:00Z')
+    await setLead('2027-03-06', ids[CHRIS])
+    expect(await noLeadAlerts()).toEqual([])
+    // Nor after the 10 am alert went.
+    await setLead('2027-03-06', null)
+    await env.DB.prepare('DELETE FROM push_alert').run()
+    await queueNoLeadAlert(env, new Date('2027-03-02T16:00:00Z'))
+    await env.DB.prepare(
+      "UPDATE push_alert SET sent_to = 'x', is_done = 1",
+    ).run()
+    await setLead('2027-03-06', ids[DANA])
+    expect((await noLeadAlerts()).map((alert) => alert.title)).toEqual([
+      noLeadAlert('2027-03-06', 4).title,
+    ])
+    // And one still waiting isn't sent.
+    await setLead('2027-03-06', null)
+    await env.DB.prepare('DELETE FROM push_alert').run()
+    await queueNoLeadAlert(env, new Date('2027-03-02T16:00:00Z'))
+    await setLead('2027-03-06', ids[DANA])
+    expect(await noLeadAlerts()).toEqual([])
+  })
+
+  it('not for a race that has a lead, or is off', async () => {
+    await setLead('2027-03-06', ids[CHRIS])
+    await queueNoLeadAlert(env, new Date('2027-03-02T16:00:00Z'))
+    // March 13 is cancelled.
+    await queueNoLeadAlert(env, new Date('2027-03-09T16:00:00Z'))
+    expect(await noLeadAlerts()).toEqual([])
+  })
+})
 
 describe('race leads for every race (PLAN item 19)', () => {
   it("lists the races on from today, with who can lead them and who's signed in", async () => {
@@ -256,5 +389,33 @@ describe('race leads for every race (PLAN item 19)', () => {
       keysFor,
     })
     expect(response.status).toBe(403)
+  })
+})
+
+describe('The migration (0047)', () => {
+  it("gives phones with the weather check's admin alerts the no race lead alert too", async () => {
+    const db = fakeD1({ before: MIGRATION })
+    await db
+      .prepare(
+        `INSERT INTO push_subscription (endpoint, p256dh, auth, created_at)
+         VALUES ('a', 'k', 'x', '2026-12-01'), ('b', 'k', 'x', '2026-12-01')`,
+      )
+      .run()
+    await db
+      .prepare(
+        "INSERT INTO push_topic (topic, endpoint) VALUES ('admin', 'a'), ('admin-feedback', 'b')",
+      )
+      .run()
+    db.exec(migration(MIGRATION))
+    const { results } = await db
+      .prepare(
+        'SELECT topic, endpoint FROM push_topic ORDER BY endpoint, topic',
+      )
+      .all()
+    expect(results).toEqual([
+      { topic: 'admin', endpoint: 'a' },
+      { topic: AdminAlertTopic.NO_LEAD, endpoint: 'a' },
+      { topic: 'admin-feedback', endpoint: 'b' },
+    ])
   })
 })

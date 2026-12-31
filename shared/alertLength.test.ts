@@ -21,7 +21,10 @@ import {
   motoSiteAlert,
   weatherAheadAlert,
   weatherTodayAlert,
+  dropOutAlert,
+  noLeadAlert,
 } from './adminAlerts'
+import { crewChangeAlert, makeupOffAlert } from './crewAlerts'
 import { CrewReminder, crewReminderAlert } from './crewReminders'
 import { MAX_NAME, RacePoints } from './races'
 import { RELEASES } from './releases'
@@ -73,6 +76,16 @@ const ALERTS: [string, Shown][] = [
     `volunteer reminder, ${kind}`,
     crewReminderAlert(kind, { date: RACE.date, practiceStart: '10:30' }),
   ]),
+  ...Object.values(RaceState).map((state): [string, Alert] => [
+    `volunteers' race ${state}`,
+    crewChangeAlert({ date: RACE.date, state, postponedTo: '2027-12-29' }),
+  ]),
+  ['makeup off', makeupOffAlert(RACE.date)],
+  ['no race lead', noLeadAlert(RACE.date, 4)],
+  [
+    'drop-out',
+    dropOutAlert('Bartholomew-Alexander Montgomery-Whitfield', RACE.date, 12),
+  ],
   ['track open', trackAlert(TrackStatus.OPEN)],
   ['track wet', trackAlert(TrackStatus.CLOSED_WET)],
   ['track work', trackAlert(TrackStatus.CLOSED_TRACK_WORK)],

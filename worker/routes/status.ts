@@ -124,7 +124,7 @@ async function closureAdmin(
     is === null || is === was
       ? []
       : [
-          ...(await alertStatements(
+          ...alertStatements(
             env,
             {
               topic: AlertTopic.TRACK,
@@ -135,7 +135,7 @@ async function closureAdmin(
             },
             now,
             { onlyWaiting: true },
-          )),
+          ),
           ...(await practiceRewrite(env, now, was, is)),
         ]
   await env.DB.batch([...opStatements(env, ops), ...alerts])
@@ -214,7 +214,7 @@ export async function statusAdmin(
           ).bind(fenceAlerts === false ? 0 : 1),
         ]
       : []),
-    ...(await alertStatements(
+    ...alertStatements(
       env,
       {
         topic: AlertTopic.TRACK,
@@ -224,7 +224,7 @@ export async function statusAdmin(
         alert: trackAlert(status),
       },
       now,
-    )),
+    ),
     ...(await practiceRewrite(env, now, was?.status ?? null, status)),
   ])
   return reply({ status, changedAt })

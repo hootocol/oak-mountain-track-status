@@ -180,6 +180,16 @@ export function formatShortDate(date: string): string {
   return weekdayShortDate.format(calendarDay(date))
 }
 
+const weekday = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  weekday: 'long',
+})
+
+/** `'2027-03-06'` as `'Saturday'`. */
+export function formatWeekday(date: string): string {
+  return weekday.format(calendarDay(date))
+}
+
 /** `'Dec 14'`: a day on a chart's axis. */
 export function formatDayMonth(date: string): string {
   return shortDate.format(calendarDay(date))
@@ -212,6 +222,42 @@ export function formatUpdated(instant: string, now: Date): string {
           ? shortDate.format(calendarDay(date))
           : shortDateWithYear.format(calendarDay(date))
   return `${day} at ${formatClock(time)}`
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Days from `from` to `to`, two track dates: 0 for the same day. */
+export const daysBetween = (from: string, to: string) =>
+  Math.round((calendarDay(to).getTime() - calendarDay(from).getTime()) / DAY_MS)
+
+/** Whether `now` is on or after `date` at `time`, track time. */
+export function hasPassed(date: string, time: string, now: Date): boolean {
+  const today = trackDate(now)
+  return today > date || (today === date && trackTimeOfDay(now) >= time)
+}
+
+/**
+ * A daily stretch of track time some days ahead of a date, like an alert
+ * that goes from 10 am three days before a race: a run that missed it
+ * sends nothing at night.
+ */
+export interface DayWindow {
+  daysBefore: number
+  /** Track time, `HH:MM`: from, and up to but not including. */
+  from: string
+  until: string
+}
+
+/** The day `window` is open for `date`. */
+export const windowDay = (window: DayWindow, date: string) =>
+  addDays(date, -window.daysBefore)
+
+/** The date whose `window` is open now, or null outside it. */
+export function windowDue(window: DayWindow, now: Date): string | null {
+  const time = trackTimeOfDay(now)
+  return time >= window.from && time < window.until
+    ? addDays(trackDate(now), window.daysBefore)
+    : null
 }
 
 export function addDays(date: string, days: number): string {

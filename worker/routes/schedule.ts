@@ -7,6 +7,7 @@ import {
 } from '../../shared/alerts'
 import { AdminPath, adminRoute } from '../../shared/apiPaths'
 import { ICS, raceCalendar } from '../../shared/calendarFeed'
+import { crewChangeAlert, makeupOffAlert } from '../../shared/crewAlerts'
 import { ContentType, Header, Method } from '../../shared/http'
 import { practiceTimesProblem } from '../../shared/practice'
 import {
@@ -221,7 +222,7 @@ async function takeBackPractice(env: Env, now: Date): Promise<Response> {
   const today = trackDate(now)
   await env.DB.batch([
     env.DB.prepare('DELETE FROM practice WHERE practice_date = ?').bind(today),
-    ...(await alertStatements(
+    ...alertStatements(
       env,
       {
         topic: AlertTopic.PRACTICE,
@@ -234,7 +235,7 @@ async function takeBackPractice(env: Env, now: Date): Promise<Response> {
         alert: practiceTakenBackAlert(today),
       },
       now,
-    )),
+    ),
   ])
   return reply({ practice: null })
 }
@@ -277,7 +278,7 @@ async function announcePractice(
       now.toISOString(),
       email,
     ),
-    ...(await alertStatements(
+    ...alertStatements(
       env,
       {
         topic: AlertTopic.PRACTICE,
@@ -287,7 +288,7 @@ async function announcePractice(
         alert: practiceAlert(practice, status),
       },
       now,
-    )),
+    ),
   ])
   return reply({ practice })
 }
@@ -407,15 +408,34 @@ async function setRaceState(
   }
   const statements = []
   if (makeup && !keepMakeup) {
+    // The makeup, and any makeup of it; each one's crew is told first, as
+    // their sign-ups go with it.
+    const { results: dropped } = await env.DB.prepare(
+      `WITH RECURSIVE chain (day) AS (
+         SELECT ? UNION SELECT race_date FROM race JOIN chain ON makeup_for = day
+       )
+       SELECT day FROM chain`,
+    )
+      .bind(makeup.race_date)
+      .all<{ day: string }>()
+    for (const { day } of dropped) {
+      statements.push(
+        ...alertStatements(
+          env,
+          {
+            crewOf: day,
+            was: MakeupSaid.KEPT,
+            is: MakeupSaid.DROPPED,
+            alert: makeupOffAlert(day),
+          },
+          at,
+        ),
+      )
+    }
     statements.push(
       env.DB.prepare(
-        `DELETE FROM race WHERE race_date IN (
-           WITH RECURSIVE chain (day) AS (
-             SELECT ? UNION SELECT race_date FROM race JOIN chain ON makeup_for = day
-           )
-           SELECT day FROM chain
-         )`,
-      ).bind(makeup.race_date),
+        'DELETE FROM race WHERE race_date IN (SELECT value FROM json_each(?))',
+      ).bind(JSON.stringify(dropped.map(({ day }) => day))),
     )
   }
   statements.push(
@@ -427,19 +447,26 @@ async function setRaceState(
   // with no one: they may not be free on the new day (user, 2026-12-30:
   // "The crew just shouldn't populate on the new race"). Put back on, the
   // crew is back; worker/crew.ts counts only races that are on.
+  // Riders hear of it, and so does its crew (user, 2026-12-31), each
+  // after the same wait: undone in time, nobody is told.
   const now = { ...race, state, postponedTo: moveTo as string | null }
+  const change = { was: raceSaid(race), is: raceSaid(now) }
   statements.push(
-    ...(await alertStatements(
+    ...alertStatements(
       env,
       {
+        ...change,
         topic: AlertTopic.RACES,
         tag: AlertTag.race(race.date),
-        was: raceSaid(race),
-        is: raceSaid(now),
         alert: raceChangeAlert(now),
       },
       at,
-    )),
+    ),
+    ...alertStatements(
+      env,
+      { ...change, crewOf: race.date, alert: crewChangeAlert(now) },
+      at,
+    ),
   )
   if (addMakeup) {
     statements.push(
@@ -479,6 +506,9 @@ async function setRaceState(
   }
   await env.DB.batch(statements)
 }
+
+/** Whether a makeup is still there, as text, for its crew's alert. */
+const MakeupSaid = { KEPT: 'kept', DROPPED: 'dropped' } as const
 
 /** Whether a race is on, postponed (and to when) or cancelled, as text. */
 const raceSaid = (race: Race) => `${race.state} ${race.postponedTo ?? ''}`

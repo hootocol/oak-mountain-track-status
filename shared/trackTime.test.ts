@@ -13,12 +13,17 @@ import {
   formatTodayDate,
   formatTrackDate,
   formatUpdated,
+  daysBetween,
+  formatWeekday,
+  hasPassed,
   isClockTime,
   isTrackDate,
   saturdaysIn,
   trackDate,
   trackInstant,
   utcMinute,
+  windowDay,
+  windowDue,
 } from './trackTime'
 
 describe('a time at the track, as an instant', () => {
@@ -103,6 +108,42 @@ describe('writing dates and times for riders', () => {
   it("writes today's date for the status, the weekday whole (user, 2026-12-30)", () => {
     expect(formatTodayDate('2026-12-30')).toBe('Wednesday, Dec 30')
     expect(formatTodayDate('2027-09-29')).toBe('Wednesday, Sep 29')
+  })
+
+  it('counts the days from one date to another, across a clock change', () => {
+    expect(daysBetween('2027-03-02', '2027-03-06')).toBe(4)
+    expect(daysBetween('2027-03-13', '2027-03-15')).toBe(2)
+    expect(daysBetween('2027-03-06', '2027-03-06')).toBe(0)
+    expect(daysBetween('2027-03-07', '2027-03-06')).toBe(-1)
+  })
+
+  it("writes a race's weekday", () => {
+    expect(formatWeekday('2027-03-06')).toBe('Saturday')
+    expect(formatWeekday('2027-09-29')).toBe('Wednesday')
+  })
+
+  it('finds the day an alert some days ahead of a date is open (user, 2026-12-31)', () => {
+    /** A track time in March (CST, 6 hours behind UTC). */
+    const at = (date: string, time: string) =>
+      new Date(`${date}T${time}:00-06:00`)
+    const AHEAD = { daysBefore: 3, from: '10:00', until: '20:00' }
+    expect(windowDay(AHEAD, '2027-03-06')).toBe('2027-03-03')
+    expect(windowDue(AHEAD, at('2027-03-03', '09:59'))).toBeNull()
+    expect(windowDue(AHEAD, at('2027-03-03', '10:00'))).toBe('2027-03-06')
+    expect(windowDue(AHEAD, at('2027-03-03', '19:59'))).toBe('2027-03-06')
+    expect(windowDue(AHEAD, at('2027-03-03', '20:00'))).toBeNull()
+    expect(hasPassed('2027-03-03', '10:00', at('2027-03-03', '09:59'))).toBe(
+      false,
+    )
+    expect(hasPassed('2027-03-03', '10:00', at('2027-03-03', '10:00'))).toBe(
+      true,
+    )
+    expect(hasPassed('2027-03-03', '10:00', at('2027-03-04', '00:00'))).toBe(
+      true,
+    )
+    expect(hasPassed('2027-03-03', '10:00', at('2027-03-02', '23:59'))).toBe(
+      false,
+    )
   })
 
   it('writes a race date short', () => {

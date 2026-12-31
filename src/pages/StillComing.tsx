@@ -2,21 +2,21 @@ import { useState } from 'react'
 import type { CrewRace, CrewSeason } from '../../shared/crew'
 import { CrewAnswer, isAsking } from '../../shared/crewReminders'
 import { RaceWords } from '../../shared/races'
-import { addDays, formatClock, trackDate } from '../../shared/trackTime'
+import {
+  addDays,
+  formatClock,
+  formatWeekday,
+  trackDate,
+} from '../../shared/trackTime'
 import { api, messageOf } from '../api'
 import { DatePlate } from '../components/DatePlate'
 import { VolunteerWords as W, leadWords } from './volunteerWords'
-
-const weekday = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC',
-  weekday: 'long',
-})
 
 /** A race's day as "Still coming …?" says it: today, tomorrow, or its weekday. */
 function whenOf(date: string, today: string): string {
   if (date === today) return 'today'
   if (date === addDays(today, 1)) return 'tomorrow'
-  return weekday.format(new Date(`${date}T12:00:00Z`))
+  return formatWeekday(date)
 }
 
 /**
