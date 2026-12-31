@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ClosureProblem,
   closureFixProblem,
+  closureLength,
+  closureSpan,
+  closureStart,
+  logByMonth,
   type Closure,
   type ClosureFix,
 } from '../../../shared/closures'
@@ -18,7 +22,7 @@ import {
   trackTimeOfDay,
 } from '../../../shared/trackTime'
 import { api, type ClosureLog, type FixedLog } from '../../api'
-import { ClosureLine } from '../../components/ClosureLine'
+import { ClosureLength, ClosureReason } from '../../components/ClosureLine'
 import { AdminSection } from './AdminSection'
 import { AdminSectionId } from './sectionKey'
 import { plural, type AdminTools } from './tools'
@@ -28,6 +32,22 @@ const ClosureLogWords = {
   NOTE: "Fix a closure's reason or times, or delete one set by mistake. Riders see the change on the log and the chart at once.",
   NONE: 'No closures yet.',
   FAILED: "Couldn't load the closure log.",
+  MONTH: 'Month',
+  // As the user picked it: "December 2026 · 5".
+  monthPick: (month: string, n: number) => `${month} · ${n}`,
+  older: (month: string) => `‹ ${month.slice(0, 3)}`,
+  newer: (month: string) => `${month.slice(0, 3)} ›`,
+  OLDEST: '‹',
+  NEWEST: '›',
+  NO_OLDER: 'No older month',
+  NO_NEWER: 'No newer month',
+  // A line read out with its parts apart, not "3:05 pm1 day".
+  line: (closure: Closure) =>
+    [
+      CLOSURE_REASON[closure.reason],
+      closureStart(closure),
+      closureLength(closure),
+    ].join(', '),
   count: (n: number) => `${plural(n, 'closure')} on the log`,
   FORM: 'Fix the closure',
   REASON: 'Reason',
@@ -85,6 +105,12 @@ export function ClosureLogSection({ tools }: { tools: AdminTools }) {
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
   const [deleting, setDeleting] = useState<number | null>(null)
+  // One month at a time, and one line open, so the section stays short
+  // however long the log grows (user, 2026-12-30). No month picked is the
+  // newest, and so is one whose closures are all gone.
+  const [month, setMonth] = useState<string | null>(null)
+  const [opened, setOpened] = useState<number | null>(null)
+  const picker = useRef<HTMLSelectElement>(null)
 
   // Again whenever the status changes: setting it may start or end one.
   const statusAt = reply.status?.changedAt
@@ -124,11 +150,45 @@ export function ClosureLogSection({ tools }: { tools: AdminTools }) {
     setLog(reply)
     setFailed(false)
     update((r) => ({ ...r, status: reply.status }))
+    return reply
+  }
+
+  const months = log ? logByMonth(log.closures) : []
+  const at = Math.max(
+    0,
+    months.findIndex((m) => m.month === month),
+  )
+  const shown = months.at(at)
+  const older = months.at(at + 1)
+  const newer = at > 0 ? months.at(at - 1) : undefined
+  const closeAll = () => {
+    setEditing(null)
+    setDeleting(null)
+  }
+  // The newest is kept as none picked, so a new month that a closure starts
+  // opens by itself, a fix saved or not (review, 2026-12-30).
+  const pick = (name: string, newest: string | undefined) =>
+    setMonth(name === newest ? null : name)
+  const show = (name: string) => {
+    pick(name, months[0]?.month)
+    setOpened(null)
+  }
+  // An arrow pressed to the end turns off, so the picker takes the focus.
+  const step = (to: number) => {
+    const target = months[to]
+    if (!target) return
+    show(target.month)
+    if (to === 0 || to === months.length - 1) picker.current?.focus()
   }
 
   const save = async (id: number, fix: ClosureFix) => {
     await change(async () => {
-      fixed(await api.fixClosure(id, fix))
+      const reply = fixed(await api.fixClosure(id, fix))
+      // Its start may have moved it to another month: follow it there.
+      const home = logByMonth(reply.closures).find((m) =>
+        m.closures.some((c) => c.id === id),
+      )
+      if (home) pick(home.month, logByMonth(reply.closures)[0]?.month)
       setEditing(null)
       return { text: ClosureLogWords.SAVED }
     })
@@ -153,71 +213,136 @@ export function ClosureLogSection({ tools }: { tools: AdminTools }) {
       {log?.closures.length === 0 && (
         <p className="muted">{ClosureLogWords.NONE}</p>
       )}
-      {log && log.closures.length > 0 && (
-        <ol className="closure-lines" aria-label={ClosureLogWords.HEADING}>
-          {log.closures.map((closure) => (
-            <ClosureLine key={closure.id} closure={closure}>
-              {editing === closure.id ? (
-                <ClosureForm
-                  key={`${closure.from}-${closure.to}`}
-                  closure={closure}
-                  tools={tools}
-                  onSave={(fix) => void save(closure.id, fix)}
-                  onCancel={() => setEditing(null)}
-                />
-              ) : deleting === closure.id ? (
-                <div className="closure-ask">
-                  <p>{ClosureLogWords.ASK_DELETE}</p>
-                  <div className="closure-actions">
-                    <button
-                      type="button"
-                      className="button button--danger"
-                      disabled={busy}
-                      onClick={() => void remove(closure.id)}
-                    >
-                      {ClosureLogWords.YES_DELETE}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--quiet"
-                      onClick={() => setDeleting(null)}
-                    >
-                      {ClosureLogWords.KEEP}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="closure-actions">
+      {shown && (
+        <>
+          <div className="closure-months">
+            <button
+              type="button"
+              className="cal__go"
+              aria-label={older?.month ?? ClosureLogWords.NO_OLDER}
+              disabled={!older}
+              onClick={() => step(at + 1)}
+            >
+              {older
+                ? ClosureLogWords.older(older.month)
+                : ClosureLogWords.OLDEST}
+            </button>
+            <select
+              ref={picker}
+              className="closure-months__pick"
+              aria-label={ClosureLogWords.MONTH}
+              value={shown.month}
+              onChange={(e) => show(e.target.value)}
+            >
+              {months.map((m) => (
+                <option key={m.month} value={m.month}>
+                  {ClosureLogWords.monthPick(m.month, m.closures.length)}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="cal__go"
+              aria-label={newer?.month ?? ClosureLogWords.NO_NEWER}
+              disabled={!newer}
+              onClick={() => step(at - 1)}
+            >
+              {newer
+                ? ClosureLogWords.newer(newer.month)
+                : ClosureLogWords.NEWEST}
+            </button>
+          </div>
+          <ol className="closure-rows" aria-label={shown.month}>
+            {shown.closures.map((closure) => {
+              const isOpen = opened === closure.id
+              return (
+                <li key={closure.id} className="closure-row">
                   <button
                     type="button"
-                    className="button button--quiet"
-                    disabled={busy}
+                    className="closure-row__line"
+                    aria-label={ClosureLogWords.line(closure)}
+                    aria-expanded={isOpen}
                     onClick={() => {
-                      setDeleting(null)
-                      setEditing(closure.id)
+                      closeAll()
+                      setOpened(isOpen ? null : closure.id)
                     }}
                   >
-                    {ClosureLogWords.EDIT}
+                    <ClosureReason closure={closure} />
+                    <span className="closure-row__start">
+                      {closureStart(closure)}
+                    </span>
+                    <ClosureLength closure={closure} />
                   </button>
-                  {/* The one going on now ends by the status buttons. */}
-                  {closure.to !== null && (
-                    <button
-                      type="button"
-                      className="button button--danger"
-                      disabled={busy}
-                      onClick={() => {
-                        setEditing(null)
-                        setDeleting(closure.id)
-                      }}
-                    >
-                      {ClosureLogWords.DELETE}
-                    </button>
+                  {isOpen && (
+                    <div className="closure-row__open">
+                      <p className="closure-row__span">
+                        {closureSpan(closure)}
+                      </p>
+                      {editing === closure.id ? (
+                        <ClosureForm
+                          key={`${closure.from}-${closure.to}`}
+                          closure={closure}
+                          tools={tools}
+                          onSave={(fix) => void save(closure.id, fix)}
+                          onCancel={() => setEditing(null)}
+                        />
+                      ) : deleting === closure.id ? (
+                        <div className="closure-ask">
+                          <p>{ClosureLogWords.ASK_DELETE}</p>
+                          <div className="closure-actions">
+                            <button
+                              type="button"
+                              className="button button--danger"
+                              disabled={busy}
+                              onClick={() => void remove(closure.id)}
+                            >
+                              {ClosureLogWords.YES_DELETE}
+                            </button>
+                            <button
+                              type="button"
+                              className="button button--quiet"
+                              onClick={() => setDeleting(null)}
+                            >
+                              {ClosureLogWords.KEEP}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="closure-actions">
+                          <button
+                            type="button"
+                            className="button button--quiet"
+                            disabled={busy}
+                            onClick={() => {
+                              closeAll()
+                              setEditing(closure.id)
+                            }}
+                          >
+                            {ClosureLogWords.EDIT}
+                          </button>
+                          {/* The one going on now ends by the status buttons. */}
+                          {closure.to !== null && (
+                            <button
+                              type="button"
+                              className="button button--danger"
+                              disabled={busy}
+                              onClick={() => {
+                                setEditing(null)
+                                setDeleting(closure.id)
+                              }}
+                            >
+                              {ClosureLogWords.DELETE}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
-            </ClosureLine>
-          ))}
-        </ol>
+                </li>
+              )
+            })}
+          </ol>
+        </>
       )}
     </AdminSection>
   )

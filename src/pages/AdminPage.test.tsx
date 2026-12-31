@@ -592,6 +592,207 @@ describe('today: the closure log (user, 2026-12-30)', () => {
     within(section())
       .getAllByRole('listitem')
       .find((item) => text.test(item.textContent ?? ''))!
+  // A line opens to show when it ran and its buttons (user, 2026-12-30).
+  const tap = (user: ReturnType<typeof userEvent.setup>, text: RegExp) =>
+    user.click(within(row(text)).getByRole('button', { expanded: false }))
+
+  // Oct 20 and Dec 1, besides Dec 7: no closures in November.
+  const OCTOBER = {
+    id: 1,
+    reason: WORK,
+    from: '2026-10-20T13:00:00.000Z',
+    to: '2026-10-20T15:00:00.000Z',
+  }
+  const DECEMBER_1 = {
+    id: 3,
+    reason: WET,
+    from: '2026-12-01T13:00:00.000Z',
+    to: '2026-12-01T20:00:00.000Z',
+  }
+  const month = () => within(section()).getByRole('combobox', { name: 'Month' })
+
+  // So the section stays short over the years (user, 2026-12-30).
+  it('shows one month at a time, picked from the months with closures', async () => {
+    const user = await open({ closures: [FINISHED, DECEMBER_1, OCTOBER] })
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
+    expect(
+      within(month())
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['December 2026 · 2', 'October 2026 · 1'])
+    expect(month()).toHaveDisplayValue('December 2026 · 2')
+    expect(within(section()).getAllByRole('listitem')).toHaveLength(2)
+    // Named by the month each goes to, as on the riders' calendar.
+    const arrows = within(section().querySelector('.closure-months')!)
+    const [older, newer] = arrows.getAllByRole('button')
+    expect(newer).toBeDisabled()
+    expect(newer).toHaveAccessibleName('No newer month')
+    expect(older).toHaveTextContent('‹ Oct')
+    expect(older).toHaveAccessibleName('October 2026')
+    await user.click(older)
+    expect(month()).toHaveDisplayValue('October 2026 · 1')
+    expect(within(section()).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(section()).getByText(/Oct 20, 8:00 am/)).toBeVisible()
+    expect(older).toBeDisabled()
+    expect(older).toHaveAccessibleName('No older month')
+    // The arrow pressed is now off, so the picker keeps the focus.
+    expect(month()).toHaveFocus()
+    expect(newer).toHaveTextContent('Dec ›')
+    expect(newer).toHaveAccessibleName('December 2026')
+    await user.click(newer)
+    expect(month()).toHaveDisplayValue('December 2026 · 2')
+    expect(month()).toHaveFocus()
+    // Picking another month closes the line that was open.
+    await tap(user, /Dec 7,/)
+    await user.selectOptions(month(), 'October 2026 · 1')
+    await user.selectOptions(month(), 'December 2026 · 2')
+    expect(within(section()).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(section()).queryByRole('button', { name: 'Edit' })).toBeNull()
+  })
+
+  it('leaves the focus on an arrow until it reaches the end', async () => {
+    const september = {
+      id: 0,
+      reason: WET,
+      from: '2026-09-05T13:00:00.000Z',
+      to: '2026-09-05T15:00:00.000Z',
+    }
+    const user = await open({ closures: [FINISHED, OCTOBER, september] })
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
+    const arrows = within(section().querySelector('.closure-months')!)
+    const [older] = arrows.getAllByRole('button')
+    await user.click(older)
+    expect(month()).toHaveDisplayValue('October 2026 · 1')
+    expect(older).toHaveFocus()
+    await user.click(older)
+    expect(month()).toHaveDisplayValue('September 2026 · 1')
+    expect(month()).toHaveFocus()
+  })
+
+  it('opens a line to show when the closure ran, and its buttons', async () => {
+    const user = await open({ closures: [FINISHED, DECEMBER_1] })
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
+    const line = within(row(/Dec 7,/)).getByRole('button', {
+      expanded: false,
+    })
+    expect(line).toHaveTextContent(/^Wet trackMon, Dec 7, 3:05 pm1 day/)
+    // Read out with its parts apart.
+    expect(line).toHaveAccessibleName(
+      'Wet track, Mon, Dec 7, 3:05 pm, 1 day 18 hours',
+    )
+    expect(within(section()).queryByRole('button', { name: 'Edit' })).toBeNull()
+    await user.click(line)
+    expect(line).toHaveAttribute('aria-expanded', 'true')
+    const open7 = row(/Dec 7,/)
+    expect(open7).toHaveTextContent(
+      'Mon, Dec 7, 3:05 pm to Wed, Dec 9, 9:57 am',
+    )
+    expect(within(open7).getByRole('button', { name: 'Edit' })).toBeVisible()
+    expect(within(open7).getByRole('button', { name: 'Delete' })).toBeVisible()
+    // One open at a time.
+    await tap(user, /Dec 1,/)
+    expect(line).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      within(section()).getAllByRole('button', { name: 'Edit' }),
+    ).toHaveLength(1)
+    expect(row(/Dec 7,/)).not.toHaveTextContent('to Wed, Dec 9')
+    // Tapped again, it closes.
+    const dec1 = within(row(/Dec 1,/)).getByRole('button', { expanded: true })
+    await user.click(dec1)
+    expect(dec1).toHaveAttribute('aria-expanded', 'false')
+    // A form left open doesn't come back when its line opens again.
+    await user.click(line)
+    await user.click(
+      within(row(/Dec 7,/)).getByRole('button', { name: 'Edit' }),
+    )
+    await tap(user, /Dec 1,/)
+    await tap(user, /Dec 7,/)
+    expect(
+      within(section()).queryByRole('group', { name: 'Fix the closure' }),
+    ).toBeNull()
+  })
+
+  it('follows a fixed closure to its new month', async () => {
+    // Another in December, so December still has closures after the fix.
+    const later = {
+      id: 4,
+      reason: WORK,
+      from: '2026-12-10T14:00:00.000Z',
+      to: '2026-12-10T16:00:00.000Z',
+    }
+    const user = await open({ closures: [later, FINISHED, OCTOBER] })
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
+    await tap(user, /Wet track/)
+    await user.click(
+      within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
+    )
+    const form = within(section()).getByRole('group', {
+      name: 'Fix the closure',
+    })
+    fireEvent.change(within(form).getByLabelText('Closed, date'), {
+      target: { value: '2026-11-30' },
+    })
+    await user.click(within(form).getByRole('button', { name: 'Save closure' }))
+    await screen.findByText(
+      'Saved. Riders see the fixed closure on the log and the chart.',
+    )
+    expect(month()).toHaveDisplayValue('November 2026 · 1')
+    expect(row(/Wet track/)).toHaveTextContent(
+      'Mon, Nov 30, 3:05 pm to Wed, Dec 9, 9:57 am',
+    )
+  })
+
+  // A save in the newest month doesn't hold the section there.
+  it('still opens on a new month once a fix has saved', async () => {
+    const user = await open({ closures: [FINISHED] })
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
+    await tap(user, /Wet track/)
+    await user.click(
+      within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
+    )
+    const form = within(section()).getByRole('group', {
+      name: 'Fix the closure',
+    })
+    await user.click(within(form).getByRole('button', { name: 'Track work' }))
+    await user.click(within(form).getByRole('button', { name: 'Save closure' }))
+    await screen.findByText(
+      'Saved. Riders see the fixed closure on the log and the chart.',
+    )
+    // A closure in a new month, asked for again as the status changes.
+    site.closures = [
+      { id: 9, reason: WET, from: '2027-01-02T13:00:00.000Z', to: null },
+      ...site.closures,
+    ]
+    await user.click(screen.getByRole('button', { name: 'Closed: wet' }))
+    await waitFor(() => expect(month()).toHaveDisplayValue('January 2027 · 1'))
+  })
+
+  it('goes to the newest month once the one shown has no closures left', async () => {
+    const september = {
+      id: 0,
+      reason: WET,
+      from: '2026-09-05T13:00:00.000Z',
+      to: '2026-09-05T15:00:00.000Z',
+    }
+    const user = await open({ closures: [FINISHED, OCTOBER, september] })
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
+    await user.selectOptions(month(), 'October 2026 · 1')
+    await tap(user, /Track work/)
+    await user.click(
+      within(row(/Track work/)).getByRole('button', { name: 'Delete' }),
+    )
+    await user.click(
+      within(section()).getByRole('button', { name: 'Delete closure' }),
+    )
+    await screen.findByText('Deleted the closure.')
+    expect(month()).toHaveDisplayValue('December 2026 · 1')
+    expect(
+      within(month())
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['December 2026 · 1', 'September 2026 · 1'])
+    expect(within(section()).getByText(/Dec 7, 3:05 pm/)).toBeVisible()
+  })
 
   it('folds to a line saying how many there are', async () => {
     await open({ closures: [FINISHED] }, Path.ADMIN, { folded: true })
@@ -601,7 +802,10 @@ describe('today: the closure log (user, 2026-12-30)', () => {
 
   it("fixes a closure's reason and times", async () => {
     const user = await open({ closures: [FINISHED], since: FINISHED.from })
-    const wet = await within(section()).findByText(/Mon, Dec 7, 3:05 pm/)
+    const wet = await within(section()).findByText(/Dec 7, 3:05 pm/)
+    await user.click(
+      within(wet.closest('li')!).getByRole('button', { expanded: false }),
+    )
     await user.click(
       within(wet.closest('li')!).getByRole('button', { name: 'Edit' }),
     )
@@ -651,7 +855,8 @@ describe('today: the closure log (user, 2026-12-30)', () => {
       to: '2026-12-09T15:57:44.000Z',
     }
     const user = await open({ closures: [kept] })
-    await within(section()).findByText(/Mon, Dec 7/)
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
+    await tap(user, /Wet track/)
     await user.click(
       within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
     )
@@ -675,7 +880,8 @@ describe('today: the closure log (user, 2026-12-30)', () => {
 
   it('says why a fix was turned away, and keeps the form', async () => {
     const user = await open({ closures: [FINISHED] })
-    await within(section()).findByText(/Mon, Dec 7/)
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
+    await tap(user, /Wet track/)
     await user.click(
       within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
     )
@@ -698,7 +904,8 @@ describe('today: the closure log (user, 2026-12-30)', () => {
 
   it('asks before deleting one, then takes it off', async () => {
     const user = await open({ closures: [FINISHED] })
-    await within(section()).findByText(/Mon, Dec 7/)
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
+    await tap(user, /Wet track/)
     await user.click(
       within(row(/Wet track/)).getByRole('button', { name: 'Delete' }),
     )
@@ -730,11 +937,14 @@ describe('today: the closure log (user, 2026-12-30)', () => {
       closures: [GOING, FINISHED],
       status: { status: WORK, changedAt: GOING.from },
     })
-    await within(section()).findByText(/Since Fri, Dec 11, 6:40 am/)
+    await within(section()).findByText(/Dec 11, 6:40 am/)
     let release = () => {}
     site.holdClosures = new Promise((done) => (release = done))
     // Fixing the start moves the status's time, so the log is asked again.
-    await user.click(within(row(/Since/)).getByRole('button', { name: 'Edit' }))
+    await tap(user, /Still closed/)
+    await user.click(
+      within(row(/Still closed/)).getByRole('button', { name: 'Edit' }),
+    )
     let form = within(section()).getByRole('group', { name: 'Fix the closure' })
     fireEvent.change(within(form).getByLabelText('Closed, time'), {
       target: { value: '06:30' },
@@ -742,6 +952,7 @@ describe('today: the closure log (user, 2026-12-30)', () => {
     await user.click(within(form).getByRole('button', { name: 'Save closure' }))
     await within(section()).findByText(/Since Fri, Dec 11, 6:30 am/)
     // A second fix before that answers.
+    await tap(user, /Wet track/)
     await user.click(
       within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
     )
@@ -760,11 +971,12 @@ describe('today: the closure log (user, 2026-12-30)', () => {
   // The status set on Today asks the log again; a fix comes between.
   const askedAgainWhileFixing = async (fixWorks: boolean) => {
     const user = await open({ closures: [FINISHED] })
-    await within(section()).findByText(/Mon, Dec 7/)
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
     let release = () => {}
     site.holdClosures = new Promise((done) => (release = done))
     site.closures = [GOING, FINISHED]
     await user.click(screen.getByRole('button', { name: 'Closed: work' }))
+    await tap(user, /Wet track/)
     await user.click(
       within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
     )
@@ -788,9 +1000,7 @@ describe('today: the closure log (user, 2026-12-30)', () => {
   it('still takes the log asked for before a fix that was turned away', async () => {
     const letGo = await askedAgainWhileFixing(false)
     await letGo()
-    expect(
-      within(section()).getByText(/Since Fri, Dec 11, 6:40 am/),
-    ).toBeVisible()
+    expect(within(section()).getByText('Still closed')).toBeVisible()
   })
 
   it("doesn't call the log unloaded when a reload asked before a fix fails", async () => {
@@ -805,13 +1015,14 @@ describe('today: the closure log (user, 2026-12-30)', () => {
   // The log a fix gives back is loaded (review, 2026-12-30).
   it('takes back "couldn\'t load" once a fix saves', async () => {
     const user = await open({ closures: [FINISHED] })
-    await within(section()).findByText(/Mon, Dec 7/)
+    await within(section()).findByText(/Dec 7, 3:05 pm/)
     site.failClosures = true
     await user.click(screen.getByRole('button', { name: 'Closed: work' }))
     expect(await within(section()).findByRole('alert')).toHaveTextContent(
       "Couldn't load the closure log.",
     )
     site.failClosures = false
+    await tap(user, /Wet track/)
     await user.click(
       within(row(/Wet track/)).getByRole('button', { name: 'Edit' }),
     )
@@ -831,8 +1042,9 @@ describe('today: the closure log (user, 2026-12-30)', () => {
       closures: [GOING, FINISHED],
       status: { status: WORK, changedAt: GOING.from },
     })
-    await within(section()).findByText(/Since Fri, Dec 11, 6:40 am/)
-    const going = row(/Since/)
+    await within(section()).findByText(/Dec 11, 6:40 am/)
+    await tap(user, /Still closed/)
+    const going = row(/Still closed/)
     expect(within(going).queryByRole('button', { name: 'Delete' })).toBeNull()
     await user.click(within(going).getByRole('button', { name: 'Edit' }))
     const form = within(section()).getByRole('group', {

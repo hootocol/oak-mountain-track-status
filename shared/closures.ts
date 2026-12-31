@@ -6,6 +6,7 @@ import {
 } from './track'
 import {
   formatClock,
+  formatDuration,
   formatMonth,
   formatShortDate,
   formatTodayDate,
@@ -259,6 +260,15 @@ const moment = (instant: string) => {
   const when = new Date(instant)
   return `${formatShortDate(trackDate(when))}, ${formatClock(trackTimeOfDay(when))}`
 }
+
+/** When a closure began: `'Tue, Dec 22, 3:05 pm'`. */
+export const closureStart = (closure: Closure): string => moment(closure.from)
+
+/** How long a closure ran: `'3 days 18 hours'`, or `'Still closed'`. */
+export const closureLength = (closure: Closure): string =>
+  closure.to === null
+    ? 'Still closed'
+    : formatDuration(closure.from, closure.to)
 
 /**
  * When a closure ran, in a line: `'Tue, Dec 22, 3:05 pm to Sat, Dec 26, 9:57

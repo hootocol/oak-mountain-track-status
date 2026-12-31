@@ -640,10 +640,103 @@
   min-height: 44px;
 }
 
-/* The closure log on Today (user, 2026-12-30): each line's Edit and Delete,
-   and the form or the question under it. */
+/* The closure log on Today (user, 2026-12-30): a month at a time, a line
+   per closure that opens to its span, its Edit and Delete, and the form or
+   the question under them. */
+.closure-months {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.35rem;
+}
+
+.closure-months .cal__go {
+  min-height: 44px;
+}
+
+.closure-months__pick {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.closure-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.closure-row {
+  border-bottom: 1px solid var(--rule);
+}
+
+.closure-row__line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.6rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.35rem 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* One width for both reasons, so the dates line up. */
+.closure-row__line .closure-line__reason {
+  grid-row: span 2;
+  box-sizing: border-box;
+  min-width: 5.6rem;
+  text-align: center;
+}
+
+/* The length sits under the start, so the three fit a phone's width. */
+.closure-row__line .closure-line__length {
+  grid-column: 2;
+  font-size: 0.82rem;
+}
+
+/* Says the line opens, and turns down once it has. */
+.closure-row__line::after {
+  content: '›';
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.closure-row__line[aria-expanded='true']::after {
+  transform: rotate(90deg);
+}
+
+.closure-row__start {
+  overflow: hidden;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.closure-row__open {
+  padding: 0 0 0.65rem;
+}
+
+.closure-row__span {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
 .closure-actions {
-  grid-column: 1 / -1;
   display: flex;
   gap: 0.5rem;
 }
@@ -657,7 +750,6 @@
 
 .closure-form,
 .closure-ask {
-  grid-column: 1 / -1;
   margin: 0.35rem 0 0;
   padding: 0.75rem 0.85rem;
   border: 0;

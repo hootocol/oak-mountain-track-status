@@ -4,7 +4,9 @@ import {
   calendarMonths,
   closureDay,
   closureLog,
+  closureLength,
   closureSpan,
+  closureStart,
   dayNote,
   logByMonth,
   monthDays,
@@ -257,6 +259,16 @@ describe('the compact log (user, 2026-12-30)', () => {
     expect(closureSpan(closure(1, WET, at(30, '06:40'), null))).toBe(
       'Since Wed, Dec 30, 6:40 am',
     )
+  })
+
+  // The admin's one-line view of a closure (user, 2026-12-30).
+  it('says when a closure began and how long it ran', () => {
+    const done = closure(1, WET, at(22, '15:05'), at(26, '09:57'))
+    expect(closureStart(done)).toBe('Tue, Dec 22, 3:05 pm')
+    expect(closureLength(done)).toBe('3 days 18 hours')
+    const going = closure(2, WET, at(30, '06:40'), null)
+    expect(closureStart(going)).toBe('Wed, Dec 30, 6:40 am')
+    expect(closureLength(going)).toBe('Still closed')
   })
 
   it('groups the closures by the month each began, newest first', () => {
