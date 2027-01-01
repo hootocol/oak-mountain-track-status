@@ -44,6 +44,23 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.26.0',
+    date: '2026-12-31',
+    title: 'Volunteer star',
+    alert: 'Tap the Volunteer star on the front page to help run races.',
+    newThings: [
+      {
+        what: "Tap the Volunteer star on the front page to help run races: the track needs people at every race. Once you've signed up, the star says My races, to see or change where you're helping.",
+        how: 'Open the front page and tap the Volunteer star at the top, next to the track status.',
+      },
+    ],
+    improved: [
+      {
+        what: 'For track staff: a Volunteer list on the Races tab, to call or email the volunteers with no races coming up, one at a time or as a group.',
+      },
+    ],
+  },
+  {
     version: '1.25.0',
     date: '2026-12-31',
     title: 'Volunteer at a race',
