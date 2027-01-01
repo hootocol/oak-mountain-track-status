@@ -44,6 +44,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.5',
+    date: '2027-01-01',
+    title: 'A better bike size chart',
+    improved: [
+      {
+        what: "Moto's bike size chart has new heights for Expert XL through Pro XXL.",
+      },
+    ],
+  },
+  {
     version: '1.27.4',
     date: '2026-12-31',
     title: 'Clinics easier to spot',
