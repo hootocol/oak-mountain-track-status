@@ -44,6 +44,25 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.0',
+    date: '2026-12-31',
+    title: 'Easier volunteer sign-up',
+    improved: [
+      {
+        what: "The Volunteer star on the front page says Click here and is bigger, so it's easy to read on a phone.",
+      },
+      {
+        what: 'Signing up to volunteer is simpler: no name box to work out. Only track staff and race leads see your name and number.',
+      },
+      {
+        what: 'Staging, lining riders up for their motos, is now a job you can pick when you volunteer.',
+      },
+      {
+        what: 'For track staff: a full crew is now 12, with a stager as well as a gate starter.',
+      },
+    ],
+  },
+  {
     version: '1.26.0',
     date: '2026-12-31',
     title: 'Volunteer star',
