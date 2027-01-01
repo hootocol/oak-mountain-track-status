@@ -52,57 +52,75 @@
     <!--
       A test for the track's operator (user, 2027-01-01: "Test it on my
       iPhone"): does an iPhone carry a site's cookies into the Home Screen
-      app when it's added? Nothing here is sent anywhere; it keeps one
-      made-up mark in this phone's cookie and storage.
+      app when it's added? It keeps two made-up marks in cookies, one that
+      lasts a year and one that ends with the browser, and one in storage.
+      The cookies go only to this page, which ignores them.
     -->
     <h1>Home Screen app test</h1>
     <div id="safari" hidden>
-      <p>Step 1, here in Safari: tap the button.</p>
+      <p>Step 1, here in Safari (not a Private tab): tap the button.</p>
       <p><button id="mark" type="button">Mark this Safari</button></p>
       <p id="marked" hidden>
         Marked. Now add this page to your Home Screen (menu, then More, then Add
-        to Home Screen, leaving Open as Web App on). Then open it from your Home
-        Screen.
+        to Home Screen, leaving Open as Web App on). Then open App test from
+        your Home Screen.
       </p>
+      <p class="answer" id="blocked" hidden>
+        This Safari didn't keep the mark, so the test can't run. Check that
+        cookies aren't blocked (Settings, Apps, Safari) and that this isn't a
+        Private tab, then tap the button again.
+      </p>
+      <p class="small" id="saved"></p>
     </div>
     <div id="app" hidden>
       <p class="answer" id="result"></p>
       <p class="small" id="detail"></p>
     </div>
     <script>
-      const NAME = 'omx_app_test'
+      const YEAR = 'omx_app_test'
+      const SESSION = 'omx_app_test_session'
+      const STORED = 'omx_app_test'
+      const ATTRIBUTES = '; path=/app-test/; SameSite=Lax; Secure'
       const inApp =
         navigator.standalone === true ||
         matchMedia('(display-mode: standalone)').matches
-      const cookie = () =>
+      const cookie = (name) =>
         document.cookie
           .split('; ')
-          .find((pair) => pair.startsWith(NAME + '='))
-          ?.slice(NAME.length + 1)
+          .find((pair) => pair.startsWith(name + '='))
+          ?.slice(name.length + 1)
+      const here = (value) => (value ? 'here' : 'not here')
+      const report = () =>
+        'Cookie for a year: ' +
+        here(cookie(YEAR)) +
+        '. Cookie for the visit: ' +
+        here(cookie(SESSION)) +
+        '. Storage: ' +
+        here(localStorage.getItem(STORED)) +
+        '.'
       if (inApp) {
         document.getElementById('app').hidden = false
-        const carried = cookie()
-        const stored = localStorage.getItem(NAME)
-        document.getElementById('result').textContent = carried
+        document.getElementById('result').textContent = cookie(YEAR)
           ? 'Yes: the mark from Safari came into the app.'
           : 'No: the app started without the mark from Safari.'
-        document.getElementById('detail').textContent =
-          'Cookie: ' +
-          (carried ? 'here' : 'not here') +
-          '. Storage: ' +
-          (stored ? 'here' : 'not here') +
-          '.'
+        document.getElementById('detail').textContent = report()
       } else {
         document.getElementById('safari').hidden = false
         document.getElementById('mark').addEventListener('click', () => {
           const mark = Math.random().toString(36).slice(2)
           document.cookie =
-            NAME +
-            '=' +
-            mark +
-            '; max-age=31536000; path=/; SameSite=Lax; Secure'
-          localStorage.setItem(NAME, mark)
-          document.getElementById('marked').hidden = false
+            YEAR + '=' + mark + '; max-age=31536000' + ATTRIBUTES
+          document.cookie = SESSION + '=' + mark + ATTRIBUTES
+          try {
+            localStorage.setItem(STORED, mark)
+          } catch {
+            // Storage off: the report says so.
+          }
+          // Said marked only once it's read back.
+          const kept = cookie(YEAR) === mark
+          document.getElementById('marked').hidden = !kept
+          document.getElementById('blocked').hidden = kept
+          document.getElementById('saved').textContent = report()
         })
       }
     </script>
