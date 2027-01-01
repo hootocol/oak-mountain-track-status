@@ -58,6 +58,14 @@ export const StaffingWords = {
   otherRaces: (n: number) =>
     `Helping at ${n} other ${n === 1 ? 'race' : 'races'}.`,
   NO_EMAIL: 'No email: call them',
+  /** Putting a volunteer on a race, or taking one off (user, 2027-01-01). */
+  PUT_ON: 'Put on this race',
+  putOnLabel: (name: string) => `Put ${name} on this race`,
+  putOn: (name: string) =>
+    `${name} is on this race. Give them a position above.`,
+  TAKE_OFF: 'Take off this race',
+  takeOffLabel: (name: string) => `Take ${name} off this race`,
+  takenOff: (name: string) => `${name} is off this race.`,
   showAll: (n: number) => `Show all ${n}`,
   /** The group email's button, for the people who could help. */
   emailThem: (n: number) => (n === 1 ? 'Email this one' : `Email these ${n}`),
@@ -101,6 +109,54 @@ export const StaffingWords = {
     "Every race's crew, with full names and numbers. Tap a race to give out its positions.",
   YOURS: 'You lead this race',
   NO_RACES_ON: 'No races on the schedule from today.',
+
+  /**
+   * Everyone on the volunteer list, for race leads and admins alike (user,
+   * 2027-01-01: "manage all volunteers"; mockup "The volunteer list").
+   */
+  VOLUNTEERS: 'Volunteers',
+  listIntro: (n: number) =>
+    `Everyone on the volunteer list: ${n} ${n === 1 ? 'person' : 'people'}. Tap Change to fix their details or the races they help at.`,
+  FIND: 'Find',
+  FIND_HINT: 'Name or number',
+  everyone: (n: number) => `Everyone (${n})`,
+  noRacesYet: (n: number) => `No races yet (${n})`,
+  NONE_FOUND: 'Nobody on the list matches.',
+  helpingAt: (dates: string[]) => `Helping at ${dates.join(', ')}`,
+  joined: (when: string, where: SignedUpIn | null) =>
+    where === null
+      ? `Joined ${when}`
+      : `Joined ${when}, ${where === SignedUpIn.APP ? 'in the app' : 'in the browser'}`,
+  CHANGE: 'Change',
+  changeLabel: (name: string) => `Change ${name}`,
+
+  /** One volunteer's sheet (mockup "One volunteer"). */
+  PERSON_DETAILS: 'Details',
+  FIRST_NAME: 'First name',
+  LAST_NAME: 'Last name',
+  MOBILE: 'Mobile number',
+  EMAIL_ADDRESS: 'Email',
+  LIKED_JOBS: 'Jobs they like',
+  SAVE: 'Save changes',
+  detailsSaved: (name: string) => `${name}: details saved.`,
+  THEIR_RACES: 'Races',
+  NO_POSITION: 'No position yet',
+  PUT_ON_A_RACE: 'Put on a race',
+  putOnDate: (when: string) => `Put on ${when}`,
+  PUT_ON_NOTE:
+    'They see it under My races and get its reminders, and are asked "Still coming?" the evening before, as everyone is.',
+  ON_EVERY_RACE: "They're on every race on the schedule from today.",
+  takeOffOn: (when: string) => `Take off ${when}`,
+  onRace: (name: string, when: string) => `${name} is on ${when}.`,
+  offRace: (name: string, when: string) => `${name} is off ${when}.`,
+  OFF_LIST: 'Off the list',
+  OFF_LIST_NOTE:
+    'Deletes their name, number and email, and takes them off every race. They can sign up again.',
+  takeOffList: (first: string) => `Take ${first} off the volunteer list`,
+  askOffList: (name: string) => `Take ${name} off the volunteer list?`,
+  YES_OFF_LIST: 'Take them off',
+  KEEP: 'Keep them',
+  offList: (name: string) => `${name} is off the volunteer list.`,
 } as const
 
 /** A crew member's full name, as staff see it. */

@@ -12,6 +12,7 @@ import {
   type Alert,
   type LeadTopic,
 } from '../shared/alerts'
+import type { VolunteerTopic } from '../shared/crew'
 import { RELEASES, type Release } from '../shared/releases'
 import { TrackView, trackView } from '../shared/track'
 import { trackDate, trackTimeOfDay } from '../shared/trackTime'
@@ -72,7 +73,7 @@ export type AlertChange = {
   alert: Alert
 } & (
   | {
-      topic: AlertTopic | AdminAlertTopic | LeadTopic
+      topic: AlertTopic | AdminAlertTopic | LeadTopic | VolunteerTopic
       /** What it's about: one alert per tag at a time. */
       tag: string
     }

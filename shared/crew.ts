@@ -186,7 +186,8 @@ export const MY_ANSWER_PATH = `${MY_CREW_PATH}/answer`
  * that volunteer's phone alone. Never one a rider or admin can pick.
  */
 export const volunteerTopic = (volunteerId: number) =>
-  `${VOLUNTEER_TOPIC}${volunteerId}`
+  `${VOLUNTEER_TOPIC}${volunteerId}` as const
+export type VolunteerTopic = ReturnType<typeof volunteerTopic>
 /** The start of every volunteer's topic, for the database's own joins. */
 export const VOLUNTEER_TOPIC = 'volunteer-'
 /** Who a volunteer is: a secret their browser makes and keeps. */
@@ -274,6 +275,32 @@ export function emailAddress(value: unknown): string | null {
   return email.length <= MAX_EMAIL && !UNSEEN.test(email) && EMAIL.test(email)
     ? email
     : null
+}
+
+/** What staff may change of a volunteer: all but their races, set on each race. */
+export type VolunteerDetails = Omit<SignUp, 'races' | 'email'> & {
+  /** Null for none: one who signed up before email was asked may have none. */
+  email: string | null
+}
+
+/**
+ * A volunteer's details as staff send them, tidied as a sign-up is, or
+ * what's wrong with them; no email at all is allowed (user, 2027-01-01).
+ */
+export function readDetails(
+  input: Record<string, unknown>,
+): { details: VolunteerDetails } | { problem: string } {
+  const none = input.email === null || input.email === ''
+  const read = readSignUp({
+    ...input,
+    email: none ? 'none@example.com' : input.email,
+    races: [],
+  })
+  if ('problem' in read) return read
+  const { firstName, lastName, phone, email, likes } = read.signUp
+  return {
+    details: { firstName, lastName, phone, email: none ? null : email, likes },
+  }
 }
 
 /** A sign-up as sent, tidied, or what's wrong with it. */
@@ -375,6 +402,11 @@ export type Review = (typeof Review)[keyof typeof Review]
 const reviewPath = (id: number, review: Review) =>
   `${VOLUNTEERS_PATH}/${id}/${review}`
 export const approvePath = (id: number) => reviewPath(id, Review.APPROVE)
+/**
+ * One volunteer, for staff to change (POST their details) or take off the
+ * list (DELETE) (user, 2027-01-01).
+ */
+export const volunteerPath = (id: number) => `${VOLUNTEERS_PATH}/${id}`
 export const denyPath = (id: number) => reviewPath(id, Review.DENY)
 
 /**
@@ -416,6 +448,9 @@ export interface NewVolunteer extends StaffVolunteer {
 
 /** Someone on the volunteer list, for staff to call or email. */
 export interface ListedVolunteer extends StaffVolunteer {
+  /** Their name in its parts, for staff to change. */
+  firstName: string
+  lastName: string
   /** Null for one who signed up before email was asked. */
   email: string | null
   likes: Job[]
@@ -503,11 +538,17 @@ export interface RaceLeads {
 
 /** Every race's crew from today, for the admin and race leads alike (PLAN D59). */
 export const CREWS_PATH = `${ADMIN_API}/crews`
+/**
+ * One volunteer on one race's crew: POST gives them a job, PUT puts them on
+ * the crew and DELETE takes them off (user, 2027-01-01).
+ */
 export const crewJobPath = (date: string, volunteerId: number) =>
   `${CREWS_PATH}/${date}/${volunteerId}`
 
 export const CrewJobProblem = {
   NO_CREW: "That volunteer isn't on that race's crew.",
+  NO_RACE:
+    "That volunteer can't be put on that race: it isn't on from today, or they're not on the list.",
   NO_JOB: 'Pick a job from the list.',
 } as const
 

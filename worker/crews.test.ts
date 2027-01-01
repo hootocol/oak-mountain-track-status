@@ -14,6 +14,9 @@ import { handle, type Env } from './api'
 import { ACCESS_HEADER, type KeysFor } from './auth'
 import { fakeD1 } from './testing/fakeD1'
 import { AUD, TEAM, fakeAccess } from './testing/access'
+import { fakeSiteKey } from './testing/push'
+import { crewPlacedAlert } from '../shared/crewAlerts'
+import { crewAlertTag, PLACED_KIND } from './crewAlerts'
 
 const SITE = 'https://track.example.org'
 const NOW = new Date('2026-12-30T18:00:00Z')
@@ -30,8 +33,11 @@ let vols: Record<string, number>
 /** The time the site is called at. */
 let now: Date
 
+let SITE_KEY: string
+
 beforeAll(async () => {
   ;({ sign, keysFor } = await fakeAccess())
+  SITE_KEY = await fakeSiteKey()
 })
 
 beforeEach(async () => {
@@ -162,6 +168,135 @@ const KIM = () => ({
   lastName: 'Lee',
   phone: '2055550100',
   likes: ['announcer'],
+})
+
+// Race leads change volunteers on every race, as admins do (user,
+// 2027-01-01: "They have the authority to make changes to volunteers on all
+// races and manage all volunteers").
+describe('putting volunteers on races and taking them off (user, 2027-01-01)', () => {
+  const putOn = (date: string, who: number, as = CHRIS) =>
+    staff('PUT', crewJobPath(date, who), {}, as)
+  const takeOff = (date: string, who: number, as = CHRIS) =>
+    staff('DELETE', crewJobPath(date, who), {}, as)
+  const onCrew = async (date: string) =>
+    (
+      await env.DB.prepare(
+        'SELECT volunteer_id FROM crew WHERE race_date = ? ORDER BY volunteer_id',
+      )
+        .bind(date)
+        .all<{ volunteer_id: number }>()
+    ).results.map((row) => row.volunteer_id)
+  const queued = async () =>
+    (
+      await env.DB.prepare(
+        'SELECT tag, topic, message FROM push_alert ORDER BY id',
+      ).all<{ tag: string; topic: string; message: string }>()
+    ).results.map((row) => ({ ...row, message: JSON.parse(row.message) }))
+
+  it("lets a race lead put a volunteer on any race, even one they don't lead", async () => {
+    const reply = await putOn('2027-03-20', vols.Pat)
+    expect(reply.status).toBe(200)
+    const { races } = await json(reply)
+    const race = races.find((r: { date: string }) => r.date === '2027-03-20')
+    const pat = race.crew.find((m: { id: number }) => m.id === vols.Pat)
+    expect(pat).toMatchObject({ job: null, answer: null })
+    expect(race.crew).toHaveLength(2)
+    // Again changes nothing.
+    expect((await putOn('2027-03-20', vols.Pat, ANNE)).status).toBe(200)
+    expect(await onCrew('2027-03-20')).toEqual([vols.Kim, vols.Pat])
+  })
+
+  it('takes a volunteer off a race, and only that race', async () => {
+    const reply = await takeOff('2027-03-20', vols.Kim, DANA)
+    expect(reply.status).toBe(200)
+    expect(await onCrew('2027-03-20')).toEqual([])
+    expect(await onCrew('2027-03-06')).toContain(vols.Kim)
+  })
+
+  it("puts no one on a race that isn't on or is over, nor a denied or unknown volunteer", async () => {
+    for (const [date, who] of [
+      ['2027-03-13', vols.Pat],
+      ['2026-12-20', vols.Pat],
+      ['2027-04-01', vols.Pat],
+      ['2027-03-20', vols.Den],
+      ['2027-03-20', vols.Kim + 99],
+    ] as [string, number][]) {
+      const response = await putOn(date, who)
+      expect(response.status).toBe(404)
+    }
+    expect(await onCrew('2027-03-20')).toEqual([vols.Kim])
+    expect(await onCrew('2027-03-13')).toEqual([vols.Kim])
+  })
+
+  it("takes no one off a race that's over, or one they aren't on", async () => {
+    for (const [date, who] of [
+      ['2026-12-20', vols.Kim],
+      ['2027-03-20', vols.Pat],
+    ] as [string, number][]) {
+      const response = await takeOff(date, who)
+      expect(response.status).toBe(404)
+      expect(await response.json()).toEqual({ error: CrewJobProblem.NO_CREW })
+    }
+    expect(await onCrew('2026-12-20')).toEqual([vols.Kim])
+  })
+
+  // The volunteer is told, as a race lead or admin made the change (user,
+  // 2027-01-01: "Alert their phone").
+  it('tells the volunteer, by name of whoever did it', async () => {
+    env.VAPID_KEY = SITE_KEY
+    await putOn('2027-03-20', vols.Pat)
+    await takeOff('2027-03-06', vols.Kim, OPERATOR)
+    expect(await queued()).toEqual([
+      {
+        tag: crewAlertTag('2027-03-20', PLACED_KIND, vols.Pat),
+        topic: volunteerTopic(vols.Pat),
+        message: crewPlacedAlert('2027-03-20', 'Chris T.', true),
+      },
+      {
+        tag: crewAlertTag('2027-03-06', PLACED_KIND, vols.Kim),
+        topic: volunteerTopic(vols.Kim),
+        message: crewPlacedAlert('2027-03-06', 'Mark M.', false),
+      },
+    ])
+    expect(crewPlacedAlert('2027-03-20', 'Chris T.', true)).toMatchObject({
+      title: 'On a race crew: Sat, Mar 20',
+      body: "Chris T. put you on this race's crew. Tap if you can't make it.",
+    })
+    expect(crewPlacedAlert('2027-03-06', 'Mark M.', false).body).toBe(
+      "Mark M. took you off this race's crew. Tap to see your races.",
+    )
+  })
+
+  it('tells them nothing when the change is undone before it goes, or changes nothing', async () => {
+    env.VAPID_KEY = SITE_KEY
+    await putOn('2027-03-20', vols.Pat)
+    await takeOff('2027-03-20', vols.Pat)
+    await putOn('2027-03-06', vols.Kim)
+    expect(await queued()).toEqual([])
+  })
+
+  it('names the track staff for someone with no name', async () => {
+    env.VAPID_KEY = SITE_KEY
+    await env.DB.prepare('DELETE FROM person WHERE email = ?')
+      .bind(OPERATOR)
+      .run()
+    await putOn('2027-03-20', vols.Pat, OPERATOR)
+    const [{ message }] = await queued()
+    expect(message.body).toMatch(/^Track staff put you on/)
+  })
+
+  it('is for staff only', async () => {
+    const response = await handle(
+      new Request(SITE + crewJobPath('2027-03-20', vols.Pat), {
+        method: 'PUT',
+        headers: { Origin: SITE },
+      }),
+      env,
+      { now: () => now, keysFor },
+    )
+    expect(response.status).toBe(403)
+    expect(await onCrew('2027-03-20')).toEqual([vols.Kim])
+  })
 })
 
 describe("a race lead's crews (PLAN item 19)", () => {

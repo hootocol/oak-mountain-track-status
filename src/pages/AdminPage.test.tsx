@@ -11,6 +11,7 @@ import {
   SignedUpIn,
   approvePath,
   crewLevel,
+  volunteerPath,
   type LeadCrew,
   type ListedVolunteer,
   type NewVolunteer,
@@ -4062,6 +4063,8 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
   ): ListedVolunteer => ({
     id,
     name,
+    firstName: name.split(' ')[0],
+    lastName: name.split(' ').slice(1).join(' '),
     phone: '2055550142',
     email: null,
     signedUp: '2026-12-15T02:14:00Z',
@@ -4715,6 +4718,251 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
     ).toBeTruthy()
   })
 
+  // Race leads manage every volunteer and every race, as admins do (user,
+  // 2027-01-01: "They have the authority to make changes to volunteers on
+  // all races and manage all volunteers").
+  describe('managing volunteers (user, 2027-01-01)', () => {
+    const SARAH = listed(20, 'Sarah Mitchell', {
+      email: 'sarah@example.com',
+      signedUpIn: SignedUpIn.APP,
+      likes: [Job.FINISH, Job.STAGING],
+      races: [DATE],
+      isNew: true,
+    })
+    const KIM_LISTED = listed(KIM.id, 'Kim Lee', {
+      phone: KIM.phone,
+      email: 'kim@example.com',
+      races: [DATE],
+    })
+    const LEE = listed(21, 'Lee Carter', { phone: '2055550177' })
+    const card = () =>
+      within(screen.getByRole('region', { name: W.VOLUNTEERS }))
+    const row = (name: string) => card().getByRole('listitem', { name })
+
+    it('lists everyone on the volunteer list, to find, filter and email', async () => {
+      await openRaces(staffed([KIM, PAT], { volunteerList: [SARAH, LEE] }))
+      expect(await card().findByText(W.listIntro(2))).toBeTruthy()
+      const sarah = within(row('Sarah Mitchell'))
+      expect(sarah.getByText(W.NEW)).toBeTruthy()
+      expect(sarah.getByText(W.likes(['Finish line', 'Staging']))).toBeTruthy()
+      expect(sarah.getByText(W.helpingAt(['Dec 19']))).toBeTruthy()
+      // Signed up at 8:14 pm on Dec 14, the track's time.
+      expect(sarah.getByText(W.joined('Dec 14', SignedUpIn.APP))).toBeTruthy()
+      expect(within(row('Lee Carter')).getByText(W.NO_RACES)).toBeTruthy()
+      expect(within(row('Lee Carter')).getByText(W.NO_EMAIL)).toBeTruthy()
+      expect(
+        card()
+          .getByRole('link', { name: W.emailThem(1) })
+          .getAttribute('href'),
+      ).toContain('bcc=sarah@example.com')
+    })
+
+    it('finds by name or number, and shows those on no race yet', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [SARAH, LEE] }),
+      )
+      const find = await card().findByLabelText(W.FIND)
+      await user.type(find, '555-0177')
+      expect(
+        card().queryByRole('listitem', { name: 'Sarah Mitchell' }),
+      ).toBeNull()
+      expect(row('Lee Carter')).toBeTruthy()
+      await user.clear(find)
+      await user.type(find, 'sarah')
+      expect(row('Sarah Mitchell')).toBeTruthy()
+      expect(card().queryByRole('listitem', { name: 'Lee Carter' })).toBeNull()
+      await user.clear(find)
+      await user.type(find, 'nobody')
+      expect(card().getByText(W.NONE_FOUND)).toBeTruthy()
+      await user.clear(find)
+      await user.click(card().getByRole('button', { name: W.noRacesYet(1) }))
+      expect(
+        card().queryByRole('listitem', { name: 'Sarah Mitchell' }),
+      ).toBeNull()
+      expect(row('Lee Carter')).toBeTruthy()
+      await user.click(card().getByRole('button', { name: W.everyone(2) }))
+      expect(row('Sarah Mitchell')).toBeTruthy()
+    })
+
+    it('shows in the off-season, with no race on', async () => {
+      await openRaces(
+        staffed([], { races: [], crews: { races: [] }, volunteerList: [LEE] }),
+      )
+      expect(await card().findByText(W.listIntro(1))).toBeTruthy()
+      expect(row('Lee Carter')).toBeTruthy()
+    })
+
+    it("fixes a volunteer's details", async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [SARAH, LEE] }),
+      )
+      await user.click(
+        await card().findByRole('button', {
+          name: W.changeLabel('Sarah Mitchell'),
+        }),
+      )
+      const sheet = inSheet()
+      expect(
+        sheet.getByRole('heading', { name: 'Sarah Mitchell' }),
+      ).toBeTruthy()
+      const last = sheet.getByLabelText(W.LAST_NAME)
+      await user.clear(last)
+      await user.type(last, 'Mitchell-Cole')
+      await user.click(sheet.getByRole('button', { name: 'Staging' }))
+      await user.click(sheet.getByRole('button', { name: 'Setup' }))
+      await user.click(sheet.getByRole('button', { name: W.SAVE }))
+      expect(
+        // Beside Save, in view.
+        await region(inSheet(), W.PERSON_DETAILS).findByText(
+          W.detailsSaved('Sarah Mitchell-Cole'),
+        ),
+      ).toBeTruthy()
+      expect(lastChange()).toEqual({
+        method: Method.POST,
+        path: volunteerPath(20),
+        body: {
+          firstName: 'Sarah',
+          lastName: 'Mitchell-Cole',
+          phone: '(205) 555-0142',
+          email: 'sarah@example.com',
+          // In the sign-up's order.
+          likes: [Job.SETUP, Job.FINISH],
+        },
+      })
+      expect(row('Sarah Mitchell-Cole')).toBeTruthy()
+    })
+
+    it('keeps no email as none, and says what was wrong', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [SARAH] }),
+      )
+      await user.click(
+        await card().findByRole('button', {
+          name: W.changeLabel('Sarah Mitchell'),
+        }),
+      )
+      await user.clear(inSheet().getByLabelText(W.EMAIL_ADDRESS))
+      site.failNext.set(volunteerPath(20), 'Not now.')
+      await user.click(inSheet().getByRole('button', { name: W.SAVE }))
+      expect((await inSheet().findByRole('alert')).textContent).toBe('Not now.')
+      expect((lastChange()!.body as { email: unknown }).email).toBeNull()
+    })
+
+    it('takes a volunteer off one of their races, and puts them on one', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [KIM_LISTED] }),
+      )
+      await user.click(
+        await card().findByRole('button', { name: W.changeLabel('Kim Lee') }),
+      )
+      const races = within(
+        inSheet().getByRole('region', { name: W.THEIR_RACES }),
+      )
+      const when = 'Sat, Dec 19'
+      expect(
+        within(races.getByRole('listitem', { name: when })).getByText(
+          W.NO_POSITION,
+        ),
+      ).toBeTruthy()
+      await user.click(races.getByRole('button', { name: W.takeOffOn(when) }))
+      expect(await races.findByText(W.offRace('Kim Lee', when))).toBeTruthy()
+      expect(lastChange()).toMatchObject({
+        method: Method.DELETE,
+        path: crewJobPath(DATE, KIM.id),
+      })
+      expect(races.getByText(W.NO_RACES)).toBeTruthy()
+      expect(races.getByLabelText(W.PUT_ON_A_RACE)).toHaveDisplayValue(when)
+      await user.click(
+        races.getByRole('button', { name: W.putOnDate('Dec 19') }),
+      )
+      expect(await races.findByText(W.onRace('Kim Lee', when))).toBeTruthy()
+      expect(lastChange()).toMatchObject({
+        method: Method.PUT,
+        path: crewJobPath(DATE, KIM.id),
+      })
+      expect(races.getByText(W.ON_EVERY_RACE)).toBeTruthy()
+    })
+
+    it('takes a volunteer off the list, once asked', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [KIM_LISTED, LEE] }),
+      )
+      await user.click(
+        await card().findByRole('button', { name: W.changeLabel('Kim Lee') }),
+      )
+      await user.click(
+        inSheet().getByRole('button', { name: W.takeOffList('Kim') }),
+      )
+      expect(changes()).toEqual([])
+      await sayYes(user, W.YES_OFF_LIST)
+      expect(await card().findByText(W.offList('Kim Lee'))).toBeTruthy()
+      expect(lastChange()).toEqual({
+        method: Method.DELETE,
+        path: volunteerPath(KIM.id),
+        body: undefined,
+      })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(card().queryByRole('listitem', { name: 'Kim Lee' })).toBeNull()
+    })
+
+    it('puts someone who could help on a race, then takes them off', async () => {
+      const { user, race } = await theRace(
+        staffed([PAT], { volunteerList: [{ ...KIM_LISTED, races: [] }] }),
+      )
+      await user.click(
+        region(race, W.COULD_HELP).getByRole('button', {
+          name: W.putOnLabel('Kim Lee'),
+        }),
+      )
+      // Below the crew, as it says.
+      expect(
+        await region(race, W.COULD_HELP).findByText(W.putOn('Kim Lee')),
+      ).toBeTruthy()
+      expect(lastChange()).toMatchObject({
+        method: Method.PUT,
+        path: crewJobPath(DATE, KIM.id),
+      })
+      // The volunteer list, behind the sheet, has it too.
+      const listed = () =>
+        within(
+          within(
+            screen.getByRole('region', { name: W.VOLUNTEERS, hidden: true }),
+          ).getByRole('listitem', { name: 'Kim Lee', hidden: true }),
+        )
+      await waitFor(() =>
+        expect(listed().getByText(W.helpingAt(['Dec 19']))).toBeTruthy(),
+      )
+      const crew = region(race, W.CREW)
+      await user.click(
+        crew.getByRole('button', { name: W.takeOffLabel('Kim Lee') }),
+      )
+      expect(await race.findByText(W.takenOff('Kim Lee'))).toBeTruthy()
+      expect(lastChange()).toMatchObject({
+        method: Method.DELETE,
+        path: crewJobPath(DATE, KIM.id),
+      })
+      expect(
+        region(race, W.COULD_HELP).getByRole('listitem', { name: 'Kim Lee' }),
+      ).toBeTruthy()
+    })
+
+    it('takes someone in a position off, opening it again', async () => {
+      const { user, race } = await theRace(
+        staffed([KIM, PAT], {
+          volunteerList: [KIM_LISTED, listed(PAT.id, "Pat O'Neil")],
+        }),
+      )
+      const crew = region(race, W.CREW)
+      await user.click(
+        crew.getByRole('button', { name: W.takeOffLabel("Pat O'Neil") }),
+      )
+      expect(await race.findByText(W.takenOff("Pat O'Neil"))).toBeTruthy()
+      expect(crew.getByLabelText(W.who('Registration'))).toHaveDisplayValue(
+        W.OPEN,
+      )
+    })
+  })
+
   describe('for a race lead (user, 2026-12-31: "Race leads should see all races")', () => {
     /** Chris, a race lead, signed in. */
     async function leadSees(start: Partial<FakeSite> = staffed()) {
@@ -4785,6 +5033,26 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
     it('says when there are no races', async () => {
       const { races } = await leadSees(staffed([], { crews: { races: [] } }))
       expect(await within(races).findByText(W.NO_RACES_ON)).toBeTruthy()
+    })
+
+    it('lets them manage every volunteer too (user, 2027-01-01)', async () => {
+      const { user } = await leadSees(
+        staffed([KIM, PAT], {
+          volunteerList: [listed(KIM.id, 'Kim Lee', { races: [DATE] })],
+        }),
+      )
+      const list = within(
+        await screen.findByRole('region', { name: W.VOLUNTEERS }),
+      )
+      await user.click(
+        await list.findByRole('button', { name: W.changeLabel('Kim Lee') }),
+      )
+      await user.click(
+        inSheet().getByRole('button', { name: W.takeOffOn('Sat, Dec 19') }),
+      )
+      expect(
+        await inSheet().findByText(W.offRace('Kim Lee', 'Sat, Dec 19')),
+      ).toBeTruthy()
     })
 
     it('keeps New volunteers at the top of their page', async () => {

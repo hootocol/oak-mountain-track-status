@@ -20,6 +20,7 @@ import {
   VolunteerWarning,
   crewLevel,
   isVolunteerToken,
+  readDetails,
   readSignUp,
   signedUpInOf,
   staffName,
@@ -596,13 +597,17 @@ const LIST_ROUTE = adminRoute(VOLUNTEER_LIST_PATH)
 const REVIEW_ROUTE = new RegExp(
   `^${adminRoute(VOLUNTEERS_PATH)}/(\\d+)/(${Review.APPROVE}|${Review.DENY})$`,
 )
+const ONE_ROUTE = new RegExp(`^${adminRoute(VOLUNTEERS_PATH)}/(\\d+)$`)
 
 /**
  * Whether a race lead may reach this admin address: they approve too, and
  * see the whole list to fill their races (user, 2026-12-31).
  */
 export const isVolunteerAdmin = (route: string) =>
-  route === NEW_ROUTE || route === LIST_ROUTE || REVIEW_ROUTE.test(route)
+  route === NEW_ROUTE ||
+  route === LIST_ROUTE ||
+  REVIEW_ROUTE.test(route) ||
+  ONE_ROUTE.test(route)
 
 /** SQL for what staff see of volunteer `v`, with races from `?1`. */
 const staffColumns = (coming = false) => `v.id, v.first_name, v.last_name,
@@ -666,6 +671,8 @@ async function volunteerList(
     .all<Record<string, unknown>>()
   return results.map((row) => ({
     ...staffVolunteer(row),
+    firstName: row.first_name as string,
+    lastName: row.last_name as string,
     email: (row.email as string | null) ?? null,
     likes: JSON.parse(row.likes as string) as Job[],
     isNew: row.state === VolunteerState.NEW,
@@ -691,6 +698,43 @@ export async function volunteersAdmin(
   }
   if (route === LIST_ROUTE) {
     allow(request, Method.GET)
+    return reply({ volunteers: await volunteerList(env, today) })
+  }
+  const one = ONE_ROUTE.exec(route)
+  if (one) {
+    // Race leads as admins (user, 2027-01-01: "manage all volunteers"). A
+    // denied one stays as it is, so its phone and number stay closed.
+    allow(request, Method.POST, Method.DELETE)
+    const id = Number(one[1])
+    const onList = await env.DB.prepare(
+      'SELECT 1 FROM volunteer WHERE id = ? AND state != ?',
+    )
+      .bind(id, VolunteerState.DENIED)
+      .first()
+    if (onList === null) throw new Problem(404, CrewProblem.NO_VOLUNTEER)
+    if (request.method === Method.DELETE) {
+      // Off the list as when they leave it themselves: they may sign up again.
+      await env.DB.batch(removeVolunteer(env, id))
+    } else {
+      const read = readDetails(await body(request))
+      if ('problem' in read) throw new Problem(400, read.problem)
+      const { firstName, lastName, phone, email, likes } = read.details
+      // Staff's word, so an approved volunteer stays approved.
+      await env.DB.prepare(
+        `UPDATE volunteer SET first_name = ?, last_name = ?, phone = ?,
+           email = ?, likes = ? WHERE id = ? AND state != ?`,
+      )
+        .bind(
+          firstName,
+          lastName,
+          phone,
+          email,
+          JSON.stringify(likes),
+          id,
+          VolunteerState.DENIED,
+        )
+        .run()
+    }
     return reply({ volunteers: await volunteerList(env, today) })
   }
   const review = REVIEW_ROUTE.exec(route)

@@ -5,6 +5,7 @@ import {
   Review,
   VOLUNTEERS_PATH,
   VOLUNTEER_LIST_PATH,
+  CrewProblem,
   CrewAnswer,
   CrewJobProblem,
   crewLevel,
@@ -332,6 +333,93 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       }
       if (`${method} ${url.pathname}` === `${Method.GET} ${CREWS_PATH}`) {
         return reply(site.crews)
+      }
+      if (
+        (method === Method.PUT || method === Method.DELETE) &&
+        url.pathname.startsWith(`${CREWS_PATH}/`)
+      ) {
+        const [date, id] = url.pathname.slice(CREWS_PATH.length + 1).split('/')
+        const volunteer = site.volunteerList.find((v) => v.id === Number(id))
+        const race = site.crews.races.find((r) => r.date === date)
+        // As the real site: a race on from today, and someone on the list.
+        if (!race || !volunteer)
+          return reply({ error: CrewJobProblem.NO_RACE }, 404)
+        const others = race.crew.filter((m) => m.id !== volunteer.id)
+        const crew: CrewMember[] =
+          method === Method.DELETE
+            ? others
+            : race.crew.some((m) => m.id === volunteer.id)
+              ? race.crew
+              : [
+                  ...race.crew,
+                  {
+                    id: volunteer.id,
+                    firstName: volunteer.firstName,
+                    lastName: volunteer.lastName,
+                    phone: volunteer.phone,
+                    likes: volunteer.likes,
+                    job: null,
+                    isNew: volunteer.isNew,
+                    reminders: false,
+                    answer: null,
+                  },
+                ]
+        site.crews = {
+          races: site.crews.races.map((r) =>
+            r.date === date ? withCrew(r, crew) : r,
+          ),
+        }
+        site.volunteerList = site.volunteerList.map((v) =>
+          v.id !== volunteer.id
+            ? v
+            : {
+                ...v,
+                races:
+                  method === Method.DELETE
+                    ? v.races.filter((d) => d !== date)
+                    : [...new Set([...v.races, date])].sort(),
+              },
+        )
+        return reply(site.crews)
+      }
+      const oneVolunteer = new RegExp(`^${VOLUNTEERS_PATH}/(\\d+)$`).exec(
+        url.pathname,
+      )
+      if (oneVolunteer) {
+        const id = Number(oneVolunteer[1])
+        if (!site.volunteerList.some((v) => v.id === id))
+          return reply({ error: CrewProblem.NO_VOLUNTEER }, 404)
+        if (method === Method.DELETE) {
+          site.volunteerList = site.volunteerList.filter((v) => v.id !== id)
+          site.crews = {
+            races: site.crews.races.map((race) =>
+              withCrew(
+                race,
+                race.crew.filter((member) => member.id !== id),
+              ),
+            ),
+          }
+        } else {
+          const sent = body as {
+            firstName: string
+            lastName: string
+            phone: string
+            email: string | null
+            likes: Job[]
+          }
+          const phone = sent.phone.replace(/\D/g, '')
+          site.volunteerList = site.volunteerList.map((v) =>
+            v.id !== id
+              ? v
+              : {
+                  ...v,
+                  ...sent,
+                  phone,
+                  name: `${sent.firstName} ${sent.lastName}`,
+                },
+          )
+        }
+        return reply({ volunteers: site.volunteerList })
       }
       if (method === Method.POST && url.pathname.startsWith(`${CREWS_PATH}/`)) {
         const [date, id] = url.pathname.slice(CREWS_PATH.length + 1).split('/')

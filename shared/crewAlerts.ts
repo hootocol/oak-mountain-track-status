@@ -43,6 +43,26 @@ export const crewChangeAlert = (
     changeBody(race),
   )
 
+/** Who put a volunteer on a crew, or took them off, when they have no name. */
+export const TRACK_STAFF = 'Track staff'
+
+/**
+ * To a volunteer a race lead or admin put on the race on `date`, or took
+ * off it (`on`) (user, 2027-01-01: "Alert their phone"), naming who did.
+ */
+export const crewPlacedAlert = (
+  date: string,
+  who: string | null,
+  on: boolean,
+): Alert =>
+  crewAlert(
+    date,
+    on ? 'On a race crew' : 'Off a race crew',
+    on
+      ? `${who ?? TRACK_STAFF} put you on this race's crew. Tap if you can't make it.`
+      : `${who ?? TRACK_STAFF} took you off this race's crew. Tap to see your races.`,
+  )
+
 /** To the crew of a makeup that's dropped (its race moved or is back on). */
 export const makeupOffAlert = (date: string): Alert =>
   crewAlert(

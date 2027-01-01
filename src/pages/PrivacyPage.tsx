@@ -79,11 +79,13 @@ export function PrivacyPage() {
           internet address with that day's key, which can't be traced back to
           the address after the day. Cloudflare's check that you're a person
           sees your internet address and browser. "Take me off the volunteer
-          list", on the sign-up, deletes your name, number and email. If track
-          staff deny a sign-up as fake or a duplicate, the site deletes its
-          email and jobs but keeps its name and number, so that phone can't sign
-          up again, and nor can the number unless a volunteer staff approved has
-          it.
+          list", on the sign-up, deletes your name, number and email; track
+          staff and race leads can do the same, fix your details, or put you on
+          a race or take you off one, and your phone is told if you turned on
+          reminders. If track staff deny a sign-up as fake or a duplicate, the
+          site deletes its email and jobs but keeps its name and number, so that
+          phone can't sign up again, and nor can the number unless a volunteer
+          staff approved has it.
         </li>
         <li>
           <strong>Track cameras.</strong> The track's Blink cameras take photos

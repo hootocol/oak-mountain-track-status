@@ -1,0 +1,386 @@
+import { useId, useRef, useState, type FormEvent } from 'react'
+import {
+  JOB_NAMES,
+  formatPhone,
+  type Job,
+  type LeadCrew,
+  type ListedVolunteer,
+} from '../../../shared/crew'
+import { CrewAnswer } from '../../../shared/crewReminders'
+import {
+  formatDayMonth,
+  formatShortDate,
+  trackDate,
+} from '../../../shared/trackTime'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { Sheet } from '../../components/Sheet'
+import { GroupEmail, NameLine, Part, Reach, Said } from './StaffingParts'
+import { StaffingWords as W } from './staffingWords'
+import {
+  ABOUT_LIST,
+  aboutDetails,
+  aboutVolunteer,
+  type Staffing,
+} from './useStaffing'
+
+const JOBS = Object.keys(JOB_NAMES) as Job[]
+
+/** The list's two views: everyone, or those on no race yet. */
+const Show = { EVERYONE: 'everyone', NO_RACES: 'no-races' } as const
+type Show = (typeof Show)[keyof typeof Show]
+
+/** A volunteer found by `query`: part of their name, or of their number. */
+function matches(volunteer: ListedVolunteer, query: string) {
+  const words = query.trim().toLowerCase()
+  const digits = query.replace(/\D/g, '')
+  return (
+    words === '' ||
+    volunteer.name.toLowerCase().includes(words) ||
+    (digits !== '' && volunteer.phone.includes(digits))
+  )
+}
+
+/** "Joined Dec 30, in the app", in the track's time. */
+const joinedLine = (volunteer: ListedVolunteer) =>
+  W.joined(
+    formatDayMonth(trackDate(new Date(volunteer.signedUp))),
+    volunteer.signedUpIn,
+  )
+
+/**
+ * Everyone on the volunteer list, to find, call or email, and to change
+ * (user, 2027-01-01: race leads "have the authority to make changes to
+ * volunteers on all races and manage all volunteers"; mockup "The
+ * volunteer list"). It shows in the off-season too, with no race on.
+ */
+export function VolunteerList({ staffing }: { staffing: Staffing }) {
+  const id = useId()
+  const card = useRef<HTMLElement>(null)
+  const [query, setQuery] = useState('')
+  const [show, setShow] = useState<Show>(Show.EVERYONE)
+  const [openId, setOpenId] = useState<number | null>(null)
+  const { loaded, error } = staffing
+  const everyone = loaded?.volunteers ?? []
+  const noRaces = everyone.filter((v) => v.races.length === 0)
+  const shown = (show === Show.NO_RACES ? noRaces : everyone).filter((v) =>
+    matches(v, query),
+  )
+  // Gone from the list, as when taken off it, their sheet closes.
+  const open = everyone.find((v) => v.id === openId)
+  return (
+    <section className="admin-card" aria-labelledby={id} ref={card}>
+      <h2 id={id} className="admin-card__title">
+        {W.VOLUNTEERS}
+      </h2>
+      <div className="staffing">
+        <Said staffing={staffing} about={ABOUT_LIST} />
+        {error ? (
+          <p className="staffing__error" role="alert">
+            {error}
+          </p>
+        ) : loaded === null ? (
+          <p className="muted">{W.LOADING}</p>
+        ) : everyone.length === 0 ? (
+          <p className="muted">{W.NO_LIST}</p>
+        ) : (
+          <>
+            <p className="muted">{W.listIntro(everyone.length)}</p>
+            <label className="staffing__field">
+              {W.FIND}
+              <input
+                type="search"
+                placeholder={W.FIND_HINT}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+            <p className="staffing__chips">
+              {[
+                [Show.EVERYONE, W.everyone(everyone.length)],
+                [Show.NO_RACES, W.noRacesYet(noRaces.length)],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={show === value}
+                  onClick={() => setShow(value as Show)}
+                >
+                  {label}
+                </button>
+              ))}
+            </p>
+            {shown.length === 0 ? (
+              <p className="muted">{W.NONE_FOUND}</p>
+            ) : (
+              <>
+                <GroupEmail emails={shown.map((v) => v.email)} />
+                <ul className="staffing__list">
+                  {shown.map((v) => (
+                    <li key={v.id} aria-label={v.name}>
+                      <NameLine name={v.name} isNew={v.isNew} />
+                      {v.likes.length > 0 && (
+                        <p className="muted">
+                          {W.likes(v.likes.map((job) => JOB_NAMES[job]))}
+                        </p>
+                      )}
+                      <p className="muted">
+                        {v.races.length === 0
+                          ? W.NO_RACES
+                          : W.helpingAt(v.races.map(formatDayMonth))}
+                      </p>
+                      <p className="muted">{joinedLine(v)}</p>
+                      <Reach name={v.name} phone={v.phone} email={v.email}>
+                        <button
+                          type="button"
+                          className="button button--plate"
+                          aria-label={W.changeLabel(v.name)}
+                          onClick={() => {
+                            staffing.refresh()
+                            setOpenId(v.id)
+                          }}
+                        >
+                          {W.CHANGE}
+                        </button>
+                      </Reach>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+      </div>
+      {open && (
+        <Sheet
+          heading={open.name}
+          subheading={joinedLine(open)}
+          returnFocus={card}
+          onClose={() => setOpenId(null)}
+        >
+          <VolunteerSheet
+            // A fresh form for each volunteer, and after their details change.
+            key={`${open.id}-${open.name}-${open.phone}-${open.email}`}
+            volunteer={open}
+            staffing={staffing}
+          />
+        </Sheet>
+      )}
+    </section>
+  )
+}
+
+/**
+ * One volunteer, to change (mockup "One volunteer"): their details, the
+ * races they're on, and taking them off the list.
+ */
+function VolunteerSheet({
+  volunteer,
+  staffing,
+}: {
+  volunteer: ListedVolunteer
+  staffing: Staffing
+}) {
+  const { busy } = staffing
+  const races = [...(staffing.loaded?.crews.values() ?? [])]
+  const on = races.filter((race) => memberOf(race, volunteer.id))
+  const off = races.filter((race) => !memberOf(race, volunteer.id))
+  const place = (date: string, isOn: boolean) =>
+    void staffing.placeOnRace(
+      aboutVolunteer(volunteer.id),
+      date,
+      volunteer.id,
+      isOn,
+      (isOn ? W.onRace : W.offRace)(volunteer.name, formatShortDate(date)),
+    )
+  const [picked, setPicked] = useState<string | null>(null)
+  const putOn = off.find((race) => race.date === picked) ?? off[0]
+  const [asking, setAsking] = useState(false)
+  const offButton = useRef<HTMLButtonElement>(null)
+  return (
+    <div className="staffing">
+      <Details volunteer={volunteer} staffing={staffing} />
+      <Part title={W.THEIR_RACES}>
+        {on.length === 0 ? (
+          <p className="muted">{W.NO_RACES}</p>
+        ) : (
+          <ul className="staffing__list">
+            {on.map((race) => {
+              const member = memberOf(race, volunteer.id)!
+              const when = formatShortDate(race.date)
+              return (
+                <li key={race.date} aria-label={when}>
+                  <p className="staffing__name">{when}</p>
+                  <p className="muted">
+                    {[
+                      member.job === null
+                        ? W.NO_POSITION
+                        : JOB_NAMES[member.job],
+                      member.answer === CrewAnswer.YES && W.COMING,
+                      member.answer === CrewAnswer.NO && W.CANT,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </p>
+                  <button
+                    type="button"
+                    className="button button--quiet"
+                    disabled={busy}
+                    aria-label={W.takeOffOn(when)}
+                    onClick={() => place(race.date, false)}
+                  >
+                    {W.TAKE_OFF}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {putOn === undefined ? (
+          <p className="muted">{W.ON_EVERY_RACE}</p>
+        ) : (
+          <>
+            <label className="staffing__field">
+              {W.PUT_ON_A_RACE}
+              <select
+                value={putOn.date}
+                disabled={busy}
+                onChange={(event) => setPicked(event.target.value)}
+              >
+                {off.map((race) => (
+                  <option key={race.date} value={race.date}>
+                    {formatShortDate(race.date)}
+                    {race.name === null ? '' : `: ${race.name}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="button button--plate"
+              disabled={busy}
+              onClick={() => place(putOn.date, true)}
+            >
+              {W.putOnDate(formatDayMonth(putOn.date))}
+            </button>
+            <p className="muted">{W.PUT_ON_NOTE}</p>
+          </>
+        )}
+        <Said staffing={staffing} about={aboutVolunteer(volunteer.id)} />
+      </Part>
+      <Part title={W.OFF_LIST}>
+        <p className="muted">{W.OFF_LIST_NOTE}</p>
+        <button
+          ref={offButton}
+          type="button"
+          className="button button--danger"
+          disabled={busy}
+          onClick={() => setAsking(true)}
+        >
+          {W.takeOffList(volunteer.firstName)}
+        </button>
+      </Part>
+      {asking && (
+        <ConfirmDialog
+          title={W.askOffList(volunteer.name)}
+          body={W.OFF_LIST_NOTE}
+          yes={W.YES_OFF_LIST}
+          no={W.KEEP}
+          onYes={() => {
+            setAsking(false)
+            void staffing.removeVolunteer(
+              volunteer.id,
+              W.offList(volunteer.name),
+            )
+          }}
+          onNo={() => setAsking(false)}
+          returnFocus={offButton}
+        />
+      )}
+    </div>
+  )
+}
+
+const memberOf = (race: LeadCrew, id: number) =>
+  race.crew.find((member) => member.id === id)
+
+/** A volunteer's details, to fix as they'd fill in the sign-up. */
+function Details({
+  volunteer,
+  staffing,
+}: {
+  volunteer: ListedVolunteer
+  staffing: Staffing
+}) {
+  const [firstName, setFirstName] = useState(volunteer.firstName)
+  const [lastName, setLastName] = useState(volunteer.lastName)
+  const [phone, setPhone] = useState(formatPhone(volunteer.phone))
+  const [email, setEmail] = useState(volunteer.email ?? '')
+  const [likes, setLikes] = useState<Job[]>(volunteer.likes)
+  const save = (event: FormEvent) => {
+    event.preventDefault()
+    void staffing.saveVolunteer(
+      volunteer.id,
+      {
+        firstName,
+        lastName,
+        phone,
+        // None at all is kept as none: an older sign-up may have none.
+        email: email.trim() === '' ? null : email,
+        // In the sign-up's order, as the site keeps them.
+        likes: JOBS.filter((job) => likes.includes(job)),
+      },
+      W.detailsSaved(`${firstName.trim()} ${lastName.trim()}`),
+    )
+  }
+  const fields = [
+    [W.FIRST_NAME, firstName, setFirstName, 'text'],
+    [W.LAST_NAME, lastName, setLastName, 'text'],
+    [W.MOBILE, phone, setPhone, 'tel'],
+    [W.EMAIL_ADDRESS, email, setEmail, 'email'],
+  ] as const
+  return (
+    <Part title={W.PERSON_DETAILS}>
+      <form onSubmit={save}>
+        {fields.map(([label, value, set, type]) => (
+          <label key={label} className="staffing__field">
+            {label}
+            <input
+              type={type}
+              value={value}
+              onChange={(event) => set(event.target.value)}
+            />
+          </label>
+        ))}
+        <fieldset className="staffing__jobs">
+          <legend>{W.LIKED_JOBS}</legend>
+          <p className="staffing__chips">
+            {JOBS.map((job) => (
+              <button
+                key={job}
+                type="button"
+                aria-pressed={likes.includes(job)}
+                onClick={() =>
+                  setLikes((now) =>
+                    now.includes(job)
+                      ? now.filter((other) => other !== job)
+                      : [...now, job],
+                  )
+                }
+              >
+                {JOB_NAMES[job]}
+              </button>
+            ))}
+          </p>
+        </fieldset>
+        <button
+          type="submit"
+          className="button button--plate"
+          disabled={staffing.busy}
+        >
+          {W.SAVE}
+        </button>
+        <Said staffing={staffing} about={aboutDetails(volunteer.id)} />
+      </form>
+    </Part>
+  )
+}

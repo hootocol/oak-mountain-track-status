@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import {
   JOB_NAMES,
   type CrewMember,
+  type Crews,
   type Job,
   type LeadCrew,
   type ListedVolunteer,
   type RaceLeads,
+  type VolunteerDetails,
 } from '../../../shared/crew'
 import { formatTrackDate } from '../../../shared/trackTime'
 import { ApiError, api, messageOf } from '../../api'
@@ -18,15 +20,30 @@ interface Loaded {
   volunteers: ListedVolunteer[]
 }
 
-/** What was said last, and about which race, so another race doesn't show it. */
+/**
+ * What was said last, and what about: a race's date, or a volunteer
+ * (`aboutVolunteer`) or the list (`ABOUT_LIST`), so another doesn't show it.
+ */
 interface Said {
-  date: string
+  about: string
   text: string
   /** A problem, shown as an alert, rather than what was done. */
   failed: boolean
 }
 
 export type Staffing = ReturnType<typeof useStaffing>
+
+/** What's said about one volunteer, in their sheet. */
+export const aboutVolunteer = (id: number) => `volunteer-${id}`
+/** What's said about their details, beside Save. */
+export const aboutDetails = (id: number) => `${aboutVolunteer(id)}-details`
+/** What's said about a race's Could help, as one put on it. */
+export const aboutHelping = (date: string) => `${date}-help`
+/** What's said about the volunteer list, as one taken off it. */
+export const ABOUT_LIST = 'volunteers'
+
+const byDate = (crews: Crews) =>
+  new Map(crews.races.map((race) => [race.date, race]))
 
 /**
  * The races' staffing, for the race sheets and the lists that open them
@@ -55,7 +72,7 @@ export function useStaffing() {
         if (!live) return
         if (changes.current !== from) return reload()
         setLoaded({
-          crews: new Map(crews.races.map((race) => [race.date, race])),
+          crews: byDate(crews),
           leads,
           volunteers: list.volunteers,
         })
@@ -72,15 +89,15 @@ export function useStaffing() {
     }
   }, [loads])
 
-  /** Runs a change to one race, saying what it did or what went wrong. */
-  const change = async (date: string, work: () => Promise<string>) => {
+  /** Runs a change, saying what it did or what went wrong, `about` it. */
+  const change = async (about: string, work: () => Promise<string>) => {
     setBusy(true)
     setSaid(null)
     changes.current += 1
     try {
-      setSaid({ date, text: await work(), failed: false })
+      setSaid({ about, text: await work(), failed: false })
     } catch (caught) {
-      setSaid({ date, text: messageOf(caught), failed: true })
+      setSaid({ about, text: messageOf(caught), failed: true })
       // The crew may have changed under it, as when someone was denied.
       reload()
     } finally {
@@ -94,8 +111,8 @@ export function useStaffing() {
     loaded,
     error,
     busy,
-    /** What was last said about the race on `date`, if anything. */
-    saidFor: (date: string) => (said?.date === date ? said : null),
+    /** What was last said `about` a race's date, or a volunteer, if anything. */
+    saidFor: (about: string) => (said?.about === about ? said : null),
     reload,
     /** Loads them again for a race's sheet, opened afresh, saying nothing old. */
     refresh: () => {
@@ -127,18 +144,49 @@ export function useStaffing() {
               ),
             )
           })
-        setLoaded(
-          (now) =>
-            now && {
-              ...now,
-              crews: new Map(races.map((race) => [race.date, race])),
-            },
-        )
+        setLoaded((now) => now && { ...now, crews: byDate({ races }) })
         const name = fullName(member)
         if (job === null) return W.saved(name, null)
         return replacing
           ? W.replaced(name, JOB_NAMES[job], fullName(replacing))
           : W.saved(name, JOB_NAMES[job])
+      }),
+    /**
+     * Puts volunteer `id` on the race on `date` (`on`), or takes them off
+     * it, saying `done` `about` the race or the volunteer (user,
+     * 2027-01-01: "Put on or take off a race").
+     */
+    placeOnRace: (
+      about: string,
+      date: string,
+      id: number,
+      on: boolean,
+      done: string,
+    ) =>
+      change(about, async () => {
+        const crews = await (on
+          ? api.putOnCrew(date, id)
+          : api.takeOffCrew(date, id))
+        setLoaded((now) => now && { ...now, crews: byDate(crews) })
+        // The list's races for them change too.
+        reload()
+        return done
+      }),
+    /** Fixes volunteer `id`'s details, which their crews show too. */
+    saveVolunteer: (id: number, details: VolunteerDetails, done: string) =>
+      change(aboutDetails(id), async () => {
+        const { volunteers } = await api.saveVolunteer(id, details)
+        setLoaded((now) => now && { ...now, volunteers })
+        reload()
+        return done
+      }),
+    /** Takes volunteer `id` off the list, and so off every race. */
+    removeVolunteer: (id: number, done: string) =>
+      change(ABOUT_LIST, async () => {
+        const { volunteers } = await api.removeVolunteer(id)
+        setLoaded((now) => now && { ...now, volunteers })
+        reload()
+        return done
       }),
     /** Sets the lead of the race on `date`, or none (`null`). */
     setLead: (date: string, leadId: number | null) =>

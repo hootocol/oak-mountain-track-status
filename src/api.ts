@@ -11,6 +11,8 @@ import {
   VOLUNTEER_LIST_PATH,
   approvePath,
   denyPath,
+  volunteerPath,
+  type VolunteerDetails,
   type CrewSeason,
   type ListedVolunteer,
   type NewVolunteer,
@@ -265,6 +267,23 @@ export const api = {
   crews: () => call<Crews>(CREWS_PATH),
   setCrewJob: (date: string, volunteerId: number, job: Job | null) =>
     call<Crews>(crewJobPath(date, volunteerId), send(Method.POST, { job })),
+  /** Puts a volunteer on a race's crew (user, 2027-01-01). */
+  putOnCrew: (date: string, volunteerId: number) =>
+    call<Crews>(crewJobPath(date, volunteerId), send(Method.PUT, {})),
+  takeOffCrew: (date: string, volunteerId: number) =>
+    call<Crews>(crewJobPath(date, volunteerId), send(Method.DELETE)),
+  /** Fixes a volunteer's details (user, 2027-01-01). */
+  saveVolunteer: (id: number, details: VolunteerDetails) =>
+    call<{ volunteers: ListedVolunteer[] }>(
+      volunteerPath(id),
+      send(Method.POST, details),
+    ),
+  /** Takes a volunteer off the list, and every race. */
+  removeVolunteer: (id: number) =>
+    call<{ volunteers: ListedVolunteer[] }>(
+      volunteerPath(id),
+      send(Method.DELETE),
+    ),
   /** New volunteers, for staff to approve or deny. */
   newVolunteers: () =>
     call<{ volunteers: NewVolunteer[] }>(NEW_VOLUNTEERS_PATH),

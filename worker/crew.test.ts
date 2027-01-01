@@ -21,6 +21,7 @@ import {
   VolunteerWarning,
   approvePath,
   denyPath,
+  volunteerPath,
   volunteerTopic,
 } from '../shared/crew'
 import { CrewAnswer, CrewReminder } from '../shared/crewReminders'
@@ -529,6 +530,120 @@ describe('keeping sign-ups honest (user, 2026-12-30)', () => {
       expect(volunteers.map((v: { id: number }) => v.id)).toEqual([id])
       await signUp(SARAH, 1)
     }
+  })
+})
+
+// Race leads manage every volunteer, as admins do (user, 2027-01-01: "They
+// have the authority to make changes to volunteers on all races and manage
+// all volunteers").
+describe('staff changing a volunteer (user, 2027-01-01)', () => {
+  const FIXED = {
+    firstName: 'Sarah',
+    lastName: 'Mitchell-Cole',
+    phone: '(205) 555-0199',
+    email: 'sarah.cole@example.com',
+    likes: [Job.STAGING, Job.FINISH],
+  }
+  async function sarahApproved() {
+    await staff('POST', PEOPLE_PATH, {
+      name: 'Chris T.',
+      email: LEAD,
+      role: 'lead',
+    })
+    await signUp(SARAH, 1)
+    const [{ id }] = (await json(staff('GET', NEW_VOLUNTEERS_PATH))).volunteers
+    await staff('POST', approvePath(id), {})
+    return id as number
+  }
+  const listed = async (id: number) =>
+    (
+      await json(staff('GET', VOLUNTEER_LIST_PATH, undefined, LEAD))
+    ).volunteers.find((v: { id: number }) => v.id === id)
+
+  it('lets a race lead fix their details, and keeps them approved', async () => {
+    const id = await sarahApproved()
+    const saved = await staff('POST', volunteerPath(id), FIXED, LEAD)
+    expect(saved.status).toBe(200)
+    expect((await json(saved)).volunteers).toHaveLength(1)
+    expect(await listed(id)).toMatchObject({
+      firstName: 'Sarah',
+      lastName: 'Mitchell-Cole',
+      name: 'Sarah Mitchell-Cole',
+      phone: '2055550199',
+      email: 'sarah.cole@example.com',
+      likes: [Job.STAGING, Job.FINISH],
+      isNew: false,
+      races: ['2027-03-06', '2027-03-13'],
+    })
+    // What the volunteer sees of their own sign-up changes too.
+    const mine = (await json(rider('GET', CREW_PATH, undefined, 1))).mine
+    expect(mine).toMatchObject({
+      lastName: 'Mitchell-Cole',
+      phone: '2055550199',
+    })
+  })
+
+  // One who signed up before email was asked has none to keep.
+  it('keeps no email as none', async () => {
+    const id = await sarahApproved()
+    for (const email of ['', null]) {
+      await staff('POST', volunteerPath(id), { ...FIXED, email }, LEAD)
+      expect((await listed(id)).email).toBeNull()
+    }
+    const bad = await staff('POST', volunteerPath(id), { ...FIXED, email: 'x' })
+    expect(bad.status).toBe(400)
+  })
+
+  it('turns away details a sign-up would, and a volunteer not on the list', async () => {
+    const id = await sarahApproved()
+    const bad = await staff('POST', volunteerPath(id), {
+      ...FIXED,
+      phone: '555',
+    })
+    expect(bad.status).toBe(400)
+    expect(await bad.json()).toEqual({ error: SignUpProblem.PHONE })
+    const gone = await staff('POST', volunteerPath(id + 99), FIXED)
+    expect(gone.status).toBe(404)
+    expect(await gone.json()).toEqual({ error: CrewProblem.NO_VOLUNTEER })
+    expect((await listed(id)).lastName).toBe('Mitchell')
+  })
+
+  it('takes a volunteer off the list, races and all', async () => {
+    const id = await sarahApproved()
+    const gone = await staff('DELETE', volunteerPath(id), undefined, LEAD)
+    expect(gone.status).toBe(200)
+    expect((await json(gone)).volunteers).toEqual([])
+    const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM crew').first()
+    expect(left).toEqual({ n: 0 })
+    // Off the list, they can sign up again.
+    expect((await signUp(SARAH, 1)).status).toBe(200)
+  })
+
+  // A denied sign-up is kept so that phone and number can't sign up again:
+  // changing or removing it would undo that.
+  it('leaves a denied one as it is', async () => {
+    const id = await sarahApproved()
+    await staff('POST', denyPath(id), {})
+    for (const [method, sent] of [
+      ['POST', FIXED],
+      ['DELETE', undefined],
+    ] as const) {
+      const response = await staff(method, volunteerPath(id), sent)
+      expect(response.status).toBe(404)
+    }
+    const kept = await env.DB.prepare(
+      'SELECT last_name FROM volunteer WHERE id = ?',
+    )
+      .bind(id)
+      .first()
+    expect(kept).toEqual({ last_name: 'Mitchell' })
+    expect((await signUp(SARAH, 1)).status).toBe(403)
+  })
+
+  it('is for staff only', async () => {
+    const id = await sarahApproved()
+    expect((await rider('POST', volunteerPath(id), FIXED)).status).toBe(403)
+    expect((await rider('DELETE', volunteerPath(id))).status).toBe(403)
   })
 })
 
@@ -1111,6 +1226,8 @@ describe('the volunteer list (user, 2026-12-31)', () => {
       {
         id: id('Kim Lee'),
         name: 'Kim Lee',
+        firstName: 'Kim',
+        lastName: 'Lee',
         phone: '2055550177',
         email: 'kim@example.com',
         signedUp: NOW.toISOString(),
@@ -1122,6 +1239,8 @@ describe('the volunteer list (user, 2026-12-31)', () => {
       {
         id: id('Sarah Mitchell'),
         name: 'Sarah Mitchell',
+        firstName: 'Sarah',
+        lastName: 'Mitchell',
         phone: '2055550142',
         email: 'sarah@example.com',
         signedUp: NOW.toISOString(),

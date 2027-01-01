@@ -16,7 +16,10 @@ export type Skip = (typeof Skip)[keyof typeof Skip]
 
 /** What a crew alert is for: a reminder, or a change to the race. */
 export const CHANGE_KIND = 'change'
-export type CrewAlertKind = CrewReminder | typeof CHANGE_KIND
+/** A volunteer put on the crew, or taken off it, by staff: theirs alone. */
+export const PLACED_KIND = 'placed'
+export type CrewAlertKind =
+  CrewReminder | typeof CHANGE_KIND | typeof PLACED_KIND
 
 /**
  * A crew alert's own tag for one volunteer: the race's crew tag, what it's

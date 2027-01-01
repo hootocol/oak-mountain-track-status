@@ -3,7 +3,6 @@ import {
   JOB_NAMES,
   POSITIONS,
   fillPositions,
-  formatPhone,
   type CrewMember,
   type Job,
   type LeadCrew,
@@ -14,10 +13,11 @@ import { formatTrackDate } from '../../../shared/trackTime'
 import { DatePlate } from '../../components/UpcomingRaces'
 import { Sheet } from '../../components/Sheet'
 import { crewWords, leadWords } from '../volunteerWords'
-import { address, groupEmails } from './emailLinks'
 import { NewVolunteers } from './NewVolunteers'
+import { Call, GroupEmail, NameLine, Part, Reach, Said } from './StaffingParts'
 import { StaffingWords as W, fullName } from './staffingWords'
-import { useStaffing, type Staffing } from './useStaffing'
+import { aboutHelping, useStaffing, type Staffing } from './useStaffing'
+import { VolunteerList } from './VolunteerList'
 
 /** People who could help shown before "Show all". */
 const FIRST_HELPERS = 5
@@ -56,18 +56,10 @@ export function RaceStaffing({
   staffing: Staffing
 }) {
   const { loaded, error, busy } = staffing
-  const said = staffing.saidFor(date)
   const race = loaded?.crews.get(date)
   return (
     <div className="staffing">
-      {said && (
-        <p
-          className={said.failed ? 'staffing__error' : 'staffing__said'}
-          role={said.failed ? 'alert' : 'status'}
-        >
-          {said.text}
-        </p>
-      )}
+      <Said staffing={staffing} about={date} />
       {error ? (
         <p className="staffing__error" role="alert">
           {error}
@@ -80,23 +72,15 @@ export function RaceStaffing({
         <>
           <Lead date={date} staffing={staffing} />
           <Crew race={race} busy={busy} staffing={staffing} />
-          <CouldHelp race={race} volunteers={loaded.volunteers} />
+          <CouldHelp
+            race={race}
+            volunteers={loaded.volunteers}
+            busy={busy}
+            staffing={staffing}
+          />
         </>
       )}
     </div>
-  )
-}
-
-/** A part of the sheet, named by its heading. */
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section className="staffing__part" aria-labelledby={id}>
-      <h3 id={id} className="staffing__title">
-        {title}
-      </h3>
-      {children}
-    </section>
   )
 }
 
@@ -141,6 +125,26 @@ function Crew({
   const coming = race.crew.filter((member) => member.answer !== CrewAnswer.NO)
   const give = (member: CrewMember, job: Job | null, replacing?: CrewMember) =>
     void staffing.giveJob(race.date, member, job, replacing)
+  // Off this race, by a race lead as by an admin (user, 2027-01-01).
+  const takeOff = (member: CrewMember) => (
+    <button
+      type="button"
+      className="button button--quiet"
+      disabled={busy}
+      aria-label={W.takeOffLabel(fullName(member))}
+      onClick={() =>
+        void staffing.placeOnRace(
+          race.date,
+          race.date,
+          member.id,
+          false,
+          W.takenOff(fullName(member)),
+        )
+      }
+    >
+      {W.TAKE_OFF}
+    </button>
+  )
   // One one-tap offer per person, on the first open position they like.
   const offered = new Set<CrewMember>()
 
@@ -209,7 +213,11 @@ function Crew({
                       ))}
                     </select>
                   </label>
-                  {member && <Person member={member} asked={race.asked} />}
+                  {member && (
+                    <Person member={member} asked={race.asked}>
+                      {takeOff(member)}
+                    </Person>
+                  )}
                   {fan && (
                     <p className="staffing__offer">
                       <span>{W.suggest(fullName(fan))}</span>
@@ -232,7 +240,9 @@ function Crew({
               {[...unplaced, ...extra].map((member) => (
                 <li key={member.id} aria-label={fullName(member)}>
                   <p className="staffing__name">{fullName(member)}</p>
-                  <Person member={member} asked={race.asked} likes />
+                  <Person member={member} asked={race.asked} likes>
+                    {takeOff(member)}
+                  </Person>
                   {member.job !== null && (
                     <p className="muted">
                       {W.alsoGiven(JOB_NAMES[member.job])}
@@ -250,7 +260,10 @@ function Crew({
                   {member.job !== null && (
                     <p className="muted">{W.was(JOB_NAMES[member.job])}</p>
                   )}
-                  <Call name={fullName(member)} phone={member.phone} />
+                  <p className="staffing__reach">
+                    <Call name={fullName(member)} phone={member.phone} />
+                    {takeOff(member)}
+                  </p>
                 </li>
               ))}
             </People>
@@ -285,15 +298,20 @@ function People({
   )
 }
 
-/** Someone on the crew: their badges, what they like, and a Call button. */
+/**
+ * Someone on the crew: their badges, what they like, and a Call button,
+ * then the buttons given (`children`).
+ */
 function Person({
   member,
   asked,
   likes = false,
+  children,
 }: {
   member: CrewMember
   asked: boolean
   likes?: boolean
+  children?: ReactNode
 }) {
   return (
     <>
@@ -309,34 +327,30 @@ function Person({
       {!member.reminders && (
         <p className="staffing__no-reminders">{W.NO_REMINDERS}</p>
       )}
-      <Call name={fullName(member)} phone={member.phone} />
+      <p className="staffing__reach">
+        <Call name={fullName(member)} phone={member.phone} />
+        {children}
+      </p>
     </>
-  )
-}
-
-function Call({ name, phone }: { name: string; phone: string }) {
-  return (
-    <a
-      className="button button--quiet"
-      href={`tel:+1${phone}`}
-      aria-label={W.callLabel(name, formatPhone(phone))}
-    >
-      {formatPhone(phone)}
-    </a>
   )
 }
 
 /**
  * Volunteers not on this race, to ask: those who like a position still
  * open first (user, 2026-12-31: "What access do I have to people who have
- * volunteered but not for a specific race?").
+ * volunteered but not for a specific race?"), each to put on it (user,
+ * 2027-01-01: "Put on or take off a race").
  */
 function CouldHelp({
   race,
   volunteers,
+  busy,
+  staffing,
 }: {
   race: LeadCrew
   volunteers: ListedVolunteer[]
+  busy: boolean
+  staffing: Staffing
 }) {
   const [all, setAll] = useState(false)
   const on = new Set(race.crew.map((member) => member.id))
@@ -351,10 +365,6 @@ function CouldHelp({
     ...others.filter((v) => !v.likes.some((job) => open.has(job))),
   ]
   const shown = all ? helpers : helpers.slice(0, FIRST_HELPERS)
-  const emails = groupEmails(
-    helpers.flatMap((v) => (v.email === null ? [] : [v.email])),
-    W.SUBJECT,
-  )
   return (
     <Part title={W.COULD_HELP}>
       {volunteers.length === 0 ? (
@@ -364,28 +374,11 @@ function CouldHelp({
       ) : (
         <>
           <p className="muted">{W.COULD_HELP_INTRO}</p>
-          {emails.length > 0 && (
-            <div className="staffing__email">
-              {emails.map(({ href, from, to }) => (
-                <a key={from} className="button button--plate" href={href}>
-                  {emails.length === 1
-                    ? W.emailThem(to)
-                    : W.emailSome(from, to)}
-                </a>
-              ))}
-              <p className="muted">
-                {W.EMAIL_NOTE}
-                {emails.length > 1 && ` ${W.SPLIT}`}
-              </p>
-            </div>
-          )}
+          <GroupEmail emails={helpers.map((v) => v.email)} />
           <ul className="staffing__list">
             {shown.map((v) => (
               <li key={v.id} aria-label={v.name}>
-                <p className="staffing__name">
-                  {v.name}
-                  {v.isNew && <span className="staffing__new">{W.NEW}</span>}
-                </p>
+                <NameLine name={v.name} isNew={v.isNew} />
                 {v.likes.length > 0 && (
                   <p className="muted">
                     {W.likes(v.likes.map((job) => JOB_NAMES[job]))}
@@ -399,23 +392,25 @@ function CouldHelp({
                     ? W.NO_RACES
                     : W.otherRaces(v.races.length)}
                 </p>
-                <p className="staffing__reach">
-                  <Call name={v.name} phone={v.phone} />
-                  {v.email === null ? (
-                    <span className="muted">{W.NO_EMAIL}</span>
-                  ) : (
-                    <a
-                      className="button button--quiet"
-                      href={`mailto:${address(v.email)}`}
-                      aria-label={W.emailLabel(v.name)}
-                    >
-                      {W.EMAIL}
-                    </a>
-                  )}
-                </p>
-                {v.email !== null && (
-                  <p className="muted staffing__address">{v.email}</p>
-                )}
+                <Reach name={v.name} phone={v.phone} email={v.email}>
+                  <button
+                    type="button"
+                    className="button button--plate"
+                    disabled={busy}
+                    aria-label={W.putOnLabel(v.name)}
+                    onClick={() =>
+                      void staffing.placeOnRace(
+                        aboutHelping(race.date),
+                        race.date,
+                        v.id,
+                        true,
+                        W.putOn(v.name),
+                      )
+                    }
+                  >
+                    {W.PUT_ON}
+                  </button>
+                </Reach>
               </li>
             ))}
           </ul>
@@ -430,6 +425,8 @@ function CouldHelp({
           )}
         </>
       )}
+      {/* Here even once the last of them is on the race. */}
+      <Said staffing={staffing} about={aboutHelping(race.date)} />
     </Part>
   )
 }
@@ -488,6 +485,7 @@ export function LeadRaces() {
   return (
     <>
       <NewVolunteers onChange={staffing.reload} />
+      <VolunteerList staffing={staffing} />
       <section className="admin-card" aria-labelledby={id}>
         <h2 id={id} className="admin-card__title">
           {W.RACES}

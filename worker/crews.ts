@@ -4,11 +4,13 @@ import {
   CrewJobProblem,
   crewLevel,
   isJob,
+  volunteerTopic,
   type CrewMember,
   type Crews,
   type Job,
   type LeadCrew,
 } from '../shared/crew'
+import { crewPlacedAlert } from '../shared/crewAlerts'
 import { CrewAnswer, isAnswerDue } from '../shared/crewReminders'
 import { Method } from '../shared/http'
 import { raceName } from '../shared/races'
@@ -17,6 +19,9 @@ import { trackDate } from '../shared/trackTime'
 import type { Env } from './api'
 import type { Staff } from './auth'
 import { HAS_REMINDERS, VolunteerState } from './crew'
+import { alertStatements } from './alerts'
+import { PLACED_KIND, crewAlertTag } from './crewAlerts'
+import { staffName } from './people'
 import { canLead, operatorsOf } from './raceLeads'
 import { Problem, allow, body, reply } from './routes/http'
 
@@ -48,8 +53,18 @@ export async function crewsAdmin(
   const job = JOB_ROUTE.exec(route)
   if (job === null) {
     allow(request, Method.GET)
+  } else if (request.method !== Method.POST) {
+    allow(request, Method.PUT, Method.DELETE)
+    const [, date, id] = job
+    await placeOnCrew(
+      env,
+      staff,
+      now,
+      date,
+      Number(id),
+      request.method === Method.PUT,
+    )
   } else {
-    allow(request, Method.POST)
     const [, date, id] = job
     const sent = (await body(request)).job
     if (sent !== null && !isJob(sent)) {
@@ -71,6 +86,81 @@ export async function crewsAdmin(
       .run()
   }
   return reply(await crews(env, request, staff, now))
+}
+
+/** Whether a volunteer is on a crew, as text, for the alert's undo. */
+const OnCrew = { ON: 'on', OFF: 'off' } as const
+
+/**
+ * Puts a volunteer on the crew of the race on `date` (`on`), one that's on
+ * from today, or takes them off it, and tells them (user, 2027-01-01:
+ * "Alert their phone"), after the wait an undo needs: put back as they were
+ * in time, they're told nothing. Race leads may, on any race, as admins
+ * (user, 2027-01-01: "make changes to volunteers on all races"). They then
+ * get its reminders and "Still coming?", as a volunteer who picked it does.
+ */
+async function placeOnCrew(
+  env: Env,
+  staff: Staff,
+  now: Date,
+  date: string,
+  volunteerId: number,
+  on: boolean,
+) {
+  const today = trackDate(now)
+  let changed: boolean
+  if (on) {
+    const { meta } = await env.DB.prepare(
+      `INSERT INTO crew (race_date, volunteer_id, created_at)
+       SELECT r.race_date, v.id, ?5 FROM race r
+       JOIN volunteer v ON v.id = ?2 AND v.state != ?4
+       WHERE r.race_date = ?1 AND r.state = ?3 AND r.race_date >= ?6
+       ON CONFLICT DO NOTHING`,
+    )
+      .bind(
+        date,
+        volunteerId,
+        RaceState.ON,
+        VolunteerState.DENIED,
+        now.toISOString(),
+        today,
+      )
+      .run()
+    changed = meta.changes > 0
+    if (!changed) {
+      const already = await env.DB.prepare(
+        `SELECT 1 FROM crew c JOIN race r ON r.race_date = c.race_date
+         JOIN volunteer v ON v.id = c.volunteer_id AND v.state != ?3
+         WHERE c.race_date = ?1 AND c.volunteer_id = ?2 AND r.state = ?4
+           AND c.race_date >= ?5`,
+      )
+        .bind(date, volunteerId, VolunteerState.DENIED, RaceState.ON, today)
+        .first()
+      if (already === null) throw new Problem(404, CrewJobProblem.NO_RACE)
+    }
+  } else {
+    const { meta } = await env.DB.prepare(
+      'DELETE FROM crew WHERE race_date = ? AND volunteer_id = ? AND race_date >= ?',
+    )
+      .bind(date, volunteerId, today)
+      .run()
+    changed = meta.changes > 0
+    if (!changed) throw new Problem(404, CrewJobProblem.NO_CREW)
+  }
+  if (!changed) return
+  const [was, is] = on ? [OnCrew.OFF, OnCrew.ON] : [OnCrew.ON, OnCrew.OFF]
+  const alerts = alertStatements(
+    env,
+    {
+      topic: volunteerTopic(volunteerId),
+      tag: crewAlertTag(date, PLACED_KIND, volunteerId),
+      was,
+      is,
+      alert: crewPlacedAlert(date, await staffName(env, staff.email), on),
+    },
+    now,
+  )
+  if (alerts.length > 0) await env.DB.batch(alerts)
 }
 
 async function crews(

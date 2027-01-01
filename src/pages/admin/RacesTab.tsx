@@ -29,6 +29,7 @@ import { RaceMonth } from '../../components/RaceMonth'
 import { Sheet } from '../../components/Sheet'
 import { ClinicTags, DatePlate } from '../../components/UpcomingRaces'
 import { NewVolunteers } from './NewVolunteers'
+import { VolunteerList } from './VolunteerList'
 import { RaceClinics } from './RaceClinics'
 import { RaceStaffing, StaffLines } from './RaceStaffing'
 import { StaffingWords } from './staffingWords'
@@ -253,6 +254,7 @@ export function RacesTab({
     <>
       <h1 className="sr-only">Races</h1>
       <NewVolunteers onChange={staffing.reload} />
+      <VolunteerList staffing={staffing} />
       <div className="admin-card">
         <RaceMonth
           month={month}
