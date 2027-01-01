@@ -103,7 +103,10 @@ export function readMeasured(value: unknown): MeasuredRain | null {
  * The forecast's stamp for a UTC hour: by the forecast's one offset, or the
  * track's clock without one.
  */
-function forecastStamp(utc: string, offsetSeconds: number | null): string {
+export function forecastStamp(
+  utc: string,
+  offsetSeconds: number | null,
+): string {
   const ms = Date.parse(utc)
   if (offsetSeconds === null) {
     const at = new Date(ms)

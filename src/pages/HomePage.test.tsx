@@ -779,6 +779,27 @@ describe('why the forecast says what it does (user, 2026-12-13)', () => {
     expect(dayButton('Monday, December 21: Likely open')).toBeVisible()
   })
 
+  // The blend missed rain the forecasters expected (user, 2027-01-01).
+  it("takes the Weather Service's rain for the days ahead", async () => {
+    const weather = dryWeek()
+    const hourly = weather.hourly as Record<string, unknown[]>
+    hourly.precipitation_probability = hourly.time.map(() => 0)
+    fakeSite({
+      weather,
+      weatherService: {
+        updated: '2026-12-19T17:00:00+00:00',
+        // Noon at the track, in UTC.
+        time: ['2026-12-21T18:00Z'],
+        hourly: { precipitation: [0.6], precipitation_probability: [80] },
+      },
+    })
+    render(<HomePage />)
+    await screen.findByText('68°')
+    expect(
+      dayButton('Monday, December 21: Likely closed: wet track'),
+    ).toBeVisible()
+  })
+
   // Forecast rain can be far off what fell (user, 2026-12-14).
   it('takes rain measured nearby over the forecast', async () => {
     fakeSite({
@@ -881,7 +902,7 @@ describe('the weather', () => {
     expect(weather).toHaveTextContent('0.42 in of rain in the last 24 hours')
     expect(
       within(weather).getByRole('link', {
-        name: 'Weather data by Open-Meteo.com',
+        name: 'Weather data by Open-Meteo.com and the National Weather Service',
       }),
     ).toHaveAttribute('href', 'https://open-meteo.com/')
   })

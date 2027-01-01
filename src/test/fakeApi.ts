@@ -102,6 +102,8 @@ export interface FakeSite {
   weather: unknown
   /** What the site remembers of recent forecast runs (user, 2026-12-13). */
   rainMemory: unknown
+  /** The Weather Service's forecast the site kept (user, 2027-01-01). */
+  weatherService: unknown
   /** Rain measured nearby, sent with the remembered runs. */
   measuredRain: unknown
   /** Every call the page made to the site's API, in order. */
@@ -200,6 +202,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     },
     weather: null,
     rainMemory: null,
+    weatherService: null,
     measuredRain: null,
     calls: [],
     failNext: new Map(),
@@ -262,7 +265,11 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       }
       // Read with the weather, so not among the site's calls.
       if (url.pathname === RAIN_MEMORY_PATH) {
-        return reply({ memory: site.rainMemory, measured: site.measuredRain })
+        return reply({
+          memory: site.rainMemory,
+          measured: site.measuredRain,
+          weatherService: site.weatherService,
+        })
       }
       // Looked for in the header on every page, so not among the calls.
       if (url.pathname === CAMERAS_PATH) {

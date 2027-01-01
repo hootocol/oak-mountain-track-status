@@ -199,6 +199,7 @@ describe('rain measured near the track (user, 2026-12-14)', () => {
         time: ['2026-12-14T13:00Z', '2026-12-14T14:00Z'],
         inches: [0.05, 0],
       },
+      weatherService: null,
     })
   })
 })

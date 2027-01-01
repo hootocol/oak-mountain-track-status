@@ -1,11 +1,16 @@
 import { TRACK_LOCATION } from './place'
 import { rainedLately, withMeasured, type MeasuredRain } from './measuredRain'
 import { withRemembered, type RememberedRun } from './rainMemory'
-import { TRACK_TIME_ZONE } from './trackTime'
+import { TRACK_TIME_ZONE, addDays } from './trackTime'
+import {
+  inForecastTime,
+  withWeatherService,
+  type WeatherServiceRun,
+} from './weatherService'
 
 /** Free for non-commercial sites, no key; credit it next to the data (D7). */
 export const WEATHER_CREDIT = {
-  text: 'Weather data by Open-Meteo.com',
+  text: 'Weather data by Open-Meteo.com and the National Weather Service',
   url: 'https://open-meteo.com/',
 }
 
@@ -161,12 +166,15 @@ function readings(
  * hour already past are its most from recent runs (user, 2026-12-13; hours
  * ahead the newest forecast's, user, 2026-12-22); with `measured`, each hour
  * measured nearby takes what was measured, over both, and so does the rain
- * shown as fallen (user, 2026-12-14).
+ * shown as fallen (user, 2026-12-14). With `service`, each hour ahead the
+ * Weather Service gave takes its rain and chance, and each day it covers
+ * whole its chance of rain (user, 2027-01-01: "Weather Service first").
  */
 export function readWeather(
   reply: unknown,
   memory: RememberedRun | null = null,
   measured: MeasuredRain | null = null,
+  service: WeatherServiceRun | null = null,
 ): Weather | null {
   if (typeof reply !== 'object' || reply === null) return null
   const { current, hourly, daily } = reply as Record<
@@ -200,13 +208,16 @@ export function readWeather(
   const measuredHours = <T extends Record<string, unknown> | undefined>(
     readings: T,
   ) => withMeasured(readings, measured, offset)
-  const hourlyRain = readings(measuredHours(hourly), 'precipitation', 4)
-  const remembered = measuredHours(withRemembered(hourly, memory, current.time))
+  const serviceHours = service && inForecastTime(service, offset)
+  const ahead = withWeatherService(hourly, serviceHours, current.time)
+  const hourlyRain = readings(measuredHours(ahead), 'precipitation', 4)
+  const remembered = measuredHours(withRemembered(ahead, memory, current.time))
   const rememberedRain = readings(remembered, 'precipitation', 4)
   const nights = nightRain(remembered, rememberedRain)
   const trackDay = trackDayRain(remembered, rememberedRain)
 
   const today = current.time.slice(0, 10)
+  const serviceChance = (date: string) => dayChance(serviceHours, date)
   const days: WeatherDay[] = []
   dayDates.forEach((date, i) => {
     const [code, high, low, chance] = [codes[i], highs[i], lows[i], chances[i]]
@@ -217,7 +228,7 @@ export function readWeather(
       sky: isNumber(code) ? weatherSky(code) : null,
       high: Math.round(high),
       low: Math.round(low),
-      rainChance: isNumber(chance) ? chance : null,
+      rainChance: serviceChance(date) ?? (isNumber(chance) ? chance : null),
       windMph: winds[i] ?? null,
       gustMph: gusts[i] ?? null,
     })
@@ -247,6 +258,23 @@ export function readWeather(
       evaporation: evaporation[i] ?? null,
     })),
   }
+}
+
+/**
+ * The Weather Service's highest chance of rain on a day it gives every hour
+ * of (stamped 1 AM through midnight after), or null.
+ */
+function dayChance(
+  service: WeatherServiceRun | null,
+  date: string,
+): number | null {
+  const chances = service?.hourly.precipitation_probability
+  if (!service || !chances) return null
+  const at = new Map(service.time.map((t, i) => [t, chances[i]]))
+  const hours = Array.from({ length: 24 }, (_, i) =>
+    i < 23 ? hourOn(date, i + 1) : hourOn(addDays(date, 1), 0),
+  ).map((hour) => at.get(hour))
+  return hours.every(isNumber) ? Math.max(...hours) : null
 }
 
 /** The hours of a night: stamped 8 PM the day before through 8 AM. */

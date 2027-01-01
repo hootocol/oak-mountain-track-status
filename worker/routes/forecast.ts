@@ -13,6 +13,7 @@ import { readPlanned, setPlanned } from '../outlook'
 import { readMeasuredRain } from '../measuredRain'
 import { readMemory } from '../rainMemory'
 import { answerWeather, weatherCard } from '../trackDays'
+import { readWeatherService } from '../weatherService'
 import { Problem, allow, body, reply } from './http'
 
 /** Past this, a question goes without the weather rather than wait. */
@@ -48,14 +49,15 @@ export async function weatherReply(): Promise<unknown> {
  * The weather at the track, its rain and chance of rain for hours already
  * past raised to what recent forecast runs saw (user, 2026-12-13; hours
  * ahead the newest run's, user, 2026-12-22), and each hour measured nearby
- * as measured (user, 2026-12-14); null when Open-Meteo can't be read.
- * Without what's remembered or measured, the forecast alone.
+ * as measured (user, 2026-12-14), and the hours ahead the Weather Service's
+ * (user, 2027-01-01); null when Open-Meteo can't be read. Without what's
+ * remembered, measured or the Weather Service's, the forecast alone.
  */
 export async function forecast(
   env: Env,
   now: Date = new Date(),
 ): Promise<Weather | null> {
-  const [reply, memory, measured] = await Promise.all([
+  const [reply, memory, measured, service] = await Promise.all([
     weatherReply(),
     readMemory(env, now).catch(async (error: unknown) => {
       await noteError(env, "Remembered forecasts weren't read:", error)
@@ -65,11 +67,22 @@ export async function forecast(
       await noteError(env, "Measured rain wasn't read:", error)
       return null
     }),
+    weatherServiceRun(env, now),
   ])
-  return reply === null ? null : readWeather(reply, memory, measured)
+  return reply === null ? null : readWeather(reply, memory, measured, service)
 }
 
-/** What recent forecast runs saw and the rain measured nearby, for riders; null for other paths. */
+/** The Weather Service's kept forecast; none, noted, if it can't be read. */
+const weatherServiceRun = (env: Env, now: Date) =>
+  readWeatherService(env, now).catch(async (error: unknown) => {
+    await noteError(env, "The Weather Service's forecast wasn't read:", error)
+    return null
+  })
+
+/**
+ * What recent forecast runs saw, the rain measured nearby and the Weather
+ * Service's forecast, for riders; null for other paths.
+ */
 export async function forecastRoute(
   request: Request,
   env: Env,
@@ -78,14 +91,15 @@ export async function forecastRoute(
 ): Promise<Response | null> {
   if (path !== RAIN_MEMORY_PATH) return null
   allow(request, Method.GET)
-  const [memory, measured] = await Promise.all([
+  const [memory, measured, weatherService] = await Promise.all([
     readMemory(env, now),
     readMeasuredRain(env, now).catch(async (error: unknown) => {
       await noteError(env, "Measured rain wasn't read:", error)
       return null
     }),
+    weatherServiceRun(env, now),
   ])
-  return reply({ memory, measured })
+  return reply({ memory, measured, weatherService })
 }
 
 /**

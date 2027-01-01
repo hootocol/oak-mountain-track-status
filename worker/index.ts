@@ -4,6 +4,7 @@ import { runFenceWatch } from './fence'
 import { runCameraReads } from './cameras'
 import { forecast, weatherReply } from './routes/forecast'
 import { rememberMeasured } from './measuredRain'
+import { keepWeatherService } from './weatherService'
 import { rememberForecast } from './rainMemory'
 import { forgetOldErrors, noteError } from './siteErrors'
 import { forgetOldQuestions } from './questions'
@@ -111,6 +112,13 @@ export default {
           // up the status or alerts, and its rain is read next minute.
           rememberMeasured(env, new Date()).catch((error: unknown) =>
             noteError(env, "Measured rain wasn't kept:", error),
+          ),
+          keepWeatherService(env, new Date()).catch((error: unknown) =>
+            noteError(
+              env,
+              "The Weather Service's forecast wasn't kept:",
+              error,
+            ),
           ),
         ]),
       )

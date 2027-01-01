@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RAIN_MEMORY_PATH } from '../shared/rainMemory'
 import { forecast, handle, type Env } from './api'
 import { readMemory, rememberForecast } from './rainMemory'
+import { keepWeatherService } from './weatherService'
 import { fakeD1 } from './testing/fakeD1'
 
 /** 7:15 PM at the track on Sunday, December 13 (UTC-6). */
@@ -147,7 +148,11 @@ describe('remembering forecast runs (user, 2026-12-13)', () => {
       { DB: fakeD1() } as unknown as Env,
       { now: () => NOW },
     )
-    expect(await none.json()).toEqual({ memory: null, measured: null })
+    expect(await none.json()).toEqual({
+      memory: null,
+      measured: null,
+      weatherService: null,
+    })
   })
 
   it('gives Moto and the morning check the rain a newer run dropped, once its hour is past', async () => {
@@ -159,6 +164,31 @@ describe('remembering forecast runs (user, 2026-12-13)', () => {
     const weather = (await forecast(env, NOW))!
     expect(weather.rainDays.find((d) => d.date === '2026-12-14')).toMatchObject(
       { rain: 0.27, chance: 60 },
+    )
+  })
+
+  it("gives Moto and the morning check the Weather Service's rain for the hours ahead (user, 2027-01-01)", async () => {
+    // 12 to 1 AM Monday at the track: half an inch, at 90%.
+    const hour = {
+      validTime: '2026-12-14T06:00:00+00:00/PT1H',
+    }
+    await keepWeatherService(env, NOW, async () => ({
+      properties: {
+        updateTime: '2026-12-14T00:30:00+00:00',
+        quantitativePrecipitation: {
+          uom: 'wmoUnit:mm',
+          values: [{ ...hour, value: 12.7 }],
+        },
+        probabilityOfPrecipitation: {
+          uom: 'wmoUnit:percent',
+          values: [{ ...hour, value: 90 }],
+        },
+      },
+    }))
+    vi.stubGlobal('fetch', async () => Response.json(reply(0)))
+    const weather = (await forecast(env, NOW))!
+    expect(weather.rainDays.find((d) => d.date === '2026-12-14')).toMatchObject(
+      { rain: 0.5, chance: 90 },
     )
   })
 

@@ -10,6 +10,7 @@ import {
   weatherUrl,
 } from './weather'
 import { runToRemember } from './rainMemory'
+import type { WeatherServiceRun } from './weatherService'
 
 /** An Open-Meteo reply in track time, 2:15 pm on Saturday, December 19. */
 function reply() {
@@ -393,6 +394,85 @@ describe('the weather at the track', () => {
       (d) => d.date === '2026-12-19',
     )!
     expect(day).toMatchObject({ rain: 0, chance: 0 })
+  })
+
+  // The blend missed rain the forecasters expected (user, 2027-01-01:
+  // "Weather Service first").
+  it("takes the Weather Service's rain and chance for the hours ahead", () => {
+    const hourly = (values: Record<string, number>) => {
+      const time = Object.keys(values)
+      return { time, values: time.map((t) => values[t]) }
+    }
+    // In UTC, as the Weather Service gives it: 1, 4 and 5 PM at the track.
+    const rain = hourly({
+      '2026-12-19T19:00Z': 0.9, // past: the blend's stays
+      '2026-12-19T22:00Z': 0.3,
+      '2026-12-19T23:00Z': 0,
+    })
+    const service: WeatherServiceRun = {
+      updated: '2026-12-19T17:00:00+00:00',
+      time: rain.time,
+      hourly: {
+        precipitation: rain.values,
+        precipitation_probability: [99, 85, 40],
+      },
+    }
+    const fresh = reply() as any
+    fresh.hourly.precipitation_probability = fresh.hourly.time.map(() => 10)
+    const weather = readWeather(fresh, null, null, service)!
+    const day = weather.rainDays.find((d) => d.date === '2026-12-19')!
+    // 0.05 in at 1 and 2 pm, then its 0.3 in at 4.
+    expect(day).toMatchObject({ rain: 0.4, chance: 85 })
+    expect(weather.rainLast24h).toBe(0.1)
+    // Without it, the blend's.
+    expect(
+      readWeather(fresh)!.rainDays.find((d) => d.date === '2026-12-19'),
+    ).toMatchObject({ rain: 0.1, chance: 10 })
+  })
+
+  // Open-Meteo stamps a whole reply at one offset, even across a change of
+  // clocks (review, 2027-01-01).
+  it("lines the Weather Service's hours up by the forecast's own offset", () => {
+    // 8 PM on the 19th at 5 hours behind UTC, but 7 PM by the track's clock.
+    const service: WeatherServiceRun = {
+      updated: '2026-12-19T17:00:00+00:00',
+      time: ['2026-12-20T01:00Z'],
+      hourly: { precipitation: [0.5], precipitation_probability: [90] },
+    }
+    const fresh = reply() as any
+    fresh.utc_offset_seconds = -5 * 3600
+    const day = (weather: ReturnType<typeof readWeather>, date: string) =>
+      weather!.rainDays.find((d) => d.date === date)!.rain
+    const blend = readWeather(fresh)
+    const weather = readWeather(fresh, null, null, service)
+    // 8 PM counts toward the next day, as a day runs 7 PM to 7 PM.
+    expect(day(weather, '2026-12-19')).toBe(day(blend, '2026-12-19'))
+    // By the track's clock it would be 7 PM, the 19th's last hour.
+    fresh.utc_offset_seconds = -6 * 3600
+    expect(day(readWeather(fresh, null, null, service), '2026-12-19')).toBe(
+      day(readWeather(fresh), '2026-12-19')! + 0.5,
+    )
+  })
+
+  it("shows the Weather Service's chance of rain on each day it covers whole", () => {
+    // Every hour of the 20th at the track, midnight to midnight, in UTC;
+    // the 19th only in part.
+    const time = Array.from({ length: 24 }, (_, i) =>
+      i < 17
+        ? `2026-12-20T${String(i + 7).padStart(2, '0')}:00Z`
+        : `2026-12-21T${String(i - 17).padStart(2, '0')}:00Z`,
+    )
+    const chance = time.map((_, i) => (i === 14 ? 75 : 30))
+    const service: WeatherServiceRun = {
+      updated: '2026-12-19T17:00:00+00:00',
+      time: ['2026-12-20T02:00Z', ...time],
+      hourly: {
+        precipitation: [0, ...time.map(() => 0)],
+        precipitation_probability: [95, ...chance],
+      },
+    }
+    const { days } = readWeather(reply(), null, null, service)!
+    expect(days.map((d) => d.rainChance)).toEqual([70, 75, 0, 5, 60])
   })
 
   // Forecast rain for hours already past can be far off (user, 2026-12-14).
