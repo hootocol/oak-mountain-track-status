@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>App test</title>
+    <!-- Its own manifest, so the Home Screen app opens this page, not the site. -->
+    <link rel="manifest" href="/app-test/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <style>
+      body {
+        margin: 0;
+        padding: 24px 20px 48px;
+        font:
+          18px/1.45 system-ui,
+          sans-serif;
+        color: #0f2e24;
+        background: #fff;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: 28px;
+      }
+      button {
+        min-height: 52px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: 12px;
+        background: #0f2e24;
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+      }
+      .answer {
+        margin: 20px 0;
+        padding: 16px;
+        border: 3px solid #ffd23f;
+        border-radius: 14px;
+        background: #fff8d9;
+        font-size: 22px;
+        font-weight: 800;
+      }
+      .small {
+        color: #5d6b65;
+        font-size: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      A test for the track's operator (user, 2027-01-01: "Test it on my
+      iPhone"): does an iPhone carry a site's cookies into the Home Screen
+      app when it's added? Nothing here is sent anywhere; it keeps one
+      made-up mark in this phone's cookie and storage.
+    -->
+    <h1>Home Screen app test</h1>
+    <div id="safari" hidden>
+      <p>Step 1, here in Safari: tap the button.</p>
+      <p><button id="mark" type="button">Mark this Safari</button></p>
+      <p id="marked" hidden>
+        Marked. Now add this page to your Home Screen (menu, then More, then Add
+        to Home Screen, leaving Open as Web App on). Then open it from your Home
+        Screen.
+      </p>
+    </div>
+    <div id="app" hidden>
+      <p class="answer" id="result"></p>
+      <p class="small" id="detail"></p>
+    </div>
+    <script>
+      const NAME = 'omx_app_test'
+      const inApp =
+        navigator.standalone === true ||
+        matchMedia('(display-mode: standalone)').matches
+      const cookie = () =>
+        document.cookie
+          .split('; ')
+          .find((pair) => pair.startsWith(NAME + '='))
+          ?.slice(NAME.length + 1)
+      if (inApp) {
+        document.getElementById('app').hidden = false
+        const carried = cookie()
+        const stored = localStorage.getItem(NAME)
+        document.getElementById('result').textContent = carried
+          ? 'Yes: the mark from Safari came into the app.'
+          : 'No: the app started without the mark from Safari.'
+        document.getElementById('detail').textContent =
+          'Cookie: ' +
+          (carried ? 'here' : 'not here') +
+          '. Storage: ' +
+          (stored ? 'here' : 'not here') +
+          '.'
+      } else {
+        document.getElementById('safari').hidden = false
+        document.getElementById('mark').addEventListener('click', () => {
+          const mark = Math.random().toString(36).slice(2)
+          document.cookie =
+            NAME +
+            '=' +
+            mark +
+            '; max-age=31536000; path=/; SameSite=Lax; Secure'
+          localStorage.setItem(NAME, mark)
+          document.getElementById('marked').hidden = false
+        })
+      }
+    </script>
+  </body>
+</html>

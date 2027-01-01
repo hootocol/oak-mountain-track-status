@@ -1,0 +1,13 @@
+{
+  "name": "App test",
+  "short_name": "App test",
+  "start_url": "/app-test/",
+  "scope": "/app-test/",
+  "display": "standalone",
+  "background_color": "#0f2e24",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
