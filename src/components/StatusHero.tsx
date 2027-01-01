@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { NO_PRACTICE_NOTE, practiceWhen } from '../../shared/practice'
 import { MakeupWords, makeupNote } from '../../shared/races'
 import type { StatusChange, TrackViewState } from '../../shared/track'
@@ -18,6 +19,8 @@ interface Props {
   now: Date
   /** When the status shown was loaded; null until it has. */
   checkedAt: string | null
+  /** What sits at its foot once the status is in: the volunteer star. */
+  beside?: ReactNode
 }
 
 /**
@@ -44,6 +47,17 @@ function Chip({ children }: { children: string }) {
   )
 }
 
+/** The foot of the status: when it was set, and what sits beside it. */
+function Foot({ chip, beside }: { chip?: string | null; beside: ReactNode }) {
+  if (!chip && !beside) return null
+  return (
+    <div className="hero__foot">
+      {chip && <Chip>{chip}</Chip>}
+      {beside}
+    </div>
+  )
+}
+
 function Word({ children }: { children: string }) {
   return (
     <h1 id="status-word" className="hero__word">
@@ -54,7 +68,14 @@ function Word({ children }: { children: string }) {
 }
 
 /** The answer to "can I ride today?", big enough to read from the parking lot. */
-export function StatusHero({ view, status, error, now, checkedAt }: Props) {
+export function StatusHero({
+  view,
+  status,
+  error,
+  now,
+  checkedAt,
+  beside,
+}: Props) {
   const today = trackDate(now)
   // Only a status loaded today is today's: a page left open past midnight
   // with no signal still shows yesterday's (review, 2026-12-30).
@@ -85,6 +106,7 @@ export function StatusHero({ view, status, error, now, checkedAt }: Props) {
         <Word>{note ? MakeupWords.RACE_DAY : 'Race day!'}</Word>
         {note && <p className="hero__why">{note}</p>}
         <TimeSlots slots={raceSlots(view.race)} label="Today's times" tiles />
+        <Foot beside={beside} />
       </section>
     )
   }
@@ -103,6 +125,7 @@ export function StatusHero({ view, status, error, now, checkedAt }: Props) {
           label="Today's times"
           tiles
         />
+        <Foot beside={beside} />
       </section>
     )
   }
@@ -119,7 +142,7 @@ export function StatusHero({ view, status, error, now, checkedAt }: Props) {
           </p>
         )}
         <p className="hero__sub">Check back later.</p>
-        {updated && <Chip>{updated}</Chip>}
+        <Foot chip={updated} beside={beside} />
       </section>
     )
   }
@@ -141,7 +164,7 @@ export function StatusHero({ view, status, error, now, checkedAt }: Props) {
           <p className="hero__sub">It's a great day to spend at the track.</p>
         </>
       )}
-      {updated && <Chip>{updated}</Chip>}
+      <Foot chip={updated} beside={beside} />
     </section>
   )
 }

@@ -22,6 +22,30 @@ export function volunteerKey(): string | undefined {
   }
 }
 
+/**
+ * Whether this phone is on the volunteer list, as the volunteer page last
+ * saw it: the front page's star reads it to offer "My races" without asking
+ * the site (user, 2026-12-31). Only a hint, set right on each visit there.
+ */
+export const VOLUNTEER_SIGNED_UP = 'volunteer-signed-up'
+
+export function isSignedUp(): boolean {
+  try {
+    return localStorage.getItem(VOLUNTEER_SIGNED_UP) !== null
+  } catch {
+    return false
+  }
+}
+
+export function rememberSignedUp(on: boolean) {
+  try {
+    if (on) localStorage.setItem(VOLUNTEER_SIGNED_UP, '1')
+    else localStorage.removeItem(VOLUNTEER_SIGNED_UP)
+  } catch {
+    // A phone that keeps nothing just sees the star's ask.
+  }
+}
+
 /** The phone's secret as a request header, when it has one. */
 export function volunteerHeader(): Record<string, string> {
   const key = volunteerKey()

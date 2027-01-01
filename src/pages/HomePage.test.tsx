@@ -12,6 +12,8 @@ import { SkyWords } from '../components/skyWords'
 import { fakeSite } from '../test/fakeApi'
 import { LAST_TRACK_KEY } from '../useTrack'
 import { HomePage } from './HomePage'
+import { Path } from '../navigation'
+import { rememberSignedUp } from '../volunteerKey'
 import { newClinic } from '../../shared/clinics'
 
 // 10:00 am at the track on Saturday, December 19, 2026.
@@ -965,5 +967,94 @@ describe('contact', () => {
     expect(
       within(contact).getByRole('link', { name: 'Call 205-965-0009' }),
     ).toHaveAttribute('href', 'tel:+12059650009')
+  })
+})
+
+describe('the volunteer star (user, 2026-12-31)', () => {
+  it('asks everyone to help run races, at the top beside the status', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-19T13:42:00Z' },
+    })
+    render(<HomePage />)
+    const region = await status()
+    const star = await within(region).findByRole('link', {
+      name: 'Volunteer: help run races',
+    })
+    expect(star).toHaveAttribute('href', Path.VOLUNTEER)
+    expect(star).toHaveTextContent('VolunteerHelp run races')
+  })
+
+  it('takes a phone that signed up to its races', async () => {
+    rememberSignedUp(true)
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-19T13:42:00Z' },
+    })
+    render(<HomePage />)
+    const star = await within(await status()).findByRole('link', {
+      name: "My races: see or change where you're helping",
+    })
+    expect(star).toHaveAttribute('href', Path.VOLUNTEER)
+    expect(star).toHaveTextContent('My racesSee or change')
+  })
+
+  /** The star, and that it comes after today's times. */
+  async function starAfterTheTimes() {
+    const star = await within(await status()).findByRole('link', {
+      name: 'Volunteer: help run races',
+    })
+    const times = screen.getByRole('list', { name: "Today's times" })
+    expect(
+      times.compareDocumentPosition(star) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  }
+
+  it('stays on race day, after the times', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-01T13:42:00Z' },
+      races: [{ date: '2026-12-19', ...RACE }],
+    })
+    render(<HomePage />)
+    await starAfterTheTimes()
+  })
+
+  it('stays on a practice night, after the times', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-01T13:42:00Z' },
+      practice: {
+        date: '2026-12-19',
+        start: '17:00',
+        end: '19:00',
+        isOn: true,
+      },
+    })
+    render(<HomePage />)
+    await starAfterTheTimes()
+  })
+
+  it('stays when the track is closed', async () => {
+    fakeSite({
+      status: {
+        status: TrackStatus.CLOSED_WET,
+        changedAt: '2026-12-19T13:42:00Z',
+      },
+    })
+    render(<HomePage />)
+    expect(
+      await within(await status()).findByRole('link', {
+        name: 'Volunteer: help run races',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it("waits for the status, so it never stands in for one that can't load", async () => {
+    const site = fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: NOW.toISOString() },
+    })
+    site.failNext.set('/api/track', 'Down for a moment.')
+    render(<HomePage />)
+    await statusSays("Can't load the track status right now")
+    expect(
+      screen.queryByRole('link', { name: 'Volunteer: help run races' }),
+    ).toBeNull()
   })
 })

@@ -15,7 +15,7 @@ import {
   type SignUp,
 } from '../../shared/crew'
 import { CrewAnswer } from '../../shared/crewReminders'
-import { VOLUNTEER_KEY } from '../volunteerKey'
+import { VOLUNTEER_KEY, isSignedUp } from '../volunteerKey'
 import { CHECK_WAIT_MS } from '../humanCheck'
 import { VolunteerPage } from './VolunteerPage'
 import { VolunteerWords as W, leadWords } from './volunteerWords'
@@ -658,6 +658,30 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     expect(
       await screen.findByRole('heading', { name: W.welcome('Sarah') }),
     ).toBeInTheDocument()
+  })
+
+  it("remembers on this phone whether it's signed up, for the front page's star", async () => {
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    expect(await screen.findByText(W.STEP_ONE)).toBeInTheDocument()
+    expect(isSignedUp()).toBe(false)
+    await join(user)
+    expect(isSignedUp()).toBe(true)
+  })
+
+  it('remembers a volunteer already on the list, and forgets one who leaves', async () => {
+    season = { ...season, mine: SARAH }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Take me off the volunteer list',
+      }),
+    )
+    expect(isSignedUp()).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Take me off' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(W.LEFT)
+    expect(isSignedUp()).toBe(false)
   })
 
   it('takes a volunteer off the list, once they say so', async () => {

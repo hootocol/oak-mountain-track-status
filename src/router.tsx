@@ -6,11 +6,14 @@ export function Link({
   to,
   className,
   children,
+  label,
   onFollow,
 }: {
   to: string
   className?: string
   children: ReactNode
+  /** Its name when read aloud, where the words shown say less. */
+  label?: string
   /** Called once it has changed the page, as when a pane should close. */
   onFollow?: () => void
 }) {
@@ -33,6 +36,7 @@ export function Link({
       href={to}
       className={className}
       onClick={onClick}
+      aria-label={label}
       aria-current={path === to ? 'page' : undefined}
     >
       {children}

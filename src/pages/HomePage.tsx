@@ -11,6 +11,7 @@ import { Scene } from '../components/Scene'
 import { SkyCorner } from '../components/SkyCorner'
 import { StatusHero } from '../components/StatusHero'
 import { TrackOutlook } from '../components/TrackOutlook'
+import { VolunteerStar } from '../components/VolunteerStar'
 import { heroLook } from '../look'
 import { PracticeNote, UpcomingRaces } from '../components/UpcomingRaces'
 import { WeatherPanel } from '../components/WeatherPanel'
@@ -47,6 +48,7 @@ export function HomePage() {
           error={error}
           now={now}
           checkedAt={reply ? checkedAt : null}
+          beside={<VolunteerStar />}
         />
         {/* After the status, so it's read first; drawn behind it all the same.
             On a holiday, the holiday's picture takes the weather picture's place

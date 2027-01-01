@@ -13,7 +13,7 @@ import { api, messageOf } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DatePlate } from '../components/DatePlate'
 import { useHumanCheck } from '../humanCheck'
-import { volunteerKey } from '../volunteerKey'
+import { rememberSignedUp, volunteerKey } from '../volunteerKey'
 import { StillComing } from './StillComing'
 import { VolunteerReminders } from './VolunteerReminders'
 import {
@@ -70,6 +70,7 @@ export function VolunteerPage() {
   const fill = (got: CrewSeason) => {
     setSeason(got)
     const { mine } = got
+    rememberSignedUp(mine !== null)
     if (mine === null) {
       setPicked(new Set())
       return
