@@ -86,7 +86,6 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
               </div>
               <p className="muted">
                 {W.signedUp(formatUpdated(volunteer.signedUp, now))}
-                {volunteer.hidden && `. ${W.HIDDEN}`}
               </p>
               <p>{W.races(volunteer.races.map(formatDayMonth))}</p>
               {volunteer.warnings.map((warning) => (

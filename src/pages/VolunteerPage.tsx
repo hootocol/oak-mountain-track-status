@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   JOB_NAMES,
   formatPhone,
-  shownName,
   type CrewRace,
   type CrewSeason,
   type Job,
@@ -42,8 +41,8 @@ type Screen = (typeof Screen)[keyof typeof Screen]
  * (user, 2026-12-31): who you are first, which joins the volunteer list;
  * then the races, a month at a time, "not a big long list". Coming back,
  * a volunteer checks their details, changes them if need be, then picks.
- * A volunteer is a phone: it keeps a secret that says who you are. Families
- * see a first name and last initial, never more.
+ * A volunteer is a phone: it keeps a secret that says who you are. Only
+ * staff see a volunteer's name and number (PLAN D58).
  */
 export function VolunteerPage() {
   const [season, setSeason] = useState<CrewSeason | null>(null)
@@ -59,7 +58,6 @@ export function VolunteerPage() {
   const [lastName, setLastName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
-  const [showName, setShowName] = useState(true)
   const [likes, setLikes] = useState<Set<Job>>(new Set())
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<string | null>(null)
@@ -80,7 +78,6 @@ export function VolunteerPage() {
     setLastName(mine.lastName)
     setPhone(formatPhone(mine.phone))
     setEmail(mine.email ?? '')
-    setShowName(mine.showName)
     setLikes(new Set(mine.likes))
   }
 
@@ -121,9 +118,6 @@ export function VolunteerPage() {
     setSaved(null)
     setScreen(to)
   }
-  const first = firstName.trim()
-  const shownAs =
-    (first && shownName(first, lastName.trim(), showName)) || W.ANONYMOUS
   const waiting = isNew && check.needed && check.token === null
 
   const toggle = <T,>(set: Set<T>, value: T) => {
@@ -144,7 +138,6 @@ export function VolunteerPage() {
         lastName,
         phone,
         email,
-        showName,
         likes: JOBS.filter((job) => likes.has(job)),
         races: season.races
           .map((race) => race.date)
@@ -205,7 +198,6 @@ export function VolunteerPage() {
       setLastName('')
       setPhone('')
       setEmail('')
-      setShowName(true)
       setLikes(new Set())
       setJoined(false)
       setScreen(Screen.DETAILS)
@@ -243,7 +235,7 @@ export function VolunteerPage() {
       <div className="volunteer">
         <Hero
           step={joined ? W.STEP_TWO : undefined}
-          title={joined ? W.onList(first) : W.PICK_TITLE}
+          title={joined ? W.onList(firstName.trim()) : W.PICK_TITLE}
           text={W.PICK_INTRO}
         />
         <div className="page">
@@ -349,11 +341,6 @@ export function VolunteerPage() {
                 ) : (
                   <EmailWords email={mine.email} />
                 )}
-              </dd>
-              <dt>{W.FAMILIES_SEE}</dt>
-              <dd>
-                {shownName(mine.firstName, mine.lastName, mine.showName) ||
-                  W.A_VOLUNTEER}
               </dd>
             </dl>
             {mine.email === null && (
@@ -498,22 +485,6 @@ export function VolunteerPage() {
               required
             />
           </label>
-          <div>
-            <label className="volunteer__check">
-              <input
-                type="checkbox"
-                checked={showName}
-                onChange={() => setShowName((now) => !now)}
-              />
-              {W.SHOW_NAME}
-            </label>
-            <p className="volunteer__hint">
-              {W.familiesSee} <strong>{shownAs}</strong>
-              {/* "Sarah M." ends a sentence by itself. */}
-              {shownAs.endsWith('.') ? ' ' : '. '}
-              {W.STAFF_SEE}
-            </p>
-          </div>
           <fieldset className="volunteer__jobs">
             <legend>
               {W.JOBS} <span>{W.JOBS_OPTIONAL}</span>

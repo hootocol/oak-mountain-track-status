@@ -29,7 +29,6 @@ const race = (date: string, more: Partial<CrewRace> = {}): CrewRace => ({
   name: null,
   registration: '12:00',
   lead: 'Chris T.',
-  crew: [],
   level: CrewLevel.SHORT,
   short: 3,
   open: [],
@@ -48,7 +47,6 @@ const SARAH: SignUp = {
   lastName: 'Mitchell',
   phone: '2055550142',
   email: 'sarah@example.com',
-  showName: true,
   likes: [Job.FINISH],
   races: ['2027-03-13'],
 }
@@ -430,7 +428,6 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
       lastName: 'Mitchell',
       phone: '(205) 555-0142',
       email: 'sarah@example.com',
-      showName: true,
       likes: [Job.FINISH],
       races: [],
     })
@@ -539,23 +536,16 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     expect(march13).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('shows a hidden name as "a volunteer", and no made-up initial', async () => {
-    const user = userEvent.setup()
+  it('asks nothing about showing a name, and says who sees it (user, 2026-12-31: "Quit referring to families")', async () => {
     render(<VolunteerPage />)
-    await user.type(await screen.findByLabelText('First name'), 'Sarah')
-    const preview = screen.getByText(/Families see you as/)
-    // The box is only about families: leads always see the name (user,
-    // 2026-12-31: "Track leads should always see volunteer names no
-    // matter what they check").
-    const always =
-      'Your race lead and track staff always see your full name, whatever you pick here.'
-    expect(preview).toHaveTextContent(`Families see you as Sarah. ${always}`)
-    await user.click(
-      screen.getByLabelText('Show my name to families on the race page'),
-    )
-    expect(preview).toHaveTextContent(
-      `Families see you as a volunteer. ${always}`,
-    )
+    await screen.findByLabelText('First name')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByText(/famil/i)).toBeNull()
+    expect(
+      screen.getByText(
+        'Only track staff and race leads see your name and number, so your race lead can reach you on race day.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('shows a returning volunteer their details and races, to confirm or change', async () => {
@@ -570,10 +560,10 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
       'Sarah Mitchell',
       '(205) 555-0142',
       'sarah@example.com',
-      'Sarah M.',
     ]) {
       expect(within(details).getByText(shown)).toBeInTheDocument()
     }
+    expect(within(details).queryByText(/famil|Sarah M\./i)).toBeNull()
     const helping = screen.getByRole('region', { name: W.HELPING })
     expect(within(helping).getAllByRole('listitem')).toHaveLength(1)
     expect(screen.queryByLabelText('First name')).toBeNull()

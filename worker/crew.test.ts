@@ -141,7 +141,6 @@ const SARAH = {
   lastName: 'Mitchell',
   phone: '(205) 555-0142',
   email: 'sarah@example.com',
-  showName: true,
   likes: [Job.FINISH],
   races: ['2027-03-06', '2027-03-13'],
   check: 'turnstile-token',
@@ -167,7 +166,6 @@ describe('the season, for anyone (PLAN item 19)', () => {
       name: null,
       registration: '18:00',
       lead: null,
-      crew: [],
       level: CrewLevel.SHORT,
       short: 3,
       open: [Job.REGISTRATION, Job.CONCESSIONS, Job.SETUP],
@@ -208,23 +206,21 @@ describe('the season, for anyone (PLAN item 19)', () => {
 })
 
 describe('signing up', () => {
-  it('puts a volunteer on every race picked, counted at once, by first name and initial', async () => {
+  it('puts a volunteer on every race picked, counted at once', async () => {
     const reply = await json(signUp(SARAH, 1))
     expect(reply.mine).toEqual({
       firstName: 'Sarah',
       lastName: 'Mitchell',
       phone: '2055550142',
       email: 'sarah@example.com',
-      showName: true,
       likes: [Job.FINISH],
       races: ['2027-03-06', '2027-03-13'],
     })
     expect(reply.races[0]).toMatchObject({
-      crew: ['Sarah M.'],
       level: CrewLevel.SHORT,
       short: 2,
     })
-    expect(reply.races[2].crew).toEqual([])
+    expect(reply.races[2].short).toBe(3)
   })
 
   it('knows the phone again, and shows nobody else its details', async () => {
@@ -233,15 +229,30 @@ describe('signing up', () => {
       (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
     ).toEqual(['2027-03-06', '2027-03-13'])
     expect((await json(rider('GET', CREW_PATH, undefined, 2))).mine).toBeNull()
-    const everyone = JSON.stringify(await json(rider('GET', CREW_PATH)))
-    expect(everyone).toContain('Sarah M.')
-    expect(everyone).not.toContain('Mitchell')
-    expect(everyone).not.toContain('0142')
+    const everyone = await json(rider('GET', CREW_PATH))
+    // Counted, but no one's name or number (user, 2026-12-31: "Drop the
+    // checkbox"; names showed nowhere, so none are sent).
+    expect(everyone.races[0].short).toBe(2)
+    const sent = JSON.stringify(everyone)
+    expect(sent).not.toContain('Sarah')
+    expect(sent).not.toContain('Mitchell')
+    expect(sent).not.toContain('0142')
+    expect(everyone.races[0]).not.toHaveProperty('crew')
   })
 
-  it('counts a hidden name without showing it', async () => {
-    const { races } = await json(signUp({ ...SARAH, showName: false }, 1))
-    expect(races[0]).toMatchObject({ crew: [null], short: 2 })
+  it('takes a sign-up from an older page that still says whether to show the name', async () => {
+    // The older page's box started ticked.
+    const { mine, races } = await json(signUp({ ...SARAH, showName: true }, 1))
+    expect(mine).not.toHaveProperty('showName')
+    expect(races[0]).toMatchObject({ short: 2 })
+    // Never asked now, so a new sign-up isn't stored as agreeing to be shown.
+    const shown = async () =>
+      (await env.DB.prepare('SELECT show_name FROM volunteer').all()).results
+    expect(await shown()).toEqual([{ show_name: 0 }])
+    // And an older answer, unread, is left as it was.
+    await env.DB.prepare('UPDATE volunteer SET show_name = 1').run()
+    await signUp({ ...SARAH, showName: false }, 1)
+    expect(await shown()).toEqual([{ show_name: 1 }])
   })
 
   it('changes to exactly the races picked, past races left alone', async () => {
@@ -273,14 +284,14 @@ describe('signing up', () => {
     await signUp(SARAH, 1)
     const { mine, races } = await json(signUp({ ...SARAH, races: [] }, 1))
     expect(mine.races).toEqual([])
-    expect(races[0].crew).toEqual([])
+    expect(races[0].short).toBe(3)
   })
 
   it('takes a volunteer off the list for good when they ask, but not a denied one', async () => {
     await signUp(SARAH, 1)
     const gone = await json(rider('DELETE', MY_CREW_PATH, undefined, 1))
     expect(gone.mine).toBeNull()
-    expect(gone.races[0].crew).toEqual([])
+    expect(gone.races[0].short).toBe(3)
     const left = await env.DB.prepare(
       'SELECT COUNT(*) AS n FROM volunteer',
     ).first()
@@ -404,7 +415,7 @@ describe('keeping sign-ups honest (user, 2026-12-30)', () => {
   it('joins the volunteer list with no races, and keeps a changed email', async () => {
     const joined = await json(signUp({ ...SARAH, races: [] }, 1))
     expect(joined.mine).toMatchObject({ races: [], email: 'sarah@example.com' })
-    expect(joined.races[0].crew).toEqual([])
+    expect(joined.races[0].short).toBe(3)
     const changed = await json(
       signUp({ ...SARAH, email: 'Sarah.M@Example.org' }, 1),
     )
@@ -477,7 +488,6 @@ describe('approving and denying new volunteers, after the fact', () => {
         id: expect.any(Number),
         name: 'Sarah Mitchell',
         phone: '2055550142',
-        hidden: false,
         signedUp: NOW.toISOString(),
         races: ['2027-03-06', '2027-03-13'],
         warnings: [VolunteerWarning.SAME_PHONE],
@@ -535,9 +545,7 @@ describe('approving and denying new volunteers, after the fact', () => {
       'Sarah Mitchell',
       'Sara Mitchel',
     ])
-    expect((await json(rider('GET', CREW_PATH))).races[2].crew).toEqual([
-      'Kim L.',
-    ])
+    expect((await json(rider('GET', CREW_PATH))).races[2].short).toBe(2)
   })
 
   it('takes a denied one off every race, and lets neither the phone nor the number back', async () => {
@@ -547,9 +555,7 @@ describe('approving and denying new volunteers, after the fact', () => {
       'Sarah Mitchell',
       'Kim Lee',
     ])
-    expect((await json(rider('GET', CREW_PATH))).races[0].crew).toEqual([
-      'Sarah M.',
-    ])
+    expect((await json(rider('GET', CREW_PATH))).races[0].short).toBe(2)
     expect((await json(rider('GET', CREW_PATH, undefined, 2))).mine).toBeNull()
     const kept = await env.DB.prepare(
       'SELECT COUNT(*) AS n FROM crew WHERE volunteer_id = ?',
@@ -616,7 +622,6 @@ describe('the volunteer list (user, 2026-12-31)', () => {
         lastName: 'Lee',
         phone: '2055550177',
         email: 'kim@example.com',
-        showName: false,
         likes: [Job.REGISTRATION, Job.GRILL],
         races: [],
       },
@@ -637,7 +642,6 @@ describe('the volunteer list (user, 2026-12-31)', () => {
         name: 'Kim Lee',
         phone: '2055550177',
         email: 'kim@example.com',
-        hidden: true,
         signedUp: NOW.toISOString(),
         likes: [Job.REGISTRATION, Job.GRILL],
         races: [],
@@ -648,7 +652,6 @@ describe('the volunteer list (user, 2026-12-31)', () => {
         name: 'Sarah Mitchell',
         phone: '2055550142',
         email: 'sarah@example.com',
-        hidden: false,
         signedUp: NOW.toISOString(),
         likes: [Job.FINISH],
         races: ['2027-03-13'],
@@ -880,19 +883,16 @@ describe('"Still coming?" (user, 2026-12-31)', () => {
   const FIRST_REMINDER = new Date('2027-03-03T16:00:00Z')
   const KIM = { ...SARAH, firstName: 'Kim', phone: '(205) 555-0199' }
 
-  it("takes a yes or a no, and a change, and a no isn't counted on the crew families see", async () => {
+  it("takes a yes or a no, and a change, and a no isn't counted on the race's crew", async () => {
     await signUp(SARAH, 1)
     await signUp({ ...KIM, races: ['2027-03-06'] }, 2)
     now = FIRST_REMINDER
     let got = await json(say('2027-03-06', CrewAnswer.YES))
     expect(got.answers).toEqual({ '2027-03-06': CrewAnswer.YES })
-    expect(got.races[0]).toMatchObject({
-      crew: ['Sarah M.', 'Kim M.'],
-      short: 1,
-    })
+    expect(got.races[0]).toMatchObject({ short: 1 })
     got = await json(say('2027-03-06', CrewAnswer.NO))
     expect(got.answers).toEqual({ '2027-03-06': CrewAnswer.NO })
-    expect(got.races[0]).toMatchObject({ crew: ['Kim M.'], short: 2 })
+    expect(got.races[0]).toMatchObject({ short: 2 })
     // Still on her races, to change her answer, and on the next one.
     expect(got.mine.races).toEqual(['2027-03-06', '2027-03-13'])
     // Each phone has its own answers.
@@ -1002,7 +1002,7 @@ describe('sign-ups follow the race schedule (user, 2026-12-30)', () => {
     // The makeup doesn't take the crew: they may not be free that day.
     expect(
       races.find((r: { date: string }) => r.date === '2027-03-27'),
-    ).toMatchObject({ name: 'Makeup race', crew: [] })
+    ).toMatchObject({ name: 'Makeup race', short: 3 })
     const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
     expect(volunteers[0].races).toEqual(['2027-03-20'])
     // Saving her races again leaves the ones off the schedule alone.
@@ -1020,8 +1020,8 @@ describe('sign-ups follow the race schedule (user, 2026-12-30)', () => {
     expect(
       (await json(rider('GET', CREW_PATH))).races.find(
         (r: { date: string }) => r.date === '2027-03-13',
-      ).crew,
-    ).toEqual(['Sarah M.'])
+      ).short,
+    ).toBe(2)
     expect(
       (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
     ).toEqual(['2027-03-13', '2027-03-20'])

@@ -96,6 +96,11 @@
     width: 100%;
   }
 
+  /* Not lifted into the status line when it wraps under it. */
+  .volunteer-star {
+    margin-top: 0;
+  }
+
   /* Admin buttons that fit their words. */
   .admin__messages .button,
   .volunteer-list__email .button {
@@ -208,7 +213,7 @@
   }
 
   .volunteer-star {
-    font-size: 1.5rem;
+    font-size: 1.75rem;
   }
 
   /* On a very wide screen, near the status line, not the far edge. */

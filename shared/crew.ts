@@ -20,6 +20,8 @@ export const Job = {
   ANNOUNCER: 'announcer',
   FINISH: 'finish',
   GATE: 'gate',
+  /** Lining riders up for their motos (user, 2026-12-31). */
+  STAGING: 'staging',
   GRILL: 'grill',
 } as const
 export type Job = (typeof Job)[keyof typeof Job]
@@ -32,6 +34,7 @@ export const JOB_NAMES: Record<Job, string> = {
   [Job.GRILL]: 'Grilling',
   [Job.SETUP]: 'Setup',
   [Job.GATE]: 'Gate starter',
+  [Job.STAGING]: 'Staging',
   [Job.ANNOUNCER]: 'Announcing',
   [Job.FINISH]: 'Finish line',
   [Job.CORNER]: 'Corner worker',
@@ -53,13 +56,14 @@ export type CrewLevel = (typeof CrewLevel)[keyof typeof CrewLevel]
 
 /**
  * What each level needs, job by job, never by head count (PLAN item 19):
- * can run with 3, runs well with 7, a full crew with 11. Corner workers
- * are one a corner, up to three.
+ * can run with 3, runs well with 7, a full crew with 12. Corner workers
+ * are one a corner, up to three. At a smaller race, whoever does setup
+ * then starts the gate and stages riders too.
  */
 const TIERS: readonly (readonly Job[])[] = [
   [Job.REGISTRATION, Job.CONCESSIONS, Job.SETUP],
   [Job.GREETER, Job.CORNER, Job.ANNOUNCER, Job.FINISH],
-  [Job.GATE, Job.CORNER, Job.CORNER, Job.GRILL],
+  [Job.GATE, Job.STAGING, Job.CORNER, Job.CORNER, Job.GRILL],
 ]
 const LEVELS = [CrewLevel.CAN_RUN, CrewLevel.RUNS_WELL, CrewLevel.FULL]
 
@@ -103,19 +107,6 @@ export function crewLevel(jobs: readonly (Job | null)[]): CrewCount {
   return { level: CrewLevel.FULL, short: 0, open: [] }
 }
 
-/** The name families see: a first name and last initial, or none if hidden. */
-export const shownName = (
-  firstName: string,
-  lastName: string,
-  showName: boolean,
-): string | null => (showName ? withInitial(firstName, lastName) : null)
-
-/** `'Sarah'` and `"'t Hooft"` as `'Sarah T.'`; no letter, no initial. */
-const withInitial = (firstName: string, lastName: string) => {
-  const initial = /\p{L}/u.exec(lastName)?.[0]
-  return initial ? `${firstName} ${initial.toUpperCase()}.` : firstName
-}
-
 /** The name track staff see (user, 2026-12-30: "Full name + phone"). */
 export const staffName = (firstName: string, lastName: string) =>
   `${firstName} ${lastName}`
@@ -156,7 +147,6 @@ export const SignUpProblem = {
   LAST_NAME: `Give your last name, up to ${MAX_NAME_PART} letters.`,
   PHONE: 'Give a mobile number with its area code, like (205) 555-0142.',
   EMAIL: 'Give your email address, like sarah@example.com.',
-  SHOW_NAME: 'Say whether to show your name on the race page.',
   LIKES: "Those aren't jobs at the track.",
   RACES: 'Pick races from the schedule.',
 } as const
@@ -168,7 +158,6 @@ export interface SignUp {
   phone: string
   /** Lower case, for workday invites and help-needed emails. */
   email: string
-  showName: boolean
   likes: Job[]
   /** Every race this phone is helping at: those not here are dropped. */
   races: string[]
@@ -230,8 +219,9 @@ export function readSignUp(
   if (phone === null) return { problem: SignUpProblem.PHONE }
   const email = emailAddress(input.email)
   if (email === null) return { problem: SignUpProblem.EMAIL }
-  const { showName, likes, races } = input
-  if (typeof showName !== 'boolean') return { problem: SignUpProblem.SHOW_NAME }
+  // An older page still says whether to show the name; it's ignored, as
+  // no page shows volunteers' names (user, 2026-12-31, PLAN D58).
+  const { likes, races } = input
   if (!Array.isArray(likes) || !likes.every((j) => JOBS.has(j))) {
     return { problem: SignUpProblem.LIKES }
   }
@@ -246,7 +236,6 @@ export function readSignUp(
       lastName,
       phone,
       email,
-      showName,
       likes: [...new Set(likes as Job[])],
       races: days,
     },
@@ -314,8 +303,6 @@ export interface StaffVolunteer {
   name: string
   /** Ten digits. */
   phone: string
-  /** Families see "A volunteer" instead of a name. */
-  hidden: boolean
   signedUp: string
   /** Their races from today on (on the list, not ones they can't make). */
   races: string[]
@@ -344,8 +331,6 @@ export interface CrewRace extends CrewCount {
   registration: string
   /** The race lead's name, the way volunteers see it. */
   lead: string | null
-  /** Each volunteer coming: a first name and initial, or null if hidden. */
-  crew: (string | null)[]
 }
 
 /** The season's crews, and this phone's own sign-up. */

@@ -46,8 +46,6 @@ export const VolunteerWords = {
   ADD_EMAIL:
     'Add your email, so we can tell you about workdays and when we need help.',
   ADD_MY_EMAIL: 'Add my email',
-  FAMILIES_SEE: 'Families see',
-  A_VOLUNTEER: 'A volunteer',
   CHANGE_DETAILS: 'Change my details',
   HELPING: "You're helping at",
   NO_PICKS: "You haven't picked any races yet.",
@@ -79,15 +77,12 @@ export const VolunteerWords = {
   NO_RACES: 'No races are on the schedule yet. Check back soon.',
   FIRST_NAME: 'First name',
   LAST_NAME: 'Last name',
-  /** Only about families: leads always see the name (user, 2026-12-31). */
-  SHOW_NAME: 'Show my name to families on the race page',
-  STAFF_SEE:
-    'Your race lead and track staff always see your full name, whatever you pick here.',
   JOBS: 'Jobs you like',
   JOBS_OPTIONAL: "(you don't have to pick)",
   PHONE: 'Mobile number',
+  /** No one else sees a volunteer's name (user, 2026-12-31; PLAN D58). */
   PHONE_WHY:
-    'Only track staff see it, so your race lead can reach you on race day.',
+    'Only track staff and race leads see your name and number, so your race lead can reach you on race day.',
   CHECKING: 'One moment…',
   CHECK_FAILED:
     "The check that you're a person didn't load. Check your connection, or turn off a blocker for this site, then try again.",
@@ -95,8 +90,6 @@ export const VolunteerWords = {
   CHECK_WAITING: 'Waiting for the check',
   SAVING: 'Saving…',
   AGE: 'You need to be 18 or older; a parent signs up a teenager.',
-  /** A hidden name, in "Families see you as a volunteer." */
-  ANONYMOUS: 'a volunteer',
   NO_KEY:
     "This browser doesn't keep anything for the site, so it can't sign you up. Try another browser, or turn off private browsing.",
   LEAVE: 'Take me off the volunteer list',
@@ -106,7 +99,6 @@ export const VolunteerWords = {
   YES_LEAVE: 'Take me off',
   KEEP: 'Keep me on',
   LEFT: "You're off the list, and your name, number and email are deleted.",
-  familiesSee: 'Families see you as',
   saved: (n: number) =>
     n === 0
       ? "You're on the volunteer list, with no races picked."

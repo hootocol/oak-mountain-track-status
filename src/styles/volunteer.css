@@ -201,31 +201,11 @@
   box-sizing: border-box;
 }
 
-.volunteer__check {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 44px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.volunteer__check input {
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--open);
-}
-
 .volunteer__hint {
   margin: 0;
   color: var(--muted);
   font-size: 0.95rem;
   font-weight: 400;
-}
-
-.volunteer__hint strong {
-  color: var(--text);
 }
 
 .volunteer__jobs {

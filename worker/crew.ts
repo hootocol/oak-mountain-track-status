@@ -18,7 +18,6 @@ import {
   crewLevel,
   isVolunteerToken,
   readSignUp,
-  shownName,
   staffName,
   volunteerTopic,
   type CrewRace,
@@ -54,8 +53,8 @@ import {
  * Volunteers (PLAN item 19). Anyone signs up from their phone and counts at
  * once; staff approve or deny new volunteers after the fact (user,
  * 2026-12-30). A phone is known by a secret its browser keeps; only the
- * secret's hash is kept here. Families see a first name and last initial,
- * never the whole name or the number.
+ * secret's hash is kept here. Only staff see a volunteer's name and
+ * number; anyone sees how much help each race has (PLAN D58).
  */
 
 /** Asks Cloudflare's bot check whether a sign-up came from a person. */
@@ -115,33 +114,22 @@ async function season(
        ORDER BY r.race_date`,
     ).bind(today, RaceState.ON, operatorsOf(env, request)),
     env.DB.prepare(
-      `SELECT c.race_date, c.job, v.first_name, v.last_name, v.show_name
+      `SELECT c.race_date, c.job
        FROM crew c JOIN volunteer v ON v.id = c.volunteer_id
        WHERE c.race_date >= ? AND v.state != ?
          AND c.answer IS NOT ?
        ORDER BY c.race_date, c.created_at, v.id`,
     ).bind(today, VolunteerState.DENIED, CrewAnswer.NO),
   ])
-  const byRace = new Map<
-    string,
-    { names: (string | null)[]; jobs: (Job | null)[] }
-  >()
+  const jobsByRace = new Map<string, (Job | null)[]>()
   for (const row of crew.results) {
     const date = row.race_date as string
-    const race = byRace.get(date) ?? { names: [], jobs: [] }
-    race.names.push(
-      shownName(
-        row.first_name as string,
-        row.last_name as string,
-        row.show_name === 1,
-      ),
-    )
-    race.jobs.push((row.job as Job | null) ?? null)
-    byRace.set(date, race)
+    const jobs = jobsByRace.get(date) ?? []
+    jobs.push((row.job as Job | null) ?? null)
+    jobsByRace.set(date, jobs)
   }
   return races.results.map((row) => {
     const date = row.race_date as string
-    const { names, jobs } = byRace.get(date) ?? { names: [], jobs: [] }
     return {
       date,
       name: raceName({
@@ -150,8 +138,7 @@ async function season(
       }),
       registration: row.practice_start as string,
       lead: (row.lead as string | null) ?? null,
-      crew: names,
-      ...crewLevel(jobs),
+      ...crewLevel(jobsByRace.get(date) ?? []),
     }
   })
 }
@@ -188,7 +175,7 @@ async function mine(
   answers: Record<string, CrewAnswer>
 } | null> {
   const row = await env.DB.prepare(
-    `SELECT v.first_name, v.last_name, v.phone, v.email, v.show_name, v.likes,
+    `SELECT v.first_name, v.last_name, v.phone, v.email, v.likes,
        ${racesOnFor('?2')} AS races, ${HAS_REMINDERS} AS reminders,
        (SELECT json_group_object(c.race_date, c.answer) FROM crew c
          JOIN race r ON r.race_date = c.race_date AND r.state = '${RaceState.ON}'
@@ -205,7 +192,6 @@ async function mine(
       lastName: row.last_name as string,
       phone: row.phone as string,
       email: (row.email as string | null) ?? null,
-      showName: row.show_name === 1,
       likes: JSON.parse(row.likes as string) as Job[],
       races: JSON.parse(row.races as string) as string[],
     },
@@ -429,7 +415,6 @@ export async function crewRoute(
          first_name = excluded.first_name,
          last_name = excluded.last_name,
          phone = excluded.phone,
-         show_name = excluded.show_name,
          likes = excluded.likes,
          email = excluded.email`,
     ).bind(
@@ -437,7 +422,10 @@ export async function crewRoute(
       signUp.firstName,
       signUp.lastName,
       signUp.phone,
-      signUp.showName ? 1 : 0,
+      // show_name is no longer asked or read (PLAN D58): a new sign-up is
+      // stored as not agreeing to be shown, and an existing row keeps its
+      // old answer. The column stays, as migrations only add.
+      0,
       JSON.stringify(signUp.likes),
       at,
       cameFrom,
@@ -523,14 +511,13 @@ export const isVolunteerAdmin = (route: string) =>
 
 /** SQL for what staff see of volunteer `v`, with races from `?1`. */
 const staffColumns = (coming = false) => `v.id, v.first_name, v.last_name,
-  v.phone, v.show_name, v.created_at, ${racesOnFor('?1', coming)} AS races`
+  v.phone, v.created_at, ${racesOnFor('?1', coming)} AS races`
 
 /** What staff see of a volunteer, from a row of staffColumns. */
 const staffVolunteer = (row: Record<string, unknown>): StaffVolunteer => ({
   id: row.id as number,
   name: staffName(row.first_name as string, row.last_name as string),
   phone: row.phone as string,
-  hidden: row.show_name !== 1,
   signedUp: row.created_at as string,
   races: JSON.parse(row.races as string) as string[],
 })

@@ -102,10 +102,12 @@
 .volunteer-star {
   flex: none;
   position: relative;
-  font-size: 1rem;
+  /* Big enough to read "Click here" (user, 2026-12-31), so on a phone it
+     takes its own row under the status line. */
+  font-size: 1.3rem;
   width: 5.9em;
   height: 5.9em;
-  /* Into the page's right margin a little, to fit beside the status line. */
+  /* Into the page's right margin a little. */
   margin: -1.1em -1em -1.1em auto;
   color: var(--ink);
   text-decoration: none;
@@ -134,6 +136,23 @@
   stroke: var(--ink);
   stroke-width: 2.5;
   stroke-linejoin: round;
+}
+
+.volunteer-star svg path {
+  fill: none;
+  stroke: none;
+}
+
+/* "Click here" around the circle, over and under the words. */
+.volunteer-star svg .volunteer-star__click {
+  fill: var(--ink);
+  stroke: none;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-anchor: middle;
+  text-transform: uppercase;
 }
 
 .volunteer-star__words {

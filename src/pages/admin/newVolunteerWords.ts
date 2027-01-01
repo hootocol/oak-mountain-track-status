@@ -8,7 +8,6 @@ export const NewVolunteerWords = {
   LOADING: 'Loading…',
   NONE: 'No new volunteers. New sign-ups show here, already counted on their races.',
   LOAD_FAILED: "Couldn't load the new volunteers. Reload to try again.",
-  HIDDEN: 'Name hidden from families',
   APPROVE: 'Approve',
   DENY: 'Deny',
   DENY_SURE: 'Deny and remove',

@@ -984,6 +984,34 @@ describe('the volunteer star (user, 2026-12-31)', () => {
     expect(star).toHaveTextContent('VolunteerHelp run races')
   })
 
+  it('says "Click here" around the circle, over and under its words (user, 2026-12-31)', async () => {
+    for (const signedUp of [false, true]) {
+      rememberSignedUp(signedUp)
+      fakeSite({
+        status: { status: TrackStatus.OPEN, changedAt: '2026-12-19T13:42:00Z' },
+      })
+      const { unmount } = render(<HomePage />)
+      const star = await within(await status()).findByRole('link', {
+        name: signedUp
+          ? "My races: see or change where you're helping"
+          : 'Volunteer: help run races',
+      })
+      const curves = star.querySelectorAll('textPath')
+      expect([...curves].map((curve) => curve.textContent)).toEqual([
+        'Click here',
+        'Click here',
+      ])
+      // Each follows its own arc: one over the top, one under the bottom.
+      const arcs = [...curves].map((curve) =>
+        document
+          .getElementById(curve.getAttribute('href')!.slice(1))!
+          .getAttribute('d'),
+      )
+      expect(new Set(arcs).size).toBe(2)
+      unmount()
+    }
+  })
+
   it('takes a phone that signed up to its races', async () => {
     rememberSignedUp(true)
     fakeSite({

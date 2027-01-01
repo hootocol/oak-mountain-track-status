@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   CrewLevel,
+  JOB_NAMES,
   Job,
   MAX_RACES,
   SignUpProblem,
   crewLevel,
   readSignUp,
-  shownName,
   staffName,
 } from './crew'
 
@@ -41,7 +41,7 @@ describe("a race's crew level, counted by job (PLAN item 19)", () => {
     })
   })
 
-  it('runs well with seven, and has a full crew with eleven', () => {
+  it('runs well with seven, and has a full crew with twelve, a stager among them (user, 2026-12-31: "Staging is another volunteer role")', () => {
     const seven = [
       Job.REGISTRATION,
       Job.CONCESSIONS,
@@ -53,11 +53,19 @@ describe("a race's crew level, counted by job (PLAN item 19)", () => {
     ]
     expect(crewLevel(seven)).toMatchObject({
       level: CrewLevel.RUNS_WELL,
-      open: [Job.GATE, Job.CORNER, Job.CORNER, Job.GRILL],
+      open: [Job.GATE, Job.STAGING, Job.CORNER, Job.CORNER, Job.GRILL],
     })
-    expect(
-      crewLevel([...seven, Job.GATE, Job.CORNER, Job.CORNER, Job.GRILL]),
-    ).toEqual({ level: CrewLevel.FULL, short: 0, open: [] })
+    const eleven = [...seven, Job.GATE, Job.CORNER, Job.CORNER, Job.GRILL]
+    expect(crewLevel(eleven)).toMatchObject({
+      level: CrewLevel.RUNS_WELL,
+      open: [Job.STAGING],
+    })
+    expect(crewLevel([...eleven, Job.STAGING])).toEqual({
+      level: CrewLevel.FULL,
+      short: 0,
+      open: [],
+    })
+    expect(JOB_NAMES[Job.STAGING]).toBe('Staging')
   })
 
   it('takes at most three corner workers: a fourth counts once given another job', () => {
@@ -79,15 +87,6 @@ describe("a race's crew level, counted by job (PLAN item 19)", () => {
 })
 
 describe('names', () => {
-  it('shows families a first name and last initial, or nothing', () => {
-    expect(shownName('Sarah', 'Mitchell', true)).toBe('Sarah M.')
-    expect(shownName('Sarah', 'Mitchell', false)).toBeNull()
-    expect(shownName('Ann', 'de la Cruz', true)).toBe('Ann D.')
-    // The initial is the last name's first letter; with none, no initial.
-    expect(shownName('Gerard', "'t Hooft", true)).toBe('Gerard T.')
-    expect(shownName('Sarah', '', true)).toBe('Sarah')
-  })
-
   it('shows staff the whole name', () => {
     expect(staffName('Sarah', 'Mitchell')).toBe('Sarah Mitchell')
   })
@@ -99,7 +98,6 @@ describe('a sign-up', () => {
     lastName: 'Mitchell',
     phone: '(205) 555-0142',
     email: ' Sarah.Mitchell@Example.com ',
-    showName: true,
     likes: [Job.FINISH, Job.CORNER],
     races: ['2027-03-06', '2027-03-13'],
   }
@@ -114,7 +112,6 @@ describe('a sign-up', () => {
       lastName: 'Mitchell',
       phone: '2055550142',
       email: 'sarah.mitchell@example.com',
-      showName: true,
       likes: [Job.FINISH, Job.CORNER],
       races: ['2027-03-06', '2027-03-13'],
     })
@@ -232,7 +229,8 @@ describe('a sign-up', () => {
     expect(read({ ...GOOD, races: many })).toBe(SignUpProblem.RACES)
   })
 
-  it('needs to know whether to show the name', () => {
-    expect(read({ ...GOOD, showName: 'yes' })).toBe(SignUpProblem.SHOW_NAME)
+  it('asks nothing about showing the name, and ignores an older page that does (user, 2026-12-31: "Drop the checkbox")', () => {
+    expect(read({ ...GOOD, showName: false })).toEqual(read(GOOD))
+    expect(read(GOOD)).not.toHaveProperty('showName')
   })
 })

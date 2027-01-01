@@ -4115,7 +4115,6 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
     id,
     name,
     phone: '2055550142',
-    hidden: false,
     signedUp: '2026-12-15T02:14:00Z',
     races: ['2027-03-06', '2027-03-20'],
     warnings: [],
@@ -4123,7 +4122,6 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
   })
   const KIM = volunteer(1, 'Kim Lee')
   const SARA = volunteer(2, 'Sara Mitchel', {
-    hidden: true,
     warnings: [VolunteerWarning.SAME_PHONE],
   })
 
@@ -4138,9 +4136,8 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
     ).toHaveAttribute('href', 'tel:+12055550142')
     expect(within(kim).getByText('2 races: Mar 6, Mar 20')).toBeTruthy()
     const sara = within(list).getByRole('listitem', { name: 'Sara Mitchel' })
-    expect(within(sara).getByText(/Name hidden from families/)).toBeTruthy()
     expect(within(sara).getByText(/Likely the same person/)).toBeTruthy()
-    expect(within(kim).queryByText(/Name hidden/)).toBeNull()
+    expect(within(list).queryByText(/famil|hidden/i)).toBeNull()
   })
 
   it('approves at once, and denies only once asked', async () => {
@@ -4177,7 +4174,6 @@ describe('the volunteer list (user, 2026-12-31)', () => {
     name,
     phone: '2055550142',
     email: null,
-    hidden: false,
     signedUp: '2026-12-15T02:14:00Z',
     likes: [],
     races: [],
@@ -4342,7 +4338,6 @@ describe('the volunteer list (user, 2026-12-31)', () => {
       id: KIM.id,
       name: KIM.name,
       phone: KIM.phone,
-      hidden: false,
       signedUp: KIM.signedUp,
       races: [],
       warnings: [],
@@ -4366,7 +4361,6 @@ describe('the volunteer list (user, 2026-12-31)', () => {
       id: KIM.id,
       name: KIM.name,
       phone: KIM.phone,
-      hidden: false,
       signedUp: KIM.signedUp,
       races: [],
       warnings: [],

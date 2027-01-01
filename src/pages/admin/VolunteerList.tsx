@@ -189,7 +189,6 @@ function Listed({ volunteer }: { volunteer: ListedVolunteer }) {
           formatDayMonth(trackDate(new Date(volunteer.signedUp))),
           volunteer.likes.map((job) => JOB_NAMES[job]),
         )}
-        {volunteer.hidden && `. ${NewVolunteerWords.HIDDEN}`}
       </p>
       <p>
         {races.length === 0
