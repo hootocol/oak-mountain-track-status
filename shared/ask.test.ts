@@ -349,6 +349,14 @@ describe('what the track guide says', () => {
     expect(ASK_RULES).toMatch(
       /where the chart gives two sizes for a height, give both and never say to pick the bigger or the smaller/,
     )
+    // "When moto recommends sizes it should always show the height ranges
+    // for the sizes being recommended" (user, 2027-01-01): a rule of its
+    // own, not only when asked what size, so a follow-up or a tires answer
+    // gives them too (review). Saying a height is near the top of a range
+    // would lean toward a size, and Expert and Pro are classes too (review).
+    expect(ASK_RULES).toMatch(
+      /\n- Whenever you name a bike size for a rider \(a frame size, never a class such as 13 Expert\), in any answer \(a size question, a follow-up, tires or anything else\), give its height range from the chart right beside its name, and never say whether the rider's height is near the top, middle or bottom of a range\./,
+    )
     // Asked about "my 9-year-old", Moto could guess a height from age (review).
     expect(ASK_RULES).toMatch(
       /when no height was given, give the whole chart and ask the rider's height; never work out a size from age/,
