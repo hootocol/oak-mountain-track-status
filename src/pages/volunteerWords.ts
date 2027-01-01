@@ -4,6 +4,13 @@ import { CrewLevel, type CrewRace } from '../../shared/crew'
  * The volunteer page's words (PLAN item 19; mockups agreed 2026-12-30 and
  * 2026-12-31: the form first, then the races a month at a time).
  */
+/**
+ * Why a volunteer gets the app, more than reminders (user, 2027-01-01: "they
+ * also need the app to improve the volunteer experience").
+ */
+const WHY_THE_APP =
+  'Volunteer from the app: your races are one tap away, and it reminds you before each one.'
+
 export const VolunteerWords = {
   TITLE: 'Volunteer at Oak Mountain BMX',
   INTRO:
@@ -65,13 +72,15 @@ export const VolunteerWords = {
     "This browser can't get reminders, so your race lead will call you instead.",
   REMINDERS_BLOCKED:
     "Alerts are blocked for this site. To get reminders, allow notifications for this site in your browser's settings.",
-  /** Short (user, 2027-01-01); how to get the app follows (GetTheApp). */
-  INSTALL_FIRST: 'Reminders come through the app. Get it first:',
+  /**
+   * Short (user, 2027-01-01), starting with why the app ("Volunteer from the
+   * app"); how to get it follows (GetTheApp).
+   */
+  INSTALL_FIRST: `${WHY_THE_APP} Get it first:`,
   INSTALL_FIRST_THERE:
     'tap Volunteer at a race at the bottom of the page to sign up',
-  INSTALL_SIGNED_UP: 'Reminders come through the app. Get it:',
-  INSTALL_SIGNED_UP_THERE:
-    'tap Volunteer at a race at the bottom of the page to sign up there too',
+  INSTALL_SIGNED_UP: `${WHY_THE_APP} Get it, then sign up there too; staff move your races over.`,
+  INSTALL_SIGNED_UP_THERE: 'tap Volunteer at a race at the bottom of the page',
   REMINDERS_FAILED: "Reminders didn't turn on. Try again in a minute.",
   NO_RACES: 'No races are on the schedule yet. Check back soon.',
   FIRST_NAME: 'First name',

@@ -23,6 +23,7 @@ import { PushPath } from '../../shared/alerts'
 import { AlertsWords } from '../components/alertsWords'
 import { SITE_APP } from '../../shared/adminApp'
 import { SafariBar } from '../homeScreen'
+import { SITE_NAV_CLASS } from '../navigation'
 import { PUSH_KEY } from '../test/fakeApi'
 import { FAKE_ENDPOINT, FAKE_KEYS, fakePush } from '../test/fakePush'
 
@@ -119,6 +120,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   localStorage.clear()
+  // A tab bar a test put in.
+  document.querySelectorAll(`.${SITE_NAV_CLASS}`).forEach((bar) => bar.remove())
 })
 
 const raceButton = (name: RegExp) => screen.findByRole('button', { name })
@@ -339,6 +342,98 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     expect(screen.getByLabelText(W.FIRST_NAME)).toBeTruthy()
   })
 
+  // The arrow is fixed at Safari's button while the steps scroll with the
+  // page (user, 2027-01-01: "Arrow only with steps").
+  it('shows the arrow only while the steps are on screen', async () => {
+    fakePush({ userAgent: IPHONE })
+    type Seen = { isIntersecting: boolean; intersectionRatio: number }
+    let seen: (entries: Seen[]) => void = () => {}
+    let asked: IntersectionObserverInit | undefined
+    const watched: Element[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: typeof seen, options?: IntersectionObserverInit) {
+          seen = callback
+          asked = options
+        }
+        observe(element: Element) {
+          watched.push(element)
+        }
+        disconnect() {}
+      },
+    )
+    // The site's tab bar, fixed over the bottom 64px of the screen.
+    const tabBar = document.createElement('nav')
+    tabBar.className = SITE_NAV_CLASS
+    tabBar.style.position = 'fixed'
+    tabBar.getBoundingClientRect = () =>
+      ({ top: window.innerHeight - 64, height: 64 }) as DOMRect
+    document.body.append(tabBar)
+    render(<VolunteerPage />)
+    await screen.findByText(W.INSTALL_FIRST)
+    const arrow = () => document.querySelector('.get-app__arrow--share')
+    expect(arrow()).toBeNull()
+    // It watches the row of taps itself, all of it in view above the tab
+    // bar (review, 2027-01-01).
+    expect(watched[0]?.textContent).toContain(
+      AlertsWords.rowSays[SafariBar.SHARE],
+    )
+    expect(watched[0]?.textContent).not.toContain(W.INSTALL_FIRST)
+    expect(asked?.rootMargin).toBe('0px 0px -64px 0px')
+    // Told as it crosses all of it in view, and as it leaves.
+    expect(asked?.threshold).toEqual([0, 0.99])
+    act(() => seen([{ isIntersecting: true, intersectionRatio: 1 }]))
+    expect(arrow()).not.toBeNull()
+    // Part of it scrolled away: no arrow.
+    act(() => seen([{ isIntersecting: true, intersectionRatio: 0.98 }]))
+    expect(arrow()).toBeNull()
+    // A browser's rounding can keep all of it just short of 1.
+    act(() => seen([{ isIntersecting: true, intersectionRatio: 0.995 }]))
+    expect(arrow()).not.toBeNull()
+    act(() => seen([{ isIntersecting: false, intersectionRatio: 0 }]))
+    expect(arrow()).toBeNull()
+  })
+
+  // Only what the tab bar really covers at the bottom (review, 2027-01-01).
+  it.each([
+    // Wider, as an iPhone turned sideways, it sits in the header.
+    ['in the header', '', { top: 0, height: 44 }, '-0px'],
+    // Hidden while the keyboard is up: no size at all.
+    ['hidden', 'fixed', { top: 0, height: 0 }, '-0px'],
+    // Pushed partly below the screen.
+    ['partly below', 'fixed', { top: 768 - 30, height: 64 }, '-30px'],
+    // Wholly below it.
+    ['below', 'fixed', { top: 768 + 10, height: 64 }, '-0px'],
+  ])(
+    'counts only what the tab bar covers where it is %s',
+    async (_, position, rect, margin) => {
+      fakePush({ userAgent: IPHONE })
+      vi.stubGlobal('innerHeight', 768)
+      let asked: IntersectionObserverInit | undefined
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(_: unknown, options?: IntersectionObserverInit) {
+            asked = options
+          }
+          observe() {}
+          disconnect() {}
+        },
+      )
+      const tabBar = document.createElement('nav')
+      tabBar.className = SITE_NAV_CLASS
+      tabBar.style.position = position
+      tabBar.getBoundingClientRect = () => rect as DOMRect
+      document.body.append(tabBar)
+      render(<VolunteerPage />)
+      await screen.findByText(W.INSTALL_FIRST)
+      await waitFor(() =>
+        expect(asked?.rootMargin).toBe(`0px 0px ${margin} 0px`),
+      )
+    },
+  )
+
   it("tells an iPhone that's signed up in Safari how to get reminders", async () => {
     fakePush({ userAgent: IPHONE })
     season = { ...season, mine: SARAH }
@@ -350,7 +445,10 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     const then = screen.getByText(
       AlertsWords.thenOpen(SITE_APP.title, W.INSTALL_SIGNED_UP_THERE),
     )
-    expect(then.textContent).toMatch(/to sign up there too\.$/)
+    expect(then.textContent).toMatch(/at the bottom of the page\.$/)
+    // Why: more than reminders (user, 2027-01-01: "they also need the app to
+    // improve the volunteer experience").
+    expect(W.INSTALL_SIGNED_UP).toMatch(/one tap away.*sign up there too/)
     // Nothing to delete (user, 2027-01-01), and no Remind me there yet.
     expect(then.textContent).not.toMatch(/Remind me|off the list|again/)
   })
