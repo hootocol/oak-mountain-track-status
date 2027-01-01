@@ -44,6 +44,28 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.8',
+    date: '2027-01-01',
+    title: 'The rain the forecasters expect',
+    improved: [
+      {
+        what: 'On an iPhone, adding the site to your Home Screen is now a row of pictures of the taps, with a yellow arrow pointing at the button to start.',
+        how: 'Tap the alerts bell, or Remind me before my races on the volunteer page.',
+      },
+      {
+        what: "Signed up to volunteer in Safari and again in the app? Once staff approve the app one, your races come with it, none lost, and there's nothing to delete.",
+      },
+      {
+        what: 'For track staff: New volunteers says when the same number signed up in the app and somewhere else, and Approve and move puts their races together on the one made in the app.',
+      },
+    ],
+    fixed: [
+      {
+        what: "The Track forecast missed rain the Weather Service's forecasters expected. For the week ahead it now takes the rain and the chance of rain from the Weather Service, so wet days show as likely closed.",
+      },
+    ],
+  },
+  {
     version: '1.27.7',
     date: '2027-01-01',
     title: 'Rainy days show up again',
