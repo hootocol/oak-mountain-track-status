@@ -294,6 +294,13 @@
   width: auto;
 }
 
+/* The steps to get the app bring their own box (alerts.css). */
+.volunteer__reminders:has(> .get-app) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 /* The volunteer page's screens (user, 2026-12-31: the form first, then the
    races a month at a time). */
 .volunteer__step {

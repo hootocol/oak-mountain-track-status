@@ -12,7 +12,32 @@
 }
 
 /* An iPhone in Safari (user, 2027-01-01): one row of pictures, the first tap
-   marked. */
+   marked, in a box edged in the arrow's yellow. */
+.get-app {
+  margin: 0 0 0.6rem;
+  padding: 1rem;
+  border: 3px solid var(--plate);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.get-app > p:last-child {
+  margin-bottom: 0;
+}
+
+/* While the arrow shows, the border beats with each bounce (user,
+   2027-01-01: "A"); GetTheApp sets the beat's length and its place in it. */
+.get-app--beat {
+  animation: get-app-beat var(--get-app-beat) ease-in-out var(--get-app-phase)
+    infinite;
+}
+
+@keyframes get-app-beat {
+  50% {
+    box-shadow: 0 0 0 5px var(--plate);
+  }
+}
+
 .get-app__row {
   display: flex;
   flex-wrap: wrap;
@@ -68,7 +93,8 @@
   width: 3.5rem;
   height: 4.725rem;
   pointer-events: none;
-  animation: get-app-nudge 1.2s ease-in-out infinite;
+  animation: get-app-nudge var(--get-app-beat) ease-in-out var(--get-app-phase)
+    infinite;
 }
 
 .get-app__arrow svg {
@@ -89,9 +115,11 @@
   left: calc(50% - 1.75rem);
 }
 
-/* The bell's pane over the volunteer page's card: one arrow, not two. */
+/* The bell's pane over the volunteer page's card: one arrow, not two. Kept
+   bouncing out of sight, not stopped, so it's still in time when it takes
+   over (review, 2027-01-01). */
 .get-app__arrow ~ .get-app__arrow {
-  display: none;
+  visibility: hidden;
 }
 
 @keyframes get-app-nudge {
@@ -101,7 +129,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .get-app__arrow {
+  .get-app__arrow,
+  .get-app--beat {
     animation: none;
   }
 }

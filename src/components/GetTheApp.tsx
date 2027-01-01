@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { SafariBar, safariBar } from '../homeScreen'
 import { SITE_NAV_CLASS } from '../navigation'
@@ -24,6 +24,21 @@ const TAPS: Record<SafariBar, Tap[]> = {
   ],
 }
 
+/** One bounce of the arrow, and one beat of its box. */
+const BEAT_MS = 1200
+
+/**
+ * The beat, set on the arrow and on the box alike, in step with the page's
+ * clock: every box and arrow is then in time with every other, so with the
+ * bell's pane over the volunteer page's card, both boxes beat with whichever
+ * of the two arrows shows (review, 2027-01-01).
+ */
+const beatAt = (now: number) =>
+  ({
+    '--get-app-beat': `${BEAT_MS}ms`,
+    '--get-app-phase': `-${Math.round(now % BEAT_MS)}ms`,
+  }) as CSSProperties
+
 /**
  * How much of the screen's bottom the site's tab bar covers: on a phone it's
  * fixed there; wider (a phone turned sideways) it's in the header, covering
@@ -43,7 +58,8 @@ const tabBarCovers = () => {
  * line, one row of pictures with the first tap marked, and an arrow bouncing
  * at Safari's own button for it, while the steps are on screen (user,
  * 2027-01-01: "Arrow only with steps"): the arrow is fixed at the button,
- * and the steps scroll with the page. Where Share could be
+ * and the steps scroll with the page; their box beats in time with it, so
+ * the two read as one (user, 2027-01-01: "A"). Where Share could be
  * anywhere (an iPad, another browser), the written steps instead.
  */
 export function GetTheApp({
@@ -63,7 +79,9 @@ export function GetTheApp({
   const bar = safariBar()
   // The row of taps, all of it above the tab bar (review, 2027-01-01).
   const [row, setRow] = useState<HTMLElement | null>(null)
-  const onScreen = useOnScreen(row, tabBarCovers)
+  const onScreenSince = useOnScreen(row, tabBarCovers)
+  const onScreen = onScreenSince !== null
+  const beat = onScreen ? beatAt(onScreenSince) : undefined
   if (bar === null) {
     return (
       <>
@@ -77,7 +95,11 @@ export function GetTheApp({
     )
   }
   return (
-    <div className="get-app">
+    // The box beats with the arrow (user, 2027-01-01: "A").
+    <div
+      className={onScreen ? 'get-app get-app--beat' : 'get-app'}
+      style={beat}
+    >
       <p>{lead}</p>
       <p className="get-app__row" ref={setRow}>
         <span className="sr-only">{AlertsWords.rowSays[bar]}</span>
@@ -103,6 +125,7 @@ export function GetTheApp({
         createPortal(
           <div
             className={`get-app__arrow get-app__arrow--${bar}`}
+            style={beat}
             aria-hidden="true"
           >
             <svg viewBox="0 0 40 54">

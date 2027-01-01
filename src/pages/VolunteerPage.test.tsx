@@ -373,7 +373,12 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     render(<VolunteerPage />)
     await screen.findByText(W.INSTALL_FIRST)
     const arrow = () => document.querySelector('.get-app__arrow--share')
+    // The box the steps are in beats with the arrow, and only while it
+    // shows (user, 2027-01-01: "A").
+    const beating = () =>
+      document.querySelector('.get-app')?.classList.contains('get-app--beat')
     expect(arrow()).toBeNull()
+    expect(beating()).toBe(false)
     // It watches the row of taps itself, all of it in view above the tab
     // bar (review, 2027-01-01).
     expect(watched[0]?.textContent).toContain(
@@ -383,16 +388,38 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     expect(asked?.rootMargin).toBe('0px 0px -64px 0px')
     // Told as it crosses all of it in view, and as it leaves.
     expect(asked?.threshold).toEqual([0, 0.99])
+    // Both in step with the page's clock, wherever in the beat it is: 3.7s
+    // in is 0.1s into the third (review, 2027-01-01).
+    const now = vi.spyOn(performance, 'now').mockReturnValue(3700)
+    const inStep = (phase: string) => {
+      for (const beat of [arrow(), document.querySelector('.get-app')]) {
+        const style = (beat as HTMLElement).style
+        expect(style.getPropertyValue('--get-app-beat')).toBe('1200ms')
+        expect(style.getPropertyValue('--get-app-phase')).toBe(phase)
+      }
+    }
     act(() => seen([{ isIntersecting: true, intersectionRatio: 1 }]))
     expect(arrow()).not.toBeNull()
+    expect(beating()).toBe(true)
+    inStep('-100ms')
+    // Told again while still all in view: the beat carries on, not restarted.
+    now.mockReturnValue(5000)
+    act(() => seen([{ isIntersecting: true, intersectionRatio: 1 }]))
+    inStep('-100ms')
     // Part of it scrolled away: no arrow.
     act(() => seen([{ isIntersecting: true, intersectionRatio: 0.98 }]))
     expect(arrow()).toBeNull()
-    // A browser's rounding can keep all of it just short of 1.
+    expect(beating()).toBe(false)
+    // A browser's rounding can keep all of it just short of 1. Back on
+    // screen, both take the clock's place in the beat again.
+    now.mockReturnValue(8450)
     act(() => seen([{ isIntersecting: true, intersectionRatio: 0.995 }]))
     expect(arrow()).not.toBeNull()
+    inStep('-50ms')
+    now.mockRestore()
     act(() => seen([{ isIntersecting: false, intersectionRatio: 0 }]))
     expect(arrow()).toBeNull()
+    expect(beating()).toBe(false)
   })
 
   // Only what the tab bar really covers at the bottom (review, 2027-01-01).
