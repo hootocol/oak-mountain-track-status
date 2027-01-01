@@ -160,11 +160,13 @@ async function placeOnCrew(
     },
     now,
   )
-  await env.DB.batch([
+  const statements = [
     // Off the crew, its reminders waiting for them are moot.
     ...(on ? [] : [dropCrewAlerts(env, [date], volunteerId)]),
     ...alerts,
-  ])
+  ]
+  // D1 refuses a batch with nothing in it, as when alerts aren't set up.
+  if (statements.length > 0) await env.DB.batch(statements)
 }
 
 async function crews(

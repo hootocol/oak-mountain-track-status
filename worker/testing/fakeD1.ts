@@ -60,6 +60,9 @@ export function fakeD1({ before }: { before?: string } = {}): D1Database & {
     prepare: (sql: string) => new Statement(sql),
     // D1 runs a batch as one transaction.
     batch: async (statements: Statement[]) => {
+      // Like D1, which refuses a batch with nothing in it.
+      if (statements.length === 0)
+        throw new Error('No SQL statements detected.')
       db.exec('BEGIN')
       try {
         const results = []

@@ -512,9 +512,10 @@ export async function crewRoute(
   const leaving = onNow.filter(
     (date) => !signUp.races.includes(date) && !unchanged(date),
   )
-  const joining = signUp.races.filter(
-    (date) => !onNow.includes(date) && !unchanged(date),
-  )
+  // Every race the page changed, whether or not staff already had.
+  const changed = [
+    ...new Set([...onNow, ...signUp.races, ...(had ?? [])]),
+  ].filter((date) => !unchanged(date))
   const volunteerId = 'SELECT id FROM volunteer WHERE token_hash = ?1'
   // A race picked keeps its answer; one picked anew they're coming to.
   const dropping =
@@ -586,7 +587,7 @@ export async function crewRoute(
       ? []
       : [
           dropCrewAlerts(env, leaving, was.id),
-          dropCrewAlerts(env, [...leaving, ...joining], was.id, [PLACED_KIND]),
+          dropCrewAlerts(env, changed, was.id, [PLACED_KIND]),
         ]),
     ...dropping,
   ])

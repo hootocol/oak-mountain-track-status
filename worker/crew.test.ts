@@ -744,6 +744,32 @@ describe('staff changing a volunteer (user, 2027-01-01)', () => {
     expect(results).toEqual([])
   })
 
+  it('takes it back too when they make the change staff already made', async () => {
+    env.VAPID_KEY = SITE_KEY
+    const id = await sarahApproved()
+    await staff('DELETE', crewJobPath('2027-03-06', id), {}, LEAD)
+    await staff('PUT', crewJobPath('2027-03-20', id), {}, LEAD)
+    const had = ['2027-03-06', '2027-03-13']
+    // Unticks Mar 6 and ticks Mar 20, as staff had just done.
+    await signUp({ ...SARAH, races: ['2027-03-13', '2027-03-20'], had }, 1)
+    const { results } = await env.DB.prepare(
+      `SELECT tag FROM push_alert WHERE sent_to IS NULL AND is_done = 0`,
+    ).all<{ tag: string }>()
+    expect(results).toEqual([])
+  })
+
+  it("takes back staff's word on a race an older page unticks", async () => {
+    env.VAPID_KEY = SITE_KEY
+    const id = await sarahApproved()
+    await staff('PUT', crewJobPath('2027-03-20', id), {}, LEAD)
+    // An older page says nothing of what it had: the list is theirs.
+    await signUp({ ...SARAH, races: ['2027-03-06'] }, 1)
+    const { results } = await env.DB.prepare(
+      `SELECT tag FROM push_alert WHERE sent_to IS NULL AND is_done = 0`,
+    ).all<{ tag: string }>()
+    expect(results).toEqual([])
+  })
+
   it('takes every race ticked from one signing up anew, whatever the page had', async () => {
     const had = ['2027-03-06', '2027-03-13']
     await signUp({ ...SARAH, had }, 1)

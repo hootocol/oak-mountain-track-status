@@ -329,6 +329,24 @@ function Details({
   const [phone, setPhone] = useState(formatPhone(volunteer.phone))
   const [email, setEmail] = useState(volunteer.email ?? '')
   const [likes, setLikes] = useState<Job[]>(volunteer.likes)
+  // Details changed elsewhere, or tidied by the site on Save, show here as
+  // they come, keeping the form (and the focus) as it is.
+  const shown = JSON.stringify([
+    volunteer.firstName,
+    volunteer.lastName,
+    volunteer.phone,
+    volunteer.email,
+    volunteer.likes,
+  ])
+  const [seen, setSeen] = useState(shown)
+  if (seen !== shown) {
+    setSeen(shown)
+    setFirstName(volunteer.firstName)
+    setLastName(volunteer.lastName)
+    setPhone(formatPhone(volunteer.phone))
+    setEmail(volunteer.email ?? '')
+    setLikes(volunteer.likes)
+  }
   const save = (event: FormEvent) => {
     event.preventDefault()
     void staffing.saveVolunteer(

@@ -4815,6 +4815,46 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
       expect(races.queryByText(W.ON_EVERY_RACE)).toBeNull()
     })
 
+    it('shows details changed elsewhere while their sheet is open', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [SARAH] }),
+      )
+      await user.click(
+        await card().findByRole('button', {
+          name: W.changeLabel('Sarah Mitchell'),
+        }),
+      )
+      // Changed on her own page meanwhile; the sheet's next load has it.
+      site.volunteerList = [{ ...SARAH, lastName: 'Cole', name: 'Sarah Cole' }]
+      await user.click(
+        region(inSheet(), W.THEIR_RACES).getByRole('button', {
+          name: /^Put on [A-Z]/,
+        }),
+      )
+      await waitFor(() =>
+        expect(inSheet().getByLabelText(W.LAST_NAME)).toHaveValue('Cole'),
+      )
+    })
+
+    it('keeps what is being typed when the sheet loads again', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [SARAH] }),
+      )
+      await user.click(
+        await card().findByRole('button', {
+          name: W.changeLabel('Sarah Mitchell'),
+        }),
+      )
+      await user.type(inSheet().getByLabelText(W.LAST_NAME), '-Cole')
+      await user.click(
+        region(inSheet(), W.THEIR_RACES).getByRole('button', {
+          name: /^Put on [A-Z]/,
+        }),
+      )
+      expect(await inSheet().findByText(/^Sarah Mitchell is on /)).toBeTruthy()
+      expect(inSheet().getByLabelText(W.LAST_NAME)).toHaveValue('Mitchell-Cole')
+    })
+
     it('keeps the focus on Save after saving a new name', async () => {
       const user = await openRaces(
         staffed([KIM, PAT], { volunteerList: [SARAH] }),
