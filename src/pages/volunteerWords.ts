@@ -105,9 +105,15 @@ export const VolunteerWords = {
       : `You're helping at ${n} ${n === 1 ? 'race' : 'races'}. Thank you!`,
 } as const
 
-/** How much help a race has, in a few words. */
-export function levelWords(race: Pick<CrewRace, 'lead' | 'level' | 'short'>) {
-  if (race.lead === null) return 'Needs a race lead'
+/** How much help a race has, in a few words; a race with no lead says so. */
+export const levelWords = (race: Pick<CrewRace, 'lead' | 'level' | 'short'>) =>
+  race.lead === null ? 'Needs a race lead' : crewWords(race)
+
+/**
+ * How much help a race's crew gives it, whoever leads it: staff see the
+ * lead on a line of its own (user, 2027-01-01).
+ */
+export function crewWords(race: Pick<CrewRace, 'level' | 'short'>) {
   switch (race.level) {
     case CrewLevel.SHORT:
       return `Needs ${race.short} more to run`

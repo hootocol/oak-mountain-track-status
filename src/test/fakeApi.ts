@@ -5,6 +5,11 @@ import {
   Review,
   VOLUNTEERS_PATH,
   VOLUNTEER_LIST_PATH,
+  CrewAnswer,
+  CrewJobProblem,
+  crewLevel,
+  type CrewMember,
+  type LeadCrew,
   type ListedVolunteer,
   type NewVolunteer,
   type Crews,
@@ -150,13 +155,27 @@ export interface FakeSite {
   volunteerList: ListedVolunteer[]
   /** Race leads for every race (PLAN item 19). */
   raceLeads: RaceLeads
-  /** The crews the signed-in person runs (PLAN item 19). */
+  /** Every race's crew, for staff (PLAN item 19, D59). */
   crews: Crews
 }
 
 /** A made-up public key for alerts, as the site would give it. */
 export const PUSH_KEY =
   'BAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-P0A'
+
+/**
+ * A race with this crew, its level counted again as the real site counts
+ * it: without those who can't make it.
+ */
+const withCrew = (race: LeadCrew, crew: CrewMember[]): LeadCrew => ({
+  ...race,
+  crew,
+  ...crewLevel(
+    crew
+      .filter((member) => member.answer !== CrewAnswer.NO)
+      .map((member) => member.job),
+  ),
+})
 
 /** Stands in for the Worker API and Open-Meteo in component tests. */
 export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
@@ -215,7 +234,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     newVolunteers: [],
     volunteerList: [],
     raceLeads: { you: null, leads: [], races: [] },
-    crews: { everyRace: false, races: [] },
+    crews: { races: [] },
     ...start,
   }
   const peopleList = () => ({
@@ -284,6 +303,15 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         site.newVolunteers = site.newVolunteers.filter((v) => v.id !== id)
         if (review[2] === Review.DENY) {
           site.volunteerList = site.volunteerList.filter((v) => v.id !== id)
+          // Off every race too, as the real site's crews leave out the denied.
+          site.crews = {
+            races: site.crews.races.map((race) =>
+              withCrew(
+                race,
+                race.crew.filter((member) => member.id !== id),
+              ),
+            ),
+          }
         }
         return reply({ volunteers: site.newVolunteers })
       }
@@ -293,17 +321,24 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       if (method === Method.POST && url.pathname.startsWith(`${CREWS_PATH}/`)) {
         const [date, id] = url.pathname.slice(CREWS_PATH.length + 1).split('/')
         const { job } = body as { job: Job | null }
+        // As the real site: only someone on that race's crew, on from today.
+        const onCrew = site.crews.races.some(
+          (race) =>
+            race.date === date &&
+            race.crew.some((member) => member.id === Number(id)),
+        )
+        if (!onCrew) return reply({ error: CrewJobProblem.NO_CREW }, 404)
         site.crews = {
           ...site.crews,
           races: site.crews.races.map((race) =>
             race.date !== date
               ? race
-              : {
-                  ...race,
-                  crew: race.crew.map((member) =>
+              : withCrew(
+                  race,
+                  race.crew.map((member) =>
                     member.id === Number(id) ? { ...member, job } : member,
                   ),
-                },
+                ),
           ),
         }
         return reply(site.crews)
@@ -321,6 +356,15 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           ...site.raceLeads,
           races: site.raceLeads.races.map((race) =>
             race.date === date ? { ...race, leadId } : race,
+          ),
+        }
+        // The crews read the lead's name, as the real site's do.
+        const lead =
+          site.raceLeads.leads.find((choice) => choice.id === leadId)?.name ??
+          null
+        site.crews = {
+          races: site.crews.races.map((race) =>
+            race.date === date ? { ...race, lead } : race,
           ),
         }
         return reply(site.raceLeads)

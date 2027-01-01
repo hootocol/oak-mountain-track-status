@@ -28,7 +28,11 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { RaceMonth } from '../../components/RaceMonth'
 import { Sheet } from '../../components/Sheet'
 import { ClinicTags, DatePlate } from '../../components/UpcomingRaces'
+import { NewVolunteers } from './NewVolunteers'
 import { RaceClinics } from './RaceClinics'
+import { RaceStaffing, StaffLines } from './RaceStaffing'
+import { StaffingWords } from './staffingWords'
+import { useStaffing } from './useStaffing'
 import { useMonth } from '../../useMonth'
 import { raceLine } from './raceLine'
 import { RaceListWords } from './raceListWords'
@@ -89,6 +93,12 @@ export function RacesTab({
   problem: Problem | null
 }) {
   const { reply, today, busy, update, change, refuse, tell } = tools
+  // Each race's lead and crew, in its sheet (user, 2027-01-01; PLAN D59).
+  const staffing = useStaffing()
+  const openRace = (race: Race) => {
+    staffing.refresh()
+    openSheet({ race })
+  }
   // Where the focus goes when the race a sheet was opened from is gone.
   const addButton = useRef<HTMLButtonElement>(null)
   const month = useMonth(today)
@@ -242,13 +252,14 @@ export function RacesTab({
   return (
     <>
       <h1 className="sr-only">Races</h1>
+      <NewVolunteers onChange={staffing.reload} />
       <div className="admin-card">
         <RaceMonth
           month={month}
           races={races}
           today={today}
           busy={busy}
-          onOpen={(race) => openSheet({ race })}
+          onOpen={openRace}
           onAdd={(date) => openSheet({ newOn: date })}
         />
         <button
@@ -300,7 +311,7 @@ export function RacesTab({
                   type="button"
                   className="coming-up__race"
                   disabled={busy}
-                  onClick={() => openSheet({ race })}
+                  onClick={() => openRace(race)}
                 >
                   <DatePlate
                     date={race.date}
@@ -327,6 +338,7 @@ export function RacesTab({
                         {makeupNote(race)}
                       </span>
                     )}
+                    <StaffLines race={staffing.loaded?.crews.get(race.date)} />
                   </span>
                   <span className="coming-up__open" aria-hidden="true">
                     ›
@@ -373,6 +385,9 @@ export function RacesTab({
             race={sheet.race}
             onSetState={(state) => void fromSheet(setState(sheet.race, state))}
             onPostpone={() => openSheet({ postpone: sheet.race })}
+            staffing={
+              <RaceStaffing date={sheet.race.date} staffing={staffing} />
+            }
           />
         ) : 'postpone' in sheet ? (
           <RaceSheet
@@ -448,6 +463,7 @@ function RaceSheet({
   onPostpone,
   dateLabel = 'Date',
   saveLabel,
+  staffing,
 }: {
   heading: string
   subheading?: string
@@ -473,6 +489,8 @@ function RaceSheet({
   dateLabel?: ReactNode
   /** The main button's words; "Add the race" or "Save" by default. */
   saveLabel?: string
+  /** A race on the schedule's lead and crew, above its details. */
+  staffing?: ReactNode
 }) {
   const id = useId()
   const [date, setDate] = useState(newOn ?? '')
@@ -512,6 +530,8 @@ function RaceSheet({
       {race && isMakeup(race) && (
         <p className="admin-card__note">{makeupNote(race)}</p>
       )}
+      {staffing}
+      {staffing && <h3 className="staffing__title">{StaffingWords.DETAILS}</h3>}
       <div className="race-form">
         {newOn !== undefined && (
           <label className="race-form__wide">

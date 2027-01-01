@@ -7,7 +7,7 @@ import { isSignedUp } from '../volunteerKey'
  * The star's words: asking for help, or, on a phone already on the list,
  * its races (user, 2026-12-31).
  */
-export const StarWords = {
+const StarWords = {
   ASK: {
     big: 'Volunteer',
     small: 'Help run races',

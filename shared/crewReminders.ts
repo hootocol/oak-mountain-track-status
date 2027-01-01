@@ -1,4 +1,5 @@
 import { AlertTag, type Alert } from './alerts'
+import { CrewAnswer } from './crew'
 import { SitePath } from './sitePages'
 import {
   formatClock,
@@ -19,9 +20,7 @@ import {
  * answers, and "Hasn't answered" from the evening before.
  */
 
-/** A volunteer's answer to "Still coming?". */
-export const CrewAnswer = { YES: 'yes', NO: 'no' } as const
-export type CrewAnswer = (typeof CrewAnswer)[keyof typeof CrewAnswer]
+export { CrewAnswer }
 
 const ANSWERS = new Set<unknown>(Object.values(CrewAnswer))
 export const isCrewAnswer = (value: unknown): value is CrewAnswer =>

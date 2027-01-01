@@ -102,8 +102,7 @@
   }
 
   /* Admin buttons that fit their words. */
-  .admin__messages .button,
-  .volunteer-list__email .button {
+  .admin__messages .button {
     display: inline-block;
     width: auto;
   }

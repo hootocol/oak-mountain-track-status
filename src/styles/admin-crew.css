@@ -1,17 +1,4 @@
-/* Crews, race leads and the People list (PLAN items 19 and 20) */
-
-.crew-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin: 0 0 0.9rem;
-  padding: 0 1rem;
-  border: 2px solid var(--ink);
-  border-radius: var(--radius);
-  color: var(--ink);
-  font-weight: 700;
-  text-decoration: none;
-}
+/* New volunteers, a race's staffing and the People list (PLAN items 19 and 20, D59) */
 
 .people p {
   margin: 0;
@@ -141,20 +128,6 @@
   margin: 0.2rem 0;
 }
 
-/* The volunteer list's one email to the group shown (user, 2026-12-31). */
-.volunteer-list__email {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
-.volunteer-list__email p {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 0.9rem;
-}
-
 .new-volunteers__head {
   display: flex;
   justify-content: space-between;
@@ -217,56 +190,46 @@
   font-size: 0.9rem;
 }
 
-/* Race leads for every race (PLAN item 19). */
-.race-leads__yours {
-  font-weight: 700;
-  color: var(--ink);
+/* A race's lead, crew and who could help, in its sheet (PLAN D59). */
+.staffing {
+  margin-bottom: 1.25rem;
 }
 
-.race-leads__month {
-  margin: 1.4rem 0 0.3rem;
+.staffing p {
+  margin: 0.15rem 0;
+}
+
+.staffing__part {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 2px solid var(--rule);
+}
+
+.staffing__part:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.staffing__title {
+  margin: 0 0 0.4rem;
   font-family: var(--display);
   font-style: italic;
   font-weight: 800;
-  font-size: 1.6rem;
+  font-size: 1.35rem;
   text-transform: uppercase;
   color: var(--ink);
 }
 
-.race-leads__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.race-leads__list li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 0.5rem;
-  border-bottom: 1px solid var(--rule);
-  border-radius: 12px;
-}
-
-.race-leads__list li[data-yours='true'] {
-  background: var(--open-tint);
-}
-
-.race-leads__about {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.race-leads__name {
+.staffing__people {
+  margin: 1.1rem 0 0.2rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--ink);
 }
 
-.race-leads__about select {
+.staffing select {
   min-height: 44px;
+  width: 100%;
   max-width: 100%;
   padding: 0 0.6rem;
   border: 2px solid var(--ink);
@@ -277,95 +240,102 @@
   color: var(--ink);
 }
 
-.race-leads__about select[data-none='true'] {
+.staffing select[data-none='true'] {
   color: var(--problem);
 }
 
-.race-leads__more {
-  margin-top: 1rem;
-  width: auto;
-}
-
-.race-leads__said {
-  color: var(--open-ink);
-  font-weight: 700;
-}
-
-.race-leads__error {
-  color: var(--problem);
-  font-weight: 600;
-}
-
-.race-leads__note {
-  margin-top: 1rem;
-  font-size: 0.9rem;
-}
-
-/* A race lead's crews (PLAN item 19). */
-.crews__race {
-  margin-top: 1.25rem;
-  padding-top: 1rem;
-  border-top: 2px solid var(--rule);
-}
-
-.crews__race-head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.crews__race-head p {
-  margin: 0.1rem 0;
-}
-
-.crews__race-name {
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.crews__level {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.crews__open {
-  margin: 0.75rem 0 0;
-  padding: 0.6rem 0.8rem;
-  border-radius: 12px;
-  background: var(--work-tint);
-  color: var(--warn-ink);
-}
-
-.crews__list {
+.staffing__positions,
+.staffing__list {
   list-style: none;
   margin: 0.5rem 0 0;
   padding: 0;
 }
 
-.crews__list li {
-  padding: 0.8rem 0;
+.staffing__position,
+.staffing__list li {
+  padding: 0.7rem 0.5rem;
   border-bottom: 1px solid var(--rule);
+  border-radius: 12px;
 }
 
-.crews__list p {
-  margin: 0.15rem 0;
+/* An open position stands out until it's filled. */
+.staffing__position[data-open='true'] {
+  background: var(--work-tint);
 }
 
-.crews__head {
+.staffing__job {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.crews__name {
-  flex: 1;
-  min-width: 0;
+  flex-direction: column;
+  gap: 0.3rem;
   font-weight: 700;
   color: var(--ink);
 }
 
-.crews__new {
+.staffing__name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.staffing__offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem !important;
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+
+.staffing__reach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Buttons sized to their words, whatever the card's buttons do. */
+.staffing .button {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 44px;
+  margin: 0.3rem 0 0;
+  padding: 0 1.1rem;
+  white-space: nowrap;
+}
+
+.staffing__email {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+
+.staffing__email p {
+  flex-basis: 100%;
+  font-size: 0.9rem;
+}
+
+.staffing__address {
+  overflow-wrap: anywhere;
+}
+
+.staffing__yours {
+  font-weight: 700;
+  color: var(--open-ink);
+}
+
+.staffing__said {
+  color: var(--open-ink);
+  font-weight: 700;
+}
+
+.staffing__error {
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.staffing__new {
   display: inline-block;
   margin-left: 0.5rem;
   padding: 0.1rem 0.5rem;
@@ -377,82 +347,46 @@
   vertical-align: middle;
 }
 
-/* Sized to its word, beside the name, whatever the card's buttons do. */
-.crews__head .crews__call {
-  flex: none;
-  width: auto;
-  min-height: 44px;
-  margin: 0;
-  padding: 0 1.1rem;
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.crews__list select {
-  margin-top: 0.4rem;
-  min-height: 44px;
-  max-width: 100%;
-  padding: 0 0.6rem;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  background: #fff;
-  font: inherit;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.crews__more {
-  margin-top: 1rem;
-  width: auto;
-}
-
-.crews__said {
-  color: var(--open-ink);
-  font-weight: 700;
-}
-
-.crews__error {
-  color: var(--problem);
-  font-weight: 600;
-}
-
 /* Answers to "Still coming?" (user, 2026-12-31). */
-.crews__answers {
-  margin: 0.15rem 0 0;
+.staffing__answers {
+  margin: 0.4rem 0 0 !important;
   font-weight: 700;
 }
 
-.crews__answer {
+.staffing__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.staffing__badges:empty {
+  display: none;
+}
+
+.staffing__answer {
   display: inline-block;
-  margin-left: 0.5rem;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 700;
 }
 
-.crews__answer--yes {
+.staffing__answer--yes {
   background: var(--pine);
   color: #fff;
 }
 
-.crews__answer--no {
+.staffing__answer--no {
   background: var(--problem);
   color: #fff;
 }
 
-.crews__answer--none {
+.staffing__answer--none {
   border: 2px solid var(--warn-ink);
   color: var(--warn-ink);
 }
 
-.crews__not-counted {
-  color: var(--problem);
-  font-weight: 600;
-}
-
-.crews__no-reminders {
+.staffing__no-reminders {
   color: var(--warn-ink);
   font-weight: 600;
 }

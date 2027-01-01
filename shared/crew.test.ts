@@ -4,11 +4,86 @@ import {
   JOB_NAMES,
   Job,
   MAX_RACES,
+  POSITIONS,
   SignUpProblem,
   crewLevel,
+  fillPositions,
   readSignUp,
   staffName,
 } from './crew'
+import { CrewAnswer } from './crewReminders'
+
+describe('a race\'s positions, to fill one by one (user, 2027-01-01: "Fill positions instead")', () => {
+  const member = (
+    id: number,
+    job: Job | null,
+    answer: CrewAnswer | null = null,
+  ) => ({ id, job, answer })
+
+  it('lists every position of a full crew, most needed first, the corners together', () => {
+    expect(POSITIONS).toEqual([
+      Job.REGISTRATION,
+      Job.CONCESSIONS,
+      Job.SETUP,
+      Job.GREETER,
+      Job.CORNER,
+      Job.CORNER,
+      Job.CORNER,
+      Job.ANNOUNCER,
+      Job.FINISH,
+      Job.GATE,
+      Job.STAGING,
+      Job.GRILL,
+    ])
+  })
+
+  it('puts each person given a job in its position, and leaves the rest open', () => {
+    const kim = member(1, Job.ANNOUNCER)
+    const jo = member(2, Job.CORNER)
+    const lee = member(3, Job.CORNER)
+    const { positions } = fillPositions([kim, jo, lee])
+    expect(positions.map((p) => p.member)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      jo,
+      lee,
+      null,
+      kim,
+      null,
+      null,
+      null,
+      null,
+    ])
+    expect(positions.map((p) => p.job)).toEqual(POSITIONS)
+  })
+
+  it('lists who is coming with no position, and who has one already filled', () => {
+    const sam = member(1, null)
+    const kim = member(2, Job.ANNOUNCER)
+    const pat = member(3, Job.ANNOUNCER)
+    const { positions, unplaced, extra } = fillPositions([sam, kim, pat])
+    expect(positions.filter((p) => p.member !== null)).toEqual([
+      { job: Job.ANNOUNCER, member: kim },
+    ])
+    expect(unplaced).toEqual([sam])
+    expect(extra).toEqual([pat])
+  })
+
+  it("leaves the position of one who can't make it open, and lists them apart", () => {
+    const pat = member(1, Job.ANNOUNCER, CrewAnswer.NO)
+    const kim = member(2, Job.GRILL, CrewAnswer.YES)
+    const sam = member(3, null, CrewAnswer.NO)
+    const filled = fillPositions([pat, kim, sam])
+    expect(filled.positions.filter((p) => p.member !== null)).toEqual([
+      { job: Job.GRILL, member: kim },
+    ])
+    expect(filled.cant).toEqual([pat, sam])
+    expect(filled.unplaced).toEqual([])
+    expect(filled.extra).toEqual([])
+  })
+})
 
 describe("a race's crew level, counted by job (PLAN item 19)", () => {
   it('needs three to run: registration, concessions and setup', () => {

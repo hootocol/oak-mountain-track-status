@@ -165,7 +165,7 @@ const KIM = () => ({
 })
 
 describe("a race lead's crews (PLAN item 19)", () => {
-  it('shows a race lead only the races they lead, with full names and numbers', async () => {
+  it('shows a race lead every race on from today, with full names and numbers (user, 2027-01-01: "Race leads should see all races")', async () => {
     // Kim gets the site's reminders; Pat doesn't, so the lead calls.
     await env.DB.batch([
       env.DB.prepare(
@@ -177,40 +177,42 @@ describe("a race lead's crews (PLAN item 19)", () => {
          VALUES (?, 'https://fcm.googleapis.com/fcm/send/kim')`,
       ).bind(volunteerTopic(vols.Kim)),
     ])
-    expect(await json(staff('GET', CREWS_PATH))).toEqual({
-      everyRace: false,
-      races: [
+    const { races } = await json(staff('GET', CREWS_PATH))
+    expect(
+      races.map((r: { date: string; yours: boolean }) => [r.date, r.yours]),
+    ).toEqual([
+      ['2027-03-06', true],
+      ['2027-03-20', false],
+    ])
+    expect(races[0]).toEqual({
+      date: '2027-03-06',
+      name: null,
+      registration: '18:00',
+      lead: 'Chris T.',
+      yours: true,
+      // A denied volunteer isn't crew.
+      crew: [
         {
-          date: '2027-03-06',
-          name: null,
-          registration: '18:00',
-          lead: 'Chris T.',
-          yours: true,
-          // A denied volunteer isn't crew.
-          crew: [
-            {
-              ...KIM(),
-              job: null,
-              isNew: false,
-              reminders: true,
-              answer: null,
-            },
-            {
-              id: vols.Pat,
-              firstName: 'Pat',
-              lastName: "O'Neil",
-              phone: '2055550101',
-              likes: [],
-              job: 'registration',
-              isNew: true,
-              reminders: false,
-              answer: null,
-            },
-          ],
-          asked: false,
-          ...crewLevel([null, 'registration']),
+          ...KIM(),
+          job: null,
+          isNew: false,
+          reminders: true,
+          answer: null,
+        },
+        {
+          id: vols.Pat,
+          firstName: 'Pat',
+          lastName: "O'Neil",
+          phone: '2055550101',
+          likes: [],
+          job: 'registration',
+          isNew: true,
+          reminders: false,
+          answer: null,
         },
       ],
+      asked: false,
+      ...crewLevel([null, 'registration']),
     })
   })
 
@@ -235,18 +237,25 @@ describe("a race lead's crews (PLAN item 19)", () => {
     expect(race.asked).toBe(true)
   })
 
-  it("shows a race lead with no races none, and nobody else's crew", async () => {
+  it('shows a race lead who leads no race every race all the same', async () => {
     await env.DB.prepare('DELETE FROM race_lead').run()
-    expect(await json(staff('GET', CREWS_PATH))).toEqual({
-      everyRace: false,
-      races: [],
-    })
+    const { races } = await json(staff('GET', CREWS_PATH))
+    expect(
+      races.map((r: { date: string; yours: boolean; lead: string | null }) => [
+        r.date,
+        r.yours,
+        r.lead,
+      ]),
+    ).toEqual([
+      ['2027-03-06', false, null],
+      ['2027-03-20', false, null],
+    ])
+    expect(races[1].crew).toHaveLength(1)
   })
 
   it('shows admins and the operator every race on from today', async () => {
     for (const as of [ANNE, OPERATOR]) {
       const got = await json(staff('GET', CREWS_PATH, undefined, as))
-      expect(got.everyRace).toBe(true)
       expect(
         got.races.map((r: { date: string; yours: boolean; lead: string }) => [
           r.date,
@@ -280,20 +289,17 @@ describe("a race lead's crews (PLAN item 19)", () => {
     expect(await jobOf('2027-03-06', vols.Kim)).toBeNull()
   })
 
-  it("keeps a race lead to their own races' jobs; admins set any", async () => {
-    // Nor can they tell who's on another race's crew from the answer.
-    for (const who of [vols.Kim, vols.Pat]) {
-      const res = await setJob('2027-03-20', who, 'gate')
-      expect(res.status).toBe(403)
-      expect((await json(res)).error).toBe(CrewJobProblem.NOT_YOURS)
-    }
-    expect(await jobOf('2027-03-20', vols.Kim)).toBe('announcer')
-    for (const as of [ANNE, OPERATOR]) {
-      expect((await setJob('2027-03-20', vols.Kim, 'gate', as)).status).toBe(
-        200,
-      )
-    }
+  it('lets a race lead give jobs on any race, as admins and the operator do (user, 2027-01-01: "See, call and give jobs")', async () => {
+    const got = await json(setJob('2027-03-20', vols.Kim, 'gate'))
     expect(await jobOf('2027-03-20', vols.Kim)).toBe('gate')
+    expect(got.races[1].crew[0].job).toBe('gate')
+    for (const [as, job] of [
+      [ANNE, 'grill'],
+      [OPERATOR, 'staging'],
+    ] as const) {
+      expect((await setJob('2027-03-20', vols.Kim, job, as)).status).toBe(200)
+      expect(await jobOf('2027-03-20', vols.Kim)).toBe(job)
+    }
   })
 
   it("refuses a job that isn't one", async () => {
@@ -305,18 +311,19 @@ describe("a race lead's crews (PLAN item 19)", () => {
     expect(await jobOf('2027-03-06', vols.Pat)).toBe('registration')
   })
 
-  it("refuses someone not on a race's crew that's on from today", async () => {
-    for (const [date, who] of [
-      ['2027-03-06', vols.Den], // denied
-      ['2027-03-20', vols.Pat], // not signed up
-      ['2026-12-20', vols.Kim], // past
-      ['2027-03-13', vols.Kim], // cancelled
-      ['2027-04-03', vols.Kim], // not a race
-    ] as [string, number][]) {
-      const res = await setJob(date, who, 'gate', OPERATOR)
-      expect(res.status).toBe(404)
-      expect((await json(res)).error).toBe(CrewJobProblem.NO_CREW)
-    }
+  it("refuses someone not on a race's crew that's on from today, to a race lead as to the operator", async () => {
+    for (const as of [OPERATOR, CHRIS])
+      for (const [date, who] of [
+        ['2027-03-06', vols.Den], // denied
+        ['2027-03-20', vols.Pat], // not signed up
+        ['2026-12-20', vols.Kim], // past
+        ['2027-03-13', vols.Kim], // cancelled
+        ['2027-04-03', vols.Kim], // not a race
+      ] as [string, number][]) {
+        const res = await setJob(date, who, 'gate', as)
+        expect(res.status).toBe(404)
+        expect((await json(res)).error).toBe(CrewJobProblem.NO_CREW)
+      }
     expect(await jobOf('2026-12-20', vols.Kim)).toBeNull()
     expect(await jobOf('2027-03-13', vols.Kim)).toBeNull()
   })

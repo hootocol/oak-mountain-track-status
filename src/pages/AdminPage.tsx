@@ -34,9 +34,8 @@ import { TodayTab } from './admin/TodayTab'
 import { FenceStrip } from './admin/FenceAlerts'
 import { SiteErrorsFold } from './admin/SiteErrorsFold'
 import { Trouble } from './admin/Trouble'
-import { Volunteers } from './admin/VolunteerList'
 import { VolunteerSign } from './admin/VolunteerSign'
-import { RaceStaffing } from './admin/Crews'
+import { LeadRaces } from './admin/RaceStaffing'
 import { PeopleSection } from './admin/PeopleSection'
 import { LeadWords } from './admin/leadWords'
 import type { AdminTools, Notice, Problem } from './admin/tools'
@@ -156,8 +155,7 @@ export function AdminPage() {
         <section className="admin-card">
           <h1 className="admin-card__title">{LeadWords.welcome(me.name)}</h1>
         </section>
-        <RaceStaffing />
-        <Volunteers />
+        <LeadRaces />
       </>,
     )
   }
@@ -216,9 +214,6 @@ export function AdminPage() {
           closeSheet={closeSheet}
           problem={problem}
         />
-        {/* For everyone who signs in, race leads too (PLAN item 19). */}
-        <RaceStaffing />
-        <Volunteers />
         <VolunteerSign />
         {/* Who signs in, for the operator alone (PLAN item 20). */}
         {canManagePeople(me.role) && <PeopleSection tools={tools} />}

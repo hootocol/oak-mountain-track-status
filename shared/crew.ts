@@ -1,5 +1,4 @@
 import { ADMIN_API, API } from './adminApp'
-import type { CrewAnswer } from './crewReminders'
 import { isTrackDate, type DayWindow } from './trackTime'
 import { UNSEEN } from './unseen'
 
@@ -105,6 +104,64 @@ export function crewLevel(jobs: readonly (Job | null)[]): CrewCount {
     if (open.length > 0) return { level: LEVELS[t - 1], short: 0, open }
   }
   return { level: CrewLevel.FULL, short: 0, open: [] }
+}
+
+/**
+ * Every position at a race, a full crew's, most needed first with the
+ * corners together: what staff fill one by one (user, 2027-01-01: "Fill
+ * positions instead"; PLAN D59).
+ */
+const FULL_CREW = TIERS.flat()
+export const POSITIONS: readonly Job[] = [...new Set(FULL_CREW)].flatMap(
+  (job) => FULL_CREW.filter((slot) => slot === job),
+)
+
+/**
+ * A volunteer's answer to "Still coming?" (here, not with the reminders
+ * that ask it, so the positions can read it without an import loop).
+ */
+export const CrewAnswer = { YES: 'yes', NO: 'no' } as const
+export type CrewAnswer = (typeof CrewAnswer)[keyof typeof CrewAnswer]
+
+/** Someone on a race's crew, as far as their position goes. */
+interface Placed {
+  job: Job | null
+  answer: CrewAnswer | null
+}
+
+export interface Positions<T extends Placed> {
+  /** Each of POSITIONS in order, with who's in it, or null if open. */
+  positions: { job: Job; member: T | null }[]
+  /** Coming, with no position given: counted wherever they're needed. */
+  unplaced: T[]
+  /** Given a job whose positions are all filled by others. */
+  extra: T[]
+  /** Can't make it: their position is open again (user, 2026-12-31). */
+  cant: T[]
+}
+
+/** A race's crew in its positions, first given first placed. */
+export function fillPositions<T extends Placed>(
+  crew: readonly T[],
+): Positions<T> {
+  const filled: Positions<T> = {
+    positions: POSITIONS.map((job) => ({ job, member: null })),
+    unplaced: [],
+    extra: [],
+    cant: [],
+  }
+  for (const member of crew) {
+    if (member.answer === CrewAnswer.NO) filled.cant.push(member)
+    else if (member.job === null) filled.unplaced.push(member)
+    else {
+      const open = filled.positions.find(
+        (slot) => slot.job === member.job && slot.member === null,
+      )
+      if (open) open.member = member
+      else filled.extra.push(member)
+    }
+  }
+  return filled
 }
 
 /** The name track staff see (user, 2026-12-30: "Full name + phone"). */
@@ -398,14 +455,13 @@ export interface RaceLeads {
   races: LeadRace[]
 }
 
-/** The crews a race lead runs: their races', or every race's for admins. */
+/** Every race's crew from today, for the admin and race leads alike (PLAN D59). */
 export const CREWS_PATH = `${ADMIN_API}/crews`
 export const crewJobPath = (date: string, volunteerId: number) =>
   `${CREWS_PATH}/${date}/${volunteerId}`
 
 export const CrewJobProblem = {
   NO_CREW: "That volunteer isn't on that race's crew.",
-  NOT_YOURS: "Only the race's lead, an admin or the operator can set its jobs.",
   NO_JOB: 'Pick a job from the list.',
 } as const
 
@@ -447,7 +503,5 @@ export interface LeadCrew extends CrewCount {
 }
 
 export interface Crews {
-  /** Whether they see every race's crew (admins), or only their own. */
-  everyRace: boolean
   races: LeadCrew[]
 }

@@ -62,7 +62,9 @@ export interface AdminHelpers extends ReviewHelpers {
 /**
  * The admin's API, once its sign-in is checked: `route` is the address under
  * the admin's API. Every change comes only from this site, and a race lead
- * reaches only their crews (PLAN item 20).
+ * reaches only what leads need: who they are, their alerts, new volunteers
+ * and the volunteer list, race leads and every race's crew (PLAN items 19
+ * and 20, D59).
  */
 export async function admin(
   request: Request,

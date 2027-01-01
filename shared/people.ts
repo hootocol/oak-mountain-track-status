@@ -47,7 +47,7 @@ export const PeopleProblem = {
   /** Another email on ADMIN_EMAILS, by their name or, with none, email. */
   canAlready: (who: string) =>
     `${who} can already change this list: they're always an admin.`,
-  LEADS_ONLY: 'Race leads see only their crews.',
+  LEADS_ONLY: 'Only admins can do that. Race leads fill crews and set leads.',
 } as const
 
 export interface PersonInput {

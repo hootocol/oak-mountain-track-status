@@ -2,7 +2,8 @@
 import {
   NEW_VOLUNTEERS_PATH,
   CREWS_PATH,
-  JOB_NAMES,
+  CrewJobProblem,
+  crewJobPath,
   Job,
   RACE_LEADS_PATH,
   VOLUNTEER_LIST_PATH,
@@ -13,9 +14,7 @@ import {
   type NewVolunteer,
 } from '../../shared/crew'
 import { NewVolunteerWords } from './admin/newVolunteerWords'
-import { VolunteerListWords } from './admin/volunteerListWords'
-import { RaceLeadWords } from './admin/raceLeadWords'
-import { CrewsWords } from './admin/crewsWords'
+import { StaffingWords as W } from './admin/staffingWords'
 import { CrewAnswer } from '../../shared/crewReminders'
 import { Happened, type GradedDay } from '../../shared/forecastAccuracy'
 import {
@@ -3764,345 +3763,8 @@ describe('people on the admin page (PLAN item 20)', () => {
     expect(
       await screen.findByRole('region', { name: NewVolunteerWords.TITLE }),
     ).toBeTruthy()
-    // And the whole list, to fill their races (user, 2026-12-31).
-    expect(
-      await screen.findByRole('region', { name: VolunteerListWords.TITLE }),
-    ).toBeTruthy()
-  })
-})
-
-describe("a race lead's crews (PLAN item 19)", () => {
-  const KIM = {
-    id: 7,
-    firstName: 'Kim',
-    lastName: 'Lee',
-    phone: '2055550100',
-    likes: [Job.ANNOUNCER],
-    job: null,
-    isNew: false,
-    reminders: true,
-    answer: null,
-  }
-  const PAT = {
-    id: 8,
-    firstName: 'Pat',
-    lastName: "O'Neil",
-    phone: '2055550101',
-    likes: [],
-    job: Job.REGISTRATION,
-    isNew: true,
-    reminders: false,
-    answer: null,
-  }
-  const RACE = {
-    date: '2027-03-06',
-    name: null,
-    registration: '18:00',
-    lead: 'Chris T.',
-    yours: true,
-    asked: false,
-    crew: [KIM, PAT],
-    ...crewLevel([null, Job.REGISTRATION]),
-  }
-
-  /** Chris, a race lead, with this race's crew. */
-  const leadSees = (race: LeadCrew) => {
-    window.history.pushState(null, '', Path.ADMIN)
-    site = fakeSite({
-      me: {
-        email: 'chris@example.com',
-        role: StaffRole.LEAD,
-        name: 'Chris T.',
-      },
-      crews: { everyRace: false, races: [race] },
-    })
-    render(<AdminPage />)
-  }
-  const DANA = {
-    ...KIM,
-    id: 9,
-    firstName: 'Dana',
-    lastName: 'Wells',
-    answer: CrewAnswer.YES,
-  }
-
-  it("shows the lead who's coming, who can't make it, and who hasn't answered (user, 2026-12-31)", async () => {
-    leadSees({
-      ...RACE,
-      asked: true,
-      crew: [KIM, { ...PAT, answer: CrewAnswer.NO }, DANA],
-    })
-    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
-    const race = await within(crews).findByRole('region', {
-      name: 'Saturday, March 6',
-    })
-    expect(within(race).getByText(CrewsWords.answers(1, 1, 1))).toBeTruthy()
-    expect(CrewsWords.answers(1, 1, 1)).toBe(
-      "1 coming, 1 can't make it, 1 hasn't answered",
-    )
-    expect(CrewsWords.answers(3, 0, 2)).toBe("3 coming, 2 haven't answered")
-    const kim = within(race).getByRole('listitem', { name: 'Kim Lee' })
-    expect(within(kim).getByText(CrewsWords.NOT_ANSWERED)).toBeTruthy()
-    expect(within(kim).queryByText(CrewsWords.NOT_COUNTED)).toBeNull()
-    const pat = within(race).getByRole('listitem', { name: "Pat O'Neil" })
-    expect(within(pat).getByText(CrewsWords.CANT)).toBeTruthy()
-    expect(within(pat).getByText(CrewsWords.NOT_COUNTED)).toBeTruthy()
-    const dana = within(race).getByRole('listitem', { name: 'Dana Wells' })
-    expect(within(dana).getByText(CrewsWords.COMING)).toBeTruthy()
-    expect(within(dana).queryByText(CrewsWords.NOT_COUNTED)).toBeNull()
-  })
-
-  it('says nothing of an answer not yet given before the evening question', async () => {
-    leadSees({ ...RACE, crew: [KIM, DANA] })
-    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
-    const race = await within(crews).findByRole('region', {
-      name: 'Saturday, March 6',
-    })
-    expect(within(race).getByText(CrewsWords.answers(1, 0, 0))).toBeTruthy()
-    const kim = within(race).getByRole('listitem', { name: 'Kim Lee' })
-    expect(within(kim).queryByText(CrewsWords.NOT_ANSWERED)).toBeNull()
-    expect(within(kim).queryByText(CrewsWords.COMING)).toBeNull()
-  })
-
-  it('shows no answers line when nobody has answered or been asked', async () => {
-    leadSees(RACE)
-    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
-    const race = await within(crews).findByRole('region', {
-      name: 'Saturday, March 6',
-    })
-    expect(within(race).queryByText(/coming|hasn't answered/)).toBeNull()
-  })
-
-  it('shows a race lead their crew, to call and give jobs', async () => {
-    window.history.pushState(null, '', Path.ADMIN)
-    site = fakeSite({
-      me: {
-        email: 'chris@example.com',
-        role: StaffRole.LEAD,
-        name: 'Chris T.',
-      },
-      crews: { everyRace: false, races: [RACE] },
-    })
-    const user = userEvent.setup()
-    render(<AdminPage />)
-    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
-    const race = await within(crews).findByRole('region', {
-      name: 'Saturday, March 6',
-    })
-    const kim = within(race).getByRole('listitem', { name: 'Kim Lee' })
-    expect(within(kim).getByText('(205) 555-0100')).toBeTruthy()
-    expect(within(kim).getByText('Likes: Announcing')).toBeTruthy()
-    expect(
-      within(kim)
-        .getByRole('link', { name: 'Call Kim Lee, (205) 555-0100' })
-        .getAttribute('href'),
-    ).toBe('tel:+12055550100')
-    expect(within(kim).queryByText(CrewsWords.NEW)).toBeNull()
-    const pat = within(race).getByRole('listitem', { name: "Pat O'Neil" })
-    expect(within(pat).getByText(CrewsWords.NEW)).toBeTruthy()
-    // Pat gets no reminders, so the lead calls; Kim does.
-    expect(within(pat).getByText(CrewsWords.NO_REMINDERS)).toBeTruthy()
-    expect(within(kim).queryByText(CrewsWords.NO_REMINDERS)).toBeNull()
-    expect(within(pat).getByLabelText("Job for Pat O'Neil")).toHaveValue(
-      Job.REGISTRATION,
-    )
-    expect(
-      within(race).getByText(
-        CrewsWords.open(RACE.open.map((job) => JOB_NAMES[job])),
-      ),
-    ).toBeTruthy()
-    // A lead's own page doesn't repeat who leads it.
-    expect(within(race).queryByText('Race lead: Chris T.')).toBeNull()
-    await user.selectOptions(
-      within(kim).getByLabelText('Job for Kim Lee'),
-      'Announcing',
-    )
-    expect(await within(crews).findByText('Kim Lee: Announcing.')).toBeTruthy()
-    expect(site.crews.races[0].crew[0].job).toBe(Job.ANNOUNCER)
-    await user.selectOptions(
-      within(pat).getByLabelText("Job for Pat O'Neil"),
-      CrewsWords.WHEREVER,
-    )
-    expect(
-      await within(crews).findByText("Pat O'Neil: Wherever needed."),
-    ).toBeTruthy()
-    expect(site.crews.races[0].crew[1].job).toBeNull()
-  })
-
-  it('tells a race lead with no races where to pick them', async () => {
-    window.history.pushState(null, '', Path.ADMIN)
-    site = fakeSite({
-      me: {
-        email: 'chris@example.com',
-        role: StaffRole.LEAD,
-        name: 'Chris T.',
-      },
-    })
-    render(<AdminPage />)
-    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
-    expect(await within(crews).findByText(CrewsWords.NONE_YOURS)).toBeTruthy()
-  })
-
-  it('shows the operator every race, with who leads it, on the Races tab', async () => {
-    await openRaces({
-      crews: {
-        everyRace: true,
-        races: [
-          { ...RACE, yours: false },
-          {
-            ...RACE,
-            date: '2027-03-20',
-            lead: null,
-            crew: [],
-            ...crewLevel([]),
-          },
-        ],
-      },
-    })
-    const crews = await screen.findByRole('region', { name: CrewsWords.EVERY })
-    const first = await within(crews).findByRole('region', {
-      name: 'Saturday, March 6',
-    })
-    expect(within(first).getByText('Race lead: Chris T.')).toBeTruthy()
-    const second = within(crews).getByRole('region', {
-      name: 'Saturday, March 20',
-    })
-    expect(within(second).getByText(CrewsWords.NOBODY)).toBeTruthy()
-    expect(within(second).getByText('Needs a race lead')).toBeTruthy()
-  })
-
-  it("hides a crew they can't load again, rather than show it stale", async () => {
-    window.history.pushState(null, '', Path.ADMIN)
-    site = fakeSite({
-      me: {
-        email: 'chris@example.com',
-        role: StaffRole.LEAD,
-        name: 'Chris T.',
-      },
-      crews: { everyRace: false, races: [RACE] },
-      raceLeads: {
-        you: 1,
-        leads: [{ id: 1, name: 'Chris T.' }],
-        races: [{ date: '2027-03-06', name: null, leadId: 1 }],
-      },
-    })
-    const user = userEvent.setup()
-    render(<AdminPage />)
-    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
-    await within(crews).findByText('Kim Lee')
-    const fetchNow = vi.mocked(fetch).getMockImplementation()!
-    vi.mocked(fetch).mockImplementation((input, init) =>
-      new URL(String(input), 'http://localhost').pathname === CREWS_PATH
-        ? Promise.resolve(new Response('', { status: 500 }))
-        : fetchNow(input, init),
-    )
-    const leads = screen.getByRole('region', { name: RaceLeadWords.TITLE })
-    await user.selectOptions(
-      within(leads).getByLabelText('Race lead for Saturday, March 6'),
-      'No race lead yet',
-    )
-    expect(await within(crews).findByText(CrewsWords.LOAD_FAILED)).toBeTruthy()
-    expect(within(crews).queryByText('Kim Lee')).toBeNull()
-  })
-
-  it('shows a race on the crews as soon as a lead picks it', async () => {
-    window.history.pushState(null, '', Path.ADMIN)
-    site = fakeSite({
-      me: {
-        email: 'chris@example.com',
-        role: StaffRole.LEAD,
-        name: 'Chris T.',
-      },
-      raceLeads: {
-        you: 1,
-        leads: [{ id: 1, name: 'Chris T.' }],
-        races: [{ date: '2027-03-06', name: null, leadId: null }],
-      },
-    })
-    const user = userEvent.setup()
-    render(<AdminPage />)
-    const crews = await screen.findByRole('region', { name: CrewsWords.YOURS })
-    await within(crews).findByText(CrewsWords.NONE_YOURS)
-    // The real site lists the race once it's theirs; the fake does now.
-    site.crews = { everyRace: false, races: [RACE] }
-    const leads = screen.getByRole('region', { name: RaceLeadWords.TITLE })
-    await user.selectOptions(
-      await within(leads).findByLabelText('Race lead for Saturday, March 6'),
-      'You (Chris T.)',
-    )
-    expect(
-      await within(crews).findByRole('region', { name: 'Saturday, March 6' }),
-    ).toBeTruthy()
-  })
-})
-
-describe('race leads for every race (PLAN item 19)', () => {
-  const LEADS = {
-    you: 1,
-    leads: [
-      { id: 1, name: 'Chris T.' },
-      { id: 2, name: 'Dana W.' },
-    ],
-    races: [
-      { date: '2027-03-06', name: null, leadId: null },
-      { date: '2027-03-13', name: 'State qualifier', leadId: 2 },
-    ],
-  }
-
-  it("lets a race lead pick their own race, or change any race's lead", async () => {
-    window.history.pushState(null, '', Path.ADMIN)
-    site = fakeSite({
-      me: {
-        email: 'chris@example.com',
-        role: StaffRole.LEAD,
-        name: 'Chris T.',
-      },
-      raceLeads: LEADS,
-    })
-    const user = userEvent.setup()
-    render(<AdminPage />)
-    const leads = await screen.findByRole('region', {
-      name: RaceLeadWords.TITLE,
-    })
-    // The card shows before its races load: wait for them.
-    expect(
-      await within(leads).findByText("You don't lead any races yet."),
-    ).toBeTruthy()
-    const march6 = await within(leads).findByLabelText(
-      'Race lead for Saturday, March 6',
-    )
-    expect(march6).toHaveValue('')
-    expect(
-      within(leads).getByLabelText('Race lead for Saturday, March 13'),
-    ).toHaveValue('2')
-    expect(within(leads).getByText('State qualifier')).toBeTruthy()
-    await user.selectOptions(march6, 'You (Chris T.)')
-    expect(
-      await within(leads).findByText('Chris T. leads Saturday, March 6.'),
-    ).toBeTruthy()
-    expect(within(leads).getByText('You lead 1 race.')).toBeTruthy()
-    expect(site.raceLeads.races[0].leadId).toBe(1)
-    await user.selectOptions(
-      within(leads).getByLabelText('Race lead for Saturday, March 13'),
-      'No race lead yet',
-    )
-    expect(
-      await within(leads).findByText(
-        'Saturday, March 13 has no race lead now.',
-      ),
-    ).toBeTruthy()
-    expect(site.raceLeads.races[1].leadId).toBeNull()
-  })
-
-  it('shows the operator the race leads too, on the Races tab', async () => {
-    await openRaces({ raceLeads: { ...LEADS, you: null } })
-    const leads = await screen.findByRole('region', {
-      name: RaceLeadWords.TITLE,
-    })
-    expect(
-      await within(leads).findByLabelText('Race lead for Saturday, March 6'),
-    ).toBeTruthy()
-    expect(within(leads).queryByText(/You lead|You don't lead/)).toBeNull()
+    // And every race, to open and fill (user, 2027-01-01; PLAN D59).
+    expect(await screen.findByRole('region', { name: W.RACES })).toBeTruthy()
   })
 })
 
@@ -4164,7 +3826,61 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
   })
 })
 
-describe('the volunteer list (user, 2026-12-31)', () => {
+describe('a race, all in one place (user, 2027-01-01; PLAN D59)', () => {
+  const DATE = '2026-12-19'
+  const WHEN = 'Saturday, December 19'
+  const KIM = {
+    id: 7,
+    firstName: 'Kim',
+    lastName: 'Lee',
+    phone: '2055550100',
+    likes: [Job.ANNOUNCER],
+    job: null,
+    isNew: false,
+    reminders: true,
+    answer: null,
+  }
+  const PAT = {
+    id: 8,
+    firstName: 'Pat',
+    lastName: "O'Neil",
+    phone: '2055550101',
+    likes: [],
+    job: Job.REGISTRATION,
+    isNew: true,
+    reminders: false,
+    answer: null,
+  }
+  const DANA = {
+    ...KIM,
+    id: 9,
+    firstName: 'Dana',
+    lastName: 'Wells',
+    likes: [Job.GRILL],
+    job: Job.GRILL,
+    answer: CrewAnswer.NO,
+  }
+  const crewRace = (crew: LeadCrew['crew'], more: Partial<LeadCrew> = {}) => ({
+    date: DATE,
+    name: null,
+    registration: '09:00',
+    lead: null,
+    yours: false,
+    asked: false,
+    crew,
+    ...crewLevel(
+      crew.filter((m) => m.answer !== CrewAnswer.NO).map((m) => m.job),
+    ),
+    ...more,
+  })
+  const LEADS = {
+    you: null,
+    leads: [
+      { id: 1, name: 'Chris T.' },
+      { id: 2, name: 'Dana W.' },
+    ],
+    races: [{ date: DATE, name: null, leadId: null }],
+  }
   const listed = (
     id: number,
     name: string,
@@ -4180,106 +3896,464 @@ describe('the volunteer list (user, 2026-12-31)', () => {
     isNew: false,
     ...more,
   })
-  const KIM = listed(1, 'Kim Lee', {
-    phone: '2055550177',
-    email: 'kim@example.com',
-    likes: [Job.REGISTRATION, Job.GRILL],
-    isNew: true,
+  /** Everything on the Races tab, one race on with this crew. */
+  const staffed = (
+    crew: LeadCrew['crew'] = [KIM, PAT],
+    start: Partial<FakeSite> = {},
+  ): Partial<FakeSite> => ({
+    races: [{ date: DATE, ...RACE }],
+    crews: { races: [crewRace(crew)] },
+    raceLeads: LEADS,
+    ...start,
   })
-  const PAT = listed(2, 'Pat Nguyen')
-  const SARAH = listed(3, 'Sarah Mitchell', {
-    email: 'sarah@example.com',
-    races: ['2027-03-06', '2027-03-20'],
-  })
-  const everyone = [KIM, PAT, SARAH]
-
-  /** The Races tab's volunteer list, once it has loaded. */
-  async function theList(start: Partial<FakeSite> = {}) {
-    const user = await openRaces({ volunteerList: everyone, ...start })
-    const list = await screen.findByRole('region', {
-      name: VolunteerListWords.TITLE,
-    })
-    await within(list).findByRole('group', { name: VolunteerListWords.SHOW })
-    return { user, list }
+  /** The race's sheet, once its crew has loaded. */
+  async function theRace(start: Partial<FakeSite> = staffed()) {
+    const user = await openRaces(start)
+    const race = await openRace(user, /December 19/)
+    await race.findByRole('region', { name: W.CREW })
+    return { user, race }
   }
-  const names = (list: HTMLElement) =>
-    within(list)
+  const region = (race: ReturnType<typeof inSheet>, name: string) =>
+    within(race.getByRole('region', { name }))
+  const POSITION_NAMES = [
+    'Registration',
+    'Concessions',
+    'Setup',
+    'Greeting and loaner bikes',
+    'Corner worker 1',
+    'Corner worker 2',
+    'Corner worker 3',
+    'Announcing',
+    'Finish line',
+    'Gate starter',
+    'Staging',
+    'Grilling',
+  ]
+
+  it("shows each race's crew and lead on the Races tab's list", async () => {
+    await openRaces(
+      staffed([], {
+        races: [
+          { date: DATE, ...RACE },
+          { date: '2026-12-26', ...RACE },
+        ],
+        crews: {
+          races: [
+            crewRace([]),
+            crewRace([PAT, { ...KIM, job: Job.CONCESSIONS }], {
+              date: '2026-12-26',
+              lead: 'Chris T.',
+            }),
+          ],
+        },
+      }),
+    )
+    const comingUp = screen.getByRole('list', { name: 'Coming up' })
+    const first = within(comingUp).getByRole('button', { name: /December 19/ })
+    expect(await within(first).findByText('Needs 3 more to run')).toBeTruthy()
+    expect(within(first).getByText(W.NO_LEAD)).toBeTruthy()
+    const second = within(comingUp).getByRole('button', {
+      name: /December 26/,
+    })
+    expect(within(second).getByText('Needs 1 more to run')).toBeTruthy()
+    expect(within(second).getByText('Race lead: Chris T.')).toBeTruthy()
+  })
+
+  it('has no separate Crews, Race leads or Volunteer list any more', async () => {
+    await theRace()
+    for (const name of [
+      'Crews',
+      'Your crews',
+      'Race leads',
+      'Volunteer list',
+    ]) {
+      expect(screen.queryByRole('region', { name })).toBeNull()
+    }
+  })
+
+  it('opens a race with its lead, every position and who could help', async () => {
+    const { race } = await theRace()
+    expect(race.getByRole('region', { name: W.LEAD })).toBeTruthy()
+    expect(race.getByRole('region', { name: W.COULD_HELP })).toBeTruthy()
+    const crew = region(race, W.CREW)
+    const pickers = POSITION_NAMES.map((name) =>
+      crew.getByLabelText(W.who(name)),
+    )
+    expect(crew.getAllByRole('combobox')).toEqual(pickers)
+    expect(crew.getByLabelText(W.who('Registration'))).toHaveDisplayValue(
+      "Pat O'Neil",
+    )
+    expect(crew.getByLabelText(W.who('Announcing'))).toHaveDisplayValue(W.OPEN)
+    expect(
+      crew
+        .getByRole('link', { name: "Call Pat O'Neil, (205) 555-0101" })
+        .getAttribute('href'),
+    ).toBe('tel:+12055550101')
+  })
+
+  it('lists those who like a position first, and says where each is now', async () => {
+    const { race } = await theRace(
+      staffed([KIM, PAT, { ...DANA, answer: null, job: Job.SETUP }]),
+    )
+    const announcing = region(race, W.CREW).getByLabelText(W.who('Announcing'))
+    expect(
+      within(announcing)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([
+      W.OPEN,
+      'Kim Lee (likes this)',
+      "Pat O'Neil (now Registration)",
+      'Dana Wells (now Setup)',
+    ])
+  })
+
+  it('fills a position with someone coming, and opens it again', async () => {
+    const { user, race } = await theRace()
+    const crew = region(race, W.CREW)
+    await user.selectOptions(
+      crew.getByLabelText(W.who('Announcing')),
+      'Kim Lee (likes this)',
+    )
+    expect(await race.findByText(W.saved('Kim Lee', 'Announcing'))).toBeTruthy()
+    expect(site.crews.races[0].crew[0].job).toBe(Job.ANNOUNCER)
+    expect(crew.getByLabelText(W.who('Announcing'))).toHaveDisplayValue(
+      'Kim Lee',
+    )
+    await user.selectOptions(crew.getByLabelText(W.who('Registration')), W.OPEN)
+    expect(await race.findByText(W.saved("Pat O'Neil", null))).toBeTruthy()
+    expect(site.crews.races[0].crew[1].job).toBeNull()
+  })
+
+  it('moves the one in a position out when it goes to someone else (user: "I could just make them the announcer")', async () => {
+    const { user, race } = await theRace(
+      staffed([{ ...KIM, job: Job.ANNOUNCER }, PAT]),
+    )
+    const crew = region(race, W.CREW)
+    await user.selectOptions(
+      crew.getByLabelText(W.who('Announcing')),
+      "Pat O'Neil (now Registration)",
+    )
+    expect(
+      await race.findByText(W.replaced("Pat O'Neil", 'Announcing', 'Kim Lee')),
+    ).toBeTruthy()
+    expect(site.crews.races[0].crew.map((m) => m.job)).toEqual([
+      null,
+      Job.ANNOUNCER,
+    ])
+    expect(crew.getByLabelText(W.who('Announcing'))).toHaveDisplayValue(
+      "Pat O'Neil",
+    )
+    expect(crew.getByLabelText(W.who('Registration'))).toHaveDisplayValue(
+      W.OPEN,
+    )
+  })
+
+  it('keeps a change when an older load of the crew comes back after it', async () => {
+    const { user, race } = await theRace()
+    const fetchNow = vi.mocked(fetch).getMockImplementation()!
+    let answer: (() => void) | undefined
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const isCrews =
+        new URL(String(input), 'http://localhost').pathname === CREWS_PATH &&
+        (init?.method ?? Method.GET) === Method.GET
+      if (!isCrews) return fetchNow(input, init)
+      // Answered as the crew is now, but only once the change is made.
+      const old = fetchNow(input, init)
+      return new Promise((resolve) => {
+        answer = () => resolve(old)
+      })
+    })
+    await user.click(race.getByRole('button', { name: "Don't save" }))
+    await openRace(user, /December 19/)
+    await waitFor(() => expect(answer).toBeDefined())
+    const crew = region(inSheet(), W.CREW)
+    await user.click(crew.getByRole('button', { name: W.give('Kim') }))
+    expect(
+      await inSheet().findByText(W.saved('Kim Lee', 'Announcing')),
+    ).toBeTruthy()
+    await act(async () => answer!())
+    expect(crew.getByLabelText(W.who('Announcing'))).toHaveDisplayValue(
+      'Kim Lee',
+    )
+  })
+
+  it('loads the crew again when a change fails, so nobody gone stays up', async () => {
+    const { user, race } = await theRace()
+    // Kim has just been taken off the crew, as a denial elsewhere would.
+    site.crews = { races: [crewRace([PAT])] }
+    await user.click(
+      region(race, W.CREW).getByRole('button', { name: W.give('Kim') }),
+    )
+    expect(await race.findByText(CrewJobProblem.NO_CREW)).toBeTruthy()
+    await waitFor(() =>
+      expect(
+        region(race, W.CREW).queryByRole('listitem', { name: 'Kim Lee' }),
+      ).toBeNull(),
+    )
+  })
+
+  it("says who was moved out when the one picked then couldn't be given it", async () => {
+    const { user, race } = await theRace(
+      staffed([{ ...KIM, job: Job.ANNOUNCER }, PAT]),
+    )
+    site.failNext.set(crewJobPath(DATE, PAT.id), 'Not now.')
+    await user.selectOptions(
+      region(race, W.CREW).getByLabelText(W.who('Announcing')),
+      "Pat O'Neil (now Registration)",
+    )
+    expect(
+      await race.findByText(
+        W.notReplaced('Kim Lee', 'Announcing', "Pat O'Neil", 'Not now.'),
+      ),
+    ).toBeTruthy()
+  })
+
+  it("offers nobody for a Corner who's already on another Corner", async () => {
+    const { race } = await theRace(
+      staffed([
+        { ...KIM, job: Job.CORNER },
+        { ...PAT, job: Job.CORNER },
+      ]),
+    )
+    const second = region(race, W.CREW).getByLabelText(W.who('Corner worker 2'))
+    expect(
+      within(second)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([W.OPEN, "Pat O'Neil"])
+  })
+
+  it('shows no old message when a race is opened again', async () => {
+    const { user, race } = await theRace()
+    await user.click(
+      region(race, W.CREW).getByRole('button', { name: W.give('Kim') }),
+    )
+    expect(await race.findByText(W.saved('Kim Lee', 'Announcing'))).toBeTruthy()
+    await user.click(race.getByRole('button', { name: "Don't save" }))
+    const again = await openRace(user, /December 19/)
+    await again.findByRole('region', { name: W.CREW })
+    expect(again.queryByText(W.saved('Kim Lee', 'Announcing'))).toBeNull()
+  })
+
+  it('offers each person one tap, at the first open position they like', async () => {
+    const { race } = await theRace(
+      staffed([{ ...KIM, likes: [Job.ANNOUNCER, Job.GRILL] }, PAT]),
+    )
+    expect(
+      region(race, W.CREW).getAllByRole('button', { name: W.give('Kim') }),
+    ).toHaveLength(1)
+  })
+
+  it('shows each number and email address, for a phone or a computer', async () => {
+    const { race } = await theRace(
+      staffed([KIM, PAT], {
+        volunteerList: [listed(21, 'Lee Carter', { email: 'lee@example.com' })],
+      }),
+    )
+    const crew = region(race, W.CREW)
+    expect(
+      crew.getByRole('link', { name: "Call Pat O'Neil, (205) 555-0101" }),
+    ).toHaveTextContent('(205) 555-0101')
+    const lee = within(
+      region(race, W.COULD_HELP).getByRole('listitem', { name: 'Lee Carter' }),
+    )
+    expect(
+      lee.getByRole('link', { name: 'Call Lee Carter, (205) 555-0142' }),
+    ).toHaveTextContent('(205) 555-0142')
+    expect(lee.getByText('lee@example.com')).toBeTruthy()
+  })
+
+  it('gives an open position in one tap to someone coming who likes it', async () => {
+    const { user, race } = await theRace()
+    const crew = region(race, W.CREW)
+    expect(crew.getByText(W.suggest('Kim Lee'))).toBeTruthy()
+    // Only where it's open and they're not placed: nobody likes Setup.
+    expect(crew.getAllByText(/likes this and isn't placed/)).toHaveLength(1)
+    await user.click(crew.getByRole('button', { name: W.give('Kim') }))
+    expect(await race.findByText(W.saved('Kim Lee', 'Announcing'))).toBeTruthy()
+    expect(site.crews.races[0].crew[0].job).toBe(Job.ANNOUNCER)
+    expect(crew.queryByText(W.suggest('Kim Lee'))).toBeNull()
+  })
+
+  it('offers no one-tap give on a position someone already has', async () => {
+    const jo = { ...KIM, id: 10, firstName: 'Jo', likes: [Job.REGISTRATION] }
+    const { race } = await theRace(staffed([PAT, jo]))
+    const crew = region(race, W.CREW)
+    expect(crew.queryByText(W.suggest('Jo Lee'))).toBeNull()
+    expect(crew.queryByRole('button', { name: W.give('Jo') })).toBeNull()
+  })
+
+  it("lists who's coming but not placed, and who can't make it, with their answers", async () => {
+    const { race } = await theRace(
+      staffed([KIM, { ...PAT, answer: CrewAnswer.YES }, DANA], {
+        crews: {
+          races: [
+            crewRace([KIM, { ...PAT, answer: CrewAnswer.YES }, DANA], {
+              asked: true,
+            }),
+          ],
+        },
+      }),
+    )
+    const crew = region(race, W.CREW)
+    expect(crew.getByText(W.answers(1, 1, 1))).toBeTruthy()
+    const unplaced = within(crew.getByRole('list', { name: W.UNPLACED }))
+    const kim = unplaced.getByRole('listitem', { name: 'Kim Lee' })
+    expect(within(kim).getByText('Likes: Announcing.')).toBeTruthy()
+    expect(within(kim).getByText(W.NOT_ANSWERED)).toBeTruthy()
+    expect(within(kim).queryByText(W.NO_REMINDERS)).toBeNull()
+    expect(
+      within(kim)
+        .getByRole('link', { name: 'Call Kim Lee, (205) 555-0100' })
+        .getAttribute('href'),
+    ).toBe('tel:+12055550100')
+    // Pat has a position, so isn't listed as unplaced; New and no reminders
+    // show by his position.
+    expect(unplaced.queryByRole('listitem', { name: "Pat O'Neil" })).toBeNull()
+    const pat = crew.getByRole('listitem', { name: 'Registration' })
+    expect(within(pat).getByText(W.NEW)).toBeTruthy()
+    expect(within(pat).getByText(W.NO_REMINDERS)).toBeTruthy()
+    expect(within(pat).getByText(W.COMING)).toBeTruthy()
+    const cant = within(crew.getByRole('list', { name: W.CANT_TITLE }))
+    const dana = cant.getByRole('listitem', { name: 'Dana Wells' })
+    expect(within(dana).getByText(W.was('Grilling'))).toBeTruthy()
+    expect(crew.getByLabelText(W.who('Grilling'))).toHaveDisplayValue(W.OPEN)
+  })
+
+  it('says nothing of an answer not yet given before the evening question', async () => {
+    const { race } = await theRace(
+      staffed([KIM, { ...PAT, answer: CrewAnswer.YES }]),
+    )
+    const crew = region(race, W.CREW)
+    expect(crew.getByText(W.answers(1, 0, 0))).toBeTruthy()
+    expect(crew.queryByText(W.NOT_ANSWERED)).toBeNull()
+  })
+
+  it('lists one given a job someone else has among those not placed', async () => {
+    const { race } = await theRace(
+      staffed([PAT, { ...KIM, job: Job.REGISTRATION }]),
+    )
+    const unplaced = within(
+      region(race, W.CREW).getByRole('list', { name: W.UNPLACED }),
+    )
+    const kim = unplaced.getByRole('listitem', { name: 'Kim Lee' })
+    expect(within(kim).getByText(W.alsoGiven('Registration'))).toBeTruthy()
+  })
+
+  it('says when nobody is on the crew yet', async () => {
+    const { race } = await theRace(staffed([]))
+    expect(region(race, W.CREW).getByText(W.NOBODY)).toBeTruthy()
+  })
+
+  it('sets the race lead in the sheet, and the list shows it', async () => {
+    const { user, race } = await theRace()
+    const lead = region(race, W.LEAD).getByLabelText(W.LEAD)
+    expect(lead).toHaveDisplayValue(W.NO_LEAD)
+    await user.selectOptions(lead, 'Chris T.')
+    expect(await race.findByText(W.leadSaved(WHEN, 'Chris T.'))).toBeTruthy()
+    expect(site.raceLeads.races[0].leadId).toBe(1)
+    await user.click(race.getByRole('button', { name: "Don't save" }))
+    const comingUp = screen.getByRole('list', { name: 'Coming up' })
+    const row = within(comingUp).getByRole('button', { name: /December 19/ })
+    expect(await within(row).findByText('Race lead: Chris T.')).toBeTruthy()
+  })
+
+  it('shows who could help: volunteers not on this race, those who like an open position first', async () => {
+    const { race } = await theRace(
+      staffed([KIM, PAT], {
+        volunteerList: [
+          listed(KIM.id, 'Kim Lee', { races: [DATE] }),
+          listed(20, 'Sam Ortiz', { races: ['2027-01-02'] }),
+          listed(21, 'Lee Carter', {
+            likes: [Job.GRILL],
+            email: 'lee@example.com',
+          }),
+          listed(22, 'Jo Bishop', {
+            likes: [Job.REGISTRATION],
+            isNew: true,
+            phone: '2055550177',
+            email: 'jo@example.com',
+          }),
+        ],
+      }),
+    )
+    const help = region(race, W.COULD_HELP)
+    const people = help
       .getAllByRole('listitem')
       .map((item) => item.getAttribute('aria-label'))
-
-  it('shows who has no races coming up, with a number and email each', async () => {
-    const { list } = await theList()
+    // Registration is Pat's, so Jo's like is for a filled one.
+    expect(people).toEqual(['Lee Carter', 'Sam Ortiz', 'Jo Bishop'])
+    const lee = within(help.getByRole('listitem', { name: 'Lee Carter' }))
+    expect(lee.getByText('Likes: Grilling.')).toBeTruthy()
+    expect(lee.getByText(W.NO_RACES)).toBeTruthy()
     expect(
-      within(list).getByRole('button', { name: 'No races (2)' }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    expect(names(list)).toEqual(['Kim Lee', 'Pat Nguyen'])
-    const kim = within(list).getByRole('listitem', { name: 'Kim Lee' })
+      lee.getByRole('link', { name: W.emailLabel('Lee Carter') }),
+    ).toHaveAttribute('href', 'mailto:lee@example.com')
+    const sam = within(help.getByRole('listitem', { name: 'Sam Ortiz' }))
+    expect(sam.getByText(W.otherRaces(1))).toBeTruthy()
+    expect(sam.getByText(W.NO_EMAIL)).toBeTruthy()
+    const jo = within(help.getByRole('listitem', { name: 'Jo Bishop' }))
+    expect(jo.getByText(W.NEW)).toBeTruthy()
     expect(
-      within(kim).getByRole('link', { name: '(205) 555-0177' }),
+      jo.getByRole('link', { name: 'Call Jo Bishop, (205) 555-0177' }),
     ).toHaveAttribute('href', 'tel:+12055550177')
-    expect(
-      within(kim).getByRole('link', { name: 'kim@example.com' }),
-    ).toHaveAttribute('href', 'mailto:kim@example.com')
-    expect(
-      within(kim).getByText('Joined Dec 14. Likes: Registration, Grilling'),
-    ).toBeTruthy()
-    expect(within(kim).getByText(CrewsWords.NEW)).toBeTruthy()
-    const pat = within(list).getByRole('listitem', { name: 'Pat Nguyen' })
-    expect(within(pat).getByText(VolunteerListWords.NO_EMAIL)).toBeTruthy()
-    expect(within(pat).queryByText(CrewsWords.NEW)).toBeNull()
-    expect(within(pat).getByText('Joined Dec 14')).toBeTruthy()
-  })
-
-  it('shows everyone on a tap, with their races', async () => {
-    const { user, list } = await theList()
-    await user.click(within(list).getByRole('button', { name: 'Everyone (3)' }))
-    expect(names(list)).toEqual(['Kim Lee', 'Pat Nguyen', 'Sarah Mitchell'])
-    const sarah = within(list).getByRole('listitem', { name: 'Sarah Mitchell' })
-    expect(within(sarah).getByText('2 races: Mar 6, Mar 20')).toBeTruthy()
-    const kim = within(list).getByRole('listitem', { name: 'Kim Lee' })
-    expect(within(kim).getByText(VolunteerListWords.NO_RACES)).toBeTruthy()
-  })
-
-  it('emails the group it shows, in Bcc, skipping anyone with no email', async () => {
-    const { user, list } = await theList()
-    const mailto = (name: string) =>
-      new URL(within(list).getByRole('link', { name }).getAttribute('href')!)
-    const some = mailto('Email this one')
-    expect(some.protocol).toBe('mailto:')
-    expect(some.pathname).toBe('')
-    expect(some.searchParams.get('bcc')).toBe('kim@example.com')
-    expect(some.searchParams.get('subject')).toBe(VolunteerListWords.SUBJECT)
-    await user.click(within(list).getByRole('button', { name: 'Everyone (3)' }))
-    expect(mailto('Email these 2').searchParams.get('bcc')).toBe(
-      'kim@example.com,sarah@example.com',
+    const group = new URL(
+      help.getByRole('link', { name: 'Email these 2' }).getAttribute('href')!,
     )
+    expect(group.protocol).toBe('mailto:')
+    expect(group.searchParams.get('bcc')).toBe('lee@example.com,jo@example.com')
+    expect(group.searchParams.get('subject')).toBe(W.SUBJECT)
+  })
+
+  it('shows the first few who could help, then all on a tap, and emails them all', async () => {
+    const many = Array.from({ length: 8 }, (_, i) =>
+      listed(100 + i, `Racer ${i}`, { email: `racer${i}@example.com` }),
+    )
+    const { user, race } = await theRace(staffed([], { volunteerList: many }))
+    const help = region(race, W.COULD_HELP)
+    expect(help.getAllByRole('listitem')).toHaveLength(5)
+    const group = help.getByRole('link', { name: 'Email these 8' })
+    expect(
+      new URL(group.getAttribute('href')!).searchParams.get('bcc')!.split(','),
+    ).toHaveLength(8)
+    await user.click(help.getByRole('button', { name: W.showAll(8) }))
+    expect(help.getAllByRole('listitem')).toHaveLength(8)
+    expect(help.queryByRole('button', { name: W.showAll(8) })).toBeNull()
   })
 
   it('keeps an odd address whole, for one or the group', async () => {
     const odd = 'sam?subject=hi&x#y@example.com'
-    const { list } = await theList({
-      volunteerList: [{ ...PAT, email: odd }],
-    })
+    const { race } = await theRace(
+      staffed([], { volunteerList: [listed(20, 'Sam Ortiz', { email: odd })] }),
+    )
+    const help = region(race, W.COULD_HELP)
     const one = new URL(
-      within(list).getByRole('link', { name: odd }).getAttribute('href')!,
+      help
+        .getByRole('link', { name: W.emailLabel('Sam Ortiz') })
+        .getAttribute('href')!,
     )
     expect(one.hash).toBe('')
     expect(one.search).toBe('')
     expect(decodeURIComponent(one.pathname)).toBe(odd)
     const group = new URL(
-      within(list)
-        .getByRole('link', { name: 'Email this one' })
-        .getAttribute('href')!,
+      help.getByRole('link', { name: 'Email this one' }).getAttribute('href')!,
     )
     expect(group.hash).toBe('')
     expect(group.searchParams.get('bcc')).toBe(odd)
   })
 
-  it('still shows the list when a stored address has half an emoji', async () => {
-    const { list } = await theList({
-      volunteerList: [{ ...PAT, email: 'sam\ud83d@example.com' }],
+  it('still shows who could help when a stored address has half an emoji', async () => {
+    const { race } = await theRace(
+      staffed([], {
+        volunteerList: [
+          listed(20, 'Sam Ortiz', { email: 'sam\ud83d@example.com' }),
+        ],
+      }),
+    )
+    const group = region(race, W.COULD_HELP).getByRole('link', {
+      name: 'Email this one',
     })
-    const group = within(list).getByRole('link', { name: 'Email this one' })
     expect(new URL(group.getAttribute('href')!).searchParams.get('bcc')).toBe(
       'sam\ufffd@example.com',
     )
@@ -4291,8 +4365,8 @@ describe('the volunteer list (user, 2026-12-31)', () => {
         email: `a.fairly.long.volunteer.address.${i}@example.com`,
       }),
     )
-    const { list } = await theList({ volunteerList: many })
-    const links = within(list).getAllByRole('link', {
+    const { race } = await theRace(staffed([], { volunteerList: many }))
+    const links = region(race, W.COULD_HELP).getAllByRole('link', {
       name: /^Email \d+ to \d+$/,
     })
     expect(links.length).toBeGreaterThan(1)
@@ -4311,68 +4385,208 @@ describe('the volunteer list (user, 2026-12-31)', () => {
     expect(bcc).toEqual(many.map((v) => v.email))
   })
 
-  it('offers no group email when nobody shown has one', async () => {
-    const { list } = await theList({
-      volunteerList: [KIM, PAT].map((v) => ({ ...v, email: null })),
-    })
-    expect(within(list).queryByRole('link', { name: /^Email/ })).toBeNull()
+  it('offers no group email when nobody who could help has one', async () => {
+    const { race } = await theRace(
+      staffed([], { volunteerList: [listed(20, 'Sam Ortiz')] }),
+    )
+    expect(
+      region(race, W.COULD_HELP).queryByRole('link', { name: /^Email/ }),
+    ).toBeNull()
   })
 
-  it('says when everyone has a race, and when nobody has joined', async () => {
-    const { list } = await theList({
-      volunteerList: [{ ...KIM, races: ['2027-03-06'] }],
-    })
-    expect(within(list).getByText(VolunteerListWords.ALL_PLACED)).toBeTruthy()
-    expect(within(list).queryByRole('listitem')).toBeNull()
+  it('says when everyone is on the race, and when nobody has joined', async () => {
+    const { race } = await theRace(
+      staffed([KIM], {
+        volunteerList: [listed(KIM.id, 'Kim Lee', { races: [DATE] })],
+      }),
+    )
+    expect(region(race, W.COULD_HELP).getByText(W.NONE_TO_ASK)).toBeTruthy()
     cleanup()
-    await openRaces({ volunteerList: [] })
-    const empty = await screen.findByRole('region', {
-      name: VolunteerListWords.TITLE,
-    })
-    expect(await within(empty).findByText(VolunteerListWords.NONE)).toBeTruthy()
-    expect(within(empty).queryByRole('group')).toBeNull()
+    const empty = await theRace(staffed([], { volunteerList: [] }))
+    expect(region(empty.race, W.COULD_HELP).getByText(W.NO_LIST)).toBeTruthy()
   })
 
-  it('drops someone denied under New volunteers at once', async () => {
-    const kimNew: NewVolunteer = {
-      id: KIM.id,
-      name: KIM.name,
-      phone: KIM.phone,
-      signedUp: KIM.signedUp,
+  it('drops someone denied under New volunteers from who could help at once', async () => {
+    const samNew: NewVolunteer = {
+      id: 20,
+      name: 'Sam Ortiz',
+      phone: '2055550142',
+      signedUp: '2026-12-15T02:14:00Z',
       races: [],
       warnings: [],
     }
-    const { user, list } = await theList({ newVolunteers: [kimNew] })
-    const fresh = screen.getByRole('region', { name: NewVolunteerWords.TITLE })
+    const user = await openRaces(
+      staffed([], {
+        newVolunteers: [samNew],
+        volunteerList: [listed(20, 'Sam Ortiz'), listed(21, 'Lee Carter')],
+      }),
+    )
+    const fresh = await screen.findByRole('region', {
+      name: NewVolunteerWords.TITLE,
+    })
+    await within(fresh).findByRole('listitem', { name: 'Sam Ortiz' })
     await user.click(within(fresh).getByRole('button', { name: 'Deny' }))
     await user.click(
       within(fresh).getByRole('button', { name: 'Deny and remove' }),
     )
-    await waitFor(() =>
-      expect(
-        within(list).queryByRole('listitem', { name: 'Kim Lee' }),
-      ).toBeNull(),
-    )
-    expect(names(list)).toEqual(['Pat Nguyen'])
+    await within(fresh).findByText('Denied Sam Ortiz: off every race.')
+    const race = await openRace(user, /December 19/)
+    const help = within(await race.findByRole('region', { name: W.COULD_HELP }))
+    expect(
+      help.getAllByRole('listitem').map((i) => i.getAttribute('aria-label')),
+    ).toEqual(['Lee Carter'])
   })
 
-  it("shows no stale list when it can't load again", async () => {
-    const kimNew: NewVolunteer = {
-      id: KIM.id,
-      name: KIM.name,
-      phone: KIM.phone,
-      signedUp: KIM.signedUp,
-      races: [],
+  it("shows no stale crew when it can't load again", async () => {
+    const { user, race } = await theRace()
+    const fetchNow = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      new URL(String(input), 'http://localhost').pathname === CREWS_PATH
+        ? Promise.resolve(new Response('', { status: 500 }))
+        : fetchNow(input, init),
+    )
+    await user.selectOptions(
+      region(race, W.LEAD).getByLabelText(W.LEAD),
+      'Chris T.',
+    )
+    expect(await race.findByText(W.LOAD_FAILED)).toBeTruthy()
+    expect(race.queryByRole('region', { name: W.CREW })).toBeNull()
+    expect(race.queryByText('Kim Lee')).toBeNull()
+    // Nor on the race's line in Coming up.
+    await user.click(race.getByRole('button', { name: "Don't save" }))
+    const comingUp = screen.getByRole('list', { name: 'Coming up' })
+    const row = within(comingUp).getByRole('button', { name: /December 19/ })
+    expect(within(row).queryByText(/more to run|race lead/i)).toBeNull()
+  })
+
+  it('has no crew to fill for a postponed race', async () => {
+    const user = await openRaces(
+      staffed([], {
+        races: [{ date: DATE, ...RACE, state: RaceState.POSTPONED }],
+        crews: { races: [] },
+      }),
+    )
+    const race = await openRace(user, /December 19/)
+    expect(await race.findByText(W.NOT_ON)).toBeTruthy()
+    expect(race.queryByRole('region', { name: W.CREW })).toBeNull()
+  })
+
+  it("counts a denied volunteer off the race's line at once", async () => {
+    const patNew: NewVolunteer = {
+      id: PAT.id,
+      name: "Pat O'Neil",
+      phone: PAT.phone,
+      signedUp: '2026-12-15T02:14:00Z',
+      races: [DATE],
       warnings: [],
     }
-    const { user, list } = await theList({ newVolunteers: [kimNew] })
-    site.failNext.set(VOLUNTEER_LIST_PATH, 'Down')
+    const user = await openRaces(
+      staffed([PAT], {
+        newVolunteers: [patNew],
+        crews: { races: [crewRace([PAT])] },
+      }),
+    )
+    const comingUp = screen.getByRole('list', { name: 'Coming up' })
+    const row = within(comingUp).getByRole('button', { name: /December 19/ })
+    expect(await within(row).findByText('Needs 2 more to run')).toBeTruthy()
     const fresh = screen.getByRole('region', { name: NewVolunteerWords.TITLE })
-    await user.click(within(fresh).getByRole('button', { name: 'Approve' }))
+    await within(fresh).findByRole('listitem', { name: "Pat O'Neil" })
+    await user.click(within(fresh).getByRole('button', { name: 'Deny' }))
+    await user.click(
+      within(fresh).getByRole('button', { name: 'Deny and remove' }),
+    )
+    expect(await within(row).findByText('Needs 3 more to run')).toBeTruthy()
+  })
+
+  it('puts New volunteers at the top of the Races tab', async () => {
+    await openRaces(staffed())
+    const fresh = await screen.findByRole('region', {
+      name: NewVolunteerWords.TITLE,
+    })
+    const comingUp = screen.getByRole('list', { name: 'Coming up' })
     expect(
-      await within(list).findByText(VolunteerListWords.LOAD_FAILED),
+      fresh.compareDocumentPosition(comingUp) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
-    expect(within(list).queryByRole('listitem')).toBeNull()
-    expect(within(list).queryByRole('link', { name: /^Email/ })).toBeNull()
+  })
+
+  describe('for a race lead (user, 2027-01-01: "Race leads should see all races")', () => {
+    /** Chris, a race lead, signed in. */
+    async function leadSees(start: Partial<FakeSite> = staffed()) {
+      window.history.pushState(null, '', Path.ADMIN)
+      site = fakeSite({
+        me: {
+          email: 'chris@example.com',
+          role: StaffRole.LEAD,
+          name: 'Chris T.',
+        },
+        ...start,
+      })
+      const user = userEvent.setup()
+      render(<AdminPage />)
+      const races = await screen.findByRole('region', { name: W.RACES })
+      return { user, races }
+    }
+
+    it('lists every race, theirs marked, with each crew and lead', async () => {
+      const { races } = await leadSees(
+        staffed([], {
+          crews: {
+            races: [
+              crewRace([]),
+              crewRace([PAT], {
+                date: '2026-12-26',
+                lead: 'Chris T.',
+                yours: true,
+              }),
+            ],
+          },
+        }),
+      )
+      const first = await within(races).findByRole('button', {
+        name: /December 19/,
+      })
+      expect(within(first).getByText('Needs 3 more to run')).toBeTruthy()
+      expect(within(first).getByText(W.NO_LEAD)).toBeTruthy()
+      expect(within(first).queryByText(W.YOURS)).toBeNull()
+      const second = within(races).getByRole('button', { name: /December 26/ })
+      expect(within(second).getByText(W.YOURS)).toBeTruthy()
+    })
+
+    it('opens any race to fill its positions and set its lead, but not its times', async () => {
+      const { user, races } = await leadSees()
+      await user.click(
+        await within(races).findByRole('button', { name: /December 19/ }),
+      )
+      const race = inSheet()
+      const crew = within(await race.findByRole('region', { name: W.CREW }))
+      expect(race.queryByLabelText('Starts')).toBeNull()
+      expect(race.queryByRole('button', { name: 'Save' })).toBeNull()
+      expect(race.queryByRole('button', { name: 'Cancel the race' })).toBeNull()
+      await user.click(crew.getByRole('button', { name: W.give('Kim') }))
+      expect(
+        await race.findByText(W.saved('Kim Lee', 'Announcing')),
+      ).toBeTruthy()
+      expect(site.crews.races[0].crew[0].job).toBe(Job.ANNOUNCER)
+      await user.selectOptions(
+        within(race.getByRole('region', { name: W.LEAD })).getByLabelText(
+          W.LEAD,
+        ),
+        'Chris T.',
+      )
+      expect(await race.findByText(W.leadSaved(WHEN, 'Chris T.'))).toBeTruthy()
+    })
+
+    it('says when there are no races', async () => {
+      const { races } = await leadSees(staffed([], { crews: { races: [] } }))
+      expect(await within(races).findByText(W.NO_RACES_ON)).toBeTruthy()
+    })
+
+    it('keeps New volunteers at the top of their page', async () => {
+      await leadSees()
+      expect(
+        await screen.findByRole('region', { name: NewVolunteerWords.TITLE }),
+      ).toBeTruthy()
+    })
   })
 })
