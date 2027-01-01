@@ -391,6 +391,9 @@ function CouldHelp({
                     {W.likes(v.likes.map((job) => JOB_NAMES[job]))}
                   </p>
                 )}
+                {v.signedUpIn !== null && (
+                  <p className="muted">{W.signedUpIn(v.signedUpIn)}</p>
+                )}
                 <p className="muted">
                   {v.races.length === 0
                     ? W.NO_RACES

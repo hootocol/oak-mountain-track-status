@@ -333,6 +333,17 @@ export const CrewProblem = {
 export const VolunteerWarning = {
   /** Another volunteer has the same mobile number. */
   SAME_PHONE: 'same-phone',
+  /**
+   * Made in the app, with the same number as a sign-up made elsewhere
+   * (`takesOver`): approving moves that one's races here and removes it.
+   */
+  TAKES_OVER: 'takes-over',
+  /**
+   * Made elsewhere, with the same number as a new sign-up made in the app:
+   * approving that one takes this one's races, and denying this one
+   * loses them.
+   */
+  IN_APP_TOO: 'in-app-too',
   /** Signed up the same day from the same internet connection as another. */
   SAME_PLACE: 'same-place',
   /** Signed up for more than MANY_RACES races. */
@@ -354,6 +365,20 @@ const reviewPath = (id: number, review: Review) =>
 export const approvePath = (id: number) => reviewPath(id, Review.APPROVE)
 export const denyPath = (id: number) => reviewPath(id, Review.DENY)
 
+/**
+ * Where a sign-up was made, recorded once (user, 2027-01-01): an iPhone's
+ * Safari and its Home Screen app keep separate memories.
+ */
+export const SignedUpIn = {
+  APP: 'app',
+  BROWSER: 'browser',
+} as const
+export type SignedUpIn = (typeof SignedUpIn)[keyof typeof SignedUpIn]
+
+/** Where a page said it signed up from; null from a page that didn't say. */
+export const signedUpInOf = (inApp: unknown): SignedUpIn | null =>
+  inApp === true ? SignedUpIn.APP : inApp === false ? SignedUpIn.BROWSER : null
+
 /** A volunteer, as staff see them. */
 export interface StaffVolunteer {
   id: number
@@ -361,6 +386,8 @@ export interface StaffVolunteer {
   /** Ten digits. */
   phone: string
   signedUp: string
+  /** Null for a sign-up made before this was asked. */
+  signedUpIn: SignedUpIn | null
   /** Their races from today on (on the list, not ones they can't make). */
   races: string[]
 }
@@ -368,6 +395,11 @@ export interface StaffVolunteer {
 /** A new volunteer, for staff to approve or deny. */
 export interface NewVolunteer extends StaffVolunteer {
   warnings: VolunteerWarning[]
+  /**
+   * The sign-ups "Approve and move" takes over: their races move here and
+   * they go. "Approve only" keeps them.
+   */
+  takesOver: { id: number; name: string }[]
 }
 
 /** Someone on the volunteer list, for staff to call or email. */
@@ -406,6 +438,8 @@ export interface CrewSeason {
 export interface SignUpSent extends SignUp {
   /** The bot check's answer, for a new volunteer. */
   check?: string
+  /** Whether it's sent from the Home Screen app; kept for a new sign-up. */
+  inApp?: boolean
 }
 
 /** Race leads for every race (PLAN item 19): any lead sets any race's. */

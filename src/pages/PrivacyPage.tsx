@@ -64,21 +64,24 @@ export function PrivacyPage() {
           <strong>Volunteers.</strong> Volunteers are adults: you need to be 18
           or older to sign up to help at a race or join the volunteer list, and
           a parent signs up a teenager. The site keeps your full name, your
-          mobile number, your email address, the jobs you like and the races you
-          sign up for. Your email is for telling you about workdays and when
-          help is needed. Only track staff and race leads see your name, number
-          and email, so your race lead can reach you; the site shows everyone
-          else only how much help each race has. Your phone keeps a random code
-          that tells the site it's you, and the site keeps only a code made from
-          it. For new volunteers, the site also keeps a code made from your
-          internet address with that day's key, which can't be traced back to
-          the address after the day. Cloudflare's check that you're a person
-          sees your internet address and browser. "Take me off the volunteer
-          list", on the sign-up, deletes your name, number and email. If track
-          staff deny a sign-up as fake or a duplicate, the site deletes its
-          email and jobs but keeps its name and number, so that phone can't sign
-          up again, and nor can the number unless a volunteer staff approved has
-          it.
+          mobile number, your email address, the jobs you like, the races you
+          sign up for, and whether you signed up in the app on an iPhone's or
+          iPad's Home Screen. If the same number signs up there and somewhere
+          else, staff can move the other sign-up's races to the one made in the
+          app and delete the other. Your email is for telling you about workdays
+          and when help is needed. Only track staff and race leads see your
+          name, number and email, so your race lead can reach you; the site
+          shows everyone else only how much help each race has. Your phone keeps
+          a random code that tells the site it's you, and the site keeps only a
+          code made from it. For new volunteers, the site also keeps a code made
+          from your internet address with that day's key, which can't be traced
+          back to the address after the day. Cloudflare's check that you're a
+          person sees your internet address and browser. "Take me off the
+          volunteer list", on the sign-up, deletes your name, number and email.
+          If track staff deny a sign-up as fake or a duplicate, the site deletes
+          its email and jobs but keeps its name and number, so that phone can't
+          sign up again, and nor can the number unless a volunteer staff
+          approved has it.
         </li>
         <li>
           <strong>Track cameras.</strong> The track's Blink cameras take photos

@@ -15,6 +15,7 @@ import {
   VOLUNTEER_HEADER,
   VOLUNTEER_LIST_PATH,
   SignUpProblem,
+  SignedUpIn,
   VolunteerWarning,
   approvePath,
   denyPath,
@@ -489,8 +490,11 @@ describe('approving and denying new volunteers, after the fact', () => {
         name: 'Sarah Mitchell',
         phone: '2055550142',
         signedUp: NOW.toISOString(),
+        // A page from before it was asked says neither.
+        signedUpIn: null,
         races: ['2027-03-06', '2027-03-13'],
         warnings: [VolunteerWarning.SAME_PHONE],
+        takesOver: [],
       },
       expect.objectContaining({
         name: 'Sara Mitchel',
@@ -604,6 +608,401 @@ describe('approving and denying new volunteers, after the fact', () => {
     ])
   })
 
+  describe('a sign-up in Safari, then in the Home Screen app (user, 2027-01-01)', () => {
+    /** What "Approve and move" sends: the sign-ups staff were shown. */
+    const moving = (...ids: number[]) => ({ takeOver: ids })
+
+    it('approves without moving anything unless asked to: "Approve only" keeps both (user, 2027-01-01)', async () => {
+      const { safari, app } = await safariThenApp()
+      const approved = await json(staff('POST', approvePath(app), moving()))
+      expect(approved.moved).toEqual([])
+      expect(
+        (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
+      ).toEqual(SARAH.races)
+      expect(
+        (await json(rider('GET', CREW_PATH, undefined, 2))).mine.races,
+      ).toEqual(['2027-03-20'])
+      expect(
+        await env.DB.prepare('SELECT state FROM volunteer WHERE id = ?')
+          .bind(safari)
+          .first(),
+      ).toEqual({ state: 'approved' })
+    })
+
+    /** A new volunteer as the staff route gives it, for the tests' reads. */
+    interface NewVolunteerSeen {
+      id: number
+      signedUpIn: string | null
+      warnings: string[]
+      takesOver: { id: number; name: string }[]
+    }
+
+    /** Sarah in Safari (approved, with a job), then in the app on a new race. */
+    async function safariThenApp() {
+      await signUp({ ...SARAH, inApp: false }, 1)
+      const { volunteers: first } = await json(
+        staff('GET', NEW_VOLUNTEERS_PATH),
+      )
+      const safari = first[0].id as number
+      await staff('POST', approvePath(safari), {})
+      await env.DB.prepare(
+        `UPDATE crew SET job = ?, answer = ? WHERE volunteer_id = ? AND race_date = '2027-03-06'`,
+      )
+        .bind(Job.GATE, CrewAnswer.YES, safari)
+        .run()
+      await reminders(true, 1)
+      // A reminder on its way to it.
+      await env.DB.prepare(
+        `INSERT INTO push_alert (tag, topic, was, message, send_after)
+         VALUES ('reminder', ?, '', '{}', '')`,
+      )
+        .bind(volunteerTopic(safari))
+        .run()
+      await signUp({ ...SARAH, races: ['2027-03-20'], inApp: true }, 2)
+      const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+      return { safari, app: volunteers[0].id as number }
+    }
+
+    /** Whether a reminder is still on its way to the volunteer. */
+    const reminderFor = async (volunteer: number) =>
+      (await env.DB.prepare('SELECT 1 FROM push_alert WHERE topic = ?')
+        .bind(volunteerTopic(volunteer))
+        .first()) !== null
+
+    it('tells staff where each sign-up was made, once, and that approving moves the races', async () => {
+      const { safari } = await safariThenApp()
+      // Saving again from the app doesn't change where Safari's was made.
+      await signUp({ ...SARAH, inApp: true }, 1)
+      const { volunteers: listed } = await json(
+        staff('GET', VOLUNTEER_LIST_PATH),
+      )
+      expect(
+        listed.map((v: { signedUpIn: string }) => v.signedUpIn).sort(),
+      ).toEqual([SignedUpIn.APP, SignedUpIn.BROWSER])
+      const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+      // Who approving it removes, by name, with their races to come.
+      expect(volunteers).toEqual([
+        expect.objectContaining({
+          signedUpIn: SignedUpIn.APP,
+          warnings: [VolunteerWarning.TAKES_OVER],
+          takesOver: [{ id: safari, name: 'Sarah Mitchell' }],
+        }),
+      ])
+    })
+
+    it('tells staff to approve the app one, on the one it would take over', async () => {
+      await signUp({ ...SARAH, inApp: false }, 1)
+      await signUp({ ...SARAH, races: ['2027-03-20'], inApp: true }, 2)
+      const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+      expect(
+        volunteers.map((v: NewVolunteerSeen) => [v.signedUpIn, v.warnings]),
+      ).toEqual([
+        [SignedUpIn.BROWSER, [VolunteerWarning.IN_APP_TOO]],
+        [SignedUpIn.APP, [VolunteerWarning.TAKES_OVER]],
+      ])
+      expect(volunteers[0].takesOver).toEqual([])
+    })
+
+    it("doesn't take over another sign-up made in the app", async () => {
+      await signUp({ ...SARAH, inApp: true }, 1)
+      await signUp({ ...SARAH, races: ['2027-03-20'], inApp: true }, 2)
+      const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+      expect(
+        volunteers.map((v: NewVolunteerSeen) => [v.warnings, v.takesOver]),
+      ).toEqual([
+        [[VolunteerWarning.SAME_PHONE], []],
+        [[VolunteerWarning.SAME_PHONE], []],
+      ])
+      await staff('POST', approvePath(volunteers[1].id), {})
+      expect(
+        (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
+      ).toEqual(SARAH.races)
+    })
+
+    it('moves the Safari sign-up onto the app one when staff approve it', async () => {
+      const { safari, app } = await safariThenApp()
+      const approved = await json(
+        staff('POST', approvePath(app), moving(safari)),
+      )
+      // Who it moved, as staff are told.
+      expect(approved.moved).toEqual(['Sarah Mitchell'])
+      // The app has every race, the Safari one's job and answer kept.
+      const { mine } = await json(rider('GET', CREW_PATH, undefined, 2))
+      expect(mine.races).toEqual(['2027-03-06', '2027-03-13', '2027-03-20'])
+      expect(
+        await env.DB.prepare(
+          `SELECT job, answer FROM crew WHERE volunteer_id = ? AND race_date = '2027-03-06'`,
+        )
+          .bind(app)
+          .first(),
+      ).toEqual({ job: Job.GATE, answer: CrewAnswer.YES })
+      // The Safari one is gone, with its reminders, and counted once.
+      expect(
+        (await json(rider('GET', CREW_PATH, undefined, 1))).mine,
+      ).toBeNull()
+      expect(
+        await env.DB.prepare('SELECT 1 FROM volunteer WHERE id = ?')
+          .bind(safari)
+          .first(),
+      ).toBeNull()
+      expect(
+        await env.DB.prepare('SELECT 1 FROM push_topic WHERE topic = ?')
+          .bind(volunteerTopic(safari))
+          .first(),
+      ).toBeNull()
+      expect(await reminderFor(safari)).toBe(false)
+      const { volunteers } = await json(staff('GET', VOLUNTEER_LIST_PATH))
+      expect(volunteers.map((v: { id: number }) => v.id)).toEqual([app])
+      expect(
+        await env.DB.prepare('SELECT COUNT(*) AS n FROM crew').first(),
+      ).toEqual({ n: 3 })
+    })
+
+    // Picking a race again in the app is their newer word (user, 2027-01-01:
+    // "Coming"), so the app one's answer stands on a race both are on.
+    it("merges a race both are on: the app one's job first, and its answer", async () => {
+      const { safari, app } = await safariThenApp()
+      // They picked March 6 and 13 again in the app. On the 6th they answer
+      // No; on the 13th a lead gives them staging, the Safari one gate, and
+      // the Safari one had said No.
+      await signUp(
+        {
+          ...SARAH,
+          races: ['2027-03-06', '2027-03-13', '2027-03-20'],
+          inApp: true,
+        },
+        2,
+      )
+      await env.DB.prepare(
+        `UPDATE crew SET answer = ? WHERE volunteer_id = ? AND race_date = '2027-03-06'`,
+      )
+        .bind(CrewAnswer.NO, app)
+        .run()
+      await env.DB.prepare(
+        `UPDATE crew SET job = ? WHERE volunteer_id = ? AND race_date = '2027-03-13'`,
+      )
+        .bind(Job.STAGING, app)
+        .run()
+      await env.DB.prepare(
+        `UPDATE crew SET job = ? WHERE volunteer_id = ? AND race_date = '2027-03-13'`,
+      )
+        .bind(Job.GATE, safari)
+        .run()
+      await env.DB.prepare(
+        `UPDATE crew SET answer = ? WHERE volunteer_id = ? AND race_date = '2027-03-13'`,
+      )
+        .bind(CrewAnswer.NO, safari)
+        .run()
+      await staff('POST', approvePath(app), moving(safari))
+      const { results } = await env.DB.prepare(
+        `SELECT race_date, job, answer FROM crew WHERE volunteer_id = ?
+         AND race_date < '2027-03-20' ORDER BY race_date`,
+      )
+        .bind(app)
+        .all()
+      expect(results).toEqual([
+        // The Safari one's job, where the app one had none; its own answer.
+        { race_date: '2027-03-06', job: Job.GATE, answer: CrewAnswer.NO },
+        // Its own job over the Safari one's, and coming: picked again.
+        { race_date: '2027-03-13', job: Job.STAGING, answer: null },
+      ])
+    })
+
+    it.each([
+      ['denied', 'denied'],
+      ['approved only', 'approved'],
+    ])(
+      'moves nothing if another staff member %s the app one just before',
+      async (_, state) => {
+        const { safari, app } = await safariThenApp()
+        // They act between this approval's look and its move.
+        const batch = env.DB.batch.bind(env.DB)
+        let first = true
+        env.DB.batch = (async (statements: D1PreparedStatement[]) => {
+          if (first) {
+            first = false
+            await env.DB.prepare('UPDATE volunteer SET state = ? WHERE id = ?')
+              .bind(state, app)
+              .run()
+          }
+          return batch(statements)
+        }) as typeof env.DB.batch
+        const approved = await json(
+          staff('POST', approvePath(app), moving(safari)),
+        )
+        expect(approved.moved).toEqual([])
+        expect(
+          (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
+        ).toEqual(SARAH.races)
+        expect(await reminderFor(safari)).toBe(true)
+        expect(
+          await env.DB.prepare('SELECT 1 FROM push_topic WHERE topic = ?')
+            .bind(volunteerTopic(safari))
+            .first(),
+        ).not.toBeNull()
+        expect(
+          await env.DB.prepare(
+            'SELECT COUNT(*) AS n FROM crew WHERE volunteer_id = ?',
+          )
+            .bind(app)
+            .first(),
+        ).toEqual({ n: 1 })
+      },
+    )
+
+    it("carries a Yes to a race the app one picked but hasn't answered", async () => {
+      // The Safari one said Yes for March 6; the app one picked it again.
+      const { safari, app } = await safariThenApp()
+      await signUp(
+        { ...SARAH, races: ['2027-03-06', '2027-03-20'], inApp: true },
+        2,
+      )
+      await staff('POST', approvePath(app), moving(safari))
+      expect(
+        await env.DB.prepare(
+          `SELECT answer FROM crew WHERE volunteer_id = ? AND race_date = '2027-03-06'`,
+        )
+          .bind(app)
+          .first(),
+      ).toEqual({ answer: CrewAnswer.YES })
+    })
+
+    it('carries a No on a race only the Safari one had', async () => {
+      const { safari, app } = await safariThenApp()
+      await env.DB.prepare(
+        `UPDATE crew SET answer = ? WHERE volunteer_id = ? AND race_date = '2027-03-13'`,
+      )
+        .bind(CrewAnswer.NO, safari)
+        .run()
+      await staff('POST', approvePath(app), moving(safari))
+      expect(
+        await env.DB.prepare(
+          `SELECT answer FROM crew WHERE volunteer_id = ? AND race_date = '2027-03-13'`,
+        )
+          .bind(app)
+          .first(),
+      ).toEqual({ answer: CrewAnswer.NO })
+    })
+
+    it('names a sign-up it moved that had no races left', async () => {
+      const { safari, app } = await safariThenApp()
+      await env.DB.prepare('DELETE FROM crew WHERE volunteer_id = ?')
+        .bind(safari)
+        .run()
+      const approved = await json(
+        staff('POST', approvePath(app), moving(safari)),
+      )
+      expect(approved.moved).toEqual(['Sarah Mitchell'])
+    })
+
+    it('names only the sign-ups this approval moved', async () => {
+      const { safari, app } = await safariThenApp()
+      // A second app sign-up with the number, approved with the move just
+      // before this one: it took Sarah's races.
+      await signUp({ ...SARAH, races: ['2027-03-27'], inApp: true }, 3)
+      const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+      const second = volunteers.find((v: { id: number }) => v.id !== app).id
+      const batch = env.DB.batch.bind(env.DB)
+      let first = true
+      env.DB.batch = (async (statements: D1PreparedStatement[]) => {
+        if (first) {
+          first = false
+          env.DB.batch = batch
+          await staff('POST', approvePath(second), moving(safari))
+        }
+        return batch(statements)
+      }) as typeof env.DB.batch
+      const approved = await json(
+        staff('POST', approvePath(app), moving(safari)),
+      )
+      expect(approved.moved).toEqual([])
+    })
+
+    it('moves only the sign-ups staff were shown', async () => {
+      const { safari, app } = await safariThenApp()
+      // Another sign-up with the number arrives after staff looked.
+      await signUp(
+        { ...SARAH, firstName: 'Pat', races: ['2027-03-13'], inApp: false },
+        3,
+      )
+      const approved = await json(
+        staff('POST', approvePath(app), moving(safari)),
+      )
+      expect(approved.moved).toEqual(['Sarah Mitchell'])
+      expect(
+        (await json(rider('GET', CREW_PATH, undefined, 3))).mine.races,
+      ).toEqual(['2027-03-13'])
+    })
+
+    it('moves nothing, and approves nothing, if the move fails: it can be tried again', async () => {
+      const { safari, app } = await safariThenApp()
+      const db = env.DB as D1Database & { exec: (sql: string) => void }
+      db.exec(`CREATE TRIGGER stuck BEFORE DELETE ON volunteer
+        BEGIN SELECT RAISE(ABORT, 'stuck'); END`)
+      await expect(
+        staff('POST', approvePath(app), moving(safari)),
+      ).rejects.toThrow('stuck')
+      db.exec('DROP TRIGGER stuck')
+      const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+      expect(volunteers.map((v: { id: number }) => v.id)).toEqual([app])
+      expect(
+        (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
+      ).toEqual(SARAH.races)
+      // Tried again, it goes through.
+      await staff('POST', approvePath(app), moving(safari))
+      expect(
+        (await json(rider('GET', CREW_PATH, undefined, 1))).mine,
+      ).toBeNull()
+    })
+
+    it('moves nothing for another number, a denied one, or approving the Safari one', async () => {
+      await signUp({ ...SARAH, inApp: false }, 1)
+      await signUp(
+        { ...SARAH, firstName: 'Kim', phone: '2055550177', inApp: false },
+        3,
+      )
+      await signUp({ ...SARAH, races: ['2027-03-20'], inApp: true }, 2)
+      const id = async (n: number) =>
+        (await json(rider('GET', CREW_PATH, undefined, n))).mine
+      const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+      const [safari, , app] = volunteers.map((v: { id: number }) => v.id)
+      // Approving the Safari one leaves the app one alone.
+      await staff('POST', approvePath(safari), {})
+      expect((await id(2)).races).toEqual(['2027-03-20'])
+      // A denied one keeps its record, to keep it out.
+      await staff('POST', denyPath(safari), {})
+      // Nothing left to take over: just the same number.
+      const { volunteers: left } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+      expect(left.map((v: { warnings: string[] }) => v.warnings)).toEqual([
+        [],
+        [VolunteerWarning.SAME_PHONE],
+      ])
+      // Even asked to, it doesn't take over a denied one.
+      await staff('POST', approvePath(app), moving(safari))
+      expect(
+        await env.DB.prepare('SELECT state FROM volunteer WHERE id = ?')
+          .bind(safari)
+          .first(),
+      ).toEqual({ state: 'denied' })
+      expect((await id(2)).races).toEqual(['2027-03-20'])
+      // Kim, on another number, is untouched.
+      expect((await id(3)).races).toEqual(SARAH.races)
+    })
+
+    it('moves nothing for a sign-up from a page that said neither', async () => {
+      await signUp(SARAH, 1)
+      await signUp({ ...SARAH, races: ['2027-03-20'] }, 2)
+      const { volunteers } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+      expect(volunteers.map((v: { warnings: string[] }) => v.warnings)).toEqual(
+        [[VolunteerWarning.SAME_PHONE], [VolunteerWarning.SAME_PHONE]],
+      )
+      await staff('POST', approvePath(volunteers[1].id), {})
+      expect(
+        (await json(rider('GET', CREW_PATH, undefined, 1))).mine.races,
+      ).toEqual(SARAH.races)
+    })
+  })
+
   it('says so for a volunteer it has no record of', async () => {
     const response = await staff('POST', approvePath(99), {})
     expect(response.status).toBe(404)
@@ -643,6 +1042,7 @@ describe('the volunteer list (user, 2026-12-31)', () => {
         phone: '2055550177',
         email: 'kim@example.com',
         signedUp: NOW.toISOString(),
+        signedUpIn: null,
         likes: [Job.REGISTRATION, Job.GRILL],
         races: [],
         isNew: true,
@@ -653,6 +1053,7 @@ describe('the volunteer list (user, 2026-12-31)', () => {
         phone: '2055550142',
         email: 'sarah@example.com',
         signedUp: NOW.toISOString(),
+        signedUpIn: null,
         likes: [Job.FINISH],
         races: ['2027-03-13'],
         isNew: false,

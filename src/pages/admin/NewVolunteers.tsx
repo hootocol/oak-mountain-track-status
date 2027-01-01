@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { formatPhone, type NewVolunteer } from '../../../shared/crew'
+import { Review, formatPhone, type NewVolunteer } from '../../../shared/crew'
 import { formatDayMonth, formatUpdated } from '../../../shared/trackTime'
 import { api, messageOf } from '../../api'
 import { useNow } from '../../useNow'
@@ -20,7 +20,11 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [said, setSaid] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [denying, setDenying] = useState<number | null>(null)
+  /** The volunteer whose approval or denial is being asked about. */
+  const [asking, setAsking] = useState<{
+    id: number
+    review: Review
+  } | null>(null)
 
   useEffect(() => {
     let live = true
@@ -33,19 +37,28 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
     }
   }, [])
 
-  const act = async (
-    volunteer: NewVolunteer,
-    work: (id: number) => Promise<{ volunteers: NewVolunteer[] }>,
-    words: (name: string) => string,
-  ) => {
+  const act = async (volunteer: NewVolunteer, review: Review, move = false) => {
     setBusy(true)
     setError(null)
     setSaid(null)
-    setDenying(null)
+    setAsking(null)
     try {
-      setList((await work(volunteer.id)).volunteers)
+      if (review === Review.DENY) {
+        setList((await api.denyVolunteer(volunteer.id)).volunteers)
+        setSaid(W.denied(volunteer.name))
+      } else {
+        const { volunteers, moved } = await api.approveVolunteer(
+          volunteer.id,
+          move ? volunteer.takesOver.map((other) => other.id) : [],
+        )
+        setList(volunteers)
+        setSaid(
+          moved.length > 0
+            ? W.approvedWith(volunteer.name, moved)
+            : W.approved(volunteer.name),
+        )
+      }
       onChange?.()
-      setSaid(words(volunteer.name))
     } catch (caught) {
       setError(messageOf(caught))
     } finally {
@@ -86,35 +99,62 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
                 </a>
               </div>
               <p className="muted">
-                {W.signedUp(formatUpdated(volunteer.signedUp, now))}
+                {W.signedUp(
+                  formatUpdated(volunteer.signedUp, now),
+                  volunteer.signedUpIn,
+                )}
               </p>
               <p>{W.races(volunteer.races.map(formatDayMonth))}</p>
               {volunteer.warnings.map((warning) => (
                 <p key={warning} className="new-volunteers__warning">
-                  {W.warning(warning, volunteer.races.length)}
+                  {W.warning(warning, volunteer)}
                 </p>
               ))}
-              {denying === volunteer.id ? (
+              {asking?.id === volunteer.id ? (
                 <div
                   className="new-volunteers__actions"
                   role="group"
                   aria-labelledby={`${id}-ask`}
                 >
-                  <p id={`${id}-ask`}>{W.ASK_DENY}</p>
+                  <p id={`${id}-ask`}>
+                    {asking.review === Review.DENY
+                      ? W.ASK_DENY
+                      : W.askApprove(volunteer.takesOver)}
+                  </p>
                   <button
                     type="button"
-                    className="button button--danger"
+                    className={
+                      asking.review === Review.DENY
+                        ? 'button button--danger'
+                        : 'button button--plate'
+                    }
                     disabled={busy}
                     onClick={() =>
-                      void act(volunteer, api.denyVolunteer, W.denied)
+                      void act(
+                        volunteer,
+                        asking.review,
+                        asking.review === Review.APPROVE,
+                      )
                     }
                   >
-                    {W.DENY_SURE}
+                    {asking.review === Review.DENY
+                      ? W.DENY_SURE
+                      : W.APPROVE_SURE}
                   </button>
+                  {asking.review === Review.APPROVE && (
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={busy}
+                      onClick={() => void act(volunteer, Review.APPROVE)}
+                    >
+                      {W.APPROVE_ONLY}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="button button--quiet"
-                    onClick={() => setDenying(null)}
+                    onClick={() => setAsking(null)}
                   >
                     {W.KEEP}
                   </button>
@@ -126,7 +166,13 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
                     className="button button--plate"
                     disabled={busy}
                     onClick={() =>
-                      void act(volunteer, api.approveVolunteer, W.approved)
+                      // Removing someone else's sign-up asks first.
+                      volunteer.takesOver.length > 0
+                        ? setAsking({
+                            id: volunteer.id,
+                            review: Review.APPROVE,
+                          })
+                        : void act(volunteer, Review.APPROVE)
                     }
                   >
                     {W.APPROVE}
@@ -135,7 +181,9 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
                     type="button"
                     className="button new-volunteers__deny"
                     disabled={busy}
-                    onClick={() => setDenying(volunteer.id)}
+                    onClick={() =>
+                      setAsking({ id: volunteer.id, review: Review.DENY })
+                    }
                   >
                     {W.DENY}
                   </button>

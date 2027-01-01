@@ -300,7 +300,15 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
       ).exec(url.pathname)
       if (review) {
         const id = Number(review[1])
-        site.newVolunteers = site.newVolunteers.filter((v) => v.id !== id)
+        // Like the real site, it names the sign-ups it took over.
+        const sent = new Set<unknown>(body?.takeOver ?? [])
+        const taken = (
+          site.newVolunteers.find((v) => v.id === id)?.takesOver ?? []
+        ).filter((other) => sent.has(other.id))
+        const moved = taken.map((other) => other.name)
+        // They go with this one off the list, as on the real site.
+        const gone = new Set([id, ...taken.map((other) => other.id)])
+        site.newVolunteers = site.newVolunteers.filter((v) => !gone.has(v.id))
         if (review[2] === Review.DENY) {
           site.volunteerList = site.volunteerList.filter((v) => v.id !== id)
           // Off every race too, as the real site's crews leave out the denied.
@@ -313,7 +321,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             ),
           }
         }
-        return reply({ volunteers: site.newVolunteers })
+        return reply({ volunteers: site.newVolunteers, moved })
       }
       if (`${method} ${url.pathname}` === `${Method.GET} ${CREWS_PATH}`) {
         return reply(site.crews)

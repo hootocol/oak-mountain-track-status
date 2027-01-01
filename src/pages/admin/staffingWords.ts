@@ -5,7 +5,14 @@
  * and managing race leads in a third"; mockup "A race, all in one place";
  * PLAN D59).
  */
+import { SignedUpIn } from '../../../shared/crew'
+
 export const StaffingWords = {
+  /** Where a volunteer signed up, recorded once (user, 2027-01-01). */
+  signedUpIn: (where: SignedUpIn) =>
+    where === SignedUpIn.APP
+      ? 'Signed up in the app'
+      : 'Signed up in the browser',
   LEAD: 'Race lead',
   NO_LEAD: 'No race lead yet',
   you: (name: string) => `You (${name})`,

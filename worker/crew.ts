@@ -14,10 +14,12 @@ import {
   VOLUNTEERS_PATH,
   VOLUNTEER_HEADER,
   VOLUNTEER_TOPIC,
+  SignedUpIn,
   VolunteerWarning,
   crewLevel,
   isVolunteerToken,
   readSignUp,
+  signedUpInOf,
   staffName,
   volunteerTopic,
   type CrewRace,
@@ -201,21 +203,88 @@ async function mine(
 }
 
 /**
+ * A condition each statement also needs, in SQL numbered from ?2, with its
+ * values: so a batch checks it as it runs, not before.
+ */
+interface Guard {
+  sql: string
+  binds: unknown[]
+}
+const NO_GUARD: Guard = { sql: '1', binds: [] }
+
+/**
  * Stops a volunteer's reminders on every phone, and forgets a phone left
  * with no alerts; its rider alerts stay.
  */
-function dropReminders(env: Env, volunteerId: number): D1PreparedStatement[] {
+function dropReminders(
+  env: Env,
+  volunteerId: number,
+  guard: Guard = NO_GUARD,
+): D1PreparedStatement[] {
   const topic = volunteerTopic(volunteerId)
   return [
     env.DB.prepare(
       `DELETE FROM push_subscription
        WHERE endpoint IN (SELECT endpoint FROM push_topic WHERE topic = ?1)
        AND NOT EXISTS (SELECT 1 FROM push_topic t
-         WHERE t.endpoint = push_subscription.endpoint AND t.topic != ?1)`,
-    ).bind(topic),
-    env.DB.prepare('DELETE FROM push_topic WHERE topic = ?').bind(topic),
+         WHERE t.endpoint = push_subscription.endpoint AND t.topic != ?1)
+       AND ${guard.sql}`,
+    ).bind(topic, ...guard.binds),
+    env.DB.prepare(
+      `DELETE FROM push_topic WHERE topic = ?1 AND ${guard.sql}`,
+    ).bind(topic, ...guard.binds),
   ]
 }
+
+/**
+ * Takes a volunteer off the list for good, races and reminders and all: the
+ * next to sign up may be given their number, and an alert already sent to
+ * it would stop theirs.
+ */
+function removeVolunteer(
+  env: Env,
+  volunteerId: number,
+  guard: Guard = NO_GUARD,
+): D1PreparedStatement[] {
+  return [
+    ...dropReminders(env, volunteerId, guard),
+    env.DB.prepare(
+      `DELETE FROM push_alert WHERE topic = ?1 AND ${guard.sql}`,
+    ).bind(volunteerTopic(volunteerId), ...guard.binds),
+    // Their crew goes with them (ON DELETE CASCADE). Last, as the guard
+    // may read their row.
+    env.DB.prepare(`DELETE FROM volunteer WHERE id = ?1 AND ${guard.sql}`).bind(
+      volunteerId,
+      ...guard.binds,
+    ),
+  ]
+}
+
+/**
+ * SQL for whether sign-up `o` is one that approving `v`, new and made in
+ * the app, takes over (user, 2027-01-01): the same number, not denied, not
+ * made in the app too. One from before this was recorded counts, as the
+ * plan then had iPhones sign up in the app or in Safari alike.
+ */
+const takenOverBy = (
+  v: string,
+  o: string,
+) => `${v}.state = '${VolunteerState.NEW}'
+  AND ${v}.signed_up_in = '${SignedUpIn.APP}'
+  AND ${o}.phone = ${v}.phone AND ${o}.id != ${v}.id
+  AND ${o}.state != '${VolunteerState.DENIED}'
+  AND ${o}.signed_up_in IS NOT '${SignedUpIn.APP}'`
+
+/**
+ * That approving `app` still takes over `other`, checked by each statement of
+ * the move as it runs: another staff member may have denied `app`, or
+ * approved it only, since this approval looked.
+ */
+const stillTakesOver = (app: number, other: number): Guard => ({
+  sql: `EXISTS (SELECT 1 FROM volunteer v JOIN volunteer o
+    ON ${takenOverBy('v', 'o')} WHERE v.id = ?2 AND o.id = ?3)`,
+  binds: [app, other],
+})
 
 /** The phone's secret, hashed, or null when it sent none. */
 async function tokenOf(request: Request): Promise<string | null> {
@@ -350,13 +419,7 @@ export async function crewRoute(
     if (volunteer !== null) {
       await env.DB.batch([
         ...(await dropOuts(env, request, volunteer.id, now, () => false)),
-        ...dropReminders(env, volunteer.id),
-        // Their reminders too: the next to sign up may be given their
-        // number, and an alert already sent to it would stop theirs.
-        env.DB.prepare('DELETE FROM push_alert WHERE topic = ?').bind(
-          volunteerTopic(volunteer.id),
-        ),
-        env.DB.prepare('DELETE FROM volunteer WHERE id = ?').bind(volunteer.id),
+        ...removeVolunteer(env, volunteer.id),
       ])
     }
     return await crewReply(env, request, today, tokenHash)
@@ -402,8 +465,8 @@ export async function crewRoute(
         )
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO volunteer (token_hash, first_name, last_name, phone, show_name, likes, created_at, came_from, email)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO volunteer (token_hash, first_name, last_name, phone, show_name, likes, created_at, came_from, email, signed_up_in)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (token_hash) DO UPDATE SET
          -- A new name or number is a new volunteer to staff: approving
          -- someone once doesn't let them become anyone else.
@@ -430,6 +493,9 @@ export async function crewRoute(
       at,
       cameFrom,
       signUp.email,
+      // Where it's made, for a new sign-up only: saving again later, from
+      // anywhere, leaves it as first recorded.
+      signedUpInOf(sent.inApp),
     ),
     // Races on from today not picked come off. Past races, and races off
     // the schedule (postponed or cancelled, keeping their crew), stay.
@@ -511,7 +577,7 @@ export const isVolunteerAdmin = (route: string) =>
 
 /** SQL for what staff see of volunteer `v`, with races from `?1`. */
 const staffColumns = (coming = false) => `v.id, v.first_name, v.last_name,
-  v.phone, v.created_at, ${racesOnFor('?1', coming)} AS races`
+  v.phone, v.created_at, v.signed_up_in, ${racesOnFor('?1', coming)} AS races`
 
 /** What staff see of a volunteer, from a row of staffColumns. */
 const staffVolunteer = (row: Record<string, unknown>): StaffVolunteer => ({
@@ -519,6 +585,7 @@ const staffVolunteer = (row: Record<string, unknown>): StaffVolunteer => ({
   name: staffName(row.first_name as string, row.last_name as string),
   phone: row.phone as string,
   signedUp: row.created_at as string,
+  signedUpIn: (row.signed_up_in as SignedUpIn | null) ?? null,
   races: JSON.parse(row.races as string) as string[],
 })
 
@@ -527,6 +594,9 @@ async function newVolunteers(env: Env, today: string): Promise<NewVolunteer[]> {
   const { results } = await env.DB.prepare(
     `SELECT ${staffColumns()},
        EXISTS (SELECT 1 FROM volunteer o WHERE o.phone = v.phone AND o.id != v.id) AS same_phone,
+       (SELECT json_group_array(json_array(o.id, o.first_name, o.last_name))
+        FROM volunteer o WHERE ${takenOverBy('v', 'o')}) AS takes_over,
+       EXISTS (SELECT 1 FROM volunteer a WHERE ${takenOverBy('a', 'v')}) AS in_app_too,
        EXISTS (SELECT 1 FROM volunteer o WHERE o.came_from = v.came_from AND o.id != v.id) AS same_place
      FROM volunteer v WHERE v.state = ?2
      ORDER BY v.created_at, v.id`,
@@ -535,13 +605,18 @@ async function newVolunteers(env: Env, today: string): Promise<NewVolunteer[]> {
     .all<Record<string, unknown>>()
   return results.map((row) => {
     const volunteer = staffVolunteer(row)
+    const takesOver = (
+      JSON.parse(row.takes_over as string) as [number, string, string][]
+    ).map(([id, first, last]) => ({ id, name: staffName(first, last) }))
     const warnings: VolunteerWarning[] = []
-    if (row.same_phone === 1) warnings.push(VolunteerWarning.SAME_PHONE)
+    if (takesOver.length > 0) warnings.push(VolunteerWarning.TAKES_OVER)
+    else if (row.in_app_too === 1) warnings.push(VolunteerWarning.IN_APP_TOO)
+    else if (row.same_phone === 1) warnings.push(VolunteerWarning.SAME_PHONE)
     if (row.same_place === 1) warnings.push(VolunteerWarning.SAME_PLACE)
     if (volunteer.races.length > MANY_RACES) {
       warnings.push(VolunteerWarning.MANY_RACES)
     }
-    return { ...volunteer, warnings }
+    return { ...volunteer, warnings, takesOver }
   })
 }
 
@@ -599,12 +674,63 @@ export async function volunteersAdmin(
   if (known === null) throw new Problem(404, CrewProblem.NO_VOLUNTEER)
   const at = now.toISOString()
   if (review[2] === Review.APPROVE) {
-    await env.DB.prepare(
-      `UPDATE volunteer SET state = ?, reviewed_at = ?, reviewed_by = ?
-       WHERE id = ? AND state = ?`,
+    // "Approve and move" on a sign-up made in the app takes over the ones
+    // staff were shown with the same number, made elsewhere: their races
+    // are merged into this one's, none lost (user, 2027-01-01), and they go
+    // ("Yes, on approval"). A race only they had comes with its job and
+    // answer; on a race both have, this one's job and answer come first.
+    // Their Yes comes too where this one hasn't answered, but not their No:
+    // picking a race again is their newer word ("Coming").
+    // "Approve only" sends none and keeps both, for two people sharing a
+    // number (user, 2027-01-01: "Add 'Approve only'").
+    const sent = (await body(request)).takeOver
+    const shown = new Set(
+      Array.isArray(sent) ? sent.filter(Number.isInteger) : [],
     )
-      .bind(VolunteerState.APPROVED, at, email, id, VolunteerState.NEW)
-      .run()
+    const { results: qualifying } = await env.DB.prepare(
+      `SELECT o.id, o.first_name, o.last_name FROM volunteer v
+       JOIN volunteer o ON ${takenOverBy('v', 'o')} WHERE v.id = ?`,
+    )
+      .bind(id)
+      .all<{ id: number; first_name: string; last_name: string }>()
+    const others = qualifying.filter((other) => shown.has(other.id))
+    // One batch, all or nothing: a move that fails leaves this one new, to
+    // be approved again. Each step of a move checks it still applies, and
+    // the approval comes last, so the check sees this one still new.
+    const moves = others.map((other) => {
+      const guard = stillTakesOver(id, other.id)
+      return [
+        env.DB.prepare(
+          `INSERT INTO crew (race_date, volunteer_id, job, answer, created_at)
+             SELECT race_date, ?2, job, answer, created_at FROM crew
+             WHERE volunteer_id = ?1 AND ${guard.sql}
+             ON CONFLICT (race_date, volunteer_id) DO UPDATE SET
+               job = COALESCE(crew.job, excluded.job),
+               answer = COALESCE(
+                 crew.answer, NULLIF(excluded.answer, '${CrewAnswer.NO}')
+               )`,
+        ).bind(other.id, ...guard.binds),
+        ...removeVolunteer(env, other.id, guard),
+      ]
+    })
+    const results = await env.DB.batch([
+      ...moves.flat(),
+      env.DB.prepare(
+        `UPDATE volunteer SET state = ?, reviewed_at = ?, reviewed_by = ?
+         WHERE id = ? AND state = ?`,
+      ).bind(VolunteerState.APPROVED, at, email, id, VolunteerState.NEW),
+    ])
+    // Said of those this batch took over: each move's last step, deleting
+    // the other, did something.
+    let step = 0
+    const moved = others.filter((_, i) => {
+      step += moves[i].length
+      return (results[step - 1]?.meta.changes ?? 0) > 0
+    })
+    return reply({
+      volunteers: await newVolunteers(env, today),
+      moved: moved.map((other) => staffName(other.first_name, other.last_name)),
+    })
   } else {
     await env.DB.batch([
       ...dropReminders(env, id),

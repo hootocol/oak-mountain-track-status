@@ -421,6 +421,14 @@ async function join(user: ReturnType<typeof userEvent.setup>) {
 const crewPosts = () => sent.filter((call) => call.path === MY_CREW_PATH)
 
 describe('the volunteer page: the form first, then the races (user, 2026-12-31)', () => {
+  it("says it's signed up from the Home Screen app, once there", async () => {
+    fakePush({ standalone: true })
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await join(user)
+    expect(crewPosts()[0].body).toMatchObject({ inApp: true })
+  })
+
   it('asks who you are first, and joining puts you on the list with no races', async () => {
     const user = userEvent.setup()
     render(<VolunteerPage />)
@@ -445,6 +453,8 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
       email: 'sarah@example.com',
       likes: [Job.FINISH],
       races: [],
+      // Where it's made, for staff (user, 2027-01-01).
+      inApp: false,
     })
     expect(screen.getByText(W.STEP_TWO)).toBeInTheDocument()
     const key = localStorage.getItem(VOLUNTEER_KEY)

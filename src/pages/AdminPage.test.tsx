@@ -8,6 +8,8 @@ import {
   RACE_LEADS_PATH,
   VOLUNTEER_LIST_PATH,
   VolunteerWarning,
+  SignedUpIn,
+  approvePath,
   crewLevel,
   type LeadCrew,
   type ListedVolunteer,
@@ -102,8 +104,10 @@ const JO_NEW: NewVolunteer = {
   name: 'Jo Bishop',
   phone: '2055550177',
   signedUp: '2026-12-15T02:14:00Z',
+  signedUpIn: null,
   races: [],
   warnings: [],
+  takesOver: [],
 }
 /** A race that's on, as the site gives it back. */
 const RACE = {
@@ -3788,8 +3792,10 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
     name,
     phone: '2055550142',
     signedUp: '2026-12-15T02:14:00Z',
+    signedUpIn: null,
     races: ['2027-03-06', '2027-03-20'],
     warnings: [],
+    takesOver: [],
     ...more,
   })
   const KIM = volunteer(1, 'Kim Lee')
@@ -3810,6 +3816,117 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
     const sara = within(list).getByRole('listitem', { name: 'Sara Mitchel' })
     expect(within(sara).getByText(/Likely the same person/)).toBeTruthy()
     expect(within(list).queryByText(/famil|hidden/i)).toBeNull()
+  })
+
+  it('says where each signed up, and what approving one made in the app does (user, 2027-01-01)', async () => {
+    const safari = volunteer(4, 'Sara Mitchel', {
+      signedUpIn: SignedUpIn.BROWSER,
+      warnings: [VolunteerWarning.IN_APP_TOO],
+    })
+    const app = volunteer(3, 'Sarah Mitchell', {
+      signedUpIn: SignedUpIn.APP,
+      warnings: [VolunteerWarning.TAKES_OVER],
+      takesOver: [{ id: 4, name: 'Sara Mitchel' }],
+    })
+    const user = await openRaces({ newVolunteers: [safari, app, KIM] })
+    const list = await screen.findByRole('region', {
+      name: NewVolunteerWords.TITLE,
+    })
+    const item = (name: string) => within(list).getByRole('listitem', { name })
+    expect(item('Sara Mitchel')).toHaveTextContent(/Signed up in the browser/)
+    expect(item('Sara Mitchel')).toHaveTextContent(
+      'The same number signed up in the app too. Approve that one instead: it takes these races.',
+    )
+    expect(item('Sarah Mitchell')).toHaveTextContent(/Signed up in the app/)
+    // Who approving it removes, by name.
+    expect(item('Sarah Mitchell')).toHaveTextContent(
+      "Same mobile number as Sara Mitchel's sign-up, not made in the app. Approving this one can move their races here and remove that sign-up. Denying it means they can't sign up in the app again.",
+    )
+    // From before it was asked: just when.
+    expect(item('Kim Lee')).not.toHaveTextContent(/in the (app|browser)/)
+    // Removing someone asks first, as denying does.
+    await user.click(
+      within(item('Sarah Mitchell')).getByRole('button', { name: 'Approve' }),
+    )
+    expect(site.newVolunteers).toHaveLength(3)
+    const ask = within(item('Sarah Mitchell')).getByRole('group', {
+      name: "Move Sara Mitchel's races here and remove that sign-up? Approve only keeps both for good.",
+    })
+    await user.click(within(ask).getByRole('button', { name: 'Keep' }))
+    expect(site.newVolunteers).toHaveLength(3)
+    await user.click(
+      within(item('Sarah Mitchell')).getByRole('button', { name: 'Approve' }),
+    )
+    await user.click(
+      within(item('Sarah Mitchell')).getByRole('button', {
+        name: 'Approve and move',
+      }),
+    )
+    expect(
+      await within(list).findByText(
+        "Approved Sarah Mitchell, with Sara Mitchel's races.",
+      ),
+    ).toBeTruthy()
+    expect(
+      site.calls.find((call) => call.path === approvePath(3))?.body,
+    ).toEqual({ takeOver: [4] })
+  })
+
+  it('names every sign-up it would take over', () => {
+    const app = volunteer(3, 'Sam Mitchell', {
+      warnings: [VolunteerWarning.TAKES_OVER],
+      takesOver: [
+        { id: 4, name: 'Pat Mitchell' },
+        { id: 5, name: 'Lee Mitchell' },
+      ],
+    })
+    expect(NewVolunteerWords.askApprove(app.takesOver)).toBe(
+      "Move Pat Mitchell's and Lee Mitchell's races here and remove those sign-ups? Approve only keeps them all for good.",
+    )
+    expect(NewVolunteerWords.warning(VolunteerWarning.TAKES_OVER, app)).toMatch(
+      /^Same mobile number as Pat Mitchell's and Lee Mitchell's sign-ups, /,
+    )
+  })
+
+  it('names only the sign-ups the site did take over', async () => {
+    const app = volunteer(3, 'Sarah Mitchell', {
+      signedUpIn: SignedUpIn.APP,
+      warnings: [VolunteerWarning.TAKES_OVER],
+      takesOver: [{ id: 4, name: 'Sara Mitchel' }],
+    })
+    const user = await openRaces({ newVolunteers: [app] })
+    const list = await screen.findByRole('region', {
+      name: NewVolunteerWords.TITLE,
+    })
+    // Sara Mitchel was denied meanwhile: the site takes over no one.
+    site.newVolunteers = [{ ...app, takesOver: [] }]
+    const sarah = within(list).getByRole('listitem', { name: 'Sarah Mitchell' })
+    await user.click(within(sarah).getByRole('button', { name: 'Approve' }))
+    await user.click(
+      within(sarah).getByRole('button', { name: 'Approve and move' }),
+    )
+    expect(
+      await within(list).findByText('Approved Sarah Mitchell.'),
+    ).toBeTruthy()
+  })
+
+  it('approves without moving anything, for two people sharing a number (user, 2027-01-01)', async () => {
+    const app = volunteer(3, 'Sam Mitchell', {
+      signedUpIn: SignedUpIn.APP,
+      warnings: [VolunteerWarning.TAKES_OVER],
+      takesOver: [{ id: 4, name: 'Pat Mitchell' }],
+    })
+    const user = await openRaces({ newVolunteers: [app] })
+    const list = await screen.findByRole('region', {
+      name: NewVolunteerWords.TITLE,
+    })
+    const sam = within(list).getByRole('listitem', { name: 'Sam Mitchell' })
+    await user.click(within(sam).getByRole('button', { name: 'Approve' }))
+    await user.click(within(sam).getByRole('button', { name: 'Approve only' }))
+    expect(await within(list).findByText('Approved Sam Mitchell.')).toBeTruthy()
+    expect(
+      site.calls.find((call) => call.path === approvePath(3))?.body,
+    ).toEqual({ takeOver: [] })
   })
 
   it('approves at once, and denies only once asked', async () => {
@@ -3849,7 +3966,7 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
       within(list).getByRole('group', { name: NewVolunteerWords.ASK_DENY }),
     ).toHaveTextContent(NewVolunteerWords.ASK_DENY)
     expect(NewVolunteerWords.INTRO).toBe(
-      'Already counted on their races. Approve the ones you know; deny a fake or a duplicate.',
+      'Already counted on their races. Approve the ones you know; deny a fake or a duplicate, but where one was made in the app, approve that one.',
     )
     expect(NewVolunteerWords.ASK_DENY).toBe(
       // Not "or number": a denied number stays open while an approved
@@ -3948,6 +4065,7 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
     phone: '2055550142',
     email: null,
     signedUp: '2026-12-15T02:14:00Z',
+    signedUpIn: null,
     likes: [],
     races: [],
     isNew: false,
@@ -4442,6 +4560,28 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
     expect(bcc).toEqual(many.map((v) => v.email))
   })
 
+  it('says who could help signed up in the app (user, 2027-01-01)', async () => {
+    const { race } = await theRace(
+      staffed([], {
+        volunteerList: [
+          listed(20, 'Sam Ortiz', { signedUpIn: SignedUpIn.APP }),
+          listed(21, 'Lee Carter', { signedUpIn: SignedUpIn.BROWSER }),
+          listed(22, 'Kim Lee'),
+        ],
+      }),
+    )
+    const could = region(race, W.COULD_HELP)
+    expect(
+      could.getByRole('listitem', { name: 'Sam Ortiz' }),
+    ).toHaveTextContent(W.signedUpIn(SignedUpIn.APP))
+    expect(
+      could.getByRole('listitem', { name: 'Lee Carter' }),
+    ).toHaveTextContent(W.signedUpIn(SignedUpIn.BROWSER))
+    expect(
+      could.getByRole('listitem', { name: 'Kim Lee' }),
+    ).not.toHaveTextContent(/Signed up in/)
+  })
+
   it('offers no group email when nobody who could help has one', async () => {
     const { race } = await theRace(
       staffed([], { volunteerList: [listed(20, 'Sam Ortiz')] }),
@@ -4469,8 +4609,10 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
       name: 'Sam Ortiz',
       phone: '2055550142',
       signedUp: '2026-12-15T02:14:00Z',
+      signedUpIn: null,
       races: [],
       warnings: [],
+      takesOver: [],
     }
     const user = await openRaces(
       staffed([], {
@@ -4534,8 +4676,10 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
       name: "Pat O'Neil",
       phone: PAT.phone,
       signedUp: '2026-12-15T02:14:00Z',
+      signedUpIn: null,
       races: [DATE],
       warnings: [],
+      takesOver: [],
     }
     const user = await openRaces(
       staffed([PAT], {

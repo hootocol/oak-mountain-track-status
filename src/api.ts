@@ -1,5 +1,6 @@
 import { visitorHeader } from './visitorId'
 import { volunteerHeader } from './volunteerKey'
+import { inHomeScreenApp } from './homeScreen'
 import type { CrewAnswer } from '../shared/crewReminders'
 import {
   CREW_PATH,
@@ -222,7 +223,14 @@ export const api = {
   crew: () => call<CrewSeason>(CREW_PATH, asVolunteer()),
   /** Signs this phone up for exactly these races, or changes its sign-up. */
   signUp: (sent: SignUpSent) =>
-    call<CrewSeason>(MY_CREW_PATH, asVolunteer(send(Method.POST, sent))),
+    call<CrewSeason>(
+      MY_CREW_PATH,
+      // Whether it's made in an iPhone's or iPad's Home Screen app, for
+      // staff (user, 2027-01-01). Not the app Android or a computer
+      // installs: those share the browser's memory, and a browser there
+      // gets reminders too, so a sign-up there never needs taking over.
+      asVolunteer(send(Method.POST, { ...sent, inApp: inHomeScreenApp() })),
+    ),
   /** Takes this phone's volunteer off the list for good. */
   leaveCrew: () =>
     call<CrewSeason>(MY_CREW_PATH, asVolunteer(send(Method.DELETE))),
@@ -260,10 +268,14 @@ export const api = {
   /** New volunteers, for staff to approve or deny. */
   newVolunteers: () =>
     call<{ volunteers: NewVolunteer[] }>(NEW_VOLUNTEERS_PATH),
-  approveVolunteer: (id: number) =>
-    call<{ volunteers: NewVolunteer[] }>(
+  /**
+   * `takeOver`: the sign-ups shown on it to take over ("Approve and move");
+   * `moved` names those the site did.
+   */
+  approveVolunteer: (id: number, takeOver: readonly number[] = []) =>
+    call<{ volunteers: NewVolunteer[]; moved: string[] }>(
       approvePath(id),
-      send(Method.POST, {}),
+      send(Method.POST, { takeOver }),
     ),
   denyVolunteer: (id: number) =>
     call<{ volunteers: NewVolunteer[] }>(denyPath(id), send(Method.POST, {})),
