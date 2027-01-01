@@ -3749,12 +3749,19 @@ describe('people on the admin page (PLAN item 20)', () => {
     render(<AdminPage />)
     expect(await screen.findByText(LeadWords.welcome('Chris T.'))).toBeTruthy()
     expect(screen.queryByRole('navigation', { name: 'Admin' })).toBeNull()
+    // And every race, to open and fill (user, 2026-12-31; PLAN D59).
+    expect(await screen.findByRole('region', { name: W.RACES })).toBeTruthy()
     // Every address the page asked, those the fake site answers early too.
-    const asked = vi
-      .mocked(fetch)
-      .mock.calls.map(
-        ([input]) => new URL(String(input), 'http://localhost').pathname,
-      )
+    const addresses = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(
+          ([input]) => new URL(String(input), 'http://localhost').pathname,
+        )
+    // New volunteers are theirs to approve too (user, 2026-12-30). Waited
+    // for: the list may be asked for after the welcome shows.
+    await waitFor(() => expect(addresses()).toContain(NEW_VOLUNTEERS_PATH))
+    const asked = addresses()
     expect(asked).toContain(AdminPath.ME)
     expect(
       asked.filter(
@@ -3768,10 +3775,6 @@ describe('people on the admin page (PLAN item 20)', () => {
           path !== CREWS_PATH,
       ),
     ).toEqual([])
-    // New volunteers are theirs to approve too (user, 2026-12-30).
-    expect(asked).toContain(NEW_VOLUNTEERS_PATH)
-    // And every race, to open and fill (user, 2026-12-31; PLAN D59).
-    expect(await screen.findByRole('region', { name: W.RACES })).toBeTruthy()
   })
 })
 
