@@ -44,6 +44,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.2',
+    date: '2026-12-31',
+    title: 'Shorter volunteer sign-up',
+    improved: [
+      {
+        what: 'Signing up to volunteer is shorter, with one line less to read.',
+      },
+    ],
+  },
+  {
     version: '1.27.1',
     date: '2026-12-31',
     title: 'Race crews in one place',
