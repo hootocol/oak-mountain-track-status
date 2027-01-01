@@ -365,6 +365,21 @@ describe('carrying a sign-up into the Home Screen app', () => {
     expect(visit.headers.get(SET_COOKIE)).toBe(kept(1))
   })
 
+  it("keeps this phone's own secret over an older one in the cookie", async () => {
+    await signUp(SARAH, 1)
+    const older = await handle(
+      new Request(SITE + CREW_PATH, {
+        headers: {
+          [VOLUNTEER_HEADER]: phone(1),
+          Cookie: `${VOLUNTEER_COOKIE}=${phone(2)}`,
+        },
+      }),
+      env,
+      deps(),
+    )
+    expect(older.headers.get(SET_COOKIE)).toBe(kept(1))
+  })
+
   it('sets none for a phone not on the list, or for a visitor', async () => {
     const phoneOnly = await rider('GET', CREW_PATH, undefined, 2)
     expect(phoneOnly.headers.get(SET_COOKIE)).toBeNull()

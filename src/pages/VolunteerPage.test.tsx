@@ -478,6 +478,10 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     // improve the volunteer experience").
     expect(W.INSTALL).toMatch(/reminder before each race.*one tap away/)
     expect(then.textContent).not.toMatch(/sign up there|staff|again/)
+    // Only into an app added after signing up: one they already had doesn't
+    // get it (review, 2027-01-01).
+    expect(screen.getByText(W.HAVE_IT)).toBeTruthy()
+    expect(screen.queryByText(AlertsWords.HAVE_IT)).toBeNull()
   })
 
   it('says the race lead will call where a browser has no alerts', async () => {

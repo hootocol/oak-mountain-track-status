@@ -66,6 +66,7 @@ export function VolunteerReminders({
           app={SITE_APP.title}
           lead={W.INSTALL}
           there={W.INSTALL_THERE}
+          haveIt={W.HAVE_IT}
         />
         {said}
       </section>

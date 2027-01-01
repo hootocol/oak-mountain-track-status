@@ -72,6 +72,13 @@ export const VolunteerWords = {
    */
   INSTALL: 'Get a reminder before each race, with your races one tap away:',
   INSTALL_THERE: "tap My races. You're already signed up there",
+  /**
+   * The sign-up comes along only into an app added after it (PLAN, "Sign up
+   * once"): one already on the Home Screen signs up there too (review,
+   * 2027-01-01).
+   */
+  HAVE_IT:
+    'Already have it? Open it and sign up there too; staff move your races over.',
   REMINDERS_FAILED: "Reminders didn't turn on. Try again in a minute.",
   NO_RACES: 'No races are on the schedule yet. Check back soon.',
   FIRST_NAME: 'First name',

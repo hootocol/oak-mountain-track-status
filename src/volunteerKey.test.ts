@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+// A `__Host-` cookie is taken only over https.
+// @vitest-environment-options {"url":"https://track.example.org/"}
 import { afterEach, describe, expect, it } from 'vitest'
 import { VOLUNTEER_COOKIE } from '../shared/crew'
 import { VOLUNTEER_KEY, isSignedUp, volunteerKey } from './volunteerKey'
@@ -7,12 +9,12 @@ import { VOLUNTEER_KEY, isSignedUp, volunteerKey } from './volunteerKey'
 const SECRET = 'carried-from-safari-'.padEnd(43, 'x')
 
 const carry = (value: string) => {
-  document.cookie = `${VOLUNTEER_COOKIE}=${value}; path=/`
+  document.cookie = `${VOLUNTEER_COOKIE}=${value}; path=/; secure`
 }
 
 afterEach(() => {
   localStorage.clear()
-  document.cookie = `${VOLUNTEER_COOKIE}=; max-age=0; path=/`
+  document.cookie = `${VOLUNTEER_COOKIE}=; max-age=0; path=/; secure`
 })
 
 // An iPhone copies the site's cookies into the Home Screen app when it's
@@ -35,6 +37,19 @@ describe('a sign-up carried into the Home Screen app', () => {
     const made = volunteerKey()
     expect(made).not.toBe('not a secret')
     expect(made).toMatch(/^[A-Za-z0-9_-]{43}$/)
+  })
+
+  it("finds it among the site's other cookies, and not in one named like it", () => {
+    document.cookie = 'first=1; path=/'
+    document.cookie = `x${VOLUNTEER_COOKIE}=${'not-ours-'.padEnd(43, 'z')}; path=/`
+    expect(document.cookie.indexOf(VOLUNTEER_COOKIE)).toBeGreaterThan(0)
+    expect(volunteerKey()).not.toBe('not-ours-'.padEnd(43, 'z'))
+    localStorage.clear()
+    carry(SECRET)
+    expect(document.cookie.startsWith(VOLUNTEER_COOKIE)).toBe(false)
+    expect(volunteerKey()).toBe(SECRET)
+    document.cookie = 'first=; max-age=0; path=/'
+    document.cookie = `x${VOLUNTEER_COOKIE}=; max-age=0; path=/`
   })
 
   it('makes its own with no cookie', () => {

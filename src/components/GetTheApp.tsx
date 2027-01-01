@@ -67,6 +67,7 @@ export function GetTheApp({
   lead,
   fallbackLead = lead,
   there,
+  haveIt,
 }: {
   /** The app's name on the Home Screen. */
   app: string
@@ -75,6 +76,8 @@ export function GetTheApp({
   fallbackLead?: string
   /** The written steps' last words: what to do in the app. */
   there?: string
+  /** For one who already has the app, where "Just open it" isn't all. */
+  haveIt?: string
 }) {
   const bar = safariBar()
   // The row of taps, all of it above the tab bar (review, 2027-01-01).
@@ -91,6 +94,7 @@ export function GetTheApp({
             <li key={step}>{step}</li>
           ))}
         </ol>
+        {haveIt && <p>{haveIt}</p>}
       </>
     )
   }
@@ -119,7 +123,7 @@ export function GetTheApp({
         ))}
       </p>
       <p>{AlertsWords.thenOpen(app, there)}</p>
-      <p className="get-app__have">{AlertsWords.HAVE_IT}</p>
+      <p className="get-app__have">{haveIt ?? AlertsWords.HAVE_IT}</p>
       {/* Outside any pane, whose reveal would carry it along. */}
       {onScreen &&
         createPortal(
