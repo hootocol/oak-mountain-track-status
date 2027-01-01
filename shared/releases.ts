@@ -44,6 +44,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.10',
+    date: '2027-01-01',
+    title: 'Easier to spot how to get the app',
+    improved: [
+      {
+        what: "On an iPhone, the steps for adding the site to your Home Screen sit in a yellow box that beats in time with the bouncing arrow, so it's clear the two go together.",
+      },
+    ],
+  },
+  {
     version: '1.27.9',
     date: '2027-01-01',
     title: 'Why volunteers use the app',
