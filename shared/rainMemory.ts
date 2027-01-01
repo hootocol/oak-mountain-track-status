@@ -28,9 +28,9 @@ const isReading = (v: unknown): v is number | null =>
   v === null || (typeof v === 'number' && Number.isFinite(v))
 const RAIN = 'precipitation'
 const CHANCE = `${RAIN}_probability`
-/** The rain and its chance, for each model: `precipitation_probability_ecmwf_ifs025`. */
+/** The rain and its chance: `precipitation`, `precipitation_probability`. */
 const isRemembered = (name: string) => name.startsWith(RAIN)
-/** The rain fallen, for each model (not its chance): `precipitation_icon_seamless`. */
+/** The rain fallen (not its chance): `precipitation`. */
 export const isRainAmount = (name: string) =>
   isRemembered(name) && !name.startsWith(CHANCE)
 

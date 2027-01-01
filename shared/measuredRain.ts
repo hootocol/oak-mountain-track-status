@@ -138,8 +138,8 @@ export function rainedLately(
 }
 
 /**
- * The forecast's hourly readings with each measured hour's rain in every
- * model's place; chances and other hours as they were. `offsetSeconds` is
+ * The forecast's hourly readings with each measured hour's rain in the
+ * forecast's place; chances and other hours as they were. `offsetSeconds` is
  * the forecast's offset from UTC (Open-Meteo's `utc_offset_seconds`).
  */
 export function withMeasured<T extends Record<string, unknown> | undefined>(

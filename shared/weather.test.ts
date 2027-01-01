@@ -6,7 +6,7 @@ import {
   readWeather,
   weatherLabel,
   weatherSky,
-  WEATHER_MODELS,
+  WEATHER_MODEL,
   weatherUrl,
 } from './weather'
 import { runToRemember } from './rainMemory'
@@ -79,8 +79,11 @@ describe('the weather at the track', () => {
     )
     // And each day's top gusts, for Moto's wind forecast (user, 2026-12-17).
     expect(url.searchParams.get('daily')).toContain('wind_gusts_10m_max')
-    // Three models, so one running dry doesn't hide rain (user, 2026-12-13).
-    expect(url.searchParams.get('models')).toBe(WEATHER_MODELS.join(','))
+    // The National Blend of Models alone (user, 2027-01-01): the Weather
+    // Service's own blend, where an average of three models thinned a storm
+    // they disagreed on under every amount that closes the track.
+    expect(WEATHER_MODEL).toBe('ncep_nbm_conus')
+    expect(url.searchParams.get('models')).toBe(WEATHER_MODEL)
     // Each hour's chance, for a day's chance from 7 PM to 7 PM (user, 2026-12-13).
     expect(url.searchParams.get('hourly')).toBe(
       'precipitation,precipitation_probability',
@@ -424,227 +427,23 @@ describe('the weather at the track', () => {
     expect(readWeather(daylight, null, measured)!.rainLast24h).toBe(0)
   })
 
-  describe('with several models, as the site asks for (user, 2026-12-13)', () => {
-    /** The reply as Open-Meteo sends it for three models: each reading named for its model. */
-    function models() {
-      const one = reply()
-      const named = (block: Record<string, unknown>, model: string) =>
-        Object.fromEntries(
-          Object.entries(block)
-            .filter(([key]) => key !== 'time')
-            .map(([key, value]) => [`${key}_${model}`, value]),
-        )
-      const daily = {
-        ...one.daily,
-        precipitation_sum: [1.2, 0.1, 0, 0, 0, 0.3, 0.8],
-      }
-      return {
-        current: one.current,
-        hourly: {
-          time: one.hourly.time,
-          ...named(one.hourly, 'best_match'),
-          // Twice the rain, and nothing known after noon on the 19th.
-          precipitation_ecmwf_ifs025: one.hourly.precipitation.map(
-            (r) => r * 2,
-          ),
-          precipitation_icon_seamless: one.hourly.precipitation.map((r, i) =>
-            i < 36 ? r * 3 : null,
-          ),
-        },
-        daily: {
-          time: daily.time,
-          ...named(daily, 'best_match'),
-          precipitation_probability_max_ecmwf_ifs025: [
-            100, 80, 50, 0, 5, 90, 80,
-          ],
-          precipitation_sum_ecmwf_ifs025: [1.5, 0.4, 0.3, 0, 0, 0.6, null],
-          precipitation_probability_max_icon_seamless: [
-            80,
-            60,
-            50,
-            3,
-            5,
-            null,
-            null,
-          ],
-          precipitation_sum_icon_seamless: [0.9, 0.1, 0.3, 0, 0, null, null],
-        },
-      }
-    }
-
-    it("averages the models' rain chance and amount for each day", () => {
-      const days = readWeather(models())!.rainDays
-      // 20, 50 and 50%: 40%. 0, 0.3 and 0.3 in: 0.2 in.
-      expect(days[2]).toMatchObject({ chance: 40, rain: 0.2 })
-      // Only two models go that far.
-      expect(days[5]).toMatchObject({ chance: 75, rain: 0.45 })
-      expect(days[6]).toMatchObject({ chance: 80, rain: 0.8 })
+  it("reads each day's sunshine, top wind and gusts, and evaporation, rounded", () => {
+    const asked = reply() as any
+    asked.daily.sunshine_duration = [0, 3600, 31800, 0, 0, 0, 0]
+    asked.daily.wind_speed_10m_max = [9, 12.4, 18.6, 5, 5, 5, 8]
+    asked.daily.wind_gusts_10m_max = [20, 25, 32.5, 9, 9, 9, 15]
+    asked.daily.et0_fao_evapotranspiration = [0.06, 0.03, 0.1234, 0, 0, 0, 0.07]
+    const weather = readWeather(asked)!
+    expect(weather.rainDays[2]).toMatchObject({
+      sunHours: 8.8,
+      windMph: 19,
+      evaporation: 0.123,
     })
-
-    it("averages the models' hours of sunshine and top wind for each day", () => {
-      const asked = models() as any
-      asked.daily.sunshine_duration_best_match = [0, 3600, 36000, 0, 0, 0, 0]
-      asked.daily.sunshine_duration_ecmwf_ifs025 = [
-        0,
-        7200,
-        28800,
-        0,
-        0,
-        0,
-        null,
-      ]
-      asked.daily.sunshine_duration_icon_seamless = [
-        0,
-        0,
-        30600,
-        0,
-        0,
-        null,
-        null,
-      ]
-      asked.daily.wind_speed_10m_max_best_match = [9, 12.4, 20, 5, 5, 5, 8]
-      asked.daily.wind_speed_10m_max_ecmwf_ifs025 = [11, 14, 16, 5, 5, 5, null]
-      asked.daily.wind_speed_10m_max_icon_seamless = [
-        10,
-        13,
-        18.6,
-        5,
-        5,
-        null,
-        null,
-      ]
-      const days = readWeather(asked)!.rainDays
-      // 1, 2 and 0 hours: 1 hour. 10, 8 and 8.5 hours: 8.8 hours.
-      expect(days[1]).toMatchObject({ sunHours: 1, windMph: 13 })
-      expect(days[2]).toMatchObject({ sunHours: 8.8, windMph: 18 })
-      // Only the main model goes that far.
-      expect(days[6]).toMatchObject({ sunHours: 0, windMph: 8 })
-    })
-
-    it("averages the models' evaporation for each day", () => {
-      const asked = models() as any
-      asked.daily.et0_fao_evapotranspiration_best_match = [
-        0.06, 0.03, 0.2, 0, 0, 0, 0.07,
-      ]
-      asked.daily.et0_fao_evapotranspiration_ecmwf_ifs025 = [
-        0.08,
-        0.05,
-        0.1,
-        0,
-        0,
-        0,
-        null,
-      ]
-      asked.daily.et0_fao_evapotranspiration_icon_seamless = [
-        0.07,
-        0.04,
-        0.12,
-        0,
-        0,
-        null,
-        null,
-      ]
-      const days = readWeather(asked)!.rainDays
-      expect(days[0].evaporation).toBe(0.07)
-      expect(days[2].evaporation).toBe(0.14)
-      // Only the main model goes that far.
-      expect(days[6].evaporation).toBe(0.07)
-    })
-
-    // A wind forecast Moto can give (user, 2026-12-17).
-    it("gives the days ahead the models' averaged top wind and gusts, rounded", () => {
-      const asked = models() as any
-      asked.daily.wind_speed_10m_max_best_match = [9, 12.4, 20, 5, 5, 5, 8]
-      asked.daily.wind_speed_10m_max_ecmwf_ifs025 = [11, 14, 16, 5, 5, 5, null]
-      asked.daily.wind_speed_10m_max_icon_seamless = [
-        10,
-        13,
-        18.6,
-        5,
-        5,
-        null,
-        null,
-      ]
-      asked.daily.wind_gusts_10m_max_best_match = [20, 25, 31, 9, 9, 9, 15]
-      asked.daily.wind_gusts_10m_max_ecmwf_ifs025 = [22, 27, 33, 9, 9, 9, null]
-      asked.daily.wind_gusts_10m_max_icon_seamless = [
-        21,
-        26,
-        32.5,
-        9,
-        9,
-        null,
-        null,
-      ]
-      const days = readWeather(asked)!.days
-      expect(days[0]).toMatchObject({
-        date: '2026-12-19',
-        windMph: 13,
-        gustMph: 26,
-      })
-      // 20, 16 and 18.6 mph: 18. 31, 33 and 32.5 mph: 32.
-      expect(days[1]).toMatchObject({
-        date: '2026-12-20',
-        windMph: 18,
-        gustMph: 32,
-      })
-    })
-
-    it("shows the averaged chance in the days ahead, and the main model's sky and warmth", () => {
-      const days = readWeather(models())!.days
-      expect(days[1]).toMatchObject({
-        date: '2026-12-20',
-        rainChance: 40,
-        high: 60,
-        label: 'Cloudy',
-      })
-    })
-
-    it("averages each model's highest hourly chance from 7 PM to 7 PM", () => {
-      const asked = models() as any
-      const peak = (hour: string, percent: number) =>
-        asked.hourly.time.map((h: string) => (h === hour ? percent : 10))
-      asked.hourly.precipitation_probability_best_match = peak(
-        '2026-12-18T21:00',
-        70,
-      )
-      asked.hourly.precipitation_probability_ecmwf_ifs025 = peak(
-        '2026-12-19T06:00',
-        40,
-      )
-      // Nothing known after noon on the 19th: left out of that day.
-      asked.hourly.precipitation_probability_icon_seamless = peak(
-        '2026-12-19T05:00',
-        100,
-      ).map((p: number, i: number) => (i < 36 ? p : null))
-      const days = readWeather(asked)!.rainDays
-      expect(days[1].chance).toBe(55)
-    })
-
-    it("raises each model's rain to what recent runs saw, then averages", () => {
-      const earlier = models() as any
-      earlier.hourly.precipitation_ecmwf_ifs025 = earlier.hourly.time.map(
-        (h: string) => (h === '2026-12-19T15:00' ? 0.9 : 0),
-      )
-      // Late enough that 3 PM is past: hours ahead aren't raised.
-      const fresh = models() as any
-      fresh.current = { ...fresh.current, time: '2026-12-19T16:15' }
-      const day = (w: ReturnType<typeof readWeather>) =>
-        w!.rainDays.find((d) => d.date === '2026-12-19')!.rain
-      // The 19th's 7 PM to 7 PM: 0.05 and 0.1 in at 1 and 2 PM (ICON knows
-      // nothing after noon), and ECMWF's remembered 0.9 in at 3 PM.
-      expect(day(readWeather(fresh))).toBe(0.15)
-      expect(day(readWeather(fresh, runToRemember(earlier)))).toBe(0.6)
-    })
-
-    it('averages the rain each hour, for the last 24 hours and each night', () => {
-      const weather = readWeather(models())!
-      // 0.1 in (1, 2 and 3 times over) every hour until noon on the 18th, and
-      // 0.05 in at 1 and 2 pm on the 19th, when one model knows nothing more.
-      expect(weather.rainLast24h).toBe(0.15)
-      expect(
-        weather.rainDays.find((d) => d.date === '2026-12-19')!.nightRain,
-      ).toBe(0)
+    // Moto's wind forecast (user, 2026-12-17): whole mph.
+    expect(weather.days[1]).toMatchObject({
+      date: '2026-12-20',
+      windMph: 19,
+      gustMph: 33,
     })
   })
 

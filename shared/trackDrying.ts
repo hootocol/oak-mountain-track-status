@@ -1,5 +1,5 @@
 import { addDays, formatShortDate } from './trackTime'
-import { WEATHER_MODELS, type RainDay } from './weather'
+import type { RainDay } from './weather'
 
 /**
  * How likely the track is to be open, from the rain (D32): the operator's own
@@ -110,8 +110,8 @@ export const LIKELY_RAIN_PERCENT = 60
 export const FAIR_RAIN_PERCENT = 30
 /**
  * Forecast rain fills the meter in full at this chance or more, more likely
- * than not, and by its chance below it: the amount is already the models'
- * average, so taking only part of it for a likely chance would count the
+ * than not, and by its chance below it: the amount is already a blend of
+ * the models, so taking only part of it for a likely chance would count the
  * doubt twice (user, 2026-12-18: "55% is too high to ignore").
  */
 export const FULL_RAIN_PERCENT = 50
@@ -134,7 +134,7 @@ const WARMTHS = Object.values(Warmth)
  * the site does. They say every rule `openChances` runs, in its order.
  */
 export const RULES_IN_WORDS = [
-  `The rain is from weather models for the park (Open-Meteo, the average of ${WEATHER_MODELS.length} models: the newest forecast for hours ahead), but for hours already past, which are the rain measured at the Weather Service's stations at the Alabaster and Birmingham airports (the higher of the two) where they reported, and where neither reported the most any recent forecast run had. None of it is a gauge at the track.`,
+  `The rain is from the National Weather Service's National Blend of Models for the park (through Open-Meteo: the newest forecast for hours ahead), but for hours already past, which are the rain measured at the Weather Service's stations at the Alabaster and Birmingham airports (the higher of the two) where they reported, and where neither reported the most any recent forecast run had. None of it is a gauge at the track.`,
   `A day is hot at ${HOT_F}°F or more, cold at ${COLD_F}°F or under, and mild between, by its high.`,
   `A day's rain counts from 7 PM the night before to 7 PM. It closes the track at ${WARMTHS.map((w) => `${WETTING_IN[w]} in on a ${w} day`).join(', ')}.`,
   `On a day the forecast shows sunny (${SUNNY_HOURS} hours of sunshine or more) or windy (a top wind of ${WINDY_MPH} mph or more), it closes the track at ${WARMTHS.map((w) => `${WETTING_IN_SUNNY_OR_WINDY[w]} in on a ${w} day`).join(', ')}.`,

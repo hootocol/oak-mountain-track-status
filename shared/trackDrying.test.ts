@@ -313,7 +313,7 @@ describe('a meter of the water in the track (user, 2026-12-18)', () => {
     expect(on(withMore, 5).chance).not.toBe(OpenChance.LIKELY_OPEN)
   })
 
-  // The amount is already the models' average: taking only part of it for
+  // The amount is already a blend of the models: taking only part of it for
   // a likely chance would count the doubt twice.
   it('counts rain more likely than not in full, and less likely rain by its chance', () => {
     const rainAt = (chance: number) =>
@@ -536,6 +536,11 @@ describe('the rules in plain words, for the forecast review (user, 2026-12-14)',
     expect(RULES_IN_WORDS).toContain(`cold at ${COLD_F}°F or under`)
     // Hours ahead are the newest forecast's (user, 2026-12-22).
     expect(RULES_IN_WORDS).toContain('the newest forecast for hours ahead')
+    // From the National Blend of Models alone (user, 2027-01-01).
+    expect(RULES_IN_WORDS).toContain(
+      "the National Weather Service's National Blend of Models",
+    )
+    expect(RULES_IN_WORDS).not.toContain('average of')
     expect(RULES_IN_WORDS).toContain(
       `${WETTING_IN.hot} in on a hot day, ${WETTING_IN.mild} in on a mild day, ${WETTING_IN.cold} in on a cold day`,
     )

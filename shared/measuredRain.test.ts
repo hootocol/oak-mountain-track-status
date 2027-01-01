@@ -134,9 +134,8 @@ describe('rain measured at the stations nearby (user, 2026-12-14)', () => {
 describe('measured rain in place of the forecast', () => {
   const hourly = {
     time: ['2026-12-14T06:00', '2026-12-14T07:00', '2026-12-14T08:00'],
-    precipitation_best_match: [0.3, 0.4, 0.2],
-    precipitation_ecmwf_ifs025: [0.1, 0.2, 0.3],
-    precipitation_probability_best_match: [90, 90, 90],
+    precipitation: [0.3, 0.4, 0.2],
+    precipitation_probability: [90, 90, 90],
   }
   // 1 PM UTC is 7 AM at the track in December.
   const measured = {
@@ -144,11 +143,10 @@ describe('measured rain in place of the forecast', () => {
     inches: [0.5, 0.01],
   }
 
-  it("puts each measured hour's rain in every model's place, and leaves the rest", () => {
+  it("puts each measured hour's rain in the forecast's place, and leaves the rest", () => {
     expect(withMeasured(hourly, measured)).toEqual({
       ...hourly,
-      precipitation_best_match: [0.3, 0.01, 0.2],
-      precipitation_ecmwf_ifs025: [0.1, 0.01, 0.3],
+      precipitation: [0.3, 0.01, 0.2],
     })
   })
 
@@ -157,8 +155,7 @@ describe('measured rain in place of the forecast', () => {
     // Stamped as if on daylight time: 11 AM UTC is 6 AM, 1 PM is 8 AM.
     expect(withMeasured(hourly, measured, -5 * 3600)).toEqual({
       ...hourly,
-      precipitation_best_match: [0.5, 0.4, 0.01],
-      precipitation_ecmwf_ifs025: [0.5, 0.2, 0.01],
+      precipitation: [0.5, 0.4, 0.01],
     })
   })
 

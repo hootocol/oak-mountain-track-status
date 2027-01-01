@@ -15,15 +15,16 @@ const FORECAST_DAYS = 5
 const RAIN_DAYS_AHEAD = 10
 
 /**
- * The forecast models asked for (user, 2026-12-13): the rain chance and amount
- * are their average, since one alone can miss rain the others and the
- * National Weather Service all see; the sky and warmth are the first's.
+ * The forecast asked for: the National Weather Service's National Blend of
+ * Models alone (user, 2027-01-01), its own calibrated blend of the American,
+ * European, Canadian and other models. It replaced an even average of three
+ * models (user, 2026-12-13, so one alone couldn't miss rain the others saw),
+ * which thinned a storm they disagreed on: for Jan 4 and 5, 2027, the
+ * American model had no rain and the European 0.4 in, averaged to 0.07 and
+ * 0.15 in, under every amount that closes the track, while the blend had
+ * 0.24 and 0.37 in and the Weather Service about 0.33 and 0.45 in.
  */
-export const WEATHER_MODELS = [
-  'best_match',
-  'ecmwf_ifs025',
-  'icon_seamless',
-] as const
+export const WEATHER_MODEL = 'ncep_nbm_conus'
 
 export function weatherUrl(): string {
   const url = new URL('https://api.open-meteo.com/v1/forecast')
@@ -42,7 +43,7 @@ export function weatherUrl(): string {
     // still is (D32).
     past_days: '7',
     forecast_days: String(RAIN_DAYS_AHEAD + 1),
-    models: WEATHER_MODELS.join(','),
+    models: WEATHER_MODEL,
   }
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value)
@@ -72,8 +73,8 @@ export interface WeatherDay {
   /** Percent; null when Open-Meteo hasn't got it. */
   rainChance: number | null
   /**
-   * The day's top wind and top gusts in mph, averaged over the models, for
-   * Moto's wind forecast (user, 2026-12-17); null when not given.
+   * The day's top wind and top gusts in mph, for Moto's wind forecast (user,
+   * 2026-12-17); null when not given.
    */
   windMph: number | null
   gustMph: number | null
@@ -96,16 +97,15 @@ export interface RainDay {
   /** Inches from 7 PM the day before to 8 AM; null unless every hour is known. */
   nightRain: number | null
   /**
-   * Hours of sunshine in the day, and its top wind in mph, each averaged over
-   * the models; null when not given (user, 2026-12-14: "It needs to read
-   * sunshine and wind").
+   * Hours of sunshine in the day, and its top wind in mph; null when not
+   * given (user, 2026-12-14: "It needs to read sunshine and wind").
    */
   sunHours: number | null
   windMph: number | null
   /**
-   * Inches of water the day takes up (reference evaporation), averaged over
-   * the models: its sun, wind, warmth and dryness in one, for how fast the
-   * track dries (user, 2026-12-18); null when not given.
+   * Inches of water the day takes up (reference evaporation): its sun, wind,
+   * warmth and dryness in one, for how fast the track dries (user,
+   * 2026-12-18); null when not given.
    */
   evaporation: number | null
 }
@@ -139,56 +139,20 @@ const isReading = (v: unknown): v is number | null => v === null || isNumber(v)
 const listOf = <T>(v: unknown, is: (x: unknown) => x is T): T[] | null =>
   Array.isArray(v) && v.every(is) ? v : null
 
-/**
- * A reading's list: as named, or (with several models) the first model's.
- * Readings Open-Meteo names for each model when asked for several.
- */
-function firstOf(
-  block: Record<string, unknown> | undefined,
-  name: string,
-): unknown {
-  return block?.[name] ?? block?.[`${name}_${WEATHER_MODELS[0]}`]
-}
-
-/**
- * A reading's list from each model that has it (as named when there's only
- * the one); null if one can't be read.
- */
-function eachModel(
-  block: Record<string, unknown> | undefined,
-  name: string,
-): (number | null)[][] | null {
-  const lists = [
-    block?.[name],
-    ...WEATHER_MODELS.map((model) => block?.[`${name}_${model}`]),
-  ]
-    .filter((list) => list !== undefined)
-    .map((list) => listOf(list, isReading))
-  return lists.some((list) => list === null)
-    ? null
-    : (lists as (number | null)[][])
-}
-
-const mean = (numbers: number[]) =>
-  numbers.reduce((sum, n) => sum + n, 0) / numbers.length
 const rounded = (n: number, places: number) =>
   Math.round(n * 10 ** places) / 10 ** places
 
 /**
- * A reading averaged over the models that have it, at each point; null where
- * none does. As named when there's only the one.
+ * A reading's list, each rounded to `places`, null where Open-Meteo hasn't
+ * got it; null if the list isn't there or can't be read.
  */
-function averaged(
+function readings(
   block: Record<string, unknown> | undefined,
   name: string,
   places: number,
 ): (number | null)[] | null {
-  const lists = eachModel(block, name)
-  if (!lists?.length) return null
-  return lists[0].map((_, i) => {
-    const known = lists.map((list) => list[i]).filter(isNumber)
-    return known.length === 0 ? null : rounded(mean(known), places)
-  })
+  const list = listOf(block?.[name], isReading)
+  return list && list.map((n) => (n === null ? null : rounded(n, places)))
 }
 
 /**
@@ -219,16 +183,16 @@ export function readWeather(
   }
   const dayDates = listOf(daily?.time, isText)
   // Open-Meteo sends null for a reading it doesn't have.
-  const codes = listOf(firstOf(daily, 'weather_code'), isReading)
-  const highs = listOf(firstOf(daily, 'temperature_2m_max'), isReading)
-  const lows = listOf(firstOf(daily, 'temperature_2m_min'), isReading)
-  const chances = averaged(daily, 'precipitation_probability_max', 0)
+  const codes = listOf(daily?.weather_code, isReading)
+  const highs = listOf(daily?.temperature_2m_max, isReading)
+  const lows = listOf(daily?.temperature_2m_min, isReading)
+  const chances = readings(daily, 'precipitation_probability_max', 0)
   if (!dayDates || !codes || !highs || !lows || !chances) return null
-  const sums = averaged(daily, 'precipitation_sum', 3) ?? []
-  const sunSeconds = averaged(daily, 'sunshine_duration', 0) ?? []
-  const winds = averaged(daily, 'wind_speed_10m_max', 0) ?? []
-  const gusts = averaged(daily, 'wind_gusts_10m_max', 0) ?? []
-  const evaporation = averaged(daily, 'et0_fao_evapotranspiration', 3) ?? []
+  const sums = readings(daily, 'precipitation_sum', 3) ?? []
+  const sunSeconds = readings(daily, 'sunshine_duration', 0) ?? []
+  const winds = readings(daily, 'wind_speed_10m_max', 0) ?? []
+  const gusts = readings(daily, 'wind_gusts_10m_max', 0) ?? []
+  const evaporation = readings(daily, 'et0_fao_evapotranspiration', 3) ?? []
   // Rain measured nearby, in place of any forecast for the hours it covers,
   // matched by the forecast's one offset from UTC.
   const { utc_offset_seconds: replyOffset } = reply as Record<string, unknown>
@@ -236,9 +200,9 @@ export function readWeather(
   const measuredHours = <T extends Record<string, unknown> | undefined>(
     readings: T,
   ) => withMeasured(readings, measured, offset)
-  const hourlyRain = averaged(measuredHours(hourly), 'precipitation', 4)
+  const hourlyRain = readings(measuredHours(hourly), 'precipitation', 4)
   const remembered = measuredHours(withRemembered(hourly, memory, current.time))
-  const rememberedRain = averaged(remembered, 'precipitation', 4)
+  const rememberedRain = readings(remembered, 'precipitation', 4)
   const nights = nightRain(remembered, rememberedRain)
   const trackDay = trackDayRain(remembered, rememberedRain)
 
@@ -321,10 +285,9 @@ const TRACK_DAY_HOURS_OF = Array.from({ length: 20 }, (_, h) => h)
 
 /**
  * A track day's rain and chance of rain, 7 PM the day before to 7 PM (user,
- * 2026-12-13): the night and the day added together. The rain is the models'
- * average each hour, added up, null unless every hour is known; the chance is
- * each model's highest hourly chance, averaged over the models that know
- * every hour, null when none does.
+ * 2026-12-13): the night and the day added together. The rain is each hour's
+ * added up, and the chance the highest hourly chance; each null unless every
+ * hour is known.
  */
 function trackDayRain(
   hourly: Record<string, unknown> | undefined,
@@ -349,23 +312,20 @@ function trackDayRain(
     )
     return readings.every(isNumber) ? readings : null
   }
-  const chances = eachModel(hourly, 'precipitation_probability') ?? []
+  const chances = listOf(hourly?.precipitation_probability, isReading)
   return {
     rain: (date) => {
-      const readings = rain && readingsOf(rain, date)
-      return readings
+      const hours = rain && readingsOf(rain, date)
+      return hours
         ? rounded(
-            readings.reduce((sum, inches) => sum + inches, 0),
+            hours.reduce((sum, inches) => sum + inches, 0),
             3,
           )
         : null
     },
     chance: (date) => {
-      const peaks = chances
-        .map((list) => readingsOf(list, date))
-        .filter((readings) => readings !== null)
-        .map((readings) => Math.max(...readings))
-      return peaks.length ? rounded(mean(peaks), 0) : null
+      const hours = chances && readingsOf(chances, date)
+      return hours ? Math.max(...hours) : null
     },
   }
 }
