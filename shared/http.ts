@@ -24,6 +24,8 @@ export const Header = {
   ACCEPT_RANGES: 'Accept-Ranges',
   /** `nosniff`: served only as the type it says. */
   CONTENT_TYPE_OPTIONS: 'X-Content-Type-Options',
+  COOKIE: 'Cookie',
+  SET_COOKIE: 'Set-Cookie',
   USER_AGENT: 'User-Agent',
   /** The phone's own random number, on the site's requests (D26). */
   VISITOR_ID: 'X-Visitor-Id',

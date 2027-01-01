@@ -191,6 +191,15 @@ export const volunteerTopic = (volunteerId: number) =>
 export const VOLUNTEER_TOPIC = 'volunteer-'
 /** Who a volunteer is: a secret their browser makes and keeps. */
 export const VOLUNTEER_HEADER = 'X-Volunteer'
+/**
+ * The same secret in a cookie the site sets once the phone is on the list.
+ * An iPhone copies the site's cookies into the Home Screen app when it's
+ * added, but none of Safari's storage (the user's test, 2027-01-01), so the
+ * app finds a sign-up made in Safari and nobody fills in the form twice.
+ */
+export const VOLUNTEER_COOKIE = 'omx_volunteer'
+/** How long it lasts from each visit: the most a browser keeps one. */
+export const VOLUNTEER_COOKIE_DAYS = 400
 
 /** Letters, at most, in a first or last name. */
 export const MAX_NAME_PART = 30

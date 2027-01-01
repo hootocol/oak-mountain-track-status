@@ -13,9 +13,10 @@ import { VolunteerWords as W } from './volunteerWords'
 
 /**
  * A volunteer's reminders, by the site's alerts (user, 2026-12-31: "Site
- * alerts"). Before signing up, only an iPhone outside the Home Screen app
- * hears anything: sign up from the app, where reminders work. Signed up,
- * a button turns them on or off for this phone; a phone that can't get
+ * alerts"), once they're on the list: nothing before, so someone who scans
+ * the QR code sees only the form (user, 2027-01-01). A button turns them on
+ * or off for this phone; an iPhone outside the Home Screen app is shown how
+ * to get the app, which finds the sign-up by itself; a phone that can't get
  * them says the race lead will call instead.
  */
 export function VolunteerReminders({
@@ -57,19 +58,19 @@ export function VolunteerReminders({
       <section className="volunteer__reminders">{said}</section>
     ) : null
   }
+  if (!signedUp) return null
   if (!on && mode === AlertsMode.INSTALL) {
     return (
       <section className="volunteer__reminders" aria-label={W.REMIND_ME}>
         <GetTheApp
           app={SITE_APP.title}
-          lead={signedUp ? W.INSTALL_SIGNED_UP : W.INSTALL_FIRST}
-          there={signedUp ? W.INSTALL_SIGNED_UP_THERE : W.INSTALL_FIRST_THERE}
+          lead={W.INSTALL}
+          there={W.INSTALL_THERE}
         />
         {said}
       </section>
     )
   }
-  if (!signedUp) return null
 
   const turnOn = async () => {
     setBusy(true)

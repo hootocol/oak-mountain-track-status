@@ -326,20 +326,17 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     expect(sent.some((call) => call.path === MY_REMINDERS_PATH)).toBe(false)
   })
 
-  it('tells an iPhone in Safari to get the app first, in one row', async () => {
+  // Someone who scans the QR code gets Safari: just the form, nothing to
+  // puzzle over first (user, 2027-01-01).
+  it('shows an iPhone in Safari only the form before signing up', async () => {
     fakePush({ userAgent: IPHONE })
     render(<VolunteerPage />)
-    expect(await screen.findByText(W.INSTALL_FIRST)).toBeTruthy()
-    expect(screen.getByText(AlertsWords.rowSays[SafariBar.SHARE])).toBeTruthy()
-    // Then where to sign up: in the app (PLAN item 19).
-    expect(
-      screen.getByText(
-        AlertsWords.thenOpen(SITE_APP.title, W.INSTALL_FIRST_THERE),
-      ),
-    ).toBeTruthy()
-    expect(document.querySelector('.get-app__arrow--share')).not.toBeNull()
-    // Not a reason to stop them signing up here.
-    expect(screen.getByLabelText(W.FIRST_NAME)).toBeTruthy()
+    expect(await screen.findByLabelText(W.FIRST_NAME)).toBeTruthy()
+    await waitFor(() =>
+      expect(sent.some((call) => call.path === PushPath.KEY)).toBe(true),
+    )
+    expect(screen.queryByText(W.INSTALL)).toBeNull()
+    expect(document.querySelector('.get-app')).toBeNull()
   })
 
   // The arrow is fixed at Safari's button while the steps scroll with the
@@ -370,8 +367,9 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     tabBar.getBoundingClientRect = () =>
       ({ top: window.innerHeight - 64, height: 64 }) as DOMRect
     document.body.append(tabBar)
+    season = { ...season, mine: SARAH }
     render(<VolunteerPage />)
-    await screen.findByText(W.INSTALL_FIRST)
+    await screen.findByText(W.INSTALL)
     const arrow = () => document.querySelector('.get-app__arrow--share')
     // The box the steps are in beats with the arrow, and only while it
     // shows (user, 2027-01-01: "A").
@@ -384,7 +382,7 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     expect(watched[0]?.textContent).toContain(
       AlertsWords.rowSays[SafariBar.SHARE],
     )
-    expect(watched[0]?.textContent).not.toContain(W.INSTALL_FIRST)
+    expect(watched[0]?.textContent).not.toContain(W.INSTALL)
     expect(asked?.rootMargin).toBe('0px 0px -64px 0px')
     // Told as it crosses all of it in view, and as it leaves.
     expect(asked?.threshold).toEqual([0, 0.99])
@@ -453,8 +451,9 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
       tabBar.style.position = position
       tabBar.getBoundingClientRect = () => rect as DOMRect
       document.body.append(tabBar)
+      season = { ...season, mine: SARAH }
       render(<VolunteerPage />)
-      await screen.findByText(W.INSTALL_FIRST)
+      await screen.findByText(W.INSTALL)
       await waitFor(() =>
         expect(asked?.rootMargin).toBe(`0px 0px ${margin} 0px`),
       )
@@ -465,19 +464,20 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     fakePush({ userAgent: IPHONE })
     season = { ...season, mine: SARAH }
     render(<VolunteerPage />)
-    expect(await screen.findByText(W.INSTALL_SIGNED_UP)).toBeTruthy()
+    expect(await screen.findByText(W.INSTALL)).toBeTruthy()
+    expect(screen.getByText(AlertsWords.rowSays[SafariBar.SHARE])).toBeTruthy()
+    expect(document.querySelector('.get-app__arrow--share')).not.toBeNull()
     expect(screen.queryByRole('button', { name: W.REMIND_ME })).toBeNull()
-    // The app can't see this sign-up, so it shows the form there: they sign
-    // up in the app, and aren't sent to a Remind me it won't show them.
+    // The sign-up comes along into the app, in the site's cookie, so there's
+    // no form to fill in again (user, 2027-01-01: "Build it").
     const then = screen.getByText(
-      AlertsWords.thenOpen(SITE_APP.title, W.INSTALL_SIGNED_UP_THERE),
+      AlertsWords.thenOpen(SITE_APP.title, W.INSTALL_THERE),
     )
-    expect(then.textContent).toMatch(/at the bottom of the page\.$/)
+    expect(then.textContent).toMatch(/My races\. You're already signed up/)
     // Why: more than reminders (user, 2027-01-01: "they also need the app to
     // improve the volunteer experience").
-    expect(W.INSTALL_SIGNED_UP).toMatch(/one tap away.*sign up there too/)
-    // Nothing to delete (user, 2027-01-01), and no Remind me there yet.
-    expect(then.textContent).not.toMatch(/Remind me|off the list|again/)
+    expect(W.INSTALL).toMatch(/reminder before each race.*one tap away/)
+    expect(then.textContent).not.toMatch(/sign up there|staff|again/)
   })
 
   it('says the race lead will call where a browser has no alerts', async () => {
@@ -509,7 +509,7 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
       await screen.findByRole('button', { name: W.STOP_REMINDERS }),
     )
     expect(await screen.findByText(W.REMINDERS_OFF)).toBeTruthy()
-    expect(screen.queryByText(W.INSTALL_SIGNED_UP)).toBeNull()
+    expect(screen.queryByText(W.INSTALL)).toBeNull()
   })
 
   it('lets an iPhone in Safari stop reminders that are on', async () => {
@@ -519,7 +519,7 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     expect(
       await screen.findByRole('button', { name: W.STOP_REMINDERS }),
     ).toBeTruthy()
-    expect(screen.queryByText(W.INSTALL_SIGNED_UP)).toBeNull()
+    expect(screen.queryByText(W.INSTALL)).toBeNull()
   })
 
   it('offers reminders only once signed up, off an iPhone', async () => {

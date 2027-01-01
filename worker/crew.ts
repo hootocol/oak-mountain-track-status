@@ -12,6 +12,8 @@ import {
   VOLUNTEER_LIST_PATH,
   Review,
   VOLUNTEERS_PATH,
+  VOLUNTEER_COOKIE,
+  VOLUNTEER_COOKIE_DAYS,
   VOLUNTEER_HEADER,
   VOLUNTEER_TOPIC,
   SignedUpIn,
@@ -292,6 +294,30 @@ async function tokenOf(request: Request): Promise<string | null> {
   return isVolunteerToken(token) ? await hexDigest(token) : null
 }
 
+const COOKIE_ATTRIBUTES = '; Path=/; Secure; SameSite=Lax'
+const hasCookie = (request: Request) =>
+  (request.headers.get(Header.COOKIE) ?? '')
+    .split(';')
+    .some((part) => part.trim().startsWith(`${VOLUNTEER_COOKIE}=`))
+
+/**
+ * The secret kept in the site's cookie while the phone is on the list, set
+ * afresh on each visit so it lasts; taken away once it isn't, when the
+ * phone still has it. Set by the site, it isn't cut short as a cookie the
+ * page writes is, and the page reads it, so it isn't HttpOnly: it holds no
+ * more than the page's own storage does.
+ */
+function volunteerCookie(request: Request, onList: boolean): string | null {
+  const token = request.headers.get(VOLUNTEER_HEADER)
+  if (onList && isVolunteerToken(token)) {
+    const maxAge = VOLUNTEER_COOKIE_DAYS * 24 * 60 * 60
+    return `${VOLUNTEER_COOKIE}=${token}; Max-Age=${maxAge}${COOKIE_ATTRIBUTES}`
+  }
+  return hasCookie(request)
+    ? `${VOLUNTEER_COOKIE}=; Max-Age=0${COOKIE_ATTRIBUTES}`
+    : null
+}
+
 async function crewReply(
   env: Env,
   request: Request,
@@ -299,7 +325,7 @@ async function crewReply(
   tokenHash: string | null,
 ) {
   const own = tokenHash === null ? null : await mine(env, tokenHash, today)
-  return reply({
+  const response = reply({
     // Only when the server can check it (with the secret set): wrangler.jsonc's
     // key reaches localhost too, where the box can't load.
     check: env.TURNSTILE_SECRET ? (env.TURNSTILE_SITE_KEY ?? null) : null,
@@ -308,6 +334,9 @@ async function crewReply(
     reminders: own?.reminders ?? false,
     answers: own?.answers ?? {},
   })
+  const cookie = volunteerCookie(request, own !== null)
+  if (cookie !== null) response.headers.set(Header.SET_COOKIE, cookie)
+  return response
 }
 
 /** The public volunteer routes, or null for another address. */

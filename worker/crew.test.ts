@@ -12,6 +12,8 @@ import {
   MY_CREW_PATH,
   MY_REMINDERS_PATH,
   NEW_VOLUNTEERS_PATH,
+  VOLUNTEER_COOKIE,
+  VOLUNTEER_COOKIE_DAYS,
   VOLUNTEER_HEADER,
   VOLUNTEER_LIST_PATH,
   SignUpProblem,
@@ -330,6 +332,61 @@ describe('signing up', () => {
       deps(),
     )
     expect(short.status).toBe(400)
+  })
+})
+
+// An iPhone copies the site's cookies into the Home Screen app when it's
+// added, but none of Safari's storage (the user's test, 2027-01-01): so a
+// sign-up made in Safari comes along, with no form to fill in twice.
+describe('carrying a sign-up into the Home Screen app', () => {
+  const SET_COOKIE = 'Set-Cookie'
+  const ATTRIBUTES = '; Path=/; Secure; SameSite=Lax'
+  const kept = (n: number) =>
+    `${VOLUNTEER_COOKIE}=${phone(n)}; Max-Age=${VOLUNTEER_COOKIE_DAYS * 86400}${ATTRIBUTES}`
+  const cleared = `${VOLUNTEER_COOKIE}=; Max-Age=0${ATTRIBUTES}`
+  /** A call from phone `n` that already has the cookie. */
+  const withCookie = (method: string, path: string, n: number) =>
+    handle(
+      new Request(SITE + path, {
+        method,
+        headers: {
+          'CF-Connecting-IP': `192.0.2.${n}`,
+          [VOLUNTEER_HEADER]: phone(n),
+          Cookie: `${VOLUNTEER_COOKIE}=${phone(n)}`,
+        },
+      }),
+      env,
+      deps(),
+    )
+
+  it('keeps the secret in a cookie once they sign up, and on each visit after', async () => {
+    expect((await signUp(SARAH, 1)).headers.get(SET_COOKIE)).toBe(kept(1))
+    const visit = await rider('GET', CREW_PATH, undefined, 1)
+    expect(visit.headers.get(SET_COOKIE)).toBe(kept(1))
+  })
+
+  it('sets none for a phone not on the list, or for a visitor', async () => {
+    const phoneOnly = await rider('GET', CREW_PATH, undefined, 2)
+    expect(phoneOnly.headers.get(SET_COOKIE)).toBeNull()
+    expect((await rider('GET', CREW_PATH)).headers.get(SET_COOKIE)).toBeNull()
+  })
+
+  it('takes it away when they leave the list', async () => {
+    await signUp(SARAH, 1)
+    const gone = await withCookie('DELETE', MY_CREW_PATH, 1)
+    expect(gone.status).toBe(200)
+    expect(gone.headers.get(SET_COOKIE)).toBe(cleared)
+  })
+
+  it('takes it away from a phone staff denied', async () => {
+    await signUp(SARAH, 3)
+    const [{ id }] = (await json(staff('GET', NEW_VOLUNTEERS_PATH))).volunteers
+    await staff('POST', denyPath(id), {})
+    const visit = await withCookie('GET', CREW_PATH, 3)
+    expect(visit.headers.get(SET_COOKIE)).toBe(cleared)
+    // Without the cookie, there's nothing to take away.
+    const without = await rider('GET', CREW_PATH, undefined, 3)
+    expect(without.headers.get(SET_COOKIE)).toBeNull()
   })
 })
 
