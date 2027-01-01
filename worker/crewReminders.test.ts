@@ -141,6 +141,32 @@ describe("volunteers' race reminders (user, 2026-12-31)", () => {
     expect(sent).toEqual([{ to: phone(2), ...ahead }])
   })
 
+  // Staff may put someone on by mistake and take them off at once (user,
+  // 2027-01-01): their reminder waits as long as the alert about it does.
+  it('waits for one just put on the crew to stay on it', async () => {
+    await volunteer(1, [])
+    await env.DB.prepare(
+      'INSERT INTO crew (race_date, volunteer_id, created_at) VALUES (?, 1, ?)',
+    )
+      .bind(RACE, at(AHEAD, '10:29').toISOString())
+      .run()
+    await run(at(AHEAD, '10:30'))
+    expect(sent).toEqual([])
+    await run(at(AHEAD, '10:31'))
+    expect(sent).toEqual([{ to: phone(1), ...ahead }])
+  })
+
+  it("doesn't wait in the window's last minutes, so none miss it", async () => {
+    await volunteer(1, [])
+    await env.DB.prepare(
+      'INSERT INTO crew (race_date, volunteer_id, created_at) VALUES (?, 1, ?)',
+    )
+      .bind(RACE, at(AHEAD, '19:58').toISOString())
+      .run()
+    await run(at(AHEAD, '19:58'))
+    expect(sent).toEqual([{ to: phone(1), ...ahead }])
+  })
+
   it('sends nothing at night for a day that was missed', async () => {
     await volunteer(1, [RACE])
     await run(at(AHEAD, '20:00'))

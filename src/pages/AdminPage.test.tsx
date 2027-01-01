@@ -3,6 +3,7 @@ import {
   NEW_VOLUNTEERS_PATH,
   CREWS_PATH,
   CrewJobProblem,
+  CrewProblem,
   crewJobPath,
   Job,
   RACE_LEADS_PATH,
@@ -4782,6 +4783,131 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
       expect(row('Lee Carter')).toBeTruthy()
       await user.click(card().getByRole('button', { name: W.everyone(2) }))
       expect(row('Sarah Mitchell')).toBeTruthy()
+    })
+
+    it('finds a number typed with the country code', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [SARAH, LEE] }),
+      )
+      await user.type(await card().findByLabelText(W.FIND), '+1 205-555-0177')
+      expect(row('Lee Carter')).toBeTruthy()
+      expect(
+        card().queryByRole('listitem', { name: 'Sarah Mitchell' }),
+      ).toBeNull()
+      // While it's still being typed, too.
+      await user.clear(card().getByLabelText(W.FIND))
+      await user.type(card().getByLabelText(W.FIND), '+1 205 555 01')
+      expect(row('Lee Carter')).toBeTruthy()
+      expect(row('Sarah Mitchell')).toBeTruthy()
+    })
+
+    it("says, in the off-season, that there's no race to put them on", async () => {
+      const user = await openRaces(
+        staffed([], { races: [], crews: { races: [] }, volunteerList: [LEE] }),
+      )
+      await user.click(
+        await card().findByRole('button', {
+          name: W.changeLabel('Lee Carter'),
+        }),
+      )
+      const races = region(inSheet(), W.THEIR_RACES)
+      expect(races.getByText(W.NO_RACES_ON)).toBeTruthy()
+      expect(races.queryByText(W.ON_EVERY_RACE)).toBeNull()
+    })
+
+    it('keeps the focus on Save after saving a new name', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [SARAH] }),
+      )
+      await user.click(
+        await card().findByRole('button', {
+          name: W.changeLabel('Sarah Mitchell'),
+        }),
+      )
+      await user.type(inSheet().getByLabelText(W.LAST_NAME), '-Cole')
+      const save = inSheet().getByRole('button', { name: W.SAVE })
+      await user.click(save)
+      expect(
+        await inSheet().findByText(W.detailsSaved('Sarah Mitchell-Cole')),
+      ).toBeTruthy()
+      expect(save.isConnected).toBe(true)
+      expect(document.activeElement).toBe(save)
+    })
+
+    it('says why taking them off the list failed, beside its button', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [KIM_LISTED] }),
+      )
+      await user.click(
+        await card().findByRole('button', { name: W.changeLabel('Kim Lee') }),
+      )
+      site.failNext.set(volunteerPath(KIM.id), 'Not now.')
+      await user.click(
+        inSheet().getByRole('button', { name: W.takeOffList('Kim') }),
+      )
+      await sayYes(user, W.YES_OFF_LIST)
+      const off = region(inSheet(), W.OFF_LIST)
+      expect((await off.findByRole('alert')).textContent).toBe('Not now.')
+    })
+
+    it('says so on the list when the volunteer was taken off by someone else', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [KIM_LISTED, LEE] }),
+      )
+      await user.click(
+        await card().findByRole('button', { name: W.changeLabel('Kim Lee') }),
+      )
+      site.volunteerList = [LEE]
+      await user.click(inSheet().getByRole('button', { name: W.SAVE }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect((await card().findByRole('alert')).textContent).toBe(
+        CrewProblem.NO_VOLUNTEER,
+      )
+    })
+
+    it('loads New volunteers again after a change to a volunteer', async () => {
+      const user = await openRaces(
+        staffed([KIM, PAT], { volunteerList: [SARAH] }),
+      )
+      const loads = () =>
+        site.calls.filter(
+          (call) =>
+            call.path === NEW_VOLUNTEERS_PATH && call.method === Method.GET,
+        ).length
+      await user.click(
+        await card().findByRole('button', {
+          name: W.changeLabel('Sarah Mitchell'),
+        }),
+      )
+      const before = loads()
+      await user.click(inSheet().getByRole('button', { name: W.SAVE }))
+      await waitFor(() => expect(loads()).toBe(before + 1))
+      // And after putting them on a race, as it shows their races.
+      await user.click(
+        region(inSheet(), W.THEIR_RACES).getByRole('button', {
+          name: /^Put on [A-Z]/,
+        }),
+      )
+      await waitFor(() => expect(loads()).toBe(before + 2))
+    })
+
+    it("clears New volunteers' load failure once it loads again", async () => {
+      const user = await openRaces({
+        ...staffed([KIM, PAT], { volunteerList: [SARAH] }),
+        failNext: new Map([[NEW_VOLUNTEERS_PATH, 'Offline.']]),
+      })
+      expect(
+        await screen.findByText(NewVolunteerWords.LOAD_FAILED),
+      ).toBeTruthy()
+      await user.click(
+        await card().findByRole('button', {
+          name: W.changeLabel('Sarah Mitchell'),
+        }),
+      )
+      await user.click(inSheet().getByRole('button', { name: W.SAVE }))
+      await waitFor(() =>
+        expect(screen.queryByText(NewVolunteerWords.LOAD_FAILED)).toBeNull(),
+      )
     })
 
     it('shows in the off-season, with no race on', async () => {

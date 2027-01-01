@@ -231,6 +231,12 @@ export interface SignUp {
   likes: Job[]
   /** Every race this phone is helping at: those not here are dropped. */
   races: string[]
+  /**
+   * The races the page showed it helping at, when it says: then only what
+   * changed from them changes, so a race staff put it on or took it off
+   * since the page loaded stays as staff left it (user, 2027-01-01).
+   */
+  had?: string[]
 }
 
 /**
@@ -250,11 +256,13 @@ function namePart(value: unknown): string | null {
 /** A US number's ten digits, a leading 1 dropped, or null. */
 export function phoneDigits(value: unknown): string | null {
   if (typeof value !== 'string' || /[^\d\s().+-]/.test(value)) return null
-  const digits = value.replace(/\D/g, '')
-  const ten =
-    digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits
+  const ten = nationalDigits(value.replace(/\D/g, ''))
   return /^[2-9]\d{9}$/.test(ten) ? ten : null
 }
+
+/** A number's digits without the country's code, 1, before ten of them. */
+export const nationalDigits = (digits: string) =>
+  digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits
 
 /**
  * One address, trimmed and in lower case, or null: a name, an @ and a
@@ -326,6 +334,15 @@ export function readSignUp(
   }
   const days = [...new Set(races as string[])]
   if (days.length > MAX_RACES) return { problem: SignUpProblem.RACES }
+  const { had } = input
+  if (
+    had !== undefined &&
+    (!Array.isArray(had) ||
+      !had.every((d) => isTrackDate(d)) ||
+      had.length > MAX_RACES)
+  ) {
+    return { problem: SignUpProblem.RACES }
+  }
   return {
     signUp: {
       firstName,
@@ -334,6 +351,7 @@ export function readSignUp(
       email,
       likes: [...new Set(likes as Job[])],
       races: days,
+      ...(had === undefined ? {} : { had: [...new Set(had as string[])] }),
     },
   }
 }

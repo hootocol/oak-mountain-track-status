@@ -11,9 +11,16 @@ import { NewVolunteerWords as W } from './newVolunteerWords'
  * the admin sees it, race leads too (user, 2026-12-30). It shows only when
  * there's something to say: someone waiting, what was just done, or a
  * problem (user, 2026-12-31: "Hide it"). `onChange` hears each approval or
- * denial.
+ * denial; a new `edits` count, a change made to a volunteer elsewhere, loads
+ * them again.
  */
-export function NewVolunteers({ onChange }: { onChange?: () => void }) {
+export function NewVolunteers({
+  onChange,
+  edits = 0,
+}: {
+  onChange?: () => void
+  edits?: number
+}) {
   const id = useId()
   const now = useNow()
   const [list, setList] = useState<NewVolunteer[] | null>(null)
@@ -29,13 +36,17 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
   useEffect(() => {
     let live = true
     api.newVolunteers().then(
-      (got) => live && setList(got.volunteers),
+      (got) => {
+        if (!live) return
+        setList(got.volunteers)
+        setError(null)
+      },
       () => live && setError(W.LOAD_FAILED),
     )
     return () => {
       live = false
     }
-  }, [])
+  }, [edits])
 
   const act = async (volunteer: NewVolunteer, review: Review, move = false) => {
     setBusy(true)

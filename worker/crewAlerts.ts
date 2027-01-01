@@ -1,6 +1,6 @@
 import { AlertTag, type Alert } from '../shared/alerts'
 import { VOLUNTEER_TOPIC } from '../shared/crew'
-import type { CrewReminder } from '../shared/crewReminders'
+import { CrewReminder } from '../shared/crewReminders'
 import type { Env } from './api'
 import { UNSENT } from './alerts'
 import { VolunteerState } from './crew'
@@ -34,6 +34,29 @@ export const crewAlertTag = (
 ) => `${AlertTag.crew(raceDate)}-${kind}-${volunteerId}`
 
 /**
+ * Takes back the alerts of these kinds not yet sent to a volunteer about
+ * the races on `dates`; by default the reminders, now they're off those
+ * crews (review, 2027-01-01). Put back, the reminder job queues them again
+ * once they've settled; a change to the race isn't taken back, since
+ * nothing would queue it again, and staff's own "took you off" is left to
+ * its undo.
+ */
+export function dropCrewAlerts(
+  env: Env,
+  dates: readonly string[],
+  volunteerId: number,
+  kinds: readonly CrewAlertKind[] = Object.values(CrewReminder),
+): D1PreparedStatement {
+  const tags = dates.flatMap((date) =>
+    kinds.map((kind) => crewAlertTag(date, kind, volunteerId)),
+  )
+  return env.DB.prepare(
+    `DELETE FROM push_alert
+     WHERE tag IN (SELECT value FROM json_each(?1)) AND ${UNSENT}`,
+  ).bind(JSON.stringify(tags))
+}
+
+/**
  * Queues `alert` for each volunteer on the crew of the race on `raceDate`
  * whose reminders are on, on the phone they go to (their own topic); a
  * denied volunteer is never crew. `unanswered` keeps it to those who
@@ -50,12 +73,15 @@ export function alertCrew(
     was = '',
     unanswered = false,
     skip,
+    since,
   }: {
     kind: CrewAlertKind
     sendAfter: Date
     was?: string
     unanswered?: boolean
     skip?: Skip
+    /** Only those on the crew since then, as staff may take them off again. */
+    since?: Date
   },
 ): D1PreparedStatement {
   // Theirs: unqualified columns in it are push_alert's.
@@ -68,6 +94,7 @@ export function alertCrew(
      SELECT ?1 || c.volunteer_id, ?2 || c.volunteer_id, ?3, ?4, ?5
      FROM crew c JOIN volunteer v ON v.id = c.volunteer_id AND v.state != ?6
      WHERE c.race_date = ?7 ${unanswered ? 'AND c.answer IS NULL' : ''}
+       ${since ? 'AND c.created_at <= ?8' : ''}
        AND EXISTS (SELECT 1 FROM push_topic t
          WHERE t.topic = ?2 || c.volunteer_id)
        ${skip ? `AND NOT EXISTS (SELECT 1 FROM push_alert WHERE ${theirs[skip]})` : ''}`,
@@ -79,5 +106,6 @@ export function alertCrew(
     sendAfter.toISOString(),
     VolunteerState.DENIED,
     raceDate,
+    ...(since ? [since.toISOString()] : []),
   )
 }

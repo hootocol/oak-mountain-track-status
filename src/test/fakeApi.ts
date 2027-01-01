@@ -341,17 +341,20 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         const [date, id] = url.pathname.slice(CREWS_PATH.length + 1).split('/')
         const volunteer = site.volunteerList.find((v) => v.id === Number(id))
         const race = site.crews.races.find((r) => r.date === date)
-        // As the real site: a race on from today, and someone on the list.
-        if (!race || !volunteer)
+        const onCrew = race?.crew.some((m) => m.id === Number(id)) ?? false
+        // As the real site: off, someone on that race's crew; on, a race on
+        // from today and someone on the list.
+        if (method === Method.DELETE && (!race || !onCrew))
+          return reply({ error: CrewJobProblem.NO_CREW }, 404)
+        if (method === Method.PUT && (!race || !volunteer))
           return reply({ error: CrewJobProblem.NO_RACE }, 404)
-        const others = race.crew.filter((m) => m.id !== volunteer.id)
         const crew: CrewMember[] =
           method === Method.DELETE
-            ? others
-            : race.crew.some((m) => m.id === volunteer.id)
-              ? race.crew
+            ? race!.crew.filter((m) => m.id !== Number(id))
+            : onCrew || !volunteer
+              ? race!.crew
               : [
-                  ...race.crew,
+                  ...race!.crew,
                   {
                     id: volunteer.id,
                     firstName: volunteer.firstName,
@@ -370,7 +373,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
           ),
         }
         site.volunteerList = site.volunteerList.map((v) =>
-          v.id !== volunteer.id
+          v.id !== Number(id)
             ? v
             : {
                 ...v,

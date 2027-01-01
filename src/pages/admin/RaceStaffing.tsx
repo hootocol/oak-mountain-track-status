@@ -484,7 +484,7 @@ export function LeadRaces() {
   const races = staffing.loaded ? [...staffing.loaded.crews.values()] : []
   return (
     <>
-      <NewVolunteers onChange={staffing.reload} />
+      <NewVolunteers onChange={staffing.reload} edits={staffing.edits} />
       <VolunteerList staffing={staffing} />
       <section className="admin-card" aria-labelledby={id}>
         <h2 id={id} className="admin-card__title">

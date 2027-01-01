@@ -5,6 +5,7 @@ import {
 } from '../shared/crewReminders'
 import { RaceState } from '../shared/track'
 import type { Env } from './api'
+import { ALERT_DELAY_MINUTES } from './alerts'
 import { Skip, alertCrew } from './crewAlerts'
 
 /**
@@ -29,6 +30,12 @@ export async function queueCrewReminders(env: Env, at: Date): Promise<void> {
     .bind(RaceState.ON, ...due.map(({ date }) => date))
     .all<{ race_date: string; practice_start: string }>()
   const startOf = new Map(races.map((r) => [r.race_date, r.practice_start]))
+  // One just put on waits as long as an undo of it may take (user,
+  // 2027-01-01): staff may have put them on by mistake. Not in a window's
+  // last minutes, or they'd miss the reminder.
+  const delay = ALERT_DELAY_MINUTES * 60_000
+  const settled = new Date(at.getTime() - delay)
+  const later = new Date(at.getTime() + delay)
   const statements = due.flatMap(({ kind, date }) => {
     const practiceStart = startOf.get(date)
     if (practiceStart === undefined) return []
@@ -38,6 +45,7 @@ export async function queueCrewReminders(env: Env, at: Date): Promise<void> {
         sendAfter: at,
         unanswered: kind === CrewReminder.EVENING,
         skip: Skip.ANY,
+        since: reminderDue(kind, later) === date ? settled : undefined,
       }),
     ]
   })

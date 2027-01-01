@@ -42,6 +42,7 @@ import { isLocal } from './auth'
 import { PushProblem, pushAddress, subscriptionProblem } from '../shared/alerts'
 import { canLead, operatorsOf } from './raceLeads'
 import { dropOuts } from './dropOuts'
+import { PLACED_KIND, dropCrewAlerts } from './crewAlerts'
 import { setTopics } from './trackDays'
 import { isBrowserKey } from './webPush'
 import { todaysKey } from './routes/visits'
@@ -278,6 +279,12 @@ const takenOverBy = (
   AND ${o}.state != '${VolunteerState.DENIED}'
   AND ${o}.signed_up_in IS NOT '${SignedUpIn.APP}'`
 
+/** That volunteer `id` is still not denied, checked as each statement runs. */
+const notDenied = (id: number): Guard => ({
+  sql: `EXISTS (SELECT 1 FROM volunteer WHERE id = ?2 AND state != ?3)`,
+  binds: [id, VolunteerState.DENIED],
+})
+
 /**
  * That approving `app` still takes over `other`, checked by each statement of
  * the move as it runs: another staff member may have denied `app`, or
@@ -483,15 +490,42 @@ export async function crewRoute(
     was === null ? await letIn(request, env, sent.check, now, humanCheck) : null
   const at = now.toISOString()
   const races = JSON.stringify(signUp.races)
+  // What the page changed: all of it, from one that didn't say what it had,
+  // or for someone not on the list any more (a sign-up anew takes every race).
+  const had = was === null ? undefined : signUp.had
+  const unchanged = (date: string) =>
+    had !== undefined && had.includes(date) === signUp.races.includes(date)
+  const hadJson = had === undefined ? null : JSON.stringify(had)
+  // The races they're on now, for the alerts still waiting about them.
+  const onNow =
+    was === null
+      ? []
+      : (
+          await env.DB.prepare(
+            `SELECT c.race_date FROM crew c
+             JOIN race r ON r.race_date = c.race_date AND r.state = ?3
+             WHERE c.volunteer_id = ?1 AND c.race_date >= ?2`,
+          )
+            .bind(was.id, today, RaceState.ON)
+            .all<{ race_date: string }>()
+        ).results.map((row) => row.race_date)
+  const leaving = onNow.filter(
+    (date) => !signUp.races.includes(date) && !unchanged(date),
+  )
+  const joining = signUp.races.filter(
+    (date) => !onNow.includes(date) && !unchanged(date),
+  )
   const volunteerId = 'SELECT id FROM volunteer WHERE token_hash = ?1'
   // A race picked keeps its answer; one picked anew they're coming to.
   const dropping =
     was === null
       ? []
       : await dropOuts(env, request, was.id, now, (race) =>
-          signUp.races.includes(race.date)
-            ? !race.onCrew || race.coming
-            : false,
+          unchanged(race.date)
+            ? race.coming
+            : signUp.races.includes(race.date)
+              ? !race.onCrew || race.coming
+              : false,
         )
   await env.DB.batch([
     env.DB.prepare(
@@ -527,21 +561,33 @@ export async function crewRoute(
       // anywhere, leaves it as first recorded.
       signedUpInOf(sent.inApp),
     ),
-    // Races on from today not picked come off. Past races, and races off
-    // the schedule (postponed or cancelled, keeping their crew), stay.
+    // Races on from today not picked come off, of those the page had when
+    // it says. Past races, and races off the schedule (postponed or
+    // cancelled, keeping their crew), stay.
     env.DB.prepare(
       `DELETE FROM crew WHERE volunteer_id = (${volunteerId})
        AND race_date >= ?2 AND race_date NOT IN (SELECT value FROM json_each(?3))
-       AND race_date IN (SELECT race_date FROM race WHERE state = ?4)`,
-    ).bind(tokenHash, today, races, RaceState.ON),
-    // Only races still on, from today on; those already picked keep their job.
+       AND race_date IN (SELECT race_date FROM race WHERE state = ?4)
+       AND (?5 IS NULL OR race_date IN (SELECT value FROM json_each(?5)))`,
+    ).bind(tokenHash, today, races, RaceState.ON, hadJson),
+    // Only races still on, from today on, and new to the page when it says;
+    // those already picked keep their job.
     env.DB.prepare(
       `INSERT INTO crew (race_date, volunteer_id, created_at)
        SELECT race_date, (${volunteerId}), ?4 FROM race
        WHERE state = ?5 AND race_date >= ?2
          AND race_date IN (SELECT value FROM json_each(?3))
+         AND (?6 IS NULL OR race_date NOT IN (SELECT value FROM json_each(?6)))
        ON CONFLICT DO NOTHING`,
-    ).bind(tokenHash, today, races, at, RaceState.ON),
+    ).bind(tokenHash, today, races, at, RaceState.ON, hadJson),
+    // Off those crews, their reminders waiting are moot; and what staff
+    // last did to a race they've now changed themselves isn't news.
+    ...(was === null
+      ? []
+      : [
+          dropCrewAlerts(env, leaving, was.id),
+          dropCrewAlerts(env, [...leaving, ...joining], was.id, [PLACED_KIND]),
+        ]),
     ...dropping,
   ])
   return await crewReply(env, request, today, tokenHash)
@@ -713,8 +759,14 @@ export async function volunteersAdmin(
       .first()
     if (onList === null) throw new Problem(404, CrewProblem.NO_VOLUNTEER)
     if (request.method === Method.DELETE) {
-      // Off the list as when they leave it themselves: they may sign up again.
-      await env.DB.batch(removeVolunteer(env, id))
+      // Off the list as when they leave it themselves: they may sign up
+      // again. Each step checks they're still not denied, as another staff
+      // member may deny them after this looked.
+      const done = await env.DB.batch(removeVolunteer(env, id, notDenied(id)))
+      // Denied since it looked: left as it is, and not said to be gone.
+      if (done.at(-1)?.meta.changes === 0) {
+        throw new Problem(404, CrewProblem.NO_VOLUNTEER)
+      }
     } else {
       const read = readDetails(await body(request))
       if ('problem' in read) throw new Problem(400, read.problem)

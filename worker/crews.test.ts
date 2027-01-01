@@ -7,7 +7,7 @@ import {
   volunteerTopic,
   type Job,
 } from '../shared/crew'
-import { CrewAnswer } from '../shared/crewReminders'
+import { CrewAnswer, CrewReminder } from '../shared/crewReminders'
 import { Header } from '../shared/http'
 import { RaceState } from '../shared/track'
 import { handle, type Env } from './api'
@@ -16,7 +16,7 @@ import { fakeD1 } from './testing/fakeD1'
 import { AUD, TEAM, fakeAccess } from './testing/access'
 import { fakeSiteKey } from './testing/push'
 import { crewPlacedAlert } from '../shared/crewAlerts'
-import { crewAlertTag, PLACED_KIND } from './crewAlerts'
+import { CHANGE_KIND, crewAlertTag, PLACED_KIND } from './crewAlerts'
 
 const SITE = 'https://track.example.org'
 const NOW = new Date('2026-12-30T18:00:00Z')
@@ -273,6 +273,45 @@ describe('putting volunteers on races and taking them off (user, 2027-01-01)', (
     await takeOff('2027-03-20', vols.Pat)
     await putOn('2027-03-06', vols.Kim)
     expect(await queued()).toEqual([])
+  })
+
+  it("takes back that race's alerts not yet sent to one taken off it", async () => {
+    env.VAPID_KEY = SITE_KEY
+    const waiting = [
+      ['2027-03-20', vols.Kim],
+      ['2027-03-06', vols.Kim],
+      ['2027-03-20', vols.Pat],
+    ] as const
+    for (const [date, who] of waiting) {
+      await env.DB.prepare(
+        `INSERT INTO push_alert (tag, topic, was, message, send_after)
+         VALUES (?, ?, '', '{}', ?)`,
+      )
+        .bind(
+          crewAlertTag(date, CrewReminder.AHEAD, who),
+          volunteerTopic(who),
+          NOW.toISOString(),
+        )
+        .run()
+    }
+    // A change to the race stays: putting her back wouldn't queue it again.
+    await env.DB.prepare(
+      `INSERT INTO push_alert (tag, topic, was, message, send_after)
+       VALUES (?, ?, '', '{}', ?)`,
+    )
+      .bind(
+        crewAlertTag('2027-03-20', CHANGE_KIND, vols.Kim),
+        volunteerTopic(vols.Kim),
+        NOW.toISOString(),
+      )
+      .run()
+    await takeOff('2027-03-20', vols.Kim)
+    expect((await queued()).map((alert) => alert.tag)).toEqual([
+      crewAlertTag('2027-03-06', CrewReminder.AHEAD, vols.Kim),
+      crewAlertTag('2027-03-20', CrewReminder.AHEAD, vols.Pat),
+      crewAlertTag('2027-03-20', CHANGE_KIND, vols.Kim),
+      crewAlertTag('2027-03-20', PLACED_KIND, vols.Kim),
+    ])
   })
 
   it('names the track staff for someone with no name', async () => {

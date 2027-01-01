@@ -253,7 +253,7 @@ export function RacesTab({
   return (
     <>
       <h1 className="sr-only">Races</h1>
-      <NewVolunteers onChange={staffing.reload} />
+      <NewVolunteers onChange={staffing.reload} edits={staffing.edits} />
       <VolunteerList staffing={staffing} />
       <div className="admin-card">
         <RaceMonth

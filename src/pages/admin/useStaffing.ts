@@ -37,10 +37,19 @@ export type Staffing = ReturnType<typeof useStaffing>
 export const aboutVolunteer = (id: number) => `volunteer-${id}`
 /** What's said about their details, beside Save. */
 export const aboutDetails = (id: number) => `${aboutVolunteer(id)}-details`
+/** What's said about taking them off the list, beside its button. */
+export const aboutRemoving = (id: number) => `${aboutVolunteer(id)}-off`
+/**
+ * All that may be said about one volunteer, for the list to say once their
+ * sheet has closed, as when they're gone from it.
+ */
+export const aboutAll = (id: number) => [
+  aboutVolunteer(id),
+  aboutDetails(id),
+  aboutRemoving(id),
+]
 /** What's said about a race's Could help, as one put on it. */
 export const aboutHelping = (date: string) => `${date}-help`
-/** What's said about the volunteer list, as one taken off it. */
-export const ABOUT_LIST = 'volunteers'
 
 const byDate = (crews: Crews) =>
   new Map(crews.races.map((race) => [race.date, race]))
@@ -60,6 +69,9 @@ export function useStaffing() {
   const [said, setSaid] = useState<Said | null>(null)
   const [busy, setBusy] = useState(false)
   const [loads, setLoads] = useState(0)
+  // Counts changes to volunteers and their races, for New volunteers to
+  // load again, as it shows each one's races.
+  const [edits, setEdits] = useState(0)
   // Counts each change's start and end, so a load can tell one overlapped it.
   const changes = useRef(0)
   const reload = () => setLoads((n) => n + 1)
@@ -111,6 +123,8 @@ export function useStaffing() {
     loaded,
     error,
     busy,
+    /** How many changes to volunteers were made here. */
+    edits,
     /** What was last said `about` a race's date, or a volunteer, if anything. */
     saidFor: (about: string) => (said?.about === about ? said : null),
     reload,
@@ -168,7 +182,8 @@ export function useStaffing() {
           ? api.putOnCrew(date, id)
           : api.takeOffCrew(date, id))
         setLoaded((now) => now && { ...now, crews: byDate(crews) })
-        // The list's races for them change too.
+        // The lists' races for them change too.
+        setEdits((n) => n + 1)
         reload()
         return done
       }),
@@ -177,14 +192,16 @@ export function useStaffing() {
       change(aboutDetails(id), async () => {
         const { volunteers } = await api.saveVolunteer(id, details)
         setLoaded((now) => now && { ...now, volunteers })
+        setEdits((n) => n + 1)
         reload()
         return done
       }),
     /** Takes volunteer `id` off the list, and so off every race. */
     removeVolunteer: (id: number, done: string) =>
-      change(ABOUT_LIST, async () => {
+      change(aboutRemoving(id), async () => {
         const { volunteers } = await api.removeVolunteer(id)
         setLoaded((now) => now && { ...now, volunteers })
+        setEdits((n) => n + 1)
         reload()
         return done
       }),

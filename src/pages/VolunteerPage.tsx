@@ -142,6 +142,8 @@ export function VolunteerPage() {
         races: season.races
           .map((race) => race.date)
           .filter((date) => races.includes(date)),
+        // What this page had, so a change staff made since stays.
+        ...(mine ? { had: mine.races } : {}),
         ...(check.token === null ? {} : { check: check.token }),
       })
       fill(got)

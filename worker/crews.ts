@@ -20,7 +20,7 @@ import type { Env } from './api'
 import type { Staff } from './auth'
 import { HAS_REMINDERS, VolunteerState } from './crew'
 import { alertStatements } from './alerts'
-import { PLACED_KIND, crewAlertTag } from './crewAlerts'
+import { PLACED_KIND, crewAlertTag, dropCrewAlerts } from './crewAlerts'
 import { staffName } from './people'
 import { canLead, operatorsOf } from './raceLeads'
 import { Problem, allow, body, reply } from './routes/http'
@@ -160,7 +160,11 @@ async function placeOnCrew(
     },
     now,
   )
-  if (alerts.length > 0) await env.DB.batch(alerts)
+  await env.DB.batch([
+    // Off the crew, its reminders waiting for them are moot.
+    ...(on ? [] : [dropCrewAlerts(env, [date], volunteerId)]),
+    ...alerts,
+  ])
 }
 
 async function crews(

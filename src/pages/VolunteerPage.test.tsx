@@ -753,10 +753,12 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     await user.type(screen.getByLabelText(/^Email/), 'sarah@example.org')
     await user.click(screen.getByRole('button', { name: W.SAVE_DETAILS }))
     expect(await screen.findByRole('status')).toHaveTextContent(W.DETAILS_SAVED)
-    // Changing your details keeps your races.
+    // Changing your details keeps your races, and says which the page had,
+    // so a race staff changed since stays as they left it.
     expect(crewPosts().at(-1)?.body).toMatchObject({
       email: 'sarah@example.org',
       races: ['2027-03-13'],
+      had: ['2027-03-13'],
     })
     expect(screen.getByText('sarah@example.org')).toBeInTheDocument()
   })

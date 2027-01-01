@@ -23,10 +23,11 @@ import {
   denyPath,
   volunteerPath,
   volunteerTopic,
+  crewJobPath,
 } from '../shared/crew'
 import { CrewAnswer, CrewReminder } from '../shared/crewReminders'
 import { crewChangeAlert, makeupOffAlert } from '../shared/crewAlerts'
-import { CHANGE_KIND, crewAlertTag } from './crewAlerts'
+import { CHANGE_KIND, PLACED_KIND, crewAlertTag } from './crewAlerts'
 import { PEOPLE_PATH } from '../shared/people'
 import { RaceState } from '../shared/track'
 import { handle, type Env } from './api'
@@ -638,6 +639,131 @@ describe('staff changing a volunteer (user, 2027-01-01)', () => {
       .first()
     expect(kept).toEqual({ last_name: 'Mitchell' })
     expect((await signUp(SARAH, 1)).status).toBe(403)
+  })
+
+  // Another staff member may deny them just after this looked.
+  it('leaves one denied while it was being taken off', async () => {
+    const id = await sarahApproved()
+    const db = env.DB
+    env.DB = new Proxy(db, {
+      get(target, key) {
+        if (key !== 'batch') return Reflect.get(target, key)
+        return async (statements: D1PreparedStatement[]) => {
+          await db
+            .prepare('UPDATE volunteer SET state = ? WHERE id = ?')
+            .bind('denied', id)
+            .run()
+          return target.batch(statements)
+        }
+      },
+    })
+    const response = await staff('DELETE', volunteerPath(id), undefined, LEAD)
+    env.DB = db
+    // Not said to be off the list.
+    expect(response.status).toBe(404)
+    const kept = await db
+      .prepare('SELECT last_name FROM volunteer WHERE id = ?')
+      .bind(id)
+      .first()
+    expect(kept).toEqual({ last_name: 'Mitchell' })
+  })
+
+  // The page open on their phone holds the races it loaded (`had`), which
+  // may be from before staff changed them: its save changes only what the
+  // volunteer changed there.
+  it("keeps what staff changed since the volunteer's page loaded", async () => {
+    const id = await sarahApproved()
+    await staff('PUT', crewJobPath('2027-03-20', id), {}, LEAD)
+    await staff('DELETE', crewJobPath('2027-03-06', id), {}, LEAD)
+    const stale = { ...SARAH, had: ['2027-03-06', '2027-03-13'] }
+    await signUp({ ...stale, races: ['2027-03-06'] }, 1)
+    const { mine } = await json(rider('GET', CREW_PATH, undefined, 1))
+    expect(mine.races).toEqual(['2027-03-20'])
+  })
+
+  it("takes back a race's reminders waiting for one who unpicks it", async () => {
+    const id = await sarahApproved()
+    for (const date of ['2027-03-06', '2027-03-13']) {
+      await env.DB.prepare(
+        `INSERT INTO push_alert (tag, topic, was, message, send_after)
+         VALUES (?, ?, '', '{}', ?)`,
+      )
+        .bind(
+          crewAlertTag(date, CrewReminder.AHEAD, id),
+          volunteerTopic(id),
+          NOW.toISOString(),
+        )
+        .run()
+    }
+    const had = ['2027-03-06', '2027-03-13']
+    await signUp({ ...SARAH, races: ['2027-03-06'], had }, 1)
+    const { results } = await env.DB.prepare(
+      'SELECT tag FROM push_alert ORDER BY id',
+    ).all<{ tag: string }>()
+    expect(results.map((row) => row.tag)).toEqual([
+      crewAlertTag('2027-03-06', CrewReminder.AHEAD, id),
+    ])
+  })
+
+  it('keeps the reminders of a race staff put them on since the page loaded', async () => {
+    env.VAPID_KEY = SITE_KEY
+    const id = await sarahApproved()
+    await staff('PUT', crewJobPath('2027-03-20', id), {}, LEAD)
+    await env.DB.prepare(
+      `INSERT INTO push_alert (tag, topic, was, message, send_after)
+       VALUES (?, ?, '', '{}', ?)`,
+    )
+      .bind(
+        crewAlertTag('2027-03-20', CrewReminder.AHEAD, id),
+        volunteerTopic(id),
+        NOW.toISOString(),
+      )
+      .run()
+    const had = ['2027-03-06', '2027-03-13']
+    await signUp({ ...SARAH, had }, 1)
+    const { results } = await env.DB.prepare(
+      'SELECT tag FROM push_alert ORDER BY id',
+    ).all<{ tag: string }>()
+    expect(results.map((row) => row.tag)).toEqual([
+      crewAlertTag('2027-03-20', PLACED_KIND, id),
+      crewAlertTag('2027-03-20', CrewReminder.AHEAD, id),
+    ])
+  })
+
+  it("takes back staff's word on a race they then change themselves", async () => {
+    env.VAPID_KEY = SITE_KEY
+    const id = await sarahApproved()
+    await staff('PUT', crewJobPath('2027-03-20', id), {}, LEAD)
+    await staff('DELETE', crewJobPath('2027-03-06', id), {}, LEAD)
+    const had = ['2027-03-13', '2027-03-20']
+    // Off Mar 20 and back on Mar 6, as they'd have it.
+    await signUp({ ...SARAH, races: ['2027-03-06', '2027-03-13'], had }, 1)
+    const { results } = await env.DB.prepare(
+      `SELECT tag FROM push_alert WHERE sent_to IS NULL AND is_done = 0`,
+    ).all<{ tag: string }>()
+    expect(results).toEqual([])
+  })
+
+  it('takes every race ticked from one signing up anew, whatever the page had', async () => {
+    const had = ['2027-03-06', '2027-03-13']
+    await signUp({ ...SARAH, had }, 1)
+    const { mine } = await json(rider('GET', CREW_PATH, undefined, 1))
+    expect(mine.races).toEqual(['2027-03-06', '2027-03-13'])
+  })
+
+  it('still takes every race from a page that sends none it had', async () => {
+    const id = await sarahApproved()
+    await staff('PUT', crewJobPath('2027-03-20', id), {}, LEAD)
+    await signUp({ ...SARAH, races: ['2027-03-06'] }, 1)
+    const { mine } = await json(rider('GET', CREW_PATH, undefined, 1))
+    expect(mine.races).toEqual(['2027-03-06'])
+  })
+
+  it('turns away races it had that are not dates', async () => {
+    await sarahApproved()
+    const bad = await signUp({ ...SARAH, had: ['soon'] }, 1)
+    expect(bad.status).toBe(400)
+    expect(await bad.json()).toEqual({ error: SignUpProblem.RACES })
   })
 
   it('is for staff only', async () => {
@@ -1868,6 +1994,19 @@ describe('a race lead hears when someone drops out near the day (user, 2026-12-3
     now = new Date('2027-03-10T18:00:00Z')
     await untick([])
     expect(await toLead()).toEqual([])
+  })
+
+  it('not when a page from before staff put them on saves without it', async () => {
+    await signUp({ ...SARAH, races: ['2027-03-13'] }, 1)
+    const row = await env.DB.prepare(
+      "SELECT id FROM volunteer WHERE first_name = 'Sarah'",
+    ).first<{ id: number }>()
+    now = new Date('2027-03-01T18:00:00Z')
+    await staff('PUT', crewJobPath('2027-03-06', row!.id), {}, LEAD)
+    await signUp({ ...SARAH, races: ['2027-03-13'], had: ['2027-03-13'] }, 1)
+    expect(await toLead()).toEqual([])
+    const { mine } = await json(rider('GET', CREW_PATH, undefined, 1))
+    expect(mine.races).toEqual(['2027-03-06', '2027-03-13'])
   })
 
   it('a week before is still the last week', async () => {

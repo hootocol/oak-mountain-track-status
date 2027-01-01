@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react'
 import {
   JOB_NAMES,
   formatPhone,
+  nationalDigits,
   type Job,
   type LeadCrew,
   type ListedVolunteer,
@@ -17,8 +18,9 @@ import { Sheet } from '../../components/Sheet'
 import { GroupEmail, NameLine, Part, Reach, Said } from './StaffingParts'
 import { StaffingWords as W } from './staffingWords'
 import {
-  ABOUT_LIST,
+  aboutAll,
   aboutDetails,
+  aboutRemoving,
   aboutVolunteer,
   type Staffing,
 } from './useStaffing'
@@ -32,7 +34,10 @@ type Show = (typeof Show)[keyof typeof Show]
 /** A volunteer found by `query`: part of their name, or of their number. */
 function matches(volunteer: ListedVolunteer, query: string) {
   const words = query.trim().toLowerCase()
-  const digits = query.replace(/\D/g, '')
+  // As the site keeps numbers: without the country's code, typed or not.
+  const digits = nationalDigits(
+    query.replace(/^\s*\+\s*1/, '').replace(/\D/g, ''),
+  )
   return (
     words === '' ||
     volunteer.name.toLowerCase().includes(words) ||
@@ -73,7 +78,12 @@ export function VolunteerList({ staffing }: { staffing: Staffing }) {
         {W.VOLUNTEERS}
       </h2>
       <div className="staffing">
-        <Said staffing={staffing} about={ABOUT_LIST} />
+        {/* Said of one whose sheet closed as they left the list. */}
+        {openId !== null &&
+          open === undefined &&
+          aboutAll(openId).map((about) => (
+            <Said key={about} staffing={staffing} about={about} />
+          ))}
         {error ? (
           <p className="staffing__error" role="alert">
             {error}
@@ -158,8 +168,8 @@ export function VolunteerList({ staffing }: { staffing: Staffing }) {
           onClose={() => setOpenId(null)}
         >
           <VolunteerSheet
-            // A fresh form for each volunteer, and after their details change.
-            key={`${open.id}-${open.name}-${open.phone}-${open.email}`}
+            // A fresh sheet for each volunteer.
+            key={open.id}
             volunteer={open}
             staffing={staffing}
           />
@@ -235,7 +245,9 @@ function VolunteerSheet({
             })}
           </ul>
         )}
-        {putOn === undefined ? (
+        {races.length === 0 ? (
+          <p className="muted">{W.NO_RACES_ON}</p>
+        ) : putOn === undefined ? (
           <p className="muted">{W.ON_EVERY_RACE}</p>
         ) : (
           <>
@@ -278,6 +290,7 @@ function VolunteerSheet({
         >
           {W.takeOffList(volunteer.firstName)}
         </button>
+        <Said staffing={staffing} about={aboutRemoving(volunteer.id)} />
       </Part>
       {asking && (
         <ConfirmDialog
