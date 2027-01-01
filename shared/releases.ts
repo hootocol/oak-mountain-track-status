@@ -44,6 +44,19 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.6',
+    date: '2027-01-01',
+    title: 'More room at the top',
+    improved: [
+      {
+        what: 'The Volunteer star now floats beside the track status, so the forecast sits higher on your phone.',
+      },
+      {
+        what: "When Moto suggests a bike size, it gives that size's height range beside it.",
+      },
+    ],
+  },
+  {
     version: '1.27.5',
     date: '2027-01-01',
     title: 'A better bike size chart',
