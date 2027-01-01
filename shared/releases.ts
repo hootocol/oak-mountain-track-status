@@ -44,6 +44,19 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.12',
+    date: '2027-01-01',
+    title: 'Sign up to volunteer just once',
+    improved: [
+      {
+        what: 'Signing up to volunteer on an iPhone: fill out the form once, then add the site to your Home Screen, and the app opens already signed up.',
+      },
+      {
+        what: 'Scanning the volunteer QR code now shows just the sign-up form; how to get the app comes after you join.',
+      },
+    ],
+  },
+  {
     version: '1.27.11',
     date: '2027-01-01',
     title: 'A test for signing up once',
