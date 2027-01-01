@@ -4,6 +4,7 @@ import { AlertsMode, type AlertsState } from '../pushAlerts'
 import { RIDER_ALERTS, type AlertsSource } from './alertsSources'
 import { ALERTS_FIRST_MS, ALERTS_SHOW_MS, useFloor, useTurns } from './bubbles'
 import { AlertsWords } from './alertsWords'
+import { GetTheApp } from './GetTheApp'
 import { BellIcon } from './icons'
 import { Sheet, type RevealFrom } from './Sheet'
 
@@ -181,14 +182,11 @@ function AlertsControls({
   return (
     <div>
       {state.mode === AlertsMode.INSTALL && (
-        <>
-          <p>{AlertsWords.INSTALL}</p>
-          <ol className="alerts__steps">
-            {AlertsWords.installSteps(source.app).map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-        </>
+        <GetTheApp
+          app={source.app}
+          lead={AlertsWords.GET_APP}
+          fallbackLead={AlertsWords.INSTALL}
+        />
       )}
       {state.mode === AlertsMode.UNSUPPORTED && (
         <p>{AlertsWords.UNSUPPORTED}</p>

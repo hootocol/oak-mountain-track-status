@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { SITE_APP } from '../../shared/adminApp'
 import type { CrewSeason } from '../../shared/crew'
 import { AlertsWords } from '../components/alertsWords'
+import { GetTheApp } from '../components/GetTheApp'
 import {
   AlertsMode,
   remindersNow,
@@ -59,15 +60,11 @@ export function VolunteerReminders({
   if (!on && mode === AlertsMode.INSTALL) {
     return (
       <section className="volunteer__reminders" aria-label={W.REMIND_ME}>
-        <p>{signedUp ? W.INSTALL_SIGNED_UP : W.INSTALL_FIRST}</p>
-        <ol>
-          {AlertsWords.installSteps(
-            SITE_APP.title,
-            signedUp ? W.INSTALL_SIGNED_UP_THERE : W.INSTALL_FIRST_THERE,
-          ).map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
+        <GetTheApp
+          app={SITE_APP.title}
+          lead={signedUp ? W.INSTALL_SIGNED_UP : W.INSTALL_FIRST}
+          there={signedUp ? W.INSTALL_SIGNED_UP_THERE : W.INSTALL_FIRST_THERE}
+        />
         {said}
       </section>
     )

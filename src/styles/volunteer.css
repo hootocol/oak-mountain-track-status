@@ -290,15 +290,6 @@
   margin: 0 0 0.6rem;
 }
 
-.volunteer__reminders ol {
-  margin: 0;
-  padding-left: 1.25rem;
-}
-
-.volunteer__reminders li + li {
-  margin-top: 0.4rem;
-}
-
 .volunteer__reminders .button {
   width: auto;
 }

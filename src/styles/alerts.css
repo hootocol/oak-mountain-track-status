@@ -11,6 +11,101 @@
   font-weight: 800;
 }
 
+/* An iPhone in Safari (user, 2027-01-01): one row of pictures, the first tap
+   marked. */
+.get-app__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+}
+
+.get-app__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.get-app__tap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border-radius: 10px;
+  background: #eef2f0;
+  color: var(--ink);
+}
+
+.get-app__tap .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.get-app__tap--first {
+  background: #fff8d9;
+  box-shadow: inset 0 0 0 3px var(--plate);
+}
+
+.get-app__then {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.get-app__have {
+  color: var(--muted);
+}
+
+/* At Safari's own button, below the page: the menu button sits about 117px
+   from the left from iOS 26, Share in the middle of the toolbar before. */
+.get-app__arrow {
+  position: fixed;
+  bottom: calc(0.25rem - var(--screen-drop, 0px));
+  z-index: 30;
+  /* Big enough to see at a glance (user, 2027-01-01: "Make the yellow arrow
+     bigger"). */
+  width: 3.5rem;
+  height: 4.725rem;
+  pointer-events: none;
+  animation: get-app-nudge 1.2s ease-in-out infinite;
+}
+
+.get-app__arrow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: var(--plate);
+  stroke: var(--pine-deep);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.get-app__arrow--menu {
+  left: calc(117px - 1.75rem);
+}
+
+.get-app__arrow--share {
+  left: calc(50% - 1.75rem);
+}
+
+/* The bell's pane over the volunteer page's card: one arrow, not two. */
+.get-app__arrow ~ .get-app__arrow {
+  display: none;
+}
+
+@keyframes get-app-nudge {
+  50% {
+    translate: 0 -12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .get-app__arrow {
+    animation: none;
+  }
+}
+
 .alerts__topics {
   display: grid;
   gap: 0.15rem;

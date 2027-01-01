@@ -3135,11 +3135,11 @@ describe("the admin page's bell (user, 2026-12-15)", () => {
     fakePush({ userAgent: IPHONE })
     const user = await open()
     const alerts = await pane(user)
+    // The admin app by its own name (D30), in the one row (user, 2027-01-01).
     expect(
-      alerts.getByText(
-        `Open ${ADMIN_APP.title} from your Home Screen and tap the bell to turn on alerts.`,
-      ),
+      alerts.getByText(AlertsWords.thenOpen(ADMIN_APP.title)),
     ).toBeVisible()
+    expect(alerts.getByText(AlertsWords.GET_APP)).toBeVisible()
     expect(alerts.queryByRole('button', { name: 'Turn on alerts' })).toBeNull()
   })
 

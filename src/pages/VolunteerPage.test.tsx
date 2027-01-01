@@ -21,6 +21,8 @@ import { VolunteerPage } from './VolunteerPage'
 import { VolunteerWords as W, leadWords } from './volunteerWords'
 import { PushPath } from '../../shared/alerts'
 import { AlertsWords } from '../components/alertsWords'
+import { SITE_APP } from '../../shared/adminApp'
+import { SafariBar } from '../homeScreen'
 import { PUSH_KEY } from '../test/fakeApi'
 import { FAKE_ENDPOINT, FAKE_KEYS, fakePush } from '../test/fakePush'
 
@@ -321,13 +323,18 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     expect(sent.some((call) => call.path === MY_REMINDERS_PATH)).toBe(false)
   })
 
-  it('tells an iPhone in Safari to sign up from the Home Screen first', async () => {
+  it('tells an iPhone in Safari to get the app first, in one row', async () => {
     fakePush({ userAgent: IPHONE })
     render(<VolunteerPage />)
     expect(await screen.findByText(W.INSTALL_FIRST)).toBeTruthy()
+    expect(screen.getByText(AlertsWords.rowSays[SafariBar.SHARE])).toBeTruthy()
+    // Then where to sign up: in the app (PLAN item 19).
     expect(
-      screen.getByText(new RegExp(`${W.INSTALL_FIRST_THERE}\\.$`)),
+      screen.getByText(
+        AlertsWords.thenOpen(SITE_APP.title, W.INSTALL_FIRST_THERE),
+      ),
     ).toBeTruthy()
+    expect(document.querySelector('.get-app__arrow--share')).not.toBeNull()
     // Not a reason to stop them signing up here.
     expect(screen.getByLabelText(W.FIRST_NAME)).toBeTruthy()
   })
@@ -338,6 +345,14 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     render(<VolunteerPage />)
     expect(await screen.findByText(W.INSTALL_SIGNED_UP)).toBeTruthy()
     expect(screen.queryByRole('button', { name: W.REMIND_ME })).toBeNull()
+    // The app can't see this sign-up, so it shows the form there: they sign
+    // up in the app, and aren't sent to a Remind me it won't show them.
+    const then = screen.getByText(
+      AlertsWords.thenOpen(SITE_APP.title, W.INSTALL_SIGNED_UP_THERE),
+    )
+    expect(then.textContent).toMatch(/to sign up there too\.$/)
+    // Nothing to delete (user, 2027-01-01), and no Remind me there yet.
+    expect(then.textContent).not.toMatch(/Remind me|off the list|again/)
   })
 
   it('says the race lead will call where a browser has no alerts', async () => {

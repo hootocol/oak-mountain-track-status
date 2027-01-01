@@ -9,6 +9,7 @@ import { PUSH_KEY, fakeSite, type FakeSite } from '../test/fakeApi'
 import { FAKE_ENDPOINT, FAKE_KEYS, fakePush } from '../test/fakePush'
 import { AlertsBell } from './AlertsBell'
 import { AlertsWords } from './alertsWords'
+import { SafariBar } from '../homeScreen'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -16,6 +17,20 @@ afterEach(() => {
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
+
+const IPHONE_26 = IPHONE.replace('18_2', '26_2').replace('18.2', '26.2')
+
+const IPHONE_CHROME =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1'
+
+const arrowAt = (bar: SafariBar) => `.get-app__arrow--${bar}`
+
+/** The row's pictures as shown: each one's words, and which is ringed. */
+const taps = (pane: HTMLElement) =>
+  [...pane.querySelectorAll('.get-app__tap')].map((tap) => ({
+    words: tap.textContent,
+    first: tap.classList.contains('get-app__tap--first'),
+  }))
 
 const ANDROID =
   'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
@@ -286,9 +301,59 @@ describe('getting alerts', () => {
     expect(push.asked).toBe(1)
   })
 
-  it('tells iPhone riders, step by step, to add the site to the Home Screen first', async () => {
+  it('tells iPhone riders in one row to get the app first, pointing at Share', async () => {
     fakeSite()
     fakePush({ supported: false, userAgent: IPHONE })
+    render(<AlertsBell />)
+    const pane = await panel()
+    expect(pane).toHaveTextContent(AlertsWords.GET_APP)
+    expect(
+      within(pane).getByText(AlertsWords.rowSays[SafariBar.SHARE]),
+    ).toBeInTheDocument()
+    expect(
+      within(pane).getByText(AlertsWords.thenOpen(SITE_APP.title)),
+    ).toBeInTheDocument()
+    expect(within(pane).getByText(AlertsWords.HAVE_IT)).toBeInTheDocument()
+    // The pictures: Share ringed first, then Add to Home Screen.
+    expect(taps(pane)).toEqual([
+      { words: AlertsWords.SHARE, first: true },
+      { words: AlertsWords.ADD, first: false },
+    ])
+    // No paragraphs of steps (user, 2027-01-01: "too long and confusing").
+    expect(pane).not.toHaveTextContent(AlertsWords.INSTALL)
+    expect(within(pane).queryAllByRole('listitem')).toHaveLength(0)
+    // The arrow at Safari's own Share button, gone once the pane closes.
+    expect(document.querySelector(arrowAt(SafariBar.SHARE))).not.toBeNull()
+    fireEvent.click(within(pane).getByRole('button', { name: 'Close' }))
+    expect(document.querySelector(arrowAt(SafariBar.SHARE))).toBeNull()
+    // Nothing to pick or turn on until then: it couldn't work.
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('points at the menu button beside the address from iOS 26', async () => {
+    fakeSite()
+    fakePush({ userAgent: IPHONE_26 })
+    render(<AlertsBell />)
+    const pane = await panel()
+    expect(
+      within(pane).getByText(AlertsWords.rowSays[SafariBar.MENU]),
+    ).toBeInTheDocument()
+    // The menu button ringed first (it has no words in Safari either).
+    expect(taps(pane)).toEqual([
+      { words: '', first: true },
+      { words: AlertsWords.MORE, first: false },
+      { words: AlertsWords.ADD, first: false },
+    ])
+    expect(document.querySelector(arrowAt(SafariBar.MENU))).not.toBeNull()
+    expect(document.querySelector(arrowAt(SafariBar.SHARE))).toBeNull()
+    // Even where Safari itself seems to offer alerts: nothing to turn on.
+    expect(within(pane).queryByRole('checkbox')).toBeNull()
+    expect(within(pane).queryByRole('button', { name: /alerts/i })).toBeNull()
+  })
+
+  it('gives the written steps, and no arrow, where Share could be anywhere', async () => {
+    fakeSite()
+    fakePush({ userAgent: IPHONE_CHROME })
     render(<AlertsBell />)
     const pane = await panel()
     expect(pane).toHaveTextContent(AlertsWords.INSTALL)
@@ -296,21 +361,8 @@ describe('getting alerts', () => {
     expect(steps.map((step) => step.textContent)).toEqual([
       ...AlertsWords.installSteps(SITE_APP.title),
     ])
-    // Nothing to pick or turn on until then: it couldn't work.
+    expect(document.querySelector('.get-app__arrow')).toBeNull()
     expect(within(pane).queryByRole('checkbox')).toBeNull()
-    expect(within(pane).queryByRole('button', { name: /alerts/i })).toBeNull()
-  })
-
-  it('gives iPhone riders the steps even where Safari itself offers alerts', async () => {
-    fakeSite()
-    fakePush({ userAgent: IPHONE })
-    render(<AlertsBell />)
-    const pane = await panel()
-    expect(within(pane).getAllByRole('listitem')).toHaveLength(
-      AlertsWords.installSteps(SITE_APP.title).length,
-    )
-    expect(within(pane).queryByRole('checkbox')).toBeNull()
-    expect(within(pane).queryByRole('button', { name: /alerts/i })).toBeNull()
   })
 
   it('lets iPhone riders turn alerts on once the site is opened from the Home Screen', async () => {

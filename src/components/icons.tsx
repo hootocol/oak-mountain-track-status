@@ -337,4 +337,39 @@ export function CloseIcon() {
   )
 }
 
-/** Moto (D31): a yellow number plate with a smile. In colour, not the text's. */
+/** Safari's page menu, at the left of the address from iOS 26. */
+export function SafariMenuIcon() {
+  return (
+    <Icon>
+      <path d="M4 7h16M4 12h16M4 17h10" />
+    </Icon>
+  )
+}
+
+/** The iPhone's Share: a box with an arrow out of its top. */
+export function ShareIcon() {
+  return (
+    <Icon>
+      <path d="M12 14V3M8 7l4-4 4 4M8 10H6v11h12V10h-2" />
+    </Icon>
+  )
+}
+
+/** The iPhone's Add to Home Screen: a plus in a rounded square. */
+export function AddSquareIcon() {
+  return (
+    <Icon>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+      <path d="M12 8v8M8 12h8" />
+    </Icon>
+  )
+}
+
+/** The share sheet's More: three dots. */
+export function MoreIcon() {
+  return (
+    <Icon>
+      <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="3" />
+    </Icon>
+  )
+}

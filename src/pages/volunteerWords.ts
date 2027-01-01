@@ -65,14 +65,13 @@ export const VolunteerWords = {
     "This browser can't get reminders, so your race lead will call you instead.",
   REMINDERS_BLOCKED:
     "Alerts are blocked for this site. To get reminders, allow notifications for this site in your browser's settings.",
-  INSTALL_FIRST:
-    'On an iPhone or iPad, reminders only work from the Home Screen. Add this site to your Home Screen first, then sign up from there:',
+  /** Short (user, 2027-01-01); how to get the app follows (GetTheApp). */
+  INSTALL_FIRST: 'Reminders come through the app. Get it first:',
   INSTALL_FIRST_THERE:
     'tap Volunteer at a race at the bottom of the page to sign up',
-  INSTALL_SIGNED_UP:
-    'On an iPhone or iPad, reminders only work from the Home Screen. Add this site to your Home Screen:',
+  INSTALL_SIGNED_UP: 'Reminders come through the app. Get it:',
   INSTALL_SIGNED_UP_THERE:
-    "tap Volunteer at a race at the bottom of the page, then Remind me. If your races aren't there, sign up there again, then take this sign-up off the list here",
+    'tap Volunteer at a race at the bottom of the page to sign up there too',
   REMINDERS_FAILED: "Reminders didn't turn on. Try again in a minute.",
   NO_RACES: 'No races are on the schedule yet. Check back soon.',
   FIRST_NAME: 'First name',
