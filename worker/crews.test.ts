@@ -165,7 +165,7 @@ const KIM = () => ({
 })
 
 describe("a race lead's crews (PLAN item 19)", () => {
-  it('shows a race lead every race on from today, with full names and numbers (user, 2027-01-01: "Race leads should see all races")', async () => {
+  it('shows a race lead every race on from today, with full names and numbers (user, 2026-12-31: "Race leads should see all races")', async () => {
     // Kim gets the site's reminders; Pat doesn't, so the lead calls.
     await env.DB.batch([
       env.DB.prepare(
@@ -289,7 +289,7 @@ describe("a race lead's crews (PLAN item 19)", () => {
     expect(await jobOf('2027-03-06', vols.Kim)).toBeNull()
   })
 
-  it('lets a race lead give jobs on any race, as admins and the operator do (user, 2027-01-01: "See, call and give jobs")', async () => {
+  it('lets a race lead give jobs on any race, as admins and the operator do (user, 2026-12-31: "See, call and give jobs")', async () => {
     const got = await json(setJob('2027-03-20', vols.Kim, 'gate'))
     expect(await jobOf('2027-03-20', vols.Kim)).toBe('gate')
     expect(got.races[1].crew[0].job).toBe('gate')

@@ -44,6 +44,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.1',
+    date: '2026-12-31',
+    title: 'Race crews in one place',
+    improved: [
+      {
+        what: 'For track staff: tapping a race opens its race lead, every crew position to fill and the volunteers who could help, all in one place. Race leads can fill the crew of every race.',
+      },
+    ],
+  },
+  {
     version: '1.27.0',
     date: '2026-12-31',
     title: 'Easier volunteer sign-up',

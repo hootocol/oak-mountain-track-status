@@ -111,7 +111,7 @@ export const levelWords = (race: Pick<CrewRace, 'lead' | 'level' | 'short'>) =>
 
 /**
  * How much help a race's crew gives it, whoever leads it: staff see the
- * lead on a line of its own (user, 2027-01-01).
+ * lead on a line of its own (user, 2026-12-31).
  */
 export function crewWords(race: Pick<CrewRace, 'level' | 'short'>) {
   switch (race.level) {

@@ -13,7 +13,7 @@ import {
 } from './crew'
 import { CrewAnswer } from './crewReminders'
 
-describe('a race\'s positions, to fill one by one (user, 2027-01-01: "Fill positions instead")', () => {
+describe('a race\'s positions, to fill one by one (user, 2026-12-31: "Fill positions instead")', () => {
   const member = (
     id: number,
     job: Job | null,

@@ -31,7 +31,7 @@ const POSITION_NAMES = POSITIONS.map((job, i) => {
   return same === 1 ? JOB_NAMES[job] : `${JOB_NAMES[job]} ${nth}`
 })
 
-/** A race's crew and lead, on its line of the races list (user, 2027-01-01). */
+/** A race's crew and lead, on its line of the races list (user, 2026-12-31). */
 export function StaffLines({ race }: { race: LeadCrew | undefined }) {
   if (!race) return null
   return (
@@ -43,7 +43,7 @@ export function StaffLines({ race }: { race: LeadCrew | undefined }) {
 }
 
 /**
- * A race's staffing, in its sheet (user, 2027-01-01: "I don't like
+ * A race's staffing, in its sheet (user, 2026-12-31: "I don't like
  * managing the race in one interface and managing volunteers in another
  * interface and managing race leads in a third"; PLAN D59): its lead, its
  * crew in their positions, and the volunteers who could help.
@@ -472,7 +472,7 @@ function AnswerBadge({
 }
 
 /**
- * A race lead's page (user, 2027-01-01: "Race leads should see all races"):
+ * A race lead's page (user, 2026-12-31: "Race leads should see all races"):
  * new volunteers, then every race, each opening its sheet to fill its
  * positions and set its lead, though not its times.
  */

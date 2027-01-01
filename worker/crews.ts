@@ -23,7 +23,7 @@ import { Problem, allow, body, reply } from './routes/http'
 /**
  * Every race's crew for staff (PLAN item 19): full names, numbers, likes
  * and jobs. Race leads see and fill every race, as admins and the operator
- * do (user, 2027-01-01: "Race leads should see all races"; "See, call and
+ * do (user, 2026-12-31: "Race leads should see all races"; "See, call and
  * give jobs"; PLAN D59). A denied volunteer isn't crew, and a race that
  * isn't on has none.
  */

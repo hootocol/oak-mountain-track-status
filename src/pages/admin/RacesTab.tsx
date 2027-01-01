@@ -93,7 +93,7 @@ export function RacesTab({
   problem: Problem | null
 }) {
   const { reply, today, busy, update, change, refuse, tell } = tools
-  // Each race's lead and crew, in its sheet (user, 2027-01-01; PLAN D59).
+  // Each race's lead and crew, in its sheet (user, 2026-12-31; PLAN D59).
   const staffing = useStaffing()
   const openRace = (race: Race) => {
     staffing.refresh()

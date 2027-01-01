@@ -108,7 +108,7 @@ export function crewLevel(jobs: readonly (Job | null)[]): CrewCount {
 
 /**
  * Every position at a race, a full crew's, most needed first with the
- * corners together: what staff fill one by one (user, 2027-01-01: "Fill
+ * corners together: what staff fill one by one (user, 2026-12-31: "Fill
  * positions instead"; PLAN D59).
  */
 const FULL_CREW = TIERS.flat()

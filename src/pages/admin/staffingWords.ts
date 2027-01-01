@@ -1,6 +1,6 @@
 /**
  * A race's staffing words, all in the race's sheet: its lead, its crew's
- * positions and who could help (user, 2027-01-01: "I don't like managing
+ * positions and who could help (user, 2026-12-31: "I don't like managing
  * the race in one interface and managing volunteers in another interface
  * and managing race leads in a third"; mockup "A race, all in one place";
  * PLAN D59).

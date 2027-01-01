@@ -3763,7 +3763,7 @@ describe('people on the admin page (PLAN item 20)', () => {
     expect(
       await screen.findByRole('region', { name: NewVolunteerWords.TITLE }),
     ).toBeTruthy()
-    // And every race, to open and fill (user, 2027-01-01; PLAN D59).
+    // And every race, to open and fill (user, 2026-12-31; PLAN D59).
     expect(await screen.findByRole('region', { name: W.RACES })).toBeTruthy()
   })
 })
@@ -3826,7 +3826,7 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
   })
 })
 
-describe('a race, all in one place (user, 2027-01-01; PLAN D59)', () => {
+describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
   const DATE = '2026-12-19'
   const WHEN = 'Saturday, December 19'
   const KIM = {
@@ -4510,7 +4510,7 @@ describe('a race, all in one place (user, 2027-01-01; PLAN D59)', () => {
     ).toBeTruthy()
   })
 
-  describe('for a race lead (user, 2027-01-01: "Race leads should see all races")', () => {
+  describe('for a race lead (user, 2026-12-31: "Race leads should see all races")', () => {
     /** Chris, a race lead, signed in. */
     async function leadSees(start: Partial<FakeSite> = staffed()) {
       window.history.pushState(null, '', Path.ADMIN)
