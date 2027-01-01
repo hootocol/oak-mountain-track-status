@@ -52,8 +52,8 @@
     <!--
       A test for the track's operator (user, 2027-01-01: "Test it on my
       iPhone"): does an iPhone carry a site's cookies into the Home Screen
-      app when it's added? It keeps two made-up marks in cookies, one that
-      lasts a year and one that ends with the browser, and one in storage.
+      app when it's added? It keeps two made-up marks in cookies, one meant to
+      last (Safari keeps it a week at most) and one that ends with the browser, and one in storage.
       The cookies go only to this page, which ignores them.
     -->
     <h1>Home Screen app test</h1>
@@ -67,8 +67,8 @@
       </p>
       <p class="answer" id="blocked" hidden>
         This Safari didn't keep the mark, so the test can't run. Check that
-        cookies aren't blocked (Settings, Apps, Safari) and that this isn't a
-        Private tab, then tap the button again.
+        cookies aren't blocked (Settings, Apps, Safari), then tap the button
+        again.
       </p>
       <p class="small" id="saved"></p>
     </div>
@@ -90,19 +90,26 @@
           .find((pair) => pair.startsWith(name + '='))
           ?.slice(name.length + 1)
       const here = (value) => (value ? 'here' : 'not here')
+      const stored = () => {
+        try {
+          return localStorage.getItem(STORED)
+        } catch {
+          return null
+        }
+      }
       const report = () =>
-        'Cookie for a year: ' +
+        'Lasting cookie: ' +
         here(cookie(YEAR)) +
         '. Cookie for the visit: ' +
         here(cookie(SESSION)) +
         '. Storage: ' +
-        here(localStorage.getItem(STORED)) +
+        here(stored()) +
         '.'
       if (inApp) {
         document.getElementById('app').hidden = false
         document.getElementById('result').textContent = cookie(YEAR)
-          ? 'Yes: the mark from Safari came into the app.'
-          : 'No: the app started without the mark from Safari.'
+          ? 'Yes: the lasting cookie from Safari came into the app.'
+          : "No: the lasting cookie from Safari didn't come into the app."
         document.getElementById('detail').textContent = report()
       } else {
         document.getElementById('safari').hidden = false
@@ -114,7 +121,7 @@
           try {
             localStorage.setItem(STORED, mark)
           } catch {
-            // Storage off: the report says so.
+            // Storage off: the report says it's not here.
           }
           // Said marked only once it's read back.
           const kept = cookie(YEAR) === mark
