@@ -19,7 +19,7 @@ interface Props {
   now: Date
   /** When the status shown was loaded; null until it has. */
   checkedAt: string | null
-  /** What sits at its foot once the status is in: the volunteer star. */
+  /** What floats beside the word once the status is in: the volunteer star. */
   beside?: ReactNode
 }
 
@@ -47,23 +47,29 @@ function Chip({ children }: { children: string }) {
   )
 }
 
-/** The foot of the status: when it was set, and what sits beside it. */
-function Foot({ chip, beside }: { chip?: string | null; beside: ReactNode }) {
-  if (!chip && !beside) return null
+/** The foot of the status: when it was set. */
+function Foot({ chip }: { chip?: string | null }) {
+  if (!chip) return null
   return (
     <div className="hero__foot">
-      {chip && <Chip>{chip}</Chip>}
-      {beside}
+      <Chip>{chip}</Chip>
     </div>
   )
 }
 
-function Word({ children }: { children: string }) {
+/**
+ * The status word, with what floats beside it (user, 2027-01-01: the star
+ * takes no room of its own). After the word, so the status is heard first.
+ */
+function Word({ children, beside }: { children: string; beside: ReactNode }) {
   return (
-    <h1 id="status-word" className="hero__word">
-      <span className="sr-only">Track status: </span>
-      {children}
-    </h1>
+    <div className="hero__head">
+      <h1 id="status-word" className="hero__word">
+        <span className="sr-only">Track status: </span>
+        {children}
+      </h1>
+      {beside}
+    </div>
   )
 }
 
@@ -103,10 +109,9 @@ export function StatusHero({
     return (
       <section className="hero" aria-labelledby="status-word">
         {day}
-        <Word>{note ? MakeupWords.RACE_DAY : 'Race day!'}</Word>
+        <Word beside={beside}>{note ? MakeupWords.RACE_DAY : 'Race day!'}</Word>
         {note && <p className="hero__why">{note}</p>}
         <TimeSlots slots={raceSlots(view.race)} label="Today's times" tiles />
-        <Foot beside={beside} />
       </section>
     )
   }
@@ -116,7 +121,7 @@ export function StatusHero({
     return (
       <section className="hero" aria-labelledby="status-word">
         {day}
-        <Word>{`Practice ${practiceWhen(practice)}!`}</Word>
+        <Word beside={beside}>{`Practice ${practiceWhen(practice)}!`}</Word>
         <TimeSlots
           slots={[
             { time: practice.start, what: 'Practice starts', note: '' },
@@ -125,7 +130,6 @@ export function StatusHero({
           label="Today's times"
           tiles
         />
-        <Foot beside={beside} />
       </section>
     )
   }
@@ -134,7 +138,7 @@ export function StatusHero({
     return (
       <section className="hero" aria-labelledby="status-word">
         {day}
-        <Word>Closed</Word>
+        <Word beside={beside}>Closed</Word>
         <p className="hero__why">{CLOSURE_REASON[view.reason]}.</p>
         {view.noPractice && (
           <p className="hero__why hero__why--no-practice">
@@ -142,7 +146,7 @@ export function StatusHero({
           </p>
         )}
         <p className="hero__sub">Check back later.</p>
-        <Foot chip={updated} beside={beside} />
+        <Foot chip={updated} />
       </section>
     )
   }
@@ -150,7 +154,7 @@ export function StatusHero({
   return (
     <section className="hero" aria-labelledby="status-word">
       {day}
-      <Word>Open</Word>
+      <Word beside={beside}>Open</Word>
       {view.kind === TrackView.NO_PRACTICE ? (
         <>
           <p className="hero__why hero__why--no-practice">
@@ -164,7 +168,7 @@ export function StatusHero({
           <p className="hero__sub">It's a great day to spend at the track.</p>
         </>
       )}
-      <Foot chip={updated} beside={beside} />
+      <Foot chip={updated} />
     </section>
   )
 }

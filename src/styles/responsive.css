@@ -96,11 +96,6 @@
     width: 100%;
   }
 
-  /* Not lifted into the status line when it wraps under it. */
-  .volunteer-star {
-    margin-top: 0;
-  }
-
   /* Admin buttons that fit their words. */
   .admin__messages .button {
     display: inline-block;
@@ -144,6 +139,14 @@
   @media (max-width: 24rem) {
     .admin-nav {
       font-size: 0.6rem;
+    }
+  }
+
+  /* The smallest phones: a smaller star, so "Race day!" keeps its last
+     letters (review, 2027-01-01). */
+  @media (max-width: 21rem) {
+    .volunteer-star {
+      font-size: 0.85rem;
     }
   }
 
@@ -212,12 +215,12 @@
   }
 
   .volunteer-star {
-    font-size: 1.75rem;
+    font-size: 1.4rem;
   }
 
-  /* On a very wide screen, near the status line, not the far edge. */
-  .hero__foot {
-    max-width: 40rem;
+  /* On a very wide screen, near the word, not the far edge. */
+  .hero__head {
+    max-width: 44rem;
   }
 
   .scene {

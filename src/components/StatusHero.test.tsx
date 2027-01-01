@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { TrackStatus, TrackView } from '../../shared/track'
 import { StatusHero } from './StatusHero'
@@ -22,6 +22,42 @@ function hero(checkedAt: string) {
     />,
   )
 }
+
+// The volunteer star floats beside the status word, so it takes no room of
+// its own (user, 2027-01-01: "I don't think it should take up any"): it
+// sits with the word, never in a row under the status line. Read after the
+// word, so the status is still heard first.
+describe('what sits beside the status (user, 2027-01-01)', () => {
+  const views = [
+    { kind: TrackView.OPEN },
+    { kind: TrackView.CLOSED, reason: TrackStatus.CLOSED_WET },
+  ] as const
+  for (const view of views) {
+    it(`sits with the status word, not under the status line (${view.kind})`, () => {
+      const { container } = render(
+        <StatusHero
+          view={view}
+          status={STATUS}
+          error={null}
+          now={NOW}
+          checkedAt="2026-12-19T13:42:00Z"
+          beside={<a href="/volunteer">Volunteer</a>}
+        />,
+      )
+      const word = screen.getByRole('heading', { name: /^Track status:/ })
+      const head = word.parentElement!
+      expect(head).toHaveClass('hero__head')
+      expect(within(head).getByRole('link', { name: 'Volunteer' })).toBe(
+        head.lastElementChild,
+      )
+      expect(container.querySelector('.hero__foot a')).toBeNull()
+      // The status line stays where it was.
+      expect(container.querySelector('.hero__foot')).toHaveTextContent(
+        'Status since yesterday at 9:00 am',
+      )
+    })
+  }
+})
 
 describe("the status's day (user, 2026-12-30)", () => {
   it('says today when the status was checked today', () => {

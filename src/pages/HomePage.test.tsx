@@ -1025,27 +1025,37 @@ describe('the volunteer star (user, 2026-12-31)', () => {
     expect(star).toHaveTextContent('My racesSee or change')
   })
 
-  /** The star, and that it comes after today's times. */
-  async function starAfterTheTimes() {
-    const star = await within(await status()).findByRole('link', {
+  /**
+   * The star, and that it floats beside the status word, read after it and
+   * before today's times (user, 2027-01-01: it takes no room of its own).
+   */
+  async function starBesideTheWord() {
+    const region = await status()
+    const star = await within(region).findByRole('link', {
       name: 'Volunteer: help run races',
+    })
+    const word = within(region).getByRole('heading', {
+      name: /^Track status:/,
     })
     const times = screen.getByRole('list', { name: "Today's times" })
     expect(
-      times.compareDocumentPosition(star) & Node.DOCUMENT_POSITION_FOLLOWING,
+      word.compareDocumentPosition(star) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      star.compareDocumentPosition(times) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   }
 
-  it('stays on race day, after the times', async () => {
+  it('stays on race day, beside the word', async () => {
     fakeSite({
       status: { status: TrackStatus.OPEN, changedAt: '2026-12-01T13:42:00Z' },
       races: [{ date: '2026-12-19', ...RACE }],
     })
     render(<HomePage />)
-    await starAfterTheTimes()
+    await starBesideTheWord()
   })
 
-  it('stays on a practice night, after the times', async () => {
+  it('stays on a practice night, beside the word', async () => {
     fakeSite({
       status: { status: TrackStatus.OPEN, changedAt: '2026-12-01T13:42:00Z' },
       practice: {
@@ -1056,7 +1066,7 @@ describe('the volunteer star (user, 2026-12-31)', () => {
       },
     })
     render(<HomePage />)
-    await starAfterTheTimes()
+    await starBesideTheWord()
   })
 
   it('stays when the track is closed', async () => {

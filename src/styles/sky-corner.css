@@ -30,7 +30,7 @@
 
 /* The tap target over the picture's strongest part; it takes you to the
    weather. It comes after the status, so at the same level it's in front of
-   it; whatever comes after it with something to tap (the retry message, the
+   it, all but the volunteer star, a level up; whatever comes after it with something to tap (the retry message, the
    track forecast, the next race's card on wide screens) is in front of it. */
 .sky-corner__tap {
   position: absolute;
