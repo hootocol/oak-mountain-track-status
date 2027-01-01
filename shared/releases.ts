@@ -44,6 +44,21 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.9',
+    date: '2027-01-01',
+    title: 'Why volunteers use the app',
+    improved: [
+      {
+        what: 'The volunteer page says why to volunteer from the app: your races are one tap away, and it reminds you before each one.',
+      },
+    ],
+    fixed: [
+      {
+        what: 'On an iPhone, the yellow arrow showing how to add the site to your Home Screen no longer stays on screen when you scroll the steps away.',
+      },
+    ],
+  },
+  {
     version: '1.27.8',
     date: '2027-01-01',
     title: 'The rain the forecasters expect',
