@@ -151,13 +151,16 @@ function LaterRace({ race }: { race: Race }) {
         {formatShortDate(race.date)}
         {!off && points && ` · ${points}`}
       </span>
-      <span className="next-race__name">{name ?? RaceWords.LOCAL}</span>
+      {/* Its clinics by its name, not among the times (user, 2026-12-31). */}
+      <span className="next-race__name">
+        {name ?? RaceWords.LOCAL}
+        {!off && <ClinicTags race={race} />}
+      </span>
       {off ? (
         <span className="next-race__times race-off">{off}</span>
       ) : (
         <>
           <span className="next-race__times">
-            <ClinicTags race={race} />
             <b>
               <abbr title={RaceWords.PRACTICE} aria-hidden="true">
                 {PRACTICE_SHORT}

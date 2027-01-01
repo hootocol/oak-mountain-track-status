@@ -512,8 +512,10 @@
   text-decoration: none;
 }
 
-.next-race__times .tag {
-  margin: 0 0.5rem 0 0;
+/* Beside the race's name: a space already parts them, so less margin. */
+.next-race__name .tag {
+  margin-left: 0.25rem;
+  vertical-align: 0.1em;
 }
 
 .next-race > .button {

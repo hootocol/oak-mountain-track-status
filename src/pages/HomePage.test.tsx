@@ -412,9 +412,9 @@ describe('coming up', () => {
     expect(races[0]).toHaveTextContent('Today')
     expect(races[0]).toHaveTextContent('9:00 amPractice & registration')
     expect(races[1]).toHaveTextContent('Sat, Jan 9')
-    // A later race: its date, then practice & registration as P/R, then
-    // when racing starts, then its points, each on its own line, the
-    // labels bold (user, 2026-12-14).
+    // A later race: its date and points, its name, then practice &
+    // registration as P/R, then when racing starts, each on its own line,
+    // the labels bold (user, 2026-12-14 and 2026-12-15).
     const lines = within(races[1]).getAllByText(/./, {
       selector: '.next-race__date, .next-race__name, .next-race__times',
     })
