@@ -44,6 +44,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.7',
+    date: '2027-01-01',
+    title: 'Rainy days show up again',
+    fixed: [
+      {
+        what: "The Track forecast could miss a storm the weather models disagreed on. It now goes by the Weather Service's own blend of forecasts, so rainy days show up.",
+      },
+    ],
+  },
+  {
     version: '1.27.6',
     date: '2027-01-01',
     title: 'More room at the top',
