@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { VOLUNTEER_LINK } from './pages/volunteerWords'
 import { TRACK_ADDRESS } from '../shared/place'
 import { VersionPlate } from './components/VersionPlate'
 import { HolidaySky } from './components/HolidayScene'
@@ -123,7 +124,7 @@ function RiderSite({ path }: { path: string }) {
             </p>
             <p>
               <Link to={Path.VOLUNTEER} className="site-footer__link">
-                Volunteer at a race
+                {VOLUNTEER_LINK}
               </Link>
             </p>
             <p>

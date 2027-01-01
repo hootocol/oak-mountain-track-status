@@ -4,6 +4,9 @@ import { CrewLevel, type CrewRace } from '../../shared/crew'
  * The volunteer page's words (PLAN item 19; mockups agreed 2026-12-30 and
  * 2026-12-31: the form first, then the races a month at a time).
  */
+/** The footer's link to the volunteer page, named in the card's steps too. */
+export const VOLUNTEER_LINK = 'Volunteer at a race'
+
 export const VolunteerWords = {
   TITLE: 'Volunteer at Oak Mountain BMX',
   INTRO:
@@ -77,7 +80,7 @@ export const VolunteerWords = {
    * test): elsewhere, the volunteer page, which shows the sign-up or the form
    * (review, 2027-01-01).
    */
-  INSTALL_ELSEWHERE_THERE: 'tap Volunteer at a race at the bottom of the page',
+  INSTALL_ELSEWHERE_THERE: `tap ${VOLUNTEER_LINK} at the bottom of the page`,
   /**
    * The sign-up comes along only into an app added after it (PLAN, "Sign up
    * once"): one already on the Home Screen signs up there too (review,
