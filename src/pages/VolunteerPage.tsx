@@ -542,7 +542,6 @@ export function VolunteerPage() {
               {W.BACK}
             </button>
           )}
-          <p className="volunteer__hint">{W.AGE}</p>
         </form>
       </div>
     </div>

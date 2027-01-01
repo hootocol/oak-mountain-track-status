@@ -548,6 +548,12 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     ).toBeInTheDocument()
   })
 
+  it('says nothing about age on the sign-up (user, 2026-12-31: "This text needs to go")', async () => {
+    render(<VolunteerPage />)
+    expect(await screen.findByLabelText('First name')).toBeInTheDocument()
+    expect(screen.queryByText(/18 or older|teenager/)).toBeNull()
+  })
+
   it('shows a returning volunteer their details and races, to confirm or change', async () => {
     season = { ...season, mine: SARAH }
     const user = userEvent.setup()

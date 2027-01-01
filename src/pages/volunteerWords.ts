@@ -89,7 +89,6 @@ export const VolunteerWords = {
   CHECK_AGAIN: 'Try the check again',
   CHECK_WAITING: 'Waiting for the check',
   SAVING: 'Saving…',
-  AGE: 'You need to be 18 or older; a parent signs up a teenager.',
   NO_KEY:
     "This browser doesn't keep anything for the site, so it can't sign you up. Try another browser, or turn off private browsing.",
   LEAVE: 'Take me off the volunteer list',
