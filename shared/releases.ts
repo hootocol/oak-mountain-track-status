@@ -44,6 +44,16 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.27.11',
+    date: '2027-01-01',
+    title: 'A test for signing up once',
+    improved: [
+      {
+        what: "For track staff: a short test for the site's operator, to find how a volunteer who signs up in Safari can have their sign-up carried into the app, so nobody fills out the form twice.",
+      },
+    ],
+  },
+  {
     version: '1.27.10',
     date: '2027-01-01',
     title: 'Easier to spot how to get the app',
