@@ -44,6 +44,19 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.28.0',
+    date: '2027-01-01',
+    title: 'Race leads can help every volunteer',
+    improved: [
+      {
+        what: 'Volunteers: if track staff put you on a race or take you off one, your phone tells you, when you turned on reminders.',
+      },
+      {
+        what: 'For track staff: race leads and admins have a Volunteers list on the Races page to find anyone, fix their details, and put them on or take them off a race or the list.',
+      },
+    ],
+  },
+  {
     version: '1.27.12',
     date: '2027-01-01',
     title: 'Sign up to volunteer just once',
