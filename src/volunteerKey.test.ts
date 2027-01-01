@@ -52,6 +52,13 @@ describe('a sign-up carried into the Home Screen app', () => {
     document.cookie = `x${VOLUNTEER_COOKIE}=; max-age=0; path=/`
   })
 
+  // Only this site, over https, can set it (review, 2027-01-01).
+  it('takes only a cookie the browser kept as https-only', () => {
+    expect(VOLUNTEER_COOKIE.startsWith('__Host-')).toBe(true)
+    document.cookie = `${VOLUNTEER_COOKIE}=${SECRET}; path=/`
+    expect(volunteerKey()).not.toBe(SECRET)
+  })
+
   it('makes its own with no cookie', () => {
     expect(volunteerKey()).toMatch(/^[A-Za-z0-9_-]{43}$/)
   })

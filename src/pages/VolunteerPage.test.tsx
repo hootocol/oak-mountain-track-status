@@ -484,6 +484,22 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     expect(screen.queryByText(AlertsWords.HAVE_IT)).toBeNull()
   })
 
+  // Chrome on an iPhone gets the written steps: the copy into the app is
+  // proven only for Safari (review, 2027-01-01).
+  it('tells an iPhone in another browser to find the sign-up on the volunteer page', async () => {
+    fakePush({ userAgent: IPHONE.replace('Version/18.2 ', 'CriOS/131.0 ') })
+    season = { ...season, mine: SARAH }
+    render(<VolunteerPage />)
+    expect(
+      await screen.findByText(
+        AlertsWords.thenOpen(SITE_APP.title, W.INSTALL_ELSEWHERE_THERE),
+      ),
+    ).toBeTruthy()
+    expect(document.querySelector('.get-app__arrow')).toBeNull()
+    expect(screen.queryByText(/already signed up/)).toBeNull()
+    expect(screen.getByText(W.HAVE_IT)).toBeTruthy()
+  })
+
   it('says the race lead will call where a browser has no alerts', async () => {
     fakePush({ supported: false })
     season = { ...season, mine: SARAH }

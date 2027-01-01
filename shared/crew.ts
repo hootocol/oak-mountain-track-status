@@ -197,8 +197,8 @@ export const VOLUNTEER_HEADER = 'X-Volunteer'
  * added, but none of Safari's storage (the user's test, 2027-01-01), so the
  * app finds a sign-up made in Safari and nobody fills in the form twice.
  * `__Host-`: a browser takes it only from this site over https, for the whole
- * site, so no plain-http answer or other site can plant one to be adopted
- * (review, 2027-01-01).
+ * site, so no plain-http answer, other site or subdomain can plant one to be
+ * adopted (review, 2027-01-01).
  */
 export const VOLUNTEER_COOKIE = '__Host-omx_volunteer'
 /** How long it lasts from each visit: the most a browser keeps one. */

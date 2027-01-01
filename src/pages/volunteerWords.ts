@@ -73,6 +73,12 @@ export const VolunteerWords = {
   INSTALL: 'Get a reminder before each race, with your races one tap away:',
   INSTALL_THERE: "tap My races. You're already signed up there",
   /**
+   * The copy into the app is proven only for Safari on an iPhone (the user's
+   * test): elsewhere, the volunteer page, which shows the sign-up or the form
+   * (review, 2027-01-01).
+   */
+  INSTALL_ELSEWHERE_THERE: 'tap Volunteer at a race at the bottom of the page',
+  /**
    * The sign-up comes along only into an app added after it (PLAN, "Sign up
    * once"): one already on the Home Screen signs up there too (review,
    * 2027-01-01).

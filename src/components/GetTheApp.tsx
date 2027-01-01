@@ -67,6 +67,7 @@ export function GetTheApp({
   lead,
   fallbackLead = lead,
   there,
+  fallbackThere = there,
   haveIt,
 }: {
   /** The app's name on the Home Screen. */
@@ -74,8 +75,10 @@ export function GetTheApp({
   lead: string
   /** Above the written steps, where they're given instead. */
   fallbackLead?: string
-  /** The written steps' last words: what to do in the app. */
+  /** The last words: what to do in the app. */
   there?: string
+  /** The written steps' last words, where they differ. */
+  fallbackThere?: string
   /** For one who already has the app, where "Just open it" isn't all. */
   haveIt?: string
 }) {
@@ -90,7 +93,7 @@ export function GetTheApp({
       <>
         <p>{fallbackLead}</p>
         <ol className="alerts__steps">
-          {AlertsWords.installSteps(app, there).map((step) => (
+          {AlertsWords.installSteps(app, fallbackThere).map((step) => (
             <li key={step}>{step}</li>
           ))}
         </ol>
