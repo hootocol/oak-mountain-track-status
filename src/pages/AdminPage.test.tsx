@@ -96,6 +96,15 @@ const SETUP = {
   fee: null,
   points: RacePoints.SINGLE,
 }
+/** A new volunteer waiting to be approved (PLAN item 19). */
+const JO_NEW: NewVolunteer = {
+  id: 30,
+  name: 'Jo Bishop',
+  phone: '2055550177',
+  signedUp: '2026-12-15T02:14:00Z',
+  races: [],
+  warnings: [],
+}
 /** A race that's on, as the site gives it back. */
 const RACE = {
   ...SETUP,
@@ -3760,9 +3769,7 @@ describe('people on the admin page (PLAN item 20)', () => {
       ),
     ).toEqual([])
     // New volunteers are theirs to approve too (user, 2026-12-30).
-    expect(
-      await screen.findByRole('region', { name: NewVolunteerWords.TITLE }),
-    ).toBeTruthy()
+    expect(asked).toContain(NEW_VOLUNTEERS_PATH)
     // And every race, to open and fill (user, 2026-12-31; PLAN D59).
     expect(await screen.findByRole('region', { name: W.RACES })).toBeTruthy()
   })
@@ -3822,7 +3829,54 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
     expect(
       await within(list).findByText('Denied Sara Mitchel: off every race.'),
     ).toBeTruthy()
-    expect(within(list).getByText(NewVolunteerWords.NONE)).toBeTruthy()
+    // The last one done, it stays up to say so, with nobody listed.
+    expect(within(list).queryByRole('listitem')).toBeNull()
+    expect(within(list).queryByText(NewVolunteerWords.INTRO)).toBeNull()
+  })
+
+  it('says it in one line, and what denying does only when denying (user, 2026-12-31: "less intrusive")', async () => {
+    const user = await openRaces({ newVolunteers: [KIM] })
+    const list = await screen.findByRole('region', {
+      name: NewVolunteerWords.TITLE,
+    })
+    expect(within(list).getByText(NewVolunteerWords.INTRO)).toBeTruthy()
+    expect(within(list).queryByText(/sign up again/)).toBeNull()
+    await user.click(within(list).getByRole('button', { name: 'Deny' }))
+    expect(
+      within(list).getByRole('group', { name: NewVolunteerWords.ASK_DENY }),
+    ).toHaveTextContent(NewVolunteerWords.ASK_DENY)
+    expect(NewVolunteerWords.INTRO).toBe(
+      'Already counted on their races. Approve the ones you know; deny a fake or a duplicate.',
+    )
+    expect(NewVolunteerWords.ASK_DENY).toBe(
+      // Not "or number": a denied number stays open while an approved
+      // volunteer has it, so a duplicate's denial locks nobody out.
+      "Take them off every race? They can't sign up again from this phone.",
+    )
+  })
+
+  it('shows nothing when nobody new is waiting (user, 2026-12-31: "Hide it")', async () => {
+    await openRaces({
+      newVolunteers: [],
+      races: [{ date: '2026-12-19', ...RACE }],
+    })
+    await waitFor(() =>
+      expect(site.calls.some((call) => call.path === NEW_VOLUNTEERS_PATH)).toBe(
+        true,
+      ),
+    )
+    await act(async () => {})
+    expect(screen.getByRole('list', { name: 'Coming up' })).toBeTruthy()
+    expect(
+      screen.queryByRole('region', { name: NewVolunteerWords.TITLE }),
+    ).toBeNull()
+  })
+
+  it("still says so when the new volunteers can't load", async () => {
+    await openRaces({
+      failNext: new Map([[NEW_VOLUNTEERS_PATH, 'Offline.']]),
+    })
+    expect(await screen.findByText(NewVolunteerWords.LOAD_FAILED)).toBeTruthy()
   })
 })
 
@@ -4499,7 +4553,11 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
   })
 
   it('puts New volunteers at the top of the Races tab', async () => {
-    await openRaces(staffed())
+    await openRaces(
+      staffed([], {
+        newVolunteers: [JO_NEW],
+      }),
+    )
     const fresh = await screen.findByRole('region', {
       name: NewVolunteerWords.TITLE,
     })
@@ -4583,7 +4641,11 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
     })
 
     it('keeps New volunteers at the top of their page', async () => {
-      await leadSees()
+      await leadSees(
+        staffed([], {
+          newVolunteers: [JO_NEW],
+        }),
+      )
       expect(
         await screen.findByRole('region', { name: NewVolunteerWords.TITLE }),
       ).toBeTruthy()

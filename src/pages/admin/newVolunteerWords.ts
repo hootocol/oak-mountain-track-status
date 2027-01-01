@@ -1,20 +1,22 @@
 import { VolunteerWarning } from '../../../shared/crew'
 
-/** The New volunteers screen's words (PLAN item 19; mockup board 6). */
+/**
+ * The New volunteers screen's words (PLAN item 19; mockup board 6): short,
+ * each said where it matters, as what denying does in its question (user,
+ * 2026-12-31: "Make this more concise and find a way to make it less
+ * intrusive").
+ */
 export const NewVolunteerWords = {
   TITLE: 'New volunteers',
   INTRO:
-    "They're already on their races and counted, so nobody waits on you. Approve the ones you know. Deny a fake or a duplicate, and everything it signed up for comes off.",
-  LOADING: 'Loading…',
-  NONE: 'No new volunteers. New sign-ups show here, already counted on their races.',
+    'Already counted on their races. Approve the ones you know; deny a fake or a duplicate.',
   LOAD_FAILED: "Couldn't load the new volunteers. Reload to try again.",
   APPROVE: 'Approve',
   DENY: 'Deny',
   DENY_SURE: 'Deny and remove',
   KEEP: 'Keep',
   ASK_DENY:
-    'Take them off every race and stop this phone and number signing up again?',
-  NOTE: "You, admins and race leads can all approve or deny. A denied phone can't sign up again, and nor can its number unless an approved volunteer has it; the site doesn't say why. A mobile number already on the list is flagged, so you can spot one person signed up twice.",
+    "Take them off every race? They can't sign up again from this phone.",
   approved: (name: string) => `Approved ${name}.`,
   denied: (name: string) => `Denied ${name}: off every race.`,
   signedUp: (when: string) => `Signed up ${when}`,

@@ -8,8 +8,10 @@ import { NewVolunteerWords as W } from './newVolunteerWords'
 /**
  * New volunteers, approved or denied after the fact (PLAN item 19): they
  * count on their races already, so nobody waits. Anyone who signs in to
- * the admin sees it, race leads too (user, 2026-12-30). `onChange` hears
- * each approval or denial.
+ * the admin sees it, race leads too (user, 2026-12-30). It shows only when
+ * there's something to say: someone waiting, what was just done, or a
+ * problem (user, 2026-12-31: "Hide it"). `onChange` hears each approval or
+ * denial.
  */
 export function NewVolunteers({ onChange }: { onChange?: () => void }) {
   const id = useId()
@@ -51,6 +53,9 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
     }
   }
 
+  // Nobody waiting and nothing to say: nothing shows, not even while loading.
+  if (!error && !said && !list?.length) return null
+
   return (
     <section
       className="admin-card new-volunteers"
@@ -59,7 +64,7 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
       <h2 id={`${id}-title`} className="admin-card__title">
         {W.TITLE}
       </h2>
-      <p className="muted">{W.INTRO}</p>
+      {!!list?.length && <p className="muted">{W.INTRO}</p>}
       {said && (
         <p className="new-volunteers__said" role="status">
           {said}
@@ -70,11 +75,7 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
           {error}
         </p>
       )}
-      {list === null ? (
-        !error && <p className="muted">{W.LOADING}</p>
-      ) : list.length === 0 ? (
-        <p className="muted">{W.NONE}</p>
-      ) : (
+      {list !== null && list.length > 0 && (
         <ul className="new-volunteers__list">
           {list.map((volunteer) => (
             <li key={volunteer.id} aria-label={volunteer.name}>
@@ -97,9 +98,9 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
                 <div
                   className="new-volunteers__actions"
                   role="group"
-                  aria-label={W.ASK_DENY}
+                  aria-labelledby={`${id}-ask`}
                 >
-                  <p>{W.ASK_DENY}</p>
+                  <p id={`${id}-ask`}>{W.ASK_DENY}</p>
                   <button
                     type="button"
                     className="button button--danger"
@@ -144,7 +145,6 @@ export function NewVolunteers({ onChange }: { onChange?: () => void }) {
           ))}
         </ul>
       )}
-      <p className="muted new-volunteers__note">{W.NOTE}</p>
     </section>
   )
 }
