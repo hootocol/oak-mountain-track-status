@@ -4,6 +4,8 @@ import {
   RACE_LEADS_PATH,
   Review,
   VOLUNTEERS_PATH,
+  VOLUNTEER_LIST_PATH,
+  type ListedVolunteer,
   type NewVolunteer,
   type Crews,
   type Job,
@@ -144,6 +146,8 @@ export interface FakeSite {
   holdMe: Promise<void> | null
   /** New volunteers, to approve or deny (PLAN item 19). */
   newVolunteers: NewVolunteer[]
+  /** The whole volunteer list (user, 2026-12-31). */
+  volunteerList: ListedVolunteer[]
   /** Race leads for every race (PLAN item 19). */
   raceLeads: RaceLeads
   /** The crews the signed-in person runs (PLAN item 19). */
@@ -209,6 +213,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     others: [],
     holdMe: null,
     newVolunteers: [],
+    volunteerList: [],
     raceLeads: { you: null, leads: [], races: [] },
     crews: { everyRace: false, races: [] },
     ...start,
@@ -275,9 +280,11 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         `^${VOLUNTEERS_PATH}/(\\d+)/(${Review.APPROVE}|${Review.DENY})$`,
       ).exec(url.pathname)
       if (review) {
-        site.newVolunteers = site.newVolunteers.filter(
-          (v) => v.id !== Number(review[1]),
-        )
+        const id = Number(review[1])
+        site.newVolunteers = site.newVolunteers.filter((v) => v.id !== id)
+        if (review[2] === Review.DENY) {
+          site.volunteerList = site.volunteerList.filter((v) => v.id !== id)
+        }
         return reply({ volunteers: site.newVolunteers })
       }
       if (`${method} ${url.pathname}` === `${Method.GET} ${CREWS_PATH}`) {
@@ -322,6 +329,11 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
         `${method} ${url.pathname}` === `${Method.GET} ${NEW_VOLUNTEERS_PATH}`
       ) {
         return reply({ volunteers: site.newVolunteers })
+      }
+      if (
+        `${method} ${url.pathname}` === `${Method.GET} ${VOLUNTEER_LIST_PATH}`
+      ) {
+        return reply({ volunteers: site.volunteerList })
       }
       const personId = /^\/admin\/api\/people\/(\d+)$/.exec(url.pathname)?.[1]
       if (personId !== undefined) {

@@ -34,7 +34,7 @@ import { TodayTab } from './admin/TodayTab'
 import { FenceStrip } from './admin/FenceAlerts'
 import { SiteErrorsFold } from './admin/SiteErrorsFold'
 import { Trouble } from './admin/Trouble'
-import { NewVolunteers } from './admin/NewVolunteers'
+import { Volunteers } from './admin/VolunteerList'
 import { VolunteerSign } from './admin/VolunteerSign'
 import { RaceStaffing } from './admin/Crews'
 import { PeopleSection } from './admin/PeopleSection'
@@ -157,7 +157,7 @@ export function AdminPage() {
           <h1 className="admin-card__title">{LeadWords.welcome(me.name)}</h1>
         </section>
         <RaceStaffing />
-        <NewVolunteers />
+        <Volunteers />
       </>,
     )
   }
@@ -218,7 +218,7 @@ export function AdminPage() {
         />
         {/* For everyone who signs in, race leads too (PLAN item 19). */}
         <RaceStaffing />
-        <NewVolunteers />
+        <Volunteers />
         <VolunteerSign />
         {/* Who signs in, for the operator alone (PLAN item 20). */}
         {canManagePeople(me.role) && <PeopleSection tools={tools} />}

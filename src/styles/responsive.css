@@ -96,7 +96,9 @@
     width: 100%;
   }
 
-  .admin__messages .button {
+  /* Admin buttons that fit their words. */
+  .admin__messages .button,
+  .volunteer-list__email .button {
     display: inline-block;
     width: auto;
   }

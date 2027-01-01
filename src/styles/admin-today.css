@@ -257,19 +257,23 @@
   gap: 0.5rem;
 }
 
-.coming-up__head .toggle {
-  margin-top: 0;
+/* The admin's toggles sit on light cards, each button as wide as its words. */
+.admin-app .toggle {
   border-color: var(--rule);
 }
 
-.coming-up__head .toggle button {
+.admin-app .toggle button {
   flex: none;
   padding: 0 0.85rem;
   color: var(--text);
 }
 
-.coming-up__head .toggle button[aria-pressed='true'] {
+.admin-app .toggle button[aria-pressed='true'] {
   color: var(--ink);
+}
+
+.coming-up__head .toggle {
+  margin-top: 0;
 }
 
 .coming-up__what {

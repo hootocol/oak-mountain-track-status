@@ -141,6 +141,20 @@
   margin: 0.2rem 0;
 }
 
+/* The volunteer list's one email to the group shown (user, 2026-12-31). */
+.volunteer-list__email {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.volunteer-list__email p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
 .new-volunteers__head {
   display: flex;
   justify-content: space-between;

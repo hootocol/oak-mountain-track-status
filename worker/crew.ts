@@ -9,6 +9,7 @@ import {
   MY_CREW_PATH,
   MY_REMINDERS_PATH,
   NEW_VOLUNTEERS_PATH,
+  VOLUNTEER_LIST_PATH,
   Review,
   VOLUNTEERS_PATH,
   VOLUNTEER_HEADER,
@@ -22,7 +23,9 @@ import {
   volunteerTopic,
   type CrewRace,
   type Job,
+  type ListedVolunteer,
   type NewVolunteer,
+  type StaffVolunteer,
   type MySignUp,
 } from '../shared/crew'
 import { CrewAnswer, isAsking, isCrewAnswer } from '../shared/crewReminders'
@@ -156,13 +159,15 @@ async function season(
 /**
  * SQL for the JSON list of volunteer `v`'s races from `today` (a bound
  * parameter, e.g. `'?2'`), only those on the schedule: a postponed or
- * cancelled race keeps its crew but isn't one they're helping at.
+ * cancelled race keeps its crew but isn't one they're helping at. With
+ * `coming`, not the ones they said they can't make either.
  */
-const racesOnFor = (today: string) =>
+const racesOnFor = (today: string, coming = false) =>
   `(SELECT json_group_array(race_date) FROM (
      SELECT c.race_date FROM crew c
      JOIN race r ON r.race_date = c.race_date AND r.state = '${RaceState.ON}'
      WHERE c.volunteer_id = v.id AND c.race_date >= ${today}
+     ${coming ? `AND c.answer IS NOT '${CrewAnswer.NO}'` : ''}
      ORDER BY c.race_date))`
 
 /** SQL for whether volunteer `v` gets reminders, on any phone. */
@@ -504,19 +509,36 @@ async function letIn(
 }
 
 const NEW_ROUTE = adminRoute(NEW_VOLUNTEERS_PATH)
+const LIST_ROUTE = adminRoute(VOLUNTEER_LIST_PATH)
 const REVIEW_ROUTE = new RegExp(
   `^${adminRoute(VOLUNTEERS_PATH)}/(\\d+)/(${Review.APPROVE}|${Review.DENY})$`,
 )
 
-/** Whether a race lead may reach this admin address: they approve too. */
+/**
+ * Whether a race lead may reach this admin address: they approve too, and
+ * see the whole list to fill their races (user, 2026-12-31).
+ */
 export const isVolunteerAdmin = (route: string) =>
-  route === NEW_ROUTE || REVIEW_ROUTE.test(route)
+  route === NEW_ROUTE || route === LIST_ROUTE || REVIEW_ROUTE.test(route)
+
+/** SQL for what staff see of volunteer `v`, with races from `?1`. */
+const staffColumns = (coming = false) => `v.id, v.first_name, v.last_name,
+  v.phone, v.show_name, v.created_at, ${racesOnFor('?1', coming)} AS races`
+
+/** What staff see of a volunteer, from a row of staffColumns. */
+const staffVolunteer = (row: Record<string, unknown>): StaffVolunteer => ({
+  id: row.id as number,
+  name: staffName(row.first_name as string, row.last_name as string),
+  phone: row.phone as string,
+  hidden: row.show_name !== 1,
+  signedUp: row.created_at as string,
+  races: JSON.parse(row.races as string) as string[],
+})
 
 /** New volunteers, oldest first, with what staff should look at. */
 async function newVolunteers(env: Env, today: string): Promise<NewVolunteer[]> {
   const { results } = await env.DB.prepare(
-    `SELECT v.id, v.first_name, v.last_name, v.phone, v.show_name, v.created_at,
-       ${racesOnFor('?1')} AS races,
+    `SELECT ${staffColumns()},
        EXISTS (SELECT 1 FROM volunteer o WHERE o.phone = v.phone AND o.id != v.id) AS same_phone,
        EXISTS (SELECT 1 FROM volunteer o WHERE o.came_from = v.came_from AND o.id != v.id) AS same_place
      FROM volunteer v WHERE v.state = ?2
@@ -525,21 +547,38 @@ async function newVolunteers(env: Env, today: string): Promise<NewVolunteer[]> {
     .bind(today, VolunteerState.NEW)
     .all<Record<string, unknown>>()
   return results.map((row) => {
-    const races = JSON.parse(row.races as string) as string[]
+    const volunteer = staffVolunteer(row)
     const warnings: VolunteerWarning[] = []
     if (row.same_phone === 1) warnings.push(VolunteerWarning.SAME_PHONE)
     if (row.same_place === 1) warnings.push(VolunteerWarning.SAME_PLACE)
-    if (races.length > MANY_RACES) warnings.push(VolunteerWarning.MANY_RACES)
-    return {
-      id: row.id as number,
-      name: staffName(row.first_name as string, row.last_name as string),
-      phone: row.phone as string,
-      hidden: row.show_name !== 1,
-      signedUp: row.created_at as string,
-      races,
-      warnings,
+    if (volunteer.races.length > MANY_RACES) {
+      warnings.push(VolunteerWarning.MANY_RACES)
     }
+    return { ...volunteer, warnings }
   })
+}
+
+/**
+ * Everyone on the volunteer list but the denied, by name, with the races
+ * they're coming to: one they can't make leaves them needing a race.
+ */
+async function volunteerList(
+  env: Env,
+  today: string,
+): Promise<ListedVolunteer[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ${staffColumns(true)}, v.email, v.likes, v.state
+     FROM volunteer v WHERE v.state != ?2
+     ORDER BY v.first_name COLLATE NOCASE, v.last_name COLLATE NOCASE, v.id`,
+  )
+    .bind(today, VolunteerState.DENIED)
+    .all<Record<string, unknown>>()
+  return results.map((row) => ({
+    ...staffVolunteer(row),
+    email: (row.email as string | null) ?? null,
+    likes: JSON.parse(row.likes as string) as Job[],
+    isNew: row.state === VolunteerState.NEW,
+  }))
 }
 
 /**
@@ -558,6 +597,10 @@ export async function volunteersAdmin(
   if (route === NEW_ROUTE) {
     allow(request, Method.GET)
     return reply({ volunteers: await newVolunteers(env, today) })
+  }
+  if (route === LIST_ROUTE) {
+    allow(request, Method.GET)
+    return reply({ volunteers: await volunteerList(env, today) })
   }
   const review = REVIEW_ROUTE.exec(route)
   if (!review) return null

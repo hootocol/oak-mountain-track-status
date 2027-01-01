@@ -7,9 +7,11 @@ import {
   MY_CREW_PATH,
   MY_REMINDERS_PATH,
   NEW_VOLUNTEERS_PATH,
+  VOLUNTEER_LIST_PATH,
   approvePath,
   denyPath,
   type CrewSeason,
+  type ListedVolunteer,
   type NewVolunteer,
   type SignUpSent,
   RACE_LEADS_PATH,
@@ -265,6 +267,9 @@ export const api = {
     ),
   denyVolunteer: (id: number) =>
     call<{ volunteers: NewVolunteer[] }>(denyPath(id), send(Method.POST, {})),
+  /** Everyone on the volunteer list but the denied (user, 2026-12-31). */
+  volunteerList: () =>
+    call<{ volunteers: ListedVolunteer[] }>(VOLUNTEER_LIST_PATH),
   track: () => call<TrackReply>(ApiPath.TRACK),
   /** Sets one of the next 7 days, or (null) puts it back to the weather's. */
   setPlanned: (date: string, forecast: PlannedForecast | null) =>

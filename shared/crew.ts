@@ -1,6 +1,7 @@
 import { ADMIN_API, API } from './adminApp'
 import type { CrewAnswer } from './crewReminders'
 import { isTrackDate, type DayWindow } from './trackTime'
+import { UNSEEN } from './unseen'
 
 /**
  * Volunteers running races (PLAN item 19): the jobs at a race, how full its
@@ -179,9 +180,6 @@ export interface SignUp {
  */
 export type MySignUp = Omit<SignUp, 'email'> & { email: string | null }
 
-/** A line break, a control character, or one that shows nothing. */
-const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
-
 function namePart(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const part = value.trim()
@@ -300,6 +298,8 @@ export type VolunteerWarning =
 /** New volunteers, for staff to approve or deny after the fact. */
 export const VOLUNTEERS_PATH = `${ADMIN_API}/volunteers`
 export const NEW_VOLUNTEERS_PATH = `${VOLUNTEERS_PATH}/new`
+/** Everyone on the volunteer list but the denied (user, 2026-12-31). */
+export const VOLUNTEER_LIST_PATH = `${VOLUNTEERS_PATH}/list`
 /** What staff do with a new volunteer, as the last part of its address. */
 export const Review = { APPROVE: 'approve', DENY: 'deny' } as const
 export type Review = (typeof Review)[keyof typeof Review]
@@ -308,8 +308,8 @@ const reviewPath = (id: number, review: Review) =>
 export const approvePath = (id: number) => reviewPath(id, Review.APPROVE)
 export const denyPath = (id: number) => reviewPath(id, Review.DENY)
 
-/** A new volunteer, as staff see them. */
-export interface NewVolunteer {
+/** A volunteer, as staff see them. */
+export interface StaffVolunteer {
   id: number
   name: string
   /** Ten digits. */
@@ -317,8 +317,22 @@ export interface NewVolunteer {
   /** Families see "A volunteer" instead of a name. */
   hidden: boolean
   signedUp: string
+  /** Their races from today on (on the list, not ones they can't make). */
   races: string[]
+}
+
+/** A new volunteer, for staff to approve or deny. */
+export interface NewVolunteer extends StaffVolunteer {
   warnings: VolunteerWarning[]
+}
+
+/** Someone on the volunteer list, for staff to call or email. */
+export interface ListedVolunteer extends StaffVolunteer {
+  /** Null for one who signed up before email was asked. */
+  email: string | null
+  likes: Job[]
+  /** Not approved yet. */
+  isNew: boolean
 }
 
 /** A race's crew, as anyone sees it. */

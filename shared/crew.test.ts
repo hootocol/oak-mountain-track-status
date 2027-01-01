@@ -158,6 +158,8 @@ describe('a sign-up', () => {
       'sarah@example.com, kim@example.com',
       '<sarah@example.com>',
       'sarah\u200b@example.com',
+      // Half an emoji, which no mail link can carry.
+      'sarah\ud83d@example.com',
       'sarah@example.com\nBcc: kim@example.com',
       `${'s'.repeat(250)}@example.com`,
       // Anything that could add a recipient or a header, each on its own.
@@ -193,6 +195,7 @@ describe('a sign-up', () => {
       'kim+bmx@mail.example.org',
       "o'brien@example.com",
       'josé@example.com',
+      'sarah😀@example.com',
       'kim@my-track.example.co',
       'k@x.io',
     ]) {

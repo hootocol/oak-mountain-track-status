@@ -5,12 +5,15 @@ import {
   JOB_NAMES,
   Job,
   RACE_LEADS_PATH,
+  VOLUNTEER_LIST_PATH,
   VolunteerWarning,
   crewLevel,
   type LeadCrew,
+  type ListedVolunteer,
   type NewVolunteer,
 } from '../../shared/crew'
 import { NewVolunteerWords } from './admin/newVolunteerWords'
+import { VolunteerListWords } from './admin/volunteerListWords'
 import { RaceLeadWords } from './admin/raceLeadWords'
 import { CrewsWords } from './admin/crewsWords'
 import { CrewAnswer } from '../../shared/crewReminders'
@@ -3752,6 +3755,7 @@ describe('people on the admin page (PLAN item 20)', () => {
           path !== AdminPath.ME &&
           path !== AdminPath.HERE &&
           path !== NEW_VOLUNTEERS_PATH &&
+          path !== VOLUNTEER_LIST_PATH &&
           path !== RACE_LEADS_PATH &&
           path !== CREWS_PATH,
       ),
@@ -3759,6 +3763,10 @@ describe('people on the admin page (PLAN item 20)', () => {
     // New volunteers are theirs to approve too (user, 2026-12-30).
     expect(
       await screen.findByRole('region', { name: NewVolunteerWords.TITLE }),
+    ).toBeTruthy()
+    // And the whole list, to fill their races (user, 2026-12-31).
+    expect(
+      await screen.findByRole('region', { name: VolunteerListWords.TITLE }),
     ).toBeTruthy()
   })
 })
@@ -4156,5 +4164,221 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
       await within(list).findByText('Denied Sara Mitchel: off every race.'),
     ).toBeTruthy()
     expect(within(list).getByText(NewVolunteerWords.NONE)).toBeTruthy()
+  })
+})
+
+describe('the volunteer list (user, 2026-12-31)', () => {
+  const listed = (
+    id: number,
+    name: string,
+    more: Partial<ListedVolunteer> = {},
+  ): ListedVolunteer => ({
+    id,
+    name,
+    phone: '2055550142',
+    email: null,
+    hidden: false,
+    signedUp: '2026-12-15T02:14:00Z',
+    likes: [],
+    races: [],
+    isNew: false,
+    ...more,
+  })
+  const KIM = listed(1, 'Kim Lee', {
+    phone: '2055550177',
+    email: 'kim@example.com',
+    likes: [Job.REGISTRATION, Job.GRILL],
+    isNew: true,
+  })
+  const PAT = listed(2, 'Pat Nguyen')
+  const SARAH = listed(3, 'Sarah Mitchell', {
+    email: 'sarah@example.com',
+    races: ['2027-03-06', '2027-03-20'],
+  })
+  const everyone = [KIM, PAT, SARAH]
+
+  /** The Races tab's volunteer list, once it has loaded. */
+  async function theList(start: Partial<FakeSite> = {}) {
+    const user = await openRaces({ volunteerList: everyone, ...start })
+    const list = await screen.findByRole('region', {
+      name: VolunteerListWords.TITLE,
+    })
+    await within(list).findByRole('group', { name: VolunteerListWords.SHOW })
+    return { user, list }
+  }
+  const names = (list: HTMLElement) =>
+    within(list)
+      .getAllByRole('listitem')
+      .map((item) => item.getAttribute('aria-label'))
+
+  it('shows who has no races coming up, with a number and email each', async () => {
+    const { list } = await theList()
+    expect(
+      within(list).getByRole('button', { name: 'No races (2)' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(names(list)).toEqual(['Kim Lee', 'Pat Nguyen'])
+    const kim = within(list).getByRole('listitem', { name: 'Kim Lee' })
+    expect(
+      within(kim).getByRole('link', { name: '(205) 555-0177' }),
+    ).toHaveAttribute('href', 'tel:+12055550177')
+    expect(
+      within(kim).getByRole('link', { name: 'kim@example.com' }),
+    ).toHaveAttribute('href', 'mailto:kim@example.com')
+    expect(
+      within(kim).getByText('Joined Dec 14. Likes: Registration, Grilling'),
+    ).toBeTruthy()
+    expect(within(kim).getByText(CrewsWords.NEW)).toBeTruthy()
+    const pat = within(list).getByRole('listitem', { name: 'Pat Nguyen' })
+    expect(within(pat).getByText(VolunteerListWords.NO_EMAIL)).toBeTruthy()
+    expect(within(pat).queryByText(CrewsWords.NEW)).toBeNull()
+    expect(within(pat).getByText('Joined Dec 14')).toBeTruthy()
+  })
+
+  it('shows everyone on a tap, with their races', async () => {
+    const { user, list } = await theList()
+    await user.click(within(list).getByRole('button', { name: 'Everyone (3)' }))
+    expect(names(list)).toEqual(['Kim Lee', 'Pat Nguyen', 'Sarah Mitchell'])
+    const sarah = within(list).getByRole('listitem', { name: 'Sarah Mitchell' })
+    expect(within(sarah).getByText('2 races: Mar 6, Mar 20')).toBeTruthy()
+    const kim = within(list).getByRole('listitem', { name: 'Kim Lee' })
+    expect(within(kim).getByText(VolunteerListWords.NO_RACES)).toBeTruthy()
+  })
+
+  it('emails the group it shows, in Bcc, skipping anyone with no email', async () => {
+    const { user, list } = await theList()
+    const mailto = (name: string) =>
+      new URL(within(list).getByRole('link', { name }).getAttribute('href')!)
+    const some = mailto('Email this one')
+    expect(some.protocol).toBe('mailto:')
+    expect(some.pathname).toBe('')
+    expect(some.searchParams.get('bcc')).toBe('kim@example.com')
+    expect(some.searchParams.get('subject')).toBe(VolunteerListWords.SUBJECT)
+    await user.click(within(list).getByRole('button', { name: 'Everyone (3)' }))
+    expect(mailto('Email these 2').searchParams.get('bcc')).toBe(
+      'kim@example.com,sarah@example.com',
+    )
+  })
+
+  it('keeps an odd address whole, for one or the group', async () => {
+    const odd = 'sam?subject=hi&x#y@example.com'
+    const { list } = await theList({
+      volunteerList: [{ ...PAT, email: odd }],
+    })
+    const one = new URL(
+      within(list).getByRole('link', { name: odd }).getAttribute('href')!,
+    )
+    expect(one.hash).toBe('')
+    expect(one.search).toBe('')
+    expect(decodeURIComponent(one.pathname)).toBe(odd)
+    const group = new URL(
+      within(list)
+        .getByRole('link', { name: 'Email this one' })
+        .getAttribute('href')!,
+    )
+    expect(group.hash).toBe('')
+    expect(group.searchParams.get('bcc')).toBe(odd)
+  })
+
+  it('still shows the list when a stored address has half an emoji', async () => {
+    const { list } = await theList({
+      volunteerList: [{ ...PAT, email: 'sam\ud83d@example.com' }],
+    })
+    const group = within(list).getByRole('link', { name: 'Email this one' })
+    expect(new URL(group.getAttribute('href')!).searchParams.get('bcc')).toBe(
+      'sam\ufffd@example.com',
+    )
+  })
+
+  it('splits a big group into emails short enough for any mail app', async () => {
+    const many = Array.from({ length: 90 }, (_, i) =>
+      listed(100 + i, `Racer ${String(i).padStart(2, '0')}`, {
+        email: `a.fairly.long.volunteer.address.${i}@example.com`,
+      }),
+    )
+    const { list } = await theList({ volunteerList: many })
+    const links = within(list).getAllByRole('link', {
+      name: /^Email \d+ to \d+$/,
+    })
+    expect(links.length).toBeGreaterThan(1)
+    // Each part's numbers say exactly who is in it, and the parts run on.
+    let next = 1
+    const bcc = links.flatMap((link) => {
+      const href = link.getAttribute('href')!
+      expect(href.length).toBeLessThanOrEqual(2000)
+      const them = new URL(href).searchParams.get('bcc')!.split(',')
+      expect(link).toHaveAccessibleName(
+        `Email ${next} to ${next + them.length - 1}`,
+      )
+      next += them.length
+      return them
+    })
+    expect(bcc).toEqual(many.map((v) => v.email))
+  })
+
+  it('offers no group email when nobody shown has one', async () => {
+    const { list } = await theList({
+      volunteerList: [KIM, PAT].map((v) => ({ ...v, email: null })),
+    })
+    expect(within(list).queryByRole('link', { name: /^Email/ })).toBeNull()
+  })
+
+  it('says when everyone has a race, and when nobody has joined', async () => {
+    const { list } = await theList({
+      volunteerList: [{ ...KIM, races: ['2027-03-06'] }],
+    })
+    expect(within(list).getByText(VolunteerListWords.ALL_PLACED)).toBeTruthy()
+    expect(within(list).queryByRole('listitem')).toBeNull()
+    cleanup()
+    await openRaces({ volunteerList: [] })
+    const empty = await screen.findByRole('region', {
+      name: VolunteerListWords.TITLE,
+    })
+    expect(await within(empty).findByText(VolunteerListWords.NONE)).toBeTruthy()
+    expect(within(empty).queryByRole('group')).toBeNull()
+  })
+
+  it('drops someone denied under New volunteers at once', async () => {
+    const kimNew: NewVolunteer = {
+      id: KIM.id,
+      name: KIM.name,
+      phone: KIM.phone,
+      hidden: false,
+      signedUp: KIM.signedUp,
+      races: [],
+      warnings: [],
+    }
+    const { user, list } = await theList({ newVolunteers: [kimNew] })
+    const fresh = screen.getByRole('region', { name: NewVolunteerWords.TITLE })
+    await user.click(within(fresh).getByRole('button', { name: 'Deny' }))
+    await user.click(
+      within(fresh).getByRole('button', { name: 'Deny and remove' }),
+    )
+    await waitFor(() =>
+      expect(
+        within(list).queryByRole('listitem', { name: 'Kim Lee' }),
+      ).toBeNull(),
+    )
+    expect(names(list)).toEqual(['Pat Nguyen'])
+  })
+
+  it("shows no stale list when it can't load again", async () => {
+    const kimNew: NewVolunteer = {
+      id: KIM.id,
+      name: KIM.name,
+      phone: KIM.phone,
+      hidden: false,
+      signedUp: KIM.signedUp,
+      races: [],
+      warnings: [],
+    }
+    const { user, list } = await theList({ newVolunteers: [kimNew] })
+    site.failNext.set(VOLUNTEER_LIST_PATH, 'Down')
+    const fresh = screen.getByRole('region', { name: NewVolunteerWords.TITLE })
+    await user.click(within(fresh).getByRole('button', { name: 'Approve' }))
+    expect(
+      await within(list).findByText(VolunteerListWords.LOAD_FAILED),
+    ).toBeTruthy()
+    expect(within(list).queryByRole('listitem')).toBeNull()
+    expect(within(list).queryByRole('link', { name: /^Email/ })).toBeNull()
   })
 })

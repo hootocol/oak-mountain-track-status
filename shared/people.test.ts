@@ -47,7 +47,12 @@ describe("a person on the admin's People list (PLAN item 20)", () => {
   })
 
   it('turns away a name with a line break or other unseen character', () => {
-    for (const name of ['Chris\nT.', 'Chris\u0000', 'Chris\u200b']) {
+    for (const name of [
+      'Chris\nT.',
+      'Chris\u0000',
+      'Chris\u200b',
+      'Chris\ud83d',
+    ]) {
       expect(person({ name, email: 'a@example.com', role: 'lead' })).toBe(
         PeopleProblem.NAME,
       )

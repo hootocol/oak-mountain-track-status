@@ -1,4 +1,5 @@
 import { ADMIN_API } from './adminApp'
+import { UNSEEN } from './unseen'
 
 /**
  * Who may sign in to the admin besides the track operators (PLAN item
@@ -71,8 +72,6 @@ export interface Person extends PersonInput {
   races: number
 }
 
-/** A line break, a control character, or one that shows nothing. */
-const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
 const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/
 
 /** A name as shown, or null when it can't be one. */

@@ -13,6 +13,7 @@ import {
   MY_REMINDERS_PATH,
   NEW_VOLUNTEERS_PATH,
   VOLUNTEER_HEADER,
+  VOLUNTEER_LIST_PATH,
   SignUpProblem,
   VolunteerWarning,
   approvePath,
@@ -601,6 +602,107 @@ describe('approving and denying new volunteers, after the fact', () => {
     const response = await staff('POST', approvePath(99), {})
     expect(response.status).toBe(404)
     expect(await response.json()).toEqual({ error: CrewProblem.NO_VOLUNTEER })
+  })
+})
+
+describe('the volunteer list (user, 2026-12-31)', () => {
+  it('lists everyone on it but the denied, by name, with their races from today on', async () => {
+    // Sarah, approved, on two races; Kim, new, on none; Sara, denied.
+    await signUp(SARAH, 1)
+    await signUp(
+      {
+        ...SARAH,
+        firstName: 'Kim',
+        lastName: 'Lee',
+        phone: '2055550177',
+        email: 'kim@example.com',
+        showName: false,
+        likes: [Job.REGISTRATION, Job.GRILL],
+        races: [],
+      },
+      2,
+    )
+    await signUp({ ...SARAH, firstName: 'Sara', phone: '2055550111' }, 3)
+    const { volunteers: fresh } = await json(staff('GET', NEW_VOLUNTEERS_PATH))
+    const id = (name: string) =>
+      fresh.find((v: { name: string }) => v.name === name).id
+    await staff('POST', approvePath(id('Sarah Mitchell')), {})
+    await staff('POST', denyPath(id('Sara Mitchell')), {})
+    // Sarah's first race is over: the list shows what's to come.
+    now = new Date('2027-03-10T18:00:00Z')
+    const { volunteers } = await json(staff('GET', VOLUNTEER_LIST_PATH))
+    expect(volunteers).toEqual([
+      {
+        id: id('Kim Lee'),
+        name: 'Kim Lee',
+        phone: '2055550177',
+        email: 'kim@example.com',
+        hidden: true,
+        signedUp: NOW.toISOString(),
+        likes: [Job.REGISTRATION, Job.GRILL],
+        races: [],
+        isNew: true,
+      },
+      {
+        id: id('Sarah Mitchell'),
+        name: 'Sarah Mitchell',
+        phone: '2055550142',
+        email: 'sarah@example.com',
+        hidden: false,
+        signedUp: NOW.toISOString(),
+        likes: [Job.FINISH],
+        races: ['2027-03-13'],
+        isNew: false,
+      },
+    ])
+  })
+
+  it("leaves out a race they said they can't make, so they show as needing one", async () => {
+    const onlyMarch6 = { ...SARAH, races: ['2027-03-06'] }
+    await signUp(SARAH, 1)
+    await signUp({ ...onlyMarch6, firstName: 'Kim', phone: '2055550177' }, 2)
+    await signUp({ ...onlyMarch6, firstName: 'Lee', phone: '2055550188' }, 3)
+    // 10 am at the track, three days before the race on March 6.
+    now = new Date('2027-03-03T16:00:00Z')
+    const answers = [CrewAnswer.NO, CrewAnswer.NO, CrewAnswer.YES]
+    for (const [i, answer] of answers.entries()) {
+      await rider('POST', MY_ANSWER_PATH, { date: '2027-03-06', answer }, i + 1)
+    }
+    const races = async (path: string) =>
+      (await json(staff('GET', path))).volunteers.map(
+        (v: { name: string; races: string[] }) => [v.name, v.races],
+      )
+    expect(await races(VOLUNTEER_LIST_PATH)).toEqual([
+      ['Kim Mitchell', []],
+      ['Lee Mitchell', ['2027-03-06']],
+      ['Sarah Mitchell', ['2027-03-13']],
+    ])
+    // New volunteers still shows every race they're on.
+    expect(new Map(await races(NEW_VOLUNTEERS_PATH))).toEqual(
+      new Map([
+        ['Kim Mitchell', ['2027-03-06']],
+        ['Lee Mitchell', ['2027-03-06']],
+        ['Sarah Mitchell', ['2027-03-06', '2027-03-13']],
+      ]),
+    )
+  })
+
+  it('shows a race lead the whole list, and nobody signed out', async () => {
+    await staff('POST', PEOPLE_PATH, {
+      name: 'Chris T.',
+      email: LEAD,
+      role: 'lead',
+    })
+    await signUp(SARAH, 1)
+    const { volunteers } = await json(
+      staff('GET', VOLUNTEER_LIST_PATH, undefined, LEAD),
+    )
+    expect(volunteers.map((v: { name: string }) => v.name)).toEqual([
+      'Sarah Mitchell',
+    ])
+    const out = await rider('GET', VOLUNTEER_LIST_PATH)
+    expect(out.status).toBe(403)
+    expect(await out.json()).toEqual({ error: ApiProblem.SIGN_IN })
   })
 })
 

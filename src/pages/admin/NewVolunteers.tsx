@@ -8,9 +8,10 @@ import { NewVolunteerWords as W } from './newVolunteerWords'
 /**
  * New volunteers, approved or denied after the fact (PLAN item 19): they
  * count on their races already, so nobody waits. Anyone who signs in to
- * the admin sees it, race leads too (user, 2026-12-30).
+ * the admin sees it, race leads too (user, 2026-12-30). `onChange` hears
+ * each approval or denial.
  */
-export function NewVolunteers() {
+export function NewVolunteers({ onChange }: { onChange?: () => void }) {
   const id = useId()
   const now = useNow()
   const [list, setList] = useState<NewVolunteer[] | null>(null)
@@ -41,6 +42,7 @@ export function NewVolunteers() {
     setDenying(null)
     try {
       setList((await work(volunteer.id)).volunteers)
+      onChange?.()
       setSaid(words(volunteer.name))
     } catch (caught) {
       setError(messageOf(caught))
