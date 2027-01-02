@@ -22,8 +22,11 @@ const INVITED: readonly AlertsMode[] = [AlertsMode.OFF, AlertsMode.INSTALL]
  */
 export function AlertsBell({
   source = RIDER_ALERTS,
+  quiet = false,
 }: {
   source?: AlertsSource
+  /** No bubble, where the page asks for the app itself. */
+  quiet?: boolean
 }) {
   const [state, setState] = useState<AlertsState<string> | null>(null)
   const [revealFrom, setRevealFrom] = useState<RevealFrom | null>(null)
@@ -37,7 +40,10 @@ export function AlertsBell({
       firstMs: ALERTS_FIRST_MS,
       showMs: ALERTS_SHOW_MS,
       paused:
-        !source.invites || state === null || !INVITED.includes(state.mode),
+        quiet ||
+        !source.invites ||
+        state === null ||
+        !INVITED.includes(state.mode),
     }) > 0
 
   useEffect(() => {

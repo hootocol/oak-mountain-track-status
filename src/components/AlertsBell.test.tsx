@@ -341,6 +341,9 @@ describe('getting alerts', () => {
     // The menu button ringed first (it has no words in Safari either).
     expect(taps(pane)).toEqual([
       { words: '', first: true },
+      // Then Share, then More (user, 2027-01-01: "hamburger share more add
+      // to Home Screen").
+      { words: AlertsWords.SHARE, first: false },
       { words: AlertsWords.MORE, first: false },
       { words: AlertsWords.ADD, first: false },
     ])

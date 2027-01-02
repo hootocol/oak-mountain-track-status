@@ -103,7 +103,9 @@ function RiderSite({ path }: { path: string }) {
             <div className="site-header__actions">
               <TrackPhotos />
               <FeedbackButton page={path} />
-              <AlertsBell />
+              {/* The volunteer page asks for the app in its own step
+                  (user, 2027-01-01). */}
+              <AlertsBell quiet={path === Path.VOLUNTEER} />
             </div>
           </header>
           <HolidaySky path={path} />
@@ -134,7 +136,10 @@ function RiderSite({ path }: { path: string }) {
             </p>
             <VersionPlate />
           </footer>
-          <AskMoto />
+          {/* Moto's bubbles covered the sign-up (user, 2027-01-01: "Moto
+              probably doesn't even need to show up on this particular
+              screen"). */}
+          {path !== Path.VOLUNTEER && <AskMoto />}
           {whatsNew.sheet}
         </>
       )}

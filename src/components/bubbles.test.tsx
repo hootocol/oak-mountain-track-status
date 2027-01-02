@@ -112,6 +112,18 @@ describe('the alerts bubble', () => {
     expect(getAlerts()).toBeNull()
   })
 
+  // The volunteer page asks for the app in its own step (user, 2027-01-01).
+  it('says nothing where told to keep quiet', async () => {
+    vi.useFakeTimers()
+    met()
+    fakeSite()
+    fakePush()
+    render(<AlertsBell quiet />)
+    await wait(0)
+    await wait(ALERTS_FIRST_MS + BUBBLE_EVERY_MS)
+    expect(getAlerts()).toBeNull()
+  })
+
   it('opens the alerts pane when tapped; screen readers have the bell', async () => {
     await header()
     await wait(ALERTS_FIRST_MS)

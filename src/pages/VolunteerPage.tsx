@@ -12,8 +12,11 @@ import { api, messageOf } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DatePlate } from '../components/DatePlate'
 import { useHumanCheck } from '../humanCheck'
+import { installApp, useCanInstall } from '../installApp'
+import { AlertsMode } from '../pushAlerts'
 import { rememberSignedUp, volunteerKey } from '../volunteerKey'
 import { StillComing } from './StillComing'
+import { useRemindersMode } from './useRemindersMode'
 import { VolunteerReminders } from './VolunteerReminders'
 import {
   LEVEL_BARS,
@@ -32,6 +35,12 @@ const Screen = {
   PICK: 'pick',
   /** Signed up: your details, your races, reminders. */
   HOME: 'home',
+  /**
+   * The app and reminders: step 3 once on the list, and from the box at the
+   * top of their page until they have them (user, 2027-01-01: "I really want
+   * the user to be prompted to install the app").
+   */
+  APP: 'app',
 } as const
 type Screen = (typeof Screen)[keyof typeof Screen]
 
@@ -62,8 +71,15 @@ export function VolunteerPage() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
+  /** Step 3's words above the app: what they just saved. */
+  const [thanks, setThanks] = useState<string | null>(null)
+  const [added, setAdded] = useState(false)
+  /** Step 3 as it opened, kept while they're on it. */
+  const [offerApp, setOfferApp] = useState(false)
   const leaveButton = useRef<HTMLButtonElement>(null)
   const canSignUp = useMemo(() => volunteerKey() !== undefined, [])
+  const [mode, setMode] = useRemindersMode(season?.reminders ?? null)
+  const canInstall = useCanInstall()
 
   const fill = (got: CrewSeason) => {
     setSeason(got)
@@ -98,6 +114,27 @@ export function VolunteerPage() {
 
   const isNew = season !== null && season.mine === null
   const check = useHumanCheck(isNew ? season.check : null)
+  const remindersOff = season !== null && !season.reminders
+  /** An iPhone in Safari: the app is where reminders come. */
+  const appForReminders = remindersOff && mode === AlertsMode.INSTALL
+  /** Reminders this browser can turn on itself, as Chrome on Android can. */
+  const canRemind = remindersOff && mode === AlertsMode.OFF
+  /** The app to add: for reminders, or handy where Chrome offers it. */
+  const appToAdd = appForReminders || (canRemind && canInstall)
+  /** Step 3 is there when the phone has something to turn on or add. */
+  const stepThree = appForReminders || canRemind
+  const notYet = appForReminders ? W.NOT_YET_APP : W.NOT_YET_BOTH
+  /**
+   * Their page's box or reminders card, chosen as the page opens and the
+   * phone is known, so a tap there (Stop, or Chrome offering the app late)
+   * changes the card but never swaps it for the box (review, 2027-01-01).
+   */
+  const arrived = screen === Screen.HOME && mode !== null
+  const [chosen, setChosen] = useState({ arrived: false, nudge: false })
+  if (chosen.arrived !== arrived) setChosen({ arrived, nudge: appToAdd })
+  const nudge = chosen.nudge
+  // Taken as three until the phone is known: it nearly always is.
+  const steps = mode === null || stepThree ? 3 : 2
 
   if (season === null) {
     return (
@@ -176,17 +213,35 @@ export function VolunteerPage() {
     }
   }
 
+  /** Once on the list and past the races: step 3, if there is one. */
+  const done = (said: string) => {
+    if (joined && stepThree) {
+      setThanks(said)
+      setOfferApp(appToAdd)
+      setScreen(Screen.APP)
+    } else {
+      setJoined(false)
+      setScreen(Screen.HOME)
+      setSaved(said)
+    }
+  }
+
   const sendPicks = async () => {
     const got = await save([...picked])
     if (got === null) return
-    setScreen(Screen.HOME)
-    setSaved(W.saved(got.mine?.races.length ?? 0))
+    done(W.saved(got.mine?.races.length ?? 0))
   }
 
   /** Back to your page, the races as they were. */
   const skipPicks = () => {
     setPicked(new Set(mine?.races ?? []))
-    go(Screen.HOME)
+    setError(null)
+    if (joined) done(W.saved(mine?.races.length ?? 0))
+    else go(Screen.HOME)
+  }
+
+  const addApp = async () => {
+    setAdded(await installApp())
   }
 
   const leave = async () => {
@@ -236,9 +291,13 @@ export function VolunteerPage() {
     return (
       <div className="volunteer">
         <Hero
-          step={joined ? W.STEP_TWO : undefined}
-          title={joined ? W.onList(firstName.trim()) : W.PICK_TITLE}
-          text={W.PICK_INTRO}
+          step={joined ? W.step(2, steps) : undefined}
+          title={W.PICK_TITLE}
+          text={
+            joined
+              ? `${W.onList(firstName.trim())} ${W.PICK_INTRO}`
+              : W.PICK_INTRO
+          }
         />
         <div className="page">
           {month === undefined ? (
@@ -266,7 +325,6 @@ export function VolunteerPage() {
                   <Arrow d="M9 5l7 7-7 7" />
                 </button>
               </div>
-              <p className="volunteer__levels">{W.LEVELS}</p>
               <ul className="volunteer__list">
                 {month.items.map((race) => (
                   <li key={race.date}>
@@ -282,23 +340,26 @@ export function VolunteerPage() {
               </ul>
             </section>
           )}
-          <div className="volunteer__card volunteer__picks">
-            {notes}
-            {month !== undefined && (
-              <>
-                <p className="volunteer__count">
-                  {W.pickedCount(inMonth, month.month, all)}
-                </p>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={saving}
-                  onClick={() => void sendPicks()}
-                >
-                  {saving ? W.SAVING : W.SAVE_PICKS}
-                </button>
-              </>
-            )}
+          {month !== undefined && (
+            // Kept in reach above the tab bar while the races scroll: only
+            // the count and Save, so it covers little of them.
+            <div className="volunteer__card volunteer__picks">
+              {notes}
+              <p className="volunteer__count">
+                {W.pickedCount(inMonth, month.month, all)}
+              </p>
+              <button
+                type="button"
+                className="button button--plate"
+                disabled={saving}
+                onClick={() => void sendPicks()}
+              >
+                {saving ? W.SAVING : W.savePicks(all)}
+              </button>
+            </div>
+          )}
+          <div className="volunteer__after">
+            {month === undefined && notes}
             <button
               type="button"
               className="button button--quiet"
@@ -311,6 +372,72 @@ export function VolunteerPage() {
               <p className="volunteer__hint">{W.PLANS_CHANGE}</p>
             )}
           </div>
+        </div>
+      </div>
+    )
+  }
+
+  const reminders = (
+    <VolunteerReminders
+      season={season}
+      onSeason={setSeason}
+      mode={mode}
+      onMode={setMode}
+    />
+  )
+
+  if (screen === Screen.APP && mine !== null) {
+    const leaveApp = () => {
+      setJoined(false)
+      setAdded(false)
+      go(Screen.HOME)
+    }
+    return (
+      <div className="volunteer">
+        <Hero
+          step={joined ? W.step(3, 3) : undefined}
+          title={offerApp ? W.APP_TITLE : W.REMIND_TITLE}
+          // Only while the page can still do what it asks (review,
+          // 2027-01-01): not once reminders are on or blocked, or Chrome's
+          // prompt has been turned down.
+          text={joined ? (thanks ?? '') : appToAdd ? notYet : undefined}
+        />
+        <div className="page volunteer__app">
+          {offerApp && (
+            <ul className="volunteer__perks">
+              {W.PERKS.map((perk) => (
+                <li key={perk}>{perk}</li>
+              ))}
+            </ul>
+          )}
+          {offerApp && canInstall && (
+            <div className="volunteer__add">
+              <button
+                type="button"
+                className="button button--plate"
+                onClick={() => void addApp()}
+              >
+                {W.ADD_APP}
+              </button>
+              <p className="volunteer__hint">{W.ADD_APP_HOW}</p>
+            </div>
+          )}
+          {added && (
+            <p className="volunteer__saved" role="status">
+              {W.APP_ADDED}
+            </p>
+          )}
+          {reminders}
+          <button
+            type="button"
+            className="button button--quiet volunteer__later"
+            onClick={leaveApp}
+          >
+            {!joined ? W.BACK : season.reminders ? W.DONE : W.NOT_NOW}
+          </button>
+          {joined && !season.reminders && (
+            <p className="volunteer__hint">{W.NOT_NOW_NOTE}</p>
+          )}
         </div>
       </div>
     )
@@ -329,6 +456,27 @@ export function VolunteerPage() {
         <div className="page">
           {notes}
           <StillComing season={season} onSeason={setSeason} />
+          {nudge ? (
+            // At the top until they have it (user, 2027-01-01).
+            <section className="volunteer__nudge" aria-label={W.NOT_YET}>
+              <h2>{W.NOT_YET}</h2>
+              <p>{notYet}</p>
+              <button
+                type="button"
+                className="button button--plate"
+                onClick={() => {
+                  setJoined(false)
+                  setOfferApp(true)
+                  go(Screen.APP)
+                }}
+              >
+                {W.SHOW_ME}
+              </button>
+            </section>
+          ) : (
+            // At the top, on or off, so it stays put when they tap it.
+            reminders
+          )}
           <section className="volunteer__card" aria-label={W.DETAILS}>
             <h2 className="volunteer__month">{W.DETAILS}</h2>
             <dl className="volunteer__details">
@@ -393,7 +541,6 @@ export function VolunteerPage() {
               {W.PICK_RACES}
             </button>
           </section>
-          <VolunteerReminders season={season} onSeason={setSeason} />
           <button
             ref={leaveButton}
             type="button"
@@ -431,13 +578,11 @@ export function VolunteerPage() {
   return (
     <div className="volunteer">
       <Hero
-        step={isNew ? W.STEP_ONE : undefined}
+        step={isNew ? W.step(1, steps) : undefined}
         title={isNew ? W.TITLE : W.DETAILS}
         text={isNew ? W.INTRO : W.DETAILS_INTRO}
       />
       <div className="page">
-        {/* On an iPhone, sign up from the Home Screen, where reminders work. */}
-        {isNew && <VolunteerReminders season={season} onSeason={setSeason} />}
         <form className="volunteer__form" onSubmit={sendDetails}>
           <div className="volunteer__names">
             <label>
@@ -459,9 +604,10 @@ export function VolunteerPage() {
               />
             </label>
           </div>
+          {/* Each note under its box, short, so the boxes sit together
+              (user, 2027-01-01: "the fields are too far apart"). */}
           <label className="volunteer__phone">
             {W.PHONE}
-            <span className="volunteer__hint">{W.PHONE_WHY}</span>
             <input
               type="tel"
               value={phone}
@@ -469,10 +615,10 @@ export function VolunteerPage() {
               autoComplete="tel-national"
               required
             />
+            <span className="volunteer__hint">{W.PHONE_WHY}</span>
           </label>
           <label className="volunteer__phone">
             {W.EMAIL}
-            <span className="volunteer__hint">{W.EMAIL_WHY}</span>
             {/* Text, not type="email": the site's check decides, where the
                 browser's refuses "josé@…". Phones still show the email
                 keyboard. */}
@@ -486,6 +632,7 @@ export function VolunteerPage() {
               autoComplete="email"
               required
             />
+            <span className="volunteer__hint">{W.EMAIL_WHY}</span>
           </label>
           <fieldset className="volunteer__jobs">
             <legend>
@@ -531,6 +678,7 @@ export function VolunteerPage() {
           ) : (
             <p className="volunteer__error">{W.NO_KEY}</p>
           )}
+          <p className="volunteer__hint volunteer__who">{W.WHO_SEES}</p>
           {!isNew && (
             <button
               type="button"
@@ -557,13 +705,13 @@ function Hero({
 }: {
   step?: string
   title: string
-  text: string
+  text?: string
 }) {
   return (
     <div className="page-top">
       {step && <p className="volunteer__step">{step}</p>}
       <h1>{title}</h1>
-      <p>{text}</p>
+      {text && <p>{text}</p>}
     </div>
   )
 }
@@ -632,6 +780,9 @@ function RaceRow({
           {level}
         </span>
         <span className="volunteer__lead">{leadWords(race.lead)}</span>
+        <span className="volunteer__tap" data-on={picked}>
+          {picked ? W.YOU_HELP : W.TAP_TO_HELP}
+        </span>
       </span>
       <span className="volunteer__ring" aria-hidden="true" data-on={picked}>
         {picked && (

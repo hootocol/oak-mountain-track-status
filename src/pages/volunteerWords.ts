@@ -1,3 +1,4 @@
+import { SITE_APP } from '../../shared/adminApp'
 import { CrewLevel, type CrewRace } from '../../shared/crew'
 
 /**
@@ -7,21 +8,33 @@ import { CrewLevel, type CrewRace } from '../../shared/crew'
 /** The footer's link to the volunteer page, named in the card's steps too. */
 export const VOLUNTEER_LINK = 'Volunteer at a race'
 
+/**
+ * The sign-up's steps: who you are, your races, then the app, where the
+ * phone can get reminders (user, 2027-01-01).
+ */
+const STEP_NAMES = ['About you', 'Your races', 'Reminders'] as const
+
+const SAVE_PICKS = 'Save my picks'
+
 export const VolunteerWords = {
   TITLE: 'Volunteer at Oak Mountain BMX',
   INTRO:
     'Races run on volunteers, nearly every weekend from March to December. Tell us who you are, then pick the races you can help at, now or later.',
-  STEP_ONE: 'Step 1 of 2: About you',
-  STEP_TWO: 'Step 2 of 2: When you can help',
-  onList: (first: string) => `You're on the list, ${first}`,
-  PICK_TITLE: 'Pick your races',
+  step: (n: number, of: number) => `Step ${n} of ${of}: ${STEP_NAMES[n - 1]}`,
+  onList: (first: string) => `You're on the list, ${first}.`,
+  /** What to do, said plainly (user, 2027-01-01). */
+  PICK_TITLE: 'Which races can you help at?',
   PICK_INTRO:
-    "Tap each race you can help at, a month at a time. You don't have to pick a job: the race lead puts you where you're needed.",
+    'Tap every race you can come to. The race lead gives you a job when you get there.',
+  TAP_TO_HELP: 'Tap if you can help',
+  YOU_HELP: "You're helping",
   PREV_MONTH: 'Previous month',
   NEXT_MONTH: 'Next month',
   pickedCount: (inMonth: number, month: string, all: number) =>
     `${inMonth} picked in ${month}, ${all} in all`,
-  SAVE_PICKS: 'Save my picks',
+  SAVE_PICKS,
+  savePicks: (n: number) =>
+    n === 0 ? SAVE_PICKS : `Save my ${n} ${n === 1 ? 'race' : 'races'}`,
   SKIP: 'Skip for now',
   BACK: 'Back',
   PLANS_CHANGE: 'Plans change? Come back and untick a race.',
@@ -56,7 +69,6 @@ export const VolunteerWords = {
   JOIN: 'Join the volunteer list',
   SAVE_DETAILS: 'Save my details',
   DETAILS_SAVED: 'Your details are saved.',
-  LEVELS: 'Every race shows how much help it has.',
   LOADING: 'Getting the races…',
   REMIND_ME: 'Remind me before my races',
   REMIND_WHY:
@@ -69,11 +81,35 @@ export const VolunteerWords = {
   REMINDERS_BLOCKED:
     "Alerts are blocked for this site. To get reminders, allow notifications for this site in your browser's settings.",
   /**
-   * Once on the list, on an iPhone in Safari: why the app, short (user,
-   * 2027-01-01), then how to get it (GetTheApp). The sign-up comes along
-   * into the app, so there's no form there (user, 2027-01-01: "Build it").
+   * Step 3, once on the list (user, 2027-01-01: "Add a convenient app to
+   * your phone"): what the app gives them, then how to get it (GetTheApp on
+   * an iPhone, Chrome's own prompt on Android). The sign-up comes along into
+   * the app, so there's no form there (user, 2027-01-01: "Build it").
    */
-  INSTALL: 'Get a reminder before each race, with your races one tap away:',
+  APP_TITLE: 'Add a convenient app to your phone',
+  /** Where there's no app to add, only reminders. */
+  REMIND_TITLE: 'Get a reminder before each race',
+  PERKS: [
+    "A reminder before each race you're helping at",
+    'Your races, one tap from your Home Screen',
+    'The track status, races and weather at a glance',
+  ],
+  INSTALL: 'A few taps, down here:',
+  INSTALL_WRITTEN: 'To add it:',
+  ADD_APP: 'Add to my Home Screen',
+  ADD_APP_HOW: 'Your phone asks first.',
+  APP_ADDED: `It's on your Home Screen. Open ${SITE_APP.title} there and tap My races.`,
+  NOT_NOW: 'Not now',
+  NOT_NOW_NOTE: 'Without reminders, your race lead calls you before races.',
+  DONE: 'Go to my page',
+  /** At the top of their page until they have the app. */
+  NOT_YET: "You're not getting reminders yet",
+  /** On an iPhone, where reminders come only in the app. */
+  NOT_YET_APP: 'Add the app to get one before each race.',
+  /** On Android, where Chrome gets them without the app (review, 2027-01-01). */
+  NOT_YET_BOTH:
+    'Turn them on, and add the app to have your races one tap away.',
+  SHOW_ME: 'Show me how',
   INSTALL_THERE: "tap My races. You're already signed up there",
   /**
    * The copy into the app is proven only for Safari on an iPhone (the user's
@@ -96,8 +132,12 @@ export const VolunteerWords = {
   JOBS_OPTIONAL: "(you don't have to pick)",
   PHONE: 'Mobile number',
   /** No one else sees a volunteer's name (user, 2026-12-31; PLAN D58). */
-  PHONE_WHY:
-    'Only track staff and race leads see your name and number, so your race lead can reach you on race day.',
+  PHONE_WHY: 'So your race lead can reach you on race day.',
+  /**
+   * Under the button, once for the whole form (user, 2027-01-01: "the fields
+   * are too far apart"); no one else sees a volunteer's name (PLAN D58).
+   */
+  WHO_SEES: 'Only track staff and race leads see your name, number and email.',
   CHECKING: 'One moment…',
   CHECK_FAILED:
     "The check that you're a person didn't load. Check your connection, or turn off a blocker for this site, then try again.",

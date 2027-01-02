@@ -39,7 +39,7 @@ export const AlertsWords = {
   ADD: 'Add to Home Screen',
   /** What the row shows, for screen readers, by where Safari keeps Share. */
   rowSays: {
-    menu: 'Tap the menu button at the left of the address, then More, then Add to Home Screen.',
+    menu: 'Tap the menu button at the left of the address, then Share, then More, then Add to Home Screen.',
     share: 'Tap Share at the bottom, then Add to Home Screen.',
   } satisfies Record<SafariBar, string>,
   /** A page can't tell the app is already on the Home Screen. */

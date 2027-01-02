@@ -10,9 +10,11 @@ import { App } from './App'
 import { keepOnScreenBottom } from './screenBottom'
 import './styles.css'
 import { countVisit } from './visit'
+import { listenForInstall } from './installApp'
 
 countVisit(window.location.pathname)
 keepOnScreenBottom()
+listenForInstall()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

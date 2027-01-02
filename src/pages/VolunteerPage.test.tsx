@@ -25,6 +25,8 @@ import { SITE_APP } from '../../shared/adminApp'
 import { SafariBar } from '../homeScreen'
 import { SITE_NAV_CLASS } from '../navigation'
 import { PUSH_KEY } from '../test/fakeApi'
+import { listenForInstall } from '../installApp'
+import { installOffer } from '../test/installOffer'
 import { FAKE_ENDPOINT, FAKE_KEYS, fakePush } from '../test/fakePush'
 
 const race = (date: string, more: Partial<CrewRace> = {}): CrewRace => ({
@@ -65,6 +67,12 @@ let answerProblem: string | null
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
+const ANDROID =
+  'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+
+/** On their page, an iPhone in Safari opens the app's steps from the box at the top. */
+const showMe = async () =>
+  userEvent.click(await screen.findByRole('button', { name: W.SHOW_ME }))
 
 beforeEach(() => {
   season = {
@@ -369,6 +377,7 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     document.body.append(tabBar)
     season = { ...season, mine: SARAH }
     render(<VolunteerPage />)
+    await showMe()
     await screen.findByText(W.INSTALL)
     const arrow = () => document.querySelector('.get-app__arrow--share')
     // The box the steps are in beats with the arrow, and only while it
@@ -453,6 +462,7 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
       document.body.append(tabBar)
       season = { ...season, mine: SARAH }
       render(<VolunteerPage />)
+      await showMe()
       await screen.findByText(W.INSTALL)
       await waitFor(() =>
         expect(asked?.rootMargin).toBe(`0px 0px ${margin} 0px`),
@@ -464,6 +474,8 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     fakePush({ userAgent: IPHONE })
     season = { ...season, mine: SARAH }
     render(<VolunteerPage />)
+    expect(await screen.findByText(W.NOT_YET)).toBeTruthy()
+    await showMe()
     expect(await screen.findByText(W.INSTALL)).toBeTruthy()
     expect(screen.getByText(AlertsWords.rowSays[SafariBar.SHARE])).toBeTruthy()
     expect(document.querySelector('.get-app__arrow--share')).not.toBeNull()
@@ -476,7 +488,8 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     expect(then.textContent).toMatch(/My races\. You're already signed up/)
     // Why: more than reminders (user, 2027-01-01: "they also need the app to
     // improve the volunteer experience").
-    expect(W.INSTALL).toMatch(/reminder before each race.*one tap away/)
+    expect(W.PERKS.join(' ')).toMatch(/reminder before each race.*one tap/)
+    for (const perk of W.PERKS) expect(screen.getByText(perk)).toBeTruthy()
     expect(then.textContent).not.toMatch(/sign up there|staff|again/)
     // Only into an app added after signing up: one they already had doesn't
     // get it (review, 2027-01-01).
@@ -490,6 +503,7 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     fakePush({ userAgent: IPHONE.replace('Version/18.2 ', 'CriOS/131.0 ') })
     season = { ...season, mine: SARAH }
     render(<VolunteerPage />)
+    await showMe()
     expect(
       await screen.findByText(
         AlertsWords.thenOpen(SITE_APP.title, W.INSTALL_ELSEWHERE_THERE),
@@ -530,6 +544,7 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
     )
     expect(await screen.findByText(W.REMINDERS_OFF)).toBeTruthy()
     expect(screen.queryByText(W.INSTALL)).toBeNull()
+    expect(screen.queryByText(W.NOT_YET)).toBeNull()
   })
 
   it('lets an iPhone in Safari stop reminders that are on', async () => {
@@ -540,6 +555,7 @@ describe("a volunteer's reminders, by site alerts (user, 2026-12-31)", () => {
       await screen.findByRole('button', { name: W.STOP_REMINDERS }),
     ).toBeTruthy()
     expect(screen.queryByText(W.INSTALL)).toBeNull()
+    expect(screen.queryByText(W.NOT_YET)).toBeNull()
   })
 
   it('offers reminders only once signed up, off an iPhone', async () => {
@@ -560,7 +576,10 @@ async function join(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/Mobile number/), '(205) 555-0142')
   await user.type(screen.getByLabelText(/^Email/), 'sarah@example.com')
   await user.click(screen.getByRole('button', { name: W.JOIN }))
-  await screen.findByRole('heading', { name: W.onList('Sarah') })
+  await screen.findByRole('heading', { name: W.PICK_TITLE })
+  // What to do, said plainly (user, 2027-01-01: "it's just not clear what
+  // you're trying to do").
+  expect(screen.getByText(`${W.onList('Sarah')} ${W.PICK_INTRO}`)).toBeTruthy()
 }
 
 const crewPosts = () => sent.filter((call) => call.path === MY_CREW_PATH)
@@ -577,7 +596,8 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
   it('asks who you are first, and joining puts you on the list with no races', async () => {
     const user = userEvent.setup()
     render(<VolunteerPage />)
-    expect(await screen.findByText(W.STEP_ONE)).toBeInTheDocument()
+    // Two steps where the phone can't get reminders (no step 3).
+    expect(await screen.findByText(W.step(1, 2))).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: W.TITLE })).toBeInTheDocument()
     // "It really needs to focus on the form": no races on step 1.
     expect(screen.queryByRole('button', { name: /March 6/ })).toBeNull()
@@ -601,7 +621,7 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
       // Where it's made, for staff (user, 2027-01-01).
       inApp: false,
     })
-    expect(screen.getByText(W.STEP_TWO)).toBeInTheDocument()
+    expect(screen.getByText(W.step(2, 2))).toBeInTheDocument()
     const key = localStorage.getItem(VOLUNTEER_KEY)
     expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/)
     // Every call to the volunteer routes says which phone it is.
@@ -650,7 +670,7 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
       'aria-pressed',
       'true',
     )
-    await user.click(screen.getByRole('button', { name: W.SAVE_PICKS }))
+    await user.click(screen.getByRole('button', { name: W.savePicks(2) }))
     expect(await screen.findByRole('status')).toHaveTextContent(
       "You're helping at 2 races. Thank you!",
     )
@@ -680,7 +700,7 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
       'aria-pressed',
       'false',
     )
-    expect(screen.queryByText(W.STEP_TWO)).toBeNull()
+    expect(screen.queryByText(/^Step 2 of/)).toBeNull()
     expect(screen.getByRole('button', { name: W.BACK })).toBeInTheDocument()
   })
 
@@ -711,11 +731,11 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     await screen.findByLabelText('First name')
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByText(/famil/i)).toBeNull()
-    expect(
-      screen.getByText(
-        'Only track staff and race leads see your name and number, so your race lead can reach you on race day.',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText(W.WHO_SEES)).toBeInTheDocument()
+    expect(W.WHO_SEES).toBe(
+      'Only track staff and race leads see your name, number and email.',
+    )
+    expect(screen.getByText(W.PHONE_WHY)).toBeInTheDocument()
   })
 
   it('says nothing about age on the sign-up (user, 2026-12-31: "This text needs to go")', async () => {
@@ -811,7 +831,7 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     await user.type(screen.getByLabelText(/^Email/), 'sarah@example.com')
     await user.click(screen.getByRole('button', { name: W.SAVE_DETAILS }))
     expect(await screen.findByRole('status')).toHaveTextContent(W.DETAILS_SAVED)
-    expect(screen.queryByRole('button', { name: W.SAVE_PICKS })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Save my/ })).toBeNull()
   })
 
   it('says when no races are on yet, with nothing to count or save', async () => {
@@ -821,7 +841,7 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     await join(user)
     expect(screen.getByText(W.NO_RACES)).toBeInTheDocument()
     expect(screen.queryByText(/picked in/)).toBeNull()
-    expect(screen.queryByRole('button', { name: W.SAVE_PICKS })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Save my/ })).toBeNull()
     await user.click(screen.getByRole('button', { name: W.SKIP }))
     expect(
       await screen.findByRole('heading', { name: W.welcome('Sarah') }),
@@ -831,7 +851,7 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
   it("remembers on this phone whether it's signed up, for the front page's star", async () => {
     const user = userEvent.setup()
     render(<VolunteerPage />)
-    expect(await screen.findByText(W.STEP_ONE)).toBeInTheDocument()
+    expect(await screen.findByText(/^Step 1 of/)).toBeInTheDocument()
     expect(isSignedUp()).toBe(false)
     await join(user)
     expect(isSignedUp()).toBe(true)
@@ -873,7 +893,7 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     ).toMatchObject({ path: MY_CREW_PATH })
     expect(screen.getByLabelText('First name')).toHaveValue('')
     expect(screen.getByLabelText(/^Email/)).toHaveValue('')
-    expect(screen.getByText(W.STEP_ONE)).toBeInTheDocument()
+    expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument()
   })
 
   it('says what went wrong, and keeps what was typed', async () => {
@@ -888,7 +908,7 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
       'Give a mobile number with its area code.',
     )
     expect(screen.getByLabelText('First name')).toHaveValue('Sarah')
-    expect(screen.queryByText(W.STEP_TWO)).toBeNull()
+    expect(screen.queryByText(/^Step 2 of/)).toBeNull()
   })
 
   it("waits for the bot check's answer before a new volunteer can send", async () => {
@@ -1025,5 +1045,288 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     await user.click(screen.getByRole('button', { name: 'Take me off' }))
     await screen.findByText(/You're off the list/)
     expect(screen.getByRole('button', { name: 'One moment…' })).toBeDisabled()
+  })
+})
+
+/** After "and", so it follows: the node comes later in the page. */
+const follows = (first: Node, then: Node) =>
+  Boolean(
+    first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+
+describe('the sign-up after a QR scan (user, 2027-01-01)', () => {
+  let stop = () => {}
+  beforeEach(() => {
+    pushKey = PUSH_KEY
+    stop = listenForInstall()
+  })
+  afterEach(() => stop())
+
+  // "The fields are too far apart, and so they need to be put together."
+  it('keeps the form together: each note under its box, who sees it under the button', async () => {
+    render(<VolunteerPage />)
+    const phone = await screen.findByLabelText(/Mobile number/)
+    expect(follows(phone, screen.getByText(W.PHONE_WHY))).toBe(true)
+    expect(
+      follows(screen.getByLabelText(/^Email/), screen.getByText(W.EMAIL_WHY)),
+    ).toBe(true)
+    expect(
+      follows(
+        screen.getByRole('button', { name: W.JOIN }),
+        screen.getByText(W.WHO_SEES),
+      ),
+    ).toBe(true)
+  })
+
+  it('says on each race what a tap does', async () => {
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await join(user)
+    const row = screen.getByRole('button', { name: /March 6/ })
+    expect(within(row).getByText(W.TAP_TO_HELP)).toBeTruthy()
+    await user.click(row)
+    expect(within(row).getByText(W.YOU_HELP)).toBeTruthy()
+    expect(within(row).queryByText(W.TAP_TO_HELP)).toBeNull()
+    expect(screen.getByRole('button', { name: W.savePicks(1) })).toBeTruthy()
+  })
+
+  // "I really want the user to be prompted to install the app."
+  it('offers an iPhone in Safari the app as step 3, once the races are saved', async () => {
+    fakePush({ userAgent: IPHONE })
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    expect(await screen.findByText(W.step(1, 3))).toBeInTheDocument()
+    await join(user)
+    expect(screen.getByText(W.step(2, 3))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /March 6/ }))
+    await user.click(screen.getByRole('button', { name: W.savePicks(1) }))
+    expect(
+      await screen.findByRole('heading', { name: W.APP_TITLE }),
+    ).toBeInTheDocument()
+    expect(W.APP_TITLE).toBe('Add a convenient app to your phone')
+    expect(screen.getByText(W.step(3, 3))).toBeInTheDocument()
+    expect(screen.getByText(W.saved(1))).toBeInTheDocument()
+    for (const perk of W.PERKS) expect(screen.getByText(perk)).toBeTruthy()
+    expect(
+      screen.getByText(AlertsWords.rowSays[SafariBar.SHARE]),
+    ).toBeInTheDocument()
+    expect(crewPosts().at(-1)?.body).toMatchObject({ races: ['2027-03-06'] })
+    await user.click(screen.getByRole('button', { name: W.NOT_NOW }))
+    expect(
+      await screen.findByRole('heading', { name: W.welcome('Sarah') }),
+    ).toBeInTheDocument()
+    // Until they have it, the app stays at the top of their page.
+    const nudge = screen.getByRole('region', { name: W.NOT_YET })
+    expect(within(nudge).getByText(W.NOT_YET_APP)).toBeInTheDocument()
+    expect(within(nudge).queryByText(W.NOT_YET_BOTH)).toBeNull()
+    expect(
+      follows(nudge, screen.getByRole('region', { name: W.DETAILS })),
+    ).toBe(true)
+    await user.click(within(nudge).getByRole('button', { name: W.SHOW_ME }))
+    expect(
+      screen.getByRole('heading', { name: W.APP_TITLE }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/^Step /)).toBeNull()
+    expect(screen.queryByRole('button', { name: W.NOT_NOW })).toBeNull()
+    await user.click(screen.getByRole('button', { name: W.BACK }))
+    expect(
+      await screen.findByRole('heading', { name: W.welcome('Sarah') }),
+    ).toBeInTheDocument()
+  })
+
+  it('goes on to step 3 after skipping the races too', async () => {
+    fakePush({ userAgent: IPHONE })
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await join(user)
+    await user.click(screen.getByRole('button', { name: W.SKIP }))
+    expect(
+      await screen.findByRole('heading', { name: W.APP_TITLE }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(W.saved(0))).toBeInTheDocument()
+    expect(crewPosts()).toHaveLength(1)
+  })
+
+  // On Android, Chrome's own prompt (user, 2027-01-01: "Both phones").
+  it("offers Chrome's install and reminders on Android", async () => {
+    fakePush({ userAgent: ANDROID })
+    const offer = installOffer()
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await join(user)
+    await user.click(screen.getByRole('button', { name: W.SKIP }))
+    await screen.findByRole('heading', { name: W.APP_TITLE })
+    await user.click(screen.getByRole('button', { name: W.ADD_APP }))
+    expect(offer.prompt).toHaveBeenCalledOnce()
+    expect(await screen.findByText(W.APP_ADDED)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: W.ADD_APP })).toBeNull()
+    await user.click(screen.getByRole('button', { name: W.REMIND_ME }))
+    expect(await screen.findByText(W.REMINDERS_ON)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: W.DONE }))
+    expect(
+      await screen.findByRole('heading', { name: W.welcome('Sarah') }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: W.NOT_YET })).toBeNull()
+    // On or off, reminders stay at the top of their page, where they tap.
+    expect(
+      follows(
+        screen.getByText(W.REMINDERS_ON),
+        screen.getByRole('region', { name: W.DETAILS }),
+      ),
+    ).toBe(true)
+  })
+
+  it('keeps step 3 as it was when they turn on reminders first', async () => {
+    fakePush({ userAgent: ANDROID })
+    installOffer()
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await join(user)
+    await user.click(screen.getByRole('button', { name: W.SKIP }))
+    await screen.findByRole('heading', { name: W.APP_TITLE })
+    await user.click(screen.getByRole('button', { name: W.REMIND_ME }))
+    expect(await screen.findByText(W.REMINDERS_ON)).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: W.APP_TITLE }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(W.PERKS[0])).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: W.ADD_APP })).toBeTruthy()
+  })
+
+  it('sends a returning volunteer back to their page, not step 3', async () => {
+    fakePush({ userAgent: IPHONE })
+    season = { ...season, mine: SARAH }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await user.click(await screen.findByRole('button', { name: W.PICK_RACES }))
+    await user.click(screen.getByRole('button', { name: /March 6/ }))
+    await user.click(screen.getByRole('button', { name: /^Save my/ }))
+    expect(
+      await screen.findByRole('heading', { name: W.welcome('Sarah') }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: W.APP_TITLE })).toBeNull()
+    expect(screen.queryByText(/^Step /)).toBeNull()
+  })
+
+  // Chrome gets reminders without the app, so the page doesn't say it needs
+  // one (review, 2027-01-01).
+  it('tells Android the app is handy, not that reminders need it', async () => {
+    fakePush({ userAgent: ANDROID })
+    installOffer()
+    season = { ...season, mine: SARAH }
+    render(<VolunteerPage />)
+    const nudge = await screen.findByRole('region', { name: W.NOT_YET })
+    expect(within(nudge).getByText(W.NOT_YET_BOTH)).toBeInTheDocument()
+    expect(within(nudge).queryByText(W.NOT_YET_APP)).toBeNull()
+  })
+
+  // A tap on their page changes the card, never swaps it for the box
+  // (review, 2027-01-01).
+  it('keeps the reminders card in place when they stop reminders', async () => {
+    fakePush({ userAgent: ANDROID })
+    installOffer()
+    season = { ...season, mine: SARAH }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    const nudge = await screen.findByRole('region', { name: W.NOT_YET })
+    await user.click(within(nudge).getByRole('button', { name: W.SHOW_ME }))
+    await user.click(screen.getByRole('button', { name: W.REMIND_ME }))
+    expect(await screen.findByText(W.REMINDERS_ON)).toBeInTheDocument()
+    // What the page said to do is done: it doesn't ask again.
+    expect(screen.queryByText(W.NOT_YET_BOTH)).toBeNull()
+    await user.click(screen.getByRole('button', { name: W.BACK }))
+    await user.click(
+      await screen.findByRole('button', { name: W.STOP_REMINDERS }),
+    )
+    expect(await screen.findByText(W.REMINDERS_OFF)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: W.NOT_YET })).toBeNull()
+  })
+
+  // The line under the heading asks only for what the page can still do
+  // (review, 2027-01-01).
+  it.each([
+    ["they turn down Chrome's prompt", 'granted', W.ADD_APP],
+    ['the phone blocks alerts', 'denied', W.REMIND_ME],
+  ] as const)('stops asking for the app once %s', async (_, answer, tap) => {
+    fakePush({ userAgent: ANDROID, answer })
+    installOffer('dismissed')
+    season = { ...season, mine: SARAH }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    const nudge = await screen.findByRole('region', { name: W.NOT_YET })
+    await user.click(within(nudge).getByRole('button', { name: W.SHOW_ME }))
+    expect(screen.getByText(W.NOT_YET_BOTH)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: tap }))
+    await waitFor(() => expect(screen.queryByText(W.NOT_YET_BOTH)).toBeNull())
+  })
+
+  it("doesn't swap the card for the box when Chrome offers the app late", async () => {
+    fakePush({ userAgent: ANDROID })
+    season = { ...season, mine: SARAH }
+    render(<VolunteerPage />)
+    expect(
+      await screen.findByRole('button', { name: W.REMIND_ME }),
+    ).toBeInTheDocument()
+    act(() => {
+      installOffer()
+    })
+    expect(
+      screen.getByRole('button', { name: W.REMIND_ME }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: W.NOT_YET })).toBeNull()
+  })
+
+  it("offers no app where the phone can't get reminders anyway", async () => {
+    fakePush({ userAgent: ANDROID, permission: 'denied' })
+    installOffer()
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await join(user)
+    await user.click(screen.getByRole('button', { name: W.SKIP }))
+    expect(
+      await screen.findByRole('heading', { name: W.welcome('Sarah') }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: W.NOT_YET })).toBeNull()
+    expect(screen.queryByRole('button', { name: W.ADD_APP })).toBeNull()
+  })
+
+  it('keeps the app at the top of an Android page until reminders are on', async () => {
+    fakePush({ userAgent: ANDROID })
+    installOffer()
+    season = { ...season, mine: SARAH }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    const nudge = await screen.findByRole('region', { name: W.NOT_YET })
+    await user.click(within(nudge).getByRole('button', { name: W.SHOW_ME }))
+    expect(screen.getByRole('button', { name: W.ADD_APP })).toBeTruthy()
+  })
+
+  it('asks only for reminders where there is no app to add', async () => {
+    fakePush()
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await join(user)
+    await user.click(screen.getByRole('button', { name: W.SKIP }))
+    expect(
+      await screen.findByRole('heading', { name: W.REMIND_TITLE }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(W.step(3, 3))).toBeInTheDocument()
+    expect(screen.queryByText(W.PERKS[1])).toBeNull()
+    expect(screen.getByRole('button', { name: W.REMIND_ME })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: W.ADD_APP })).toBeNull()
+  })
+
+  it('skips step 3 where the phone has nothing to turn on', async () => {
+    pushKey = null
+    fakePush()
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    expect(await screen.findByText(W.step(1, 2))).toBeInTheDocument()
+    await join(user)
+    expect(screen.getByText(W.step(2, 2))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: W.SKIP }))
+    expect(
+      await screen.findByRole('heading', { name: W.welcome('Sarah') }),
+    ).toBeInTheDocument()
   })
 })

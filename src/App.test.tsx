@@ -21,6 +21,9 @@ import { ScheduleWords } from './pages/scheduleWords'
 import { MOTO_MET_KEY } from './ask'
 import { AskWords } from './components/askWords'
 import { FeedbackWords } from './components/feedbackWords'
+import { AlertsWords } from './components/alertsWords'
+import { ALERTS_FIRST_MS } from './components/bubbles'
+import { VolunteerWords } from './pages/volunteerWords'
 import { fakeSite } from './test/fakeApi'
 import { fakePush } from './test/fakePush'
 import { useAppUpdate } from './appUpdate'
@@ -227,6 +230,11 @@ describe('the site header', () => {
 })
 
 describe('asking Moto', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    localStorage.clear()
+  })
+
   it('floats in the corner, apart from the header, and opens a question pane on any page (user, 2026-12-13)', async () => {
     fakeSite()
     fakePush()
@@ -246,6 +254,40 @@ describe('asking Moto', () => {
     await userEvent.click(within(pane).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: AskWords.BUTTON })).toHaveFocus()
+  })
+
+  // Its bubbles covered the sign-up (user, 2027-01-01: "Moto probably
+  // doesn't even need to show up on this particular screen").
+  it('stays off the volunteer page, and the bell keeps quiet there', async () => {
+    vi.useFakeTimers()
+    localStorage.setItem(MOTO_MET_KEY, '1')
+    fakeSite()
+    fakePush()
+    history.pushState({}, '', Path.VOLUNTEER)
+    render(<App />)
+    // The bell finds out whether alerts are on, then waits its turn.
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    await act(() => vi.advanceTimersByTimeAsync(ALERTS_FIRST_MS))
+    expect(
+      screen.getByRole('heading', { name: VolunteerWords.TITLE }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: AskWords.BUTTON })).toBeNull()
+    expect(screen.queryByText(AlertsWords.HI)).toBeNull()
+  })
+
+  // What shows the bell's quiet on the volunteer page is its own doing:
+  // with the same phone, it invites on any other page.
+  it('lets the bell invite on the other pages', async () => {
+    vi.useFakeTimers()
+    localStorage.setItem(MOTO_MET_KEY, '1')
+    fakeSite()
+    fakePush()
+    history.pushState({}, '', Path.SCHEDULE)
+    render(<App />)
+    // The bell finds out whether alerts are on, then waits its turn.
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    await act(() => vi.advanceTimersByTimeAsync(ALERTS_FIRST_MS))
+    expect(screen.getByText(AlertsWords.HI)).toBeInTheDocument()
   })
 
   it('is the only place to ask: the front page has no box of its own', async () => {

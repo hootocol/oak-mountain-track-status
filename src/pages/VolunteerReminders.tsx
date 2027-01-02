@@ -1,14 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { SITE_APP } from '../../shared/adminApp'
 import type { CrewSeason } from '../../shared/crew'
 import { AlertsWords } from '../components/alertsWords'
 import { GetTheApp } from '../components/GetTheApp'
-import {
-  AlertsMode,
-  remindersNow,
-  turnOffReminders,
-  turnOnReminders,
-} from '../pushAlerts'
+import { AlertsMode, turnOffReminders, turnOnReminders } from '../pushAlerts'
 import { VolunteerWords as W } from './volunteerWords'
 
 /**
@@ -16,31 +11,25 @@ import { VolunteerWords as W } from './volunteerWords'
  * alerts"), once they're on the list: nothing before, so someone who scans
  * the QR code sees only the form (user, 2027-01-01). A button turns them on
  * or off for this phone; an iPhone outside the Home Screen app is shown how
- * to get the app, which finds the sign-up by itself; a phone that can't get
- * them says the race lead will call instead.
+ * to get the app, which finds the sign-up by itself (in step 3, or from the
+ * box at the top of their page); a phone that can't get them says the race
+ * lead will call instead.
  */
 export function VolunteerReminders({
   season,
   onSeason,
+  mode,
+  onMode,
 }: {
   season: CrewSeason
   onSeason: (season: CrewSeason) => void
+  /** What this phone can do, from useRemindersMode. */
+  mode: AlertsMode | null
+  onMode: (mode: AlertsMode) => void
 }) {
   const signedUp = season.mine !== null
-  const [mode, setMode] = useState<AlertsMode | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    let live = true
-    remindersNow(season.reminders).then(
-      (state) => live && setMode(state.mode),
-      () => live && setMode(AlertsMode.HIDDEN),
-    )
-    return () => {
-      live = false
-    }
-  }, [season.reminders])
 
   // On for this volunteer: they can always stop them, whatever the phone
   // can do now (its alerts blocked since, or the site's key not loading).
@@ -65,6 +54,7 @@ export function VolunteerReminders({
         <GetTheApp
           app={SITE_APP.title}
           lead={W.INSTALL}
+          fallbackLead={W.INSTALL_WRITTEN}
           there={W.INSTALL_THERE}
           fallbackThere={W.INSTALL_ELSEWHERE_THERE}
           haveIt={W.HAVE_IT}
@@ -80,7 +70,7 @@ export function VolunteerReminders({
     try {
       const got = await turnOnReminders()
       if ('refused' in got) {
-        setMode(got.refused.mode)
+        onMode(got.refused.mode)
         setNote(got.refused.note ?? null)
       } else {
         onSeason(got.season)

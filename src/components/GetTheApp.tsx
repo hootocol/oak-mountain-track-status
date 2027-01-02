@@ -13,8 +13,11 @@ interface Tap {
 
 /** The taps, picture by picture, by where Safari keeps Share. */
 const TAPS: Record<SafariBar, Tap[]> = {
+  // Menu, Share, More, then Add (user, 2027-01-01: "hamburger share more
+  // add to Home Screen").
   [SafariBar.MENU]: [
     { icon: <SafariMenuIcon /> },
+    { icon: <ShareIcon />, label: AlertsWords.SHARE },
     { icon: <MoreIcon />, label: AlertsWords.MORE },
     { icon: <AddSquareIcon />, label: AlertsWords.ADD },
   ],
