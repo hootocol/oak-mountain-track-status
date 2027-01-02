@@ -44,6 +44,22 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.29.1',
+    date: '2027-01-02',
+    title: 'A truer wet-track warning',
+    improved: [
+      {
+        what: 'On a gray, still day, even a light rain near the track now shows "May be wet", since the track stays wet on days that barely dry.',
+      },
+      {
+        what: 'The rain picture at the top of the front page shows rain only for real rain near the track, not a trace of drizzle miles away.',
+      },
+      {
+        what: 'For track staff: the alert that riders are told the track may be wet now comes for light rain on a gray day too, so you know to check the track.',
+      },
+    ],
+  },
+  {
     version: '1.29.0',
     date: '2027-01-02',
     title: 'Know when the track may be wet',
