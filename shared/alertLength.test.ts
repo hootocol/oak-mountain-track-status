@@ -143,7 +143,19 @@ const ALERTS: [string, Shown][] = [
   ],
   ['weather: may be wet', weatherTodayAlert('close')],
   ['weather: may be dry', weatherTodayAlert('reopen')],
-  ['weather: tomorrow', weatherAheadAlert()],
+  [
+    'weather: tomorrow',
+    weatherAheadAlert(
+      {
+        date: '2027-01-03',
+        chance: 'unsure',
+        why: '',
+        cause: 'wet',
+        brief: 'wet from 12.34 in of rain',
+      },
+      true,
+    )!,
+  ],
   ['Blink', AdminAlertWords.BLINK],
   ['Moto: one person', motoPersonAlert(19, 20)],
   ['Moto: the site', motoSiteAlert(1499, 1500)],

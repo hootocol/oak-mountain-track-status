@@ -231,7 +231,10 @@ describe('the morning weather check (D32)', () => {
     rain = { [-1]: { rain: 1.5 } }
     await run(at('12:00'))
     expect(await day(TODAY)).not.toBeNull()
-    expect(await queued()).toEqual([])
+    // Only the look at tomorrow, still wet, is in time (user, 2027-01-02).
+    expect((await queued()).map((a) => a.tag)).toEqual([
+      `admin-weather-${dayFrom(1)}-ahead`,
+    ])
   })
 
   it('never takes another day for today', async () => {
@@ -293,9 +296,40 @@ describe('the noon heads-up about tomorrow (D32)', () => {
     expect(alerts[0].tag).toBe(`admin-weather-${dayFrom(1)}-ahead`)
     expect(alerts[0].message.title).toBe('Tomorrow may be wet')
     expect(alerts[0].message.body).toBe(
-      'The weather says the track will likely be closed tomorrow.',
+      'Likely closed tomorrow: an 80% chance of rain.',
     )
     expect(fetched).toBe(2)
+  })
+
+  // The gate is locked by hand, the day before: a closure in the app
+  // alone doesn't stop riders who don't look (user, 2027-01-02).
+  it('warns at noon when tomorrow could go either way, saying why', async () => {
+    rain = { 1: { rain: 0.4, chance: 40 } }
+    await run(at('12:00'))
+    const alerts = await queued()
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].tag).toBe(`admin-weather-${dayFrom(1)}-ahead`)
+    expect(alerts[0].message.title).toBe('Tomorrow could go either way')
+    expect(alerts[0].message.body).toBe(
+      'Could go either way tomorrow: a 40% chance of rain.',
+    )
+  })
+
+  it('says when tomorrow will barely dry (user, 2027-01-02)', async () => {
+    const gray = { sunHours: 0, windMph: 3, evaporation: 0.02 }
+    rain = { [-1]: { rain: 0.8 }, 1: gray }
+    await run(at('12:00'))
+    const alerts = await queued()
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].message.body).toBe(
+      'Could go either way tomorrow: wet from 0.8 in of rain, drying slowly.',
+    )
+  })
+
+  it("doesn't warn of tomorrow when only the recent rain isn't known", async () => {
+    rain = { [-2]: { rain: null } }
+    await run(at('12:00'))
+    expect(await queued()).toEqual([])
   })
 
   it('keeps the forecast riders see for tomorrow, to check it later (user, 2026-12-13)', async () => {

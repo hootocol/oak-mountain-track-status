@@ -44,7 +44,11 @@ import { MOTO_LIMITS_PATH, MotoLimitProblem } from '../../shared/motoUse'
 import { MotoTodayWords } from './admin/motoTodayWords'
 import { HERE_EVERY_MS } from '../../shared/visits'
 import { Path } from '../navigation'
-import { OpenChance } from '../../shared/trackDrying'
+import {
+  ChanceCause,
+  OpenChance,
+  type DayChance,
+} from '../../shared/trackDrying'
 import { addDays, trackDate } from '../../shared/trackTime'
 import {
   WEATHER_CHECK_PATH,
@@ -2617,18 +2621,28 @@ describe('the weather check (D32)', () => {
   const statusArea = () =>
     within(screen.getByRole('region', { name: 'Track status' }))
   const TODAY = '2026-12-11'
-  const chances = [
+  const chances: DayChance[] = [
     {
       date: TODAY,
       chance: OpenChance.LIKELY_CLOSED,
       why: '1.5 in of rain by Thu, Dec 10.',
+      cause: ChanceCause.WET,
+      brief: 'wet from 1.5 in of rain',
     },
     {
       date: '2026-12-12',
       chance: OpenChance.UNSURE,
       why: 'A 40% chance of rain is forecast.',
+      cause: ChanceCause.RAIN,
+      brief: 'a 40% chance of rain',
     },
-    { date: '2026-12-13', chance: OpenChance.LIKELY_OPEN, why: 'Dry.' },
+    {
+      date: '2026-12-13',
+      chance: OpenChance.LIKELY_OPEN,
+      why: 'Dry.',
+      cause: ChanceCause.DRY,
+      brief: 'likely open',
+    },
   ]
 
   it("gives today's weather under the status, and tomorrow's in the card (user, 2026-12-13)", async () => {

@@ -61,6 +61,26 @@ describe("the forecast's answers on a fixed set of weather", () => {
       (_, start, n) => `${start}${Number(n) + 0.01}`,
     ],
     [
+      'the limit on a day that barely dries',
+      /(WETTING_IN_SLOW: Record<Warmth, number> = \{\s*hot: )(0\.\d+)/,
+      (_, start, n) => `${start}${Number(n) + 0.01}`,
+    ],
+    [
+      'what counts as barely drying',
+      /SLOW_DRYING_IN = ([\d.]+)/,
+      (_, n) => `SLOW_DRYING_IN = ${Number(n) + 0.01}`,
+    ],
+    [
+      'a day at the barely-dry limit',
+      'day.evaporation <= SLOW_DRYING_IN',
+      'day.evaporation < SLOW_DRYING_IN',
+    ],
+    [
+      'sunny or windy winning over barely drying',
+      '&&\n  !sunnyOrWindy(day)',
+      '',
+    ],
+    [
       'what counts as sunny',
       /SUNNY_HOURS = (\d+)/,
       (_, n) => `SUNNY_HOURS = ${Number(n) + 4}`,
@@ -91,6 +111,11 @@ describe("the forecast's answers on a fixed set of weather", () => {
       'the forecast evaporation',
       '(day.evaporation ?? TYPICAL_EVAPORATION',
       '(TYPICAL_EVAPORATION',
+    ],
+    [
+      'the either-way level on a day that barely dries',
+      /EITHER_WAY_IN_SLOW = ([\d.]+)/,
+      (_, n) => `EITHER_WAY_IN_SLOW = ${Number(n) + 0.1}`,
     ],
     [
       'the closed level',
@@ -188,11 +213,14 @@ describe("the forecast's answers on a fixed set of weather", () => {
     )
   })
 
-  /** The rules, but 0.21 in overnight on a 65°F day: unsure, not open. */
-  const changedAt021: Rules = (days, today) =>
+  /**
+   * The rules, but 0.19 in overnight on a 65°F day: unsure, not open. Open
+   * before in every sky, a day that barely dries too (user, 2027-01-02).
+   */
+  const changedAt019: Rules = (days, today) =>
     openChances(days, today).map((chance) => {
       const day = days.find(({ date }) => date === today)
-      return day?.nightRain === 0.21 && day.high === 65
+      return day?.nightRain === 0.19 && day.high === 65
         ? { ...chance, chance: OpenChance.UNSURE }
         : chance
     })
@@ -201,7 +229,7 @@ describe("the forecast's answers on a fixed set of weather", () => {
     // As above, but only on sunny, windy days.
     const changed = (days: readonly RainDay[], today: string): DayChance[] =>
       days[0].sunHours === 9 && days[0].windMph === 20
-        ? changedAt021(days, today)
+        ? changedAt019(days, today)
         : openChances(days, today)
     const report = forecastReport(before, answersOf(changed))
     expect(report).toMatch(
@@ -209,7 +237,7 @@ describe("the forecast's answers on a fixed set of weather", () => {
     )
     expect(report.split('\n').filter((l) => l.startsWith('- '))).toEqual([
       expect.stringMatching(
-        /^- 0\.21 in overnight before today, 65°F every day, sunny and windy: today likely open → could go either way;/,
+        /^- 0\.19 in overnight before today, 65°F every day, sunny and windy: today likely open → could go either way;/,
       ),
     ])
     expect(report).toContain(
@@ -248,9 +276,9 @@ describe("the forecast's answers on a fixed set of weather", () => {
   })
 
   it('lists a case once when every sky moved it the same way', () => {
-    const report = forecastReport(before, answersOf(changedAt021))
+    const report = forecastReport(before, answersOf(changedAt019))
     expect(report).toContain(
-      '- 0.21 in overnight before today, 65°F every day, any sun or wind: today likely open → could go either way',
+      '- 0.19 in overnight before today, 65°F every day, any sun or wind: today likely open → could go either way',
     )
   })
 

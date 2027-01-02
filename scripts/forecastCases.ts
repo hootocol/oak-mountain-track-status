@@ -53,9 +53,13 @@ const WARMING_F = [45, 65, 85]
  * their warmth.
  */
 const SKIES = [
-  { name: 'cloudy and calm', sunHours: 1, windMph: 5, evaporation: 0.03 },
+  // Just over the drying that barely dries (user, 2027-01-02), so a raised
+  // limit moves it; gray and still at it, so a limit that leaves it out
+  // does, and cloudy and windy at it too, where windy wins.
+  { name: 'cloudy and calm', sunHours: 1, windMph: 5, evaporation: 0.035 },
+  { name: 'gray and still', sunHours: 0, windMph: 3, evaporation: 0.03 },
   { name: 'sunny and calm', sunHours: 9, windMph: 5, evaporation: 0.08 },
-  { name: 'cloudy and windy', sunHours: 1, windMph: 20, evaporation: 0.05 },
+  { name: 'cloudy and windy', sunHours: 1, windMph: 20, evaporation: 0.03 },
   { name: 'sunny and windy', sunHours: 9, windMph: 20, evaporation: 0.12 },
 ]
 const PLAIN_SKY: Sky = { sunHours: 5, windMph: 8, evaporation: null }

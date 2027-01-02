@@ -5,6 +5,7 @@ import {
   fitting,
   type Alert,
 } from './alerts'
+import { ChanceCause, OpenChance, type DayChance } from './trackDrying'
 import { formatShortDate } from './trackTime'
 import type { WeatherQuestion } from './weatherCheck'
 
@@ -33,11 +34,31 @@ export function weatherTodayAlert(question: WeatherQuestion): AdminAlertText {
       }
 }
 
-/** The afternoon look at tomorrow, when it will likely be closed. */
-export function weatherAheadAlert(): AdminAlertText {
+/**
+ * The noon look at tomorrow, when it will likely be closed or could go
+ * either way (user, 2027-01-02: the gate is locked by hand, the day before,
+ * so the operator needs to know by early afternoon), saying why in a few
+ * words and whether tomorrow will barely dry; null when there's nothing to
+ * warn of: likely open, or only rain the site didn't get.
+ */
+export function weatherAheadAlert(
+  tomorrow: DayChance,
+  barelyDries: boolean,
+): AdminAlertText | null {
+  const closed = tomorrow.chance === OpenChance.LIKELY_CLOSED
+  if (
+    !closed &&
+    (tomorrow.chance !== OpenChance.UNSURE ||
+      tomorrow.cause === ChanceCause.UNKNOWN)
+  )
+    return null
+  const why = `${tomorrow.brief}${barelyDries ? ', drying slowly' : ''}`
   return {
-    title: 'Tomorrow may be wet',
-    body: 'The weather says the track will likely be closed tomorrow.',
+    title: closed ? 'Tomorrow may be wet' : 'Tomorrow could go either way',
+    body: clipped(
+      `${closed ? 'Likely closed' : 'Could go either way'} tomorrow: ${why}.`,
+      ALERT_BODY_MAX,
+    ),
   }
 }
 

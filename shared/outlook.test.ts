@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OpenChance, type DayChance } from './trackDrying'
+import { ChanceCause, OpenChance, type DayChance } from './trackDrying'
 import {
   OUTLOOK_DAYS,
   OutlookKind,
@@ -14,6 +14,8 @@ const chance = (date: string, c: OpenChance): DayChance => ({
   date,
   chance: c,
   why: 'Because.',
+  cause: ChanceCause.DRY,
+  brief: 'because',
 })
 
 describe('the 7-day track forecast (user, 2026-12-13)', () => {

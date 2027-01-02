@@ -4,6 +4,7 @@ import {
   COLD_F,
   DRAIN_PER_DAY,
   EITHER_WAY_IN,
+  EITHER_WAY_IN_SLOW,
   FAIR_RAIN_PERCENT,
   FULL_RAIN_PERCENT,
   HOT_F,
@@ -11,10 +12,14 @@ import {
   OpenChance,
   PULL_PER_INCH,
   RULES_IN_WORDS,
+  SLOW_DRYING_IN,
   SUNNY_HOURS,
   WETTING_IN,
+  WETTING_IN_SLOW,
   WETTING_IN_SUNNY_OR_WINDY,
   WINDY_MPH,
+  ChanceCause,
+  barelyDries,
   openChances,
   type DayChance,
 } from './trackDrying'
@@ -219,6 +224,341 @@ describe('the chances the track is open (D32)', () => {
       expect(on(openChances(days, TODAY), 0).chance).toBe(
         OpenChance.LIKELY_CLOSED,
       )
+    })
+  })
+
+  // Jan 2, 2027: a shower about 6 to 7 AM, 0.21 in counted, soaked the
+  // ground on a gray, still, humid day, and the site said likely open.
+  describe('lets less rain close a day that will barely dry: 0.25 in hot, 0.2 mild, 0.15 cold (user, 2027-01-02)', () => {
+    const SLOW = { evaporation: SLOW_DRYING_IN }
+
+    it('is a day whose forecast evaporation is 0.03 in or less', () => {
+      expect(SLOW_DRYING_IN).toBe(0.03)
+      expect(WETTING_IN_SLOW).toEqual({ hot: 0.25, mild: 0.2, cold: 0.15 })
+      expect(barelyDries(day(0, SLOW))).toBe(true)
+      expect(barelyDries(day(0, { evaporation: 0.031 }))).toBe(false)
+      expect(barelyDries(day(0, { evaporation: null }))).toBe(false)
+      // Sunny or windy, the operator's rule, wins.
+      expect(barelyDries(day(0, { ...SLOW, sunHours: SUNNY_HOURS }))).toBe(
+        false,
+      )
+      expect(barelyDries(day(0, { ...SLOW, windMph: WINDY_MPH }))).toBe(false)
+    })
+
+    it('closes it for less rain the night before', () => {
+      const night = (nightRain: number, high: number, sky: Partial<RainDay>) =>
+        on(openChances(week({ 0: { nightRain, high, ...sky } }), TODAY), 0)
+      expect(night(0.25, 85, SLOW).chance).toBe(OpenChance.LIKELY_CLOSED)
+      expect(night(0.24, 85, SLOW).chance).toBe(OpenChance.LIKELY_OPEN)
+      expect(night(0.2, 65, SLOW).chance).toBe(OpenChance.LIKELY_CLOSED)
+      expect(night(0.19, 65, SLOW).chance).toBe(OpenChance.LIKELY_OPEN)
+      expect(night(0.15, 35, SLOW).chance).toBe(OpenChance.LIKELY_CLOSED)
+      expect(night(0.14, 35, SLOW).chance).toBe(OpenChance.LIKELY_OPEN)
+      expect(night(0.2, 65, SLOW).why).toBe(
+        "0.2 in of rain overnight, on a mild day that will barely dry: that's enough to wet the track.",
+      )
+      // A day that dries at all keeps the usual amount.
+      expect(night(0.2, 65, { evaporation: 0.031 }).chance).toBe(
+        OpenChance.LIKELY_OPEN,
+      )
+    })
+
+    it("closes this morning's 0.21 in, as Dec 14's still goes by", () => {
+      const jan2 = { nightRain: 0.21, rain: 0.216, high: 60, chance: 40 }
+      const today = (sky: Partial<RainDay>) =>
+        on(openChances(week({ 0: { ...jan2, ...sky } }), TODAY), 0)
+      expect(
+        today({ evaporation: 0.021, sunHours: 0, windMph: 4 }).chance,
+      ).toBe(OpenChance.LIKELY_CLOSED)
+      // Dec 14: about 4 hours of sun, a 13 mph wind, 0.046 in of drying.
+      expect(
+        today({ evaporation: 0.046, sunHours: 4, windMph: 13 }).chance,
+      ).toBe(OpenChance.LIKELY_OPEN)
+    })
+
+    it("closes it for less of a day's own likely rain, and a fair chance of less", () => {
+      const ahead = (rain: number, chance: number) =>
+        on(openChances(week({ 1: { rain, chance, ...SLOW } }), TODAY), 1).chance
+      expect(ahead(0.2, 70)).toBe(OpenChance.LIKELY_CLOSED)
+      expect(ahead(0.19, 70)).toBe(OpenChance.LIKELY_OPEN)
+      expect(ahead(0.2, 40)).toBe(OpenChance.UNSURE)
+    })
+
+    it('says it could go either way with less water in the track (user, 2027-01-02)', () => {
+      expect(EITHER_WAY_IN_SLOW).toBe(0.2)
+      // Yesterday's 0.35 in, with today gray: about 0.28 in still in it.
+      const after = (sky: Partial<RainDay>) =>
+        on(openChances(week({ [-1]: { rain: 0.35 }, 0: sky }), TODAY), 0)
+      expect(after(SLOW)).toMatchObject({
+        chance: OpenChance.UNSURE,
+        cause: ChanceCause.WET,
+        brief: 'wet from 0.35 in of rain',
+      })
+      // A day that dries at all keeps the usual level.
+      expect(after({ evaporation: 0.031 }).chance).toBe(OpenChance.LIKELY_OPEN)
+      // It keeps a track could go either way longer, never brings it back:
+      // a sunny day that reads likely open, then a gray one, no more rain.
+      const sunnyThenGray = openChances(
+        week({
+          [-1]: { rain: 0.42 },
+          0: { sunHours: 9, evaporation: 0.08 },
+          1: SLOW,
+        }),
+        TODAY,
+      )
+      expect(on(sunnyThenGray, 0).chance).toBe(OpenChance.LIKELY_OPEN)
+      expect(on(sunnyThenGray, 1).chance).toBe(OpenChance.LIKELY_OPEN)
+      // Yesterday sunny, today gray: the same.
+      expect(
+        on(
+          openChances(
+            week({
+              [-2]: { rain: 0.42 },
+              [-1]: { sunHours: 9, evaporation: 0.08 },
+              0: SLOW,
+            }),
+            TODAY,
+          ),
+          0,
+        ).chance,
+      ).toBe(OpenChance.LIKELY_OPEN)
+      // Unless the gray day's own rain leaves more water in the track than
+      // the day before, too little alone to wet it; a trace, or a slight
+      // chance of some, doesn't.
+      const grayGets = (rain: number, chance: number) =>
+        on(
+          openChances(
+            week({
+              [-1]: { rain: 0.42 },
+              0: { sunHours: 9, evaporation: 0.08 },
+              1: { ...SLOW, rain, chance },
+            }),
+            TODAY,
+          ),
+          1,
+        ).chance
+      expect(grayGets(0.07, 70)).toBe(OpenChance.UNSURE)
+      expect(grayGets(0.01, 70)).toBe(OpenChance.LIKELY_OPEN)
+      expect(grayGets(0.1, 5)).toBe(OpenChance.LIKELY_OPEN)
+      // Nor the day before's own slight chance, counted on the gray day.
+      const slightBefore = openChances(
+        week({
+          [-1]: { rain: 0.42 },
+          0: { sunHours: 9, evaporation: 0.08, rain: 0.2, chance: 20 },
+          1: SLOW,
+        }),
+        TODAY,
+      )
+      expect(on(slightBefore, 0).chance).toBe(OpenChance.LIKELY_OPEN)
+      expect(on(slightBefore, 1).chance).toBe(OpenChance.LIKELY_OPEN)
+      // Held by a day before that read likely closed, yesterday or ahead
+      // alike: 0.26 in on a cold day closes it, under the usual either-way
+      // level, and a gray day after keeps about 0.21 in.
+      const cold = { high: 35 }
+      const yesterdayCold = on(
+        openChances(
+          week({ [-1]: { ...cold, rain: 0.26, nightRain: 0.26 }, 0: SLOW }),
+          TODAY,
+        ),
+        0,
+      )
+      const todayCold = openChances(
+        week({ 0: { ...cold, rain: 0.26, nightRain: 0.26 }, 1: SLOW }),
+        TODAY,
+      )
+      expect(on(todayCold, 0).chance).toBe(OpenChance.LIKELY_CLOSED)
+      expect(on(todayCold, 1).chance).toBe(OpenChance.UNSURE)
+      expect(yesterdayCold.chance).toBe(OpenChance.UNSURE)
+      // Two gray days after the rain: held both.
+      const twoGray = openChances(
+        week({ [-1]: { rain: 0.35 }, 0: SLOW, 1: SLOW }),
+        TODAY,
+      )
+      expect(on(twoGray, 1).chance).toBe(OpenChance.UNSURE)
+      expect(after({ ...SLOW, windMph: WINDY_MPH }).chance).toBe(
+        OpenChance.LIKELY_OPEN,
+      )
+      // And less likely rain before, too: today's 0.45 in at 40%.
+      const tomorrow = (sky: Partial<RainDay>) =>
+        on(
+          openChances(week({ 0: { rain: 0.45, chance: 40 }, 1: sky }), TODAY),
+          1,
+        )
+      expect(tomorrow(SLOW)).toMatchObject({
+        chance: OpenChance.UNSURE,
+        cause: ChanceCause.WET,
+      })
+      expect(tomorrow({ evaporation: 0.05 }).chance).toBe(
+        OpenChance.LIKELY_OPEN,
+      )
+      // Kept from a day it couldn't go either way: 0.35 in at 40% is about
+      // 0.28 in, under the usual level, and about 0.22 in after a gray day.
+      expect(
+        on(
+          openChances(week({ 0: { rain: 0.35, chance: 40 }, 1: SLOW }), TODAY),
+          1,
+        ).chance,
+      ).toBe(OpenChance.UNSURE)
+    })
+
+    it('lets sunny or windy win, as the operator set it', () => {
+      const night = on(
+        openChances(
+          week({ 0: { nightRain: 0.27, windMph: WINDY_MPH, ...SLOW } }),
+          TODAY,
+        ),
+        0,
+      )
+      expect(night.chance).toBe(OpenChance.LIKELY_OPEN)
+      const closed = on(
+        openChances(
+          week({ 0: { nightRain: 0.3, windMph: WINDY_MPH, ...SLOW } }),
+          TODAY,
+        ),
+        0,
+      )
+      expect(closed.chance).toBe(OpenChance.LIKELY_CLOSED)
+      expect(closed.why).toBe(
+        "0.3 in of rain overnight, on a mild day: that's enough to wet the track.",
+      )
+    })
+  })
+
+  it('says how little rain a day has of its own, not that the track has dried out (user, 2027-01-02)', () => {
+    const today = on(
+      openChances(
+        week({ 0: { nightRain: 0.1, rain: 0.1, chance: 20 } }),
+        TODAY,
+      ),
+      0,
+    )
+    expect(today.chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(today.why).toBe(
+      'Only 0.1 in of rain overnight: not enough to wet the track.',
+    )
+    // Overnight, too, at a chance that could go either way for the day.
+    const fairToday = on(
+      openChances(
+        week({ 0: { nightRain: 0.1, rain: 0.1, chance: 45 } }),
+        TODAY,
+      ),
+      0,
+    )
+    expect(fairToday.why).toBe(
+      'Only 0.1 in of rain overnight: not enough to wet the track.',
+    )
+    // A day's own rain at a chance short of likely, said with its chance.
+    const fair = on(
+      openChances(week({ 1: { rain: 0.2, chance: 45 } }), TODAY),
+      1,
+    )
+    expect(fair.chance).toBe(OpenChance.LIKELY_OPEN)
+    expect(fair.why).toBe(
+      'Only 0.2 in of rain is forecast, at a 45% chance: not enough to wet the track.',
+    )
+    const fairOfToday = on(
+      openChances(week({ 0: { rain: 0.1, chance: 55 } }), TODAY),
+      0,
+    )
+    expect(fairOfToday.why).toBe(
+      'Only 0.1 in of rain today, at a 55% chance: not enough to wet the track.',
+    )
+    // Said from 0.01 in at a 30% chance; no rain, or a slighter chance,
+    // keeps the usual words.
+    const ofTomorrow = (rain: number, chance: number) =>
+      on(openChances(week({ 1: { rain, chance } }), TODAY), 1).why
+    expect(ofTomorrow(0.01, 30)).toBe(
+      'Only 0.01 in of rain is forecast, at a 30% chance: not enough to wet the track.',
+    )
+    const none = 'No rain to speak of, from the weather the site has.'
+    expect(ofTomorrow(0.1, 29)).toBe(none)
+    for (const [rain, chance] of [
+      [0, 45],
+      [0.009, 45],
+    ])
+      expect(ofTomorrow(rain, chance)).toBe(
+        'The track should have dried out, from the weather the site has.',
+      )
+    const tomorrow = on(
+      openChances(week({ 1: { rain: 0.1, chance: 70 } }), TODAY),
+      1,
+    )
+    expect(tomorrow.why).toBe(
+      'Only 0.1 in of rain is forecast: not enough to wet the track.',
+    )
+    // Today's likely rain, not only last night's.
+    const likelyToday = on(
+      openChances(week({ 0: { rain: 0.1, chance: 70 } }), TODAY),
+      0,
+    )
+    expect(likelyToday.why).toBe(
+      'Only 0.1 in of rain today: not enough to wet the track.',
+    )
+    // Rain days back still dried out.
+    const later = on(openChances(week({ [-1]: { rain: 0.4 } }), TODAY), 0)
+    expect(later.why).toBe(
+      'The track should have dried out, from the weather the site has.',
+    )
+  })
+
+  describe("says why in a few words, for the noon heads-up's alert (user, 2027-01-02)", () => {
+    const at = (changes: Record<number, Partial<RainDay>>, n: number) =>
+      on(openChances(week(changes), TODAY), n)
+
+    it("says a day's own rain and its chance", () => {
+      expect(at({ 1: { rain: 0.4, chance: 70 } }, 1)).toMatchObject({
+        cause: ChanceCause.RAIN,
+        brief: 'a 70% chance of rain',
+      })
+      expect(at({ 1: { rain: 0.4, chance: 40 } }, 1)).toMatchObject({
+        chance: OpenChance.UNSURE,
+        cause: ChanceCause.RAIN,
+        brief: 'a 40% chance of rain',
+      })
+      expect(at({ 1: { rain: 0.4, chance: null } }, 1).brief).toBe(
+        'rain forecast',
+      )
+    })
+
+    it('says rain overnight, forecast or fallen', () => {
+      expect(at({ 1: { nightRain: 0.3, chance: 80 } }, 1)).toMatchObject({
+        cause: ChanceCause.RAIN,
+        brief: 'an 80% chance of rain overnight',
+      })
+      expect(at({ 1: { nightRain: 0.3, chance: 45 } }, 1)).toMatchObject({
+        chance: OpenChance.UNSURE,
+        cause: ChanceCause.RAIN,
+        brief: 'a 45% chance of rain overnight',
+      })
+      expect(at({ 0: { nightRain: 0.3 } }, 0)).toMatchObject({
+        cause: ChanceCause.RAIN,
+        brief: '0.3 in of rain overnight',
+      })
+    })
+
+    it('says the track is still wet from rain before', () => {
+      expect(at({ [-1]: { rain: 0.7 } }, 0)).toMatchObject({
+        chance: OpenChance.UNSURE,
+        cause: ChanceCause.WET,
+        brief: 'wet from 0.7 in of rain',
+      })
+      // Less likely rain before, which alone can't close it.
+      expect(at({ 0: { rain: 0.9, chance: 45 } }, 1)).toMatchObject({
+        chance: OpenChance.UNSURE,
+        cause: ChanceCause.WET,
+        brief: 'maybe wet from rain before',
+      })
+    })
+
+    it('says rain not known, and nothing to say when likely open', () => {
+      expect(at({ [-2]: { rain: null } }, 0)).toMatchObject({
+        chance: OpenChance.UNSURE,
+        cause: ChanceCause.UNKNOWN,
+      })
+      expect(at({}, 0)).toMatchObject({
+        chance: OpenChance.LIKELY_OPEN,
+        cause: ChanceCause.DRY,
+      })
     })
   })
 
@@ -430,6 +770,8 @@ describe('a meter of the water in the track (user, 2026-12-18)', () => {
     expect(on(chances, 2).chance).not.toBe(OpenChance.LIKELY_OPEN)
   })
 
+  // Gray days too: "If a sunny day is followed by a grey day with no extra
+  // rain... the forecast should not read worse" (user, 2027-01-02).
   it("only gets better as it dries, whatever each day's sun and warmth", () => {
     const days = week({
       [-1]: { rain: 0.45, sunHours: 9 },
@@ -549,7 +891,7 @@ describe('the rules in plain words, for the forecast review (user, 2026-12-14)',
     // The meter's own numbers (user, 2026-12-18).
     expect(RULES_IN_WORDS).toContain(`${DRAIN_PER_DAY} + ${PULL_PER_INCH}`)
     expect(RULES_IN_WORDS).toContain(
-      `likely closed while the meter holds ${CLOSED_IN} in or more, could go either way from ${EITHER_WAY_IN} in`,
+      `likely closed while the meter holds ${CLOSED_IN} in or more, could go either way from ${EITHER_WAY_IN} in (${EITHER_WAY_IN_SLOW} in on a day that will barely dry and follows a day that wasn't likely open, or has more water in it than that day (its forecast rain under a ${LIKELY_RAIN_PERCENT}% chance too), so it never reads worse as it dries)`,
     )
     expect(RULES_IN_WORDS).toContain('evaporation')
     expect(RULES_IN_WORDS).not.toContain('of the way dry')
@@ -560,5 +902,11 @@ describe('the rules in plain words, for the forecast review (user, 2026-12-14)',
       `On a day the forecast shows sunny (${SUNNY_HOURS} hours of sunshine or more) or windy (a top wind of ${WINDY_MPH} mph or more), it closes the track at ${WETTING_IN_SUNNY_OR_WINDY.hot} in on a hot day, ${WETTING_IN_SUNNY_OR_WINDY.mild} in on a mild day, ${WETTING_IN_SUNNY_OR_WINDY.cold} in on a cold day.`,
     )
     expect(RULES_IN_WORDS).not.toMatch(/not sunshine, wind/)
+  })
+
+  it('says the closure on a day that will barely dry (user, 2027-01-02)', () => {
+    expect(RULES_IN_WORDS).toContain(
+      `On a day that will barely dry (the forecast's evaporation ${SLOW_DRYING_IN} in or less: gray, still and humid) and isn't sunny or windy, it closes the track at ${WETTING_IN_SLOW.hot} in on a hot day, ${WETTING_IN_SLOW.mild} in on a mild day, ${WETTING_IN_SLOW.cold} in on a cold day.`,
+    )
   })
 })

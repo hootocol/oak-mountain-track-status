@@ -8,7 +8,12 @@ import {
 } from '../shared/alerts'
 import { weatherAheadAlert, weatherTodayAlert } from '../shared/adminAlerts'
 import { OutlookKind, outlookDays } from '../shared/outlook'
-import { OpenChance, openChances, type DayChance } from '../shared/trackDrying'
+import {
+  OpenChance,
+  barelyDries,
+  openChances,
+  type DayChance,
+} from '../shared/trackDrying'
 import {
   WeatherAnswer,
   WeatherQuestion,
@@ -168,18 +173,24 @@ export async function runTrackDays(
            SET ahead_forecast = excluded.ahead_forecast`,
       ).bind(addDays(today, 1), weatherKind(chances, addDays(today, 1))),
     )
-    if (
-      tomorrows?.chance === OpenChance.LIKELY_CLOSED &&
-      clock < AHEAD_ALERT_UNTIL
-    ) {
+    const tomorrowsWeather = forecast.rainDays.find(
+      (d) => d.date === tomorrows?.date,
+    )
+    const words =
+      tomorrows &&
+      weatherAheadAlert(
+        tomorrows,
+        tomorrowsWeather !== undefined && barelyDries(tomorrowsWeather),
+      )
+    if (tomorrows && words && clock < AHEAD_ALERT_UNTIL) {
       statements.push(
         ...adminAlert(
           env,
           at,
           AdminAlertTopic.WEATHER,
           `admin-weather-${tomorrows.date}-ahead`,
-          weatherAheadAlert().title,
-          weatherAheadAlert().body,
+          words.title,
+          words.body,
         ),
       )
     }
