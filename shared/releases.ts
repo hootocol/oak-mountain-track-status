@@ -44,6 +44,33 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.29.0',
+    date: '2027-01-02',
+    title: 'Know when the track may be wet',
+    alert:
+      'The front page now says when the track may be wet from rain before it opens.',
+    newThings: [
+      {
+        what: 'When rain falls near the track that the forecast missed, the front page says the track may be wet, how much fell and when, so you can skip a muddy trip.',
+        how: 'Open the front page after a morning shower: "May be wet" shows in place of Open until the track is checked.',
+      },
+    ],
+    improved: [
+      {
+        what: 'The track forecast counts the rain that has already fallen near the track today, and knows a gray, still day barely dries the track.',
+      },
+      {
+        what: 'Volunteers: the sign-up asks your home track and zip code, so track staff know who rides here.',
+      },
+      {
+        what: 'For track staff: an alert by early afternoon when tomorrow could go either way, in time to lock the gate, and another when rain soaks the track before it opens.',
+      },
+      {
+        what: 'For track staff: New volunteers and the Volunteers list show how far each lives from the track, with sorting and filters by distance and races helped.',
+      },
+    ],
+  },
+  {
     version: '1.28.1',
     date: '2027-01-01',
     title: 'An easier volunteer sign-up',
