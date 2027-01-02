@@ -56,12 +56,25 @@ export const VolunteerWords = {
   DETAILS_INTRO: 'Change anything that has changed, then save.',
   NAME: 'Name',
   EMAIL: 'Email',
-  EMAIL_WHY:
-    'For workday invites and when we need help. Every email has a link to stop them.',
-  NO_EMAIL: 'None yet',
+  /** Each note short, on its label's line (user, 2027-01-02: "stacked closely"). */
+  EMAIL_WHY: 'for workday invites, easy to stop',
+  NONE_YET: 'None yet',
   ADD_EMAIL:
     'Add your email, so we can tell you about workdays and when we need help.',
   ADD_MY_EMAIL: 'Add my email',
+  /**
+   * To tell a volunteer from someone with no tie to the track (user,
+   * 2027-01-02: "They have to select their home track"; "Add zip too").
+   */
+  HOME_TRACK: 'Home track',
+  HOME_TRACK_WHY: 'new to BMX is fine',
+  PICK_HOME_TRACK: 'Pick one',
+  ZIP: 'Zip code',
+  /** In your details: the track, then the zip. */
+  home: (track: string, zip: string) => `${track}, zip ${zip}`,
+  ADD_HOME:
+    'Add your home track and zip code, so staff know where you ride and live.',
+  ADD_MY_HOME: 'Add my home track',
   CHANGE_DETAILS: 'Change my details',
   HELPING: "You're helping at",
   NO_PICKS: "You haven't picked any races yet.",
@@ -132,12 +145,13 @@ export const VolunteerWords = {
   JOBS_OPTIONAL: "(you don't have to pick)",
   PHONE: 'Mobile number',
   /** No one else sees a volunteer's name (user, 2026-12-31; PLAN D58). */
-  PHONE_WHY: 'So your race lead can reach you on race day.',
+  PHONE_WHY: 'so your race lead can reach you',
   /**
    * Under the button, once for the whole form (user, 2027-01-01: "the fields
    * are too far apart"); no one else sees a volunteer's name (PLAN D58).
    */
-  WHO_SEES: 'Only track staff and race leads see your name, number and email.',
+  WHO_SEES:
+    'Only track staff and race leads see your name, number, email and zip.',
   CHECKING: 'One moment…',
   CHECK_FAILED:
     "The check that you're a person didn't load. Check your connection, or turn off a blocker for this site, then try again.",

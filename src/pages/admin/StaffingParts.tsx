@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
-import { formatPhone } from '../../../shared/crew'
+import { formatPhone, type StaffVolunteer } from '../../../shared/crew'
+import { FAR_MILES, HomeTrack, homeTrackName } from '../../../shared/homeTrack'
 import { address, groupEmails } from './emailLinks'
 import { StaffingWords as W } from './staffingWords'
 import type { Staffing } from './useStaffing'
@@ -8,6 +9,53 @@ import type { Staffing } from './useStaffing'
  * The pieces a race's sheet and the volunteer list share (user,
  * 2027-01-01: race leads "manage all volunteers" as well as each race).
  */
+
+/** How far from the track a volunteer lives, by the zip they gave. */
+export function Miles({ volunteer }: { volunteer: StaffVolunteer }) {
+  return (
+    <p className="staffing__miles">
+      {volunteer.miles !== null
+        ? W.miles(volunteer.miles)
+        : volunteer.zip !== null
+          ? W.NOT_ON_MAP
+          : W.DISTANCE_UNKNOWN}
+    </p>
+  )
+}
+
+/**
+ * Where a volunteer rides and lives, and, for one not approved yet who
+ * lives far off, to call first (user, 2027-01-02).
+ */
+export function Home({
+  volunteer,
+  isNew,
+}: {
+  volunteer: StaffVolunteer
+  isNew: boolean
+}) {
+  const { homeTrack, zip, miles } = volunteer
+  return (
+    <>
+      {homeTrack === null || zip === null ? (
+        <p className="muted">{W.ASKED_BEFORE}</p>
+      ) : (
+        <p className="staffing__home">
+          <span
+            className="staffing__track"
+            data-home={homeTrack === HomeTrack.OAK_MOUNTAIN}
+          >
+            {homeTrackName(homeTrack)}
+          </span>
+          <span className="muted">{W.zip(zip)}</span>
+        </p>
+      )}
+      {isNew && miles !== null && miles > FAR_MILES && (
+        <p className="staffing__far">{W.FAR}</p>
+      )}
+    </>
+  )
+}
 
 /**
  * What was last done `about` something, or what went wrong, where it was

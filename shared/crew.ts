@@ -1,6 +1,7 @@
 import { ADMIN_API, API } from './adminApp'
 import { isTrackDate, type DayWindow } from './trackTime'
 import { UNSEEN } from './unseen'
+import { isHomeTrack, readZip, type HomeTrack } from './homeTrack'
 
 /**
  * Volunteers running races (PLAN item 19): the jobs at a race, how full its
@@ -219,6 +220,8 @@ export const SignUpProblem = {
   EMAIL: 'Give your email address, like sarah@example.com.',
   LIKES: "Those aren't jobs at the track.",
   RACES: 'Pick races from the schedule.',
+  HOME_TRACK: 'Pick your home track, or "Another track, or none yet".',
+  ZIP: 'Give your 5-digit zip code, like 35124.',
 } as const
 
 export interface SignUp {
@@ -237,6 +240,13 @@ export interface SignUp {
    * since the page loaded stays as staff left it (user, 2027-01-01).
    */
   had?: string[]
+  /**
+   * Where the family rides and lives (user, 2027-01-02); null when the
+   * page didn't send them: a new sign-up must, and otherwise what's saved
+   * stays.
+   */
+  homeTrack: HomeTrack | null
+  zip: string | null
 }
 
 /**
@@ -286,7 +296,10 @@ export function emailAddress(value: unknown): string | null {
 }
 
 /** What staff may change of a volunteer: all but their races, set on each race. */
-export type VolunteerDetails = Omit<SignUp, 'races' | 'email'> & {
+export type VolunteerDetails = Omit<
+  SignUp,
+  'races' | 'email' | 'had' | 'homeTrack' | 'zip'
+> & {
   /** Null for none: one who signed up before email was asked may have none. */
   email: string | null
 }
@@ -334,6 +347,19 @@ export function readSignUp(
   }
   const days = [...new Set(races as string[])]
   if (days.length > MAX_RACES) return { problem: SignUpProblem.RACES }
+  const given = (value: unknown) =>
+    value !== undefined && value !== null && value !== ''
+  if (given(input.homeTrack) && !isHomeTrack(input.homeTrack)) {
+    return { problem: SignUpProblem.HOME_TRACK }
+  }
+  const zip = given(input.zip) ? readZip(input.zip) : null
+  if (given(input.zip) && zip === null) return { problem: SignUpProblem.ZIP }
+  // Both or neither: one alone would be kept, and never asked for again.
+  if (given(input.homeTrack) !== given(input.zip)) {
+    return {
+      problem: given(input.zip) ? SignUpProblem.HOME_TRACK : SignUpProblem.ZIP,
+    }
+  }
   const { had } = input
   if (
     had !== undefined &&
@@ -352,6 +378,8 @@ export function readSignUp(
       likes: [...new Set(likes as Job[])],
       races: days,
       ...(had === undefined ? {} : { had: [...new Set(had as string[])] }),
+      homeTrack: given(input.homeTrack) ? (input.homeTrack as HomeTrack) : null,
+      zip,
     },
   }
 }
@@ -452,6 +480,14 @@ export interface StaffVolunteer {
   signedUpIn: SignedUpIn | null
   /** Their races from today on (on the list, not ones they can't make). */
   races: string[]
+  /**
+   * Where they ride and live, where staff decide and on the list (user,
+   * 2027-01-02); null for one who signed up before it was asked.
+   */
+  homeTrack: HomeTrack | null
+  zip: string | null
+  /** From the track to the zip's centre; null with no zip, or one not on the map. */
+  miles: number | null
 }
 
 /** A new volunteer, for staff to approve or deny. */
@@ -474,6 +510,8 @@ export interface ListedVolunteer extends StaffVolunteer {
   likes: Job[]
   /** Not approved yet. */
   isNew: boolean
+  /** Past races held that they were on and didn't say they couldn't make. */
+  helped: number
 }
 
 /** A race's crew, as anyone sees it. */

@@ -19,6 +19,7 @@ import {
 } from '../../shared/crew'
 import { NewVolunteerWords } from './admin/newVolunteerWords'
 import { StaffingWords as W } from './admin/staffingWords'
+import { HomeTrack } from '../../shared/homeTrack'
 import { CrewAnswer } from '../../shared/crewReminders'
 import { Happened, type GradedDay } from '../../shared/forecastAccuracy'
 import {
@@ -112,6 +113,9 @@ const JO_NEW: NewVolunteer = {
   signedUp: '2026-12-15T02:14:00Z',
   signedUpIn: null,
   races: [],
+  homeTrack: null,
+  zip: null,
+  miles: null,
   warnings: [],
   takesOver: [],
 }
@@ -3810,6 +3814,9 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
     signedUp: '2026-12-15T02:14:00Z',
     signedUpIn: null,
     races: ['2027-03-06', '2027-03-20'],
+    homeTrack: null,
+    zip: null,
+    miles: null,
     warnings: [],
     takesOver: [],
     ...more,
@@ -3832,6 +3839,38 @@ describe('new volunteers, approved or denied after the fact (PLAN item 19)', () 
     const sara = within(list).getByRole('listitem', { name: 'Sara Mitchel' })
     expect(within(sara).getByText(/Likely the same person/)).toBeTruthy()
     expect(within(list).queryByText(/famil|hidden/i)).toBeNull()
+  })
+
+  // Where staff decide (review, 2027-01-02).
+  it('shows how far each lives, their track and zip, and warns of one far away', async () => {
+    const near = volunteer(5, 'Jamie Reyes', {
+      homeTrack: HomeTrack.OAK_MOUNTAIN,
+      zip: '35124',
+      miles: 2,
+    })
+    const far = volunteer(6, 'Sam Carter', {
+      homeTrack: HomeTrack.OTHER,
+      zip: '90210',
+      miles: 1814,
+    })
+    await openRaces({ newVolunteers: [near, far, KIM] })
+    const list = await screen.findByRole('region', {
+      name: NewVolunteerWords.TITLE,
+    })
+    const jamie = within(
+      within(list).getByRole('listitem', { name: 'Jamie Reyes' }),
+    )
+    expect(jamie.getByText(W.miles(2))).toBeTruthy()
+    expect(jamie.getByText('Oak Mountain BMX')).toBeTruthy()
+    expect(jamie.getByText(W.zip('35124'))).toBeTruthy()
+    expect(jamie.queryByText(W.FAR)).toBeNull()
+    const sam = within(
+      within(list).getByRole('listitem', { name: 'Sam Carter' }),
+    )
+    expect(sam.getByText(W.FAR)).toBeTruthy()
+    const kim = within(within(list).getByRole('listitem', { name: 'Kim Lee' }))
+    expect(kim.getByText(W.DISTANCE_UNKNOWN)).toBeTruthy()
+    expect(kim.getByText(W.ASKED_BEFORE)).toBeTruthy()
   })
 
   it('says where each signed up, and what approving one made in the app does (user, 2027-01-01)', async () => {
@@ -4087,6 +4126,10 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
     likes: [],
     races: [],
     isNew: false,
+    homeTrack: null,
+    zip: null,
+    miles: null,
+    helped: 0,
     ...more,
   })
   /** Everything on the Races tab, one race on with this crew. */
@@ -4623,14 +4666,10 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
 
   it('drops someone denied under New volunteers from who could help at once', async () => {
     const samNew: NewVolunteer = {
+      ...JO_NEW,
       id: 20,
       name: 'Sam Ortiz',
       phone: '2055550142',
-      signedUp: '2026-12-15T02:14:00Z',
-      signedUpIn: null,
-      races: [],
-      warnings: [],
-      takesOver: [],
     }
     const user = await openRaces(
       staffed([], {
@@ -4690,14 +4729,11 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
 
   it("counts a denied volunteer off the race's line at once", async () => {
     const patNew: NewVolunteer = {
+      ...JO_NEW,
       id: PAT.id,
       name: "Pat O'Neil",
       phone: PAT.phone,
-      signedUp: '2026-12-15T02:14:00Z',
-      signedUpIn: null,
       races: [DATE],
-      warnings: [],
-      takesOver: [],
     }
     const user = await openRaces(
       staffed([PAT], {
@@ -4797,6 +4833,181 @@ describe('a race, all in one place (user, 2026-12-31; PLAN D59)', () => {
       expect(row('Lee Carter')).toBeTruthy()
       await user.click(card().getByRole('button', { name: W.everyone(2) }))
       expect(row('Sarah Mitchell')).toBeTruthy()
+    })
+
+    // To tell who's real, and who to ask first (user, 2027-01-02: "Show
+    // distance on volunteer list. Need to be able to sort/filter by
+    // volunteer stats, distance, etc").
+    describe('where they live, and how much they help (user, 2027-01-02)', () => {
+      const JAMIE = listed(30, 'Jamie Reyes', {
+        homeTrack: HomeTrack.OAK_MOUNTAIN,
+        zip: '35124',
+        miles: 4,
+        helped: 3,
+        races: [DATE],
+        signedUp: '2026-12-04T15:00:00Z',
+      })
+      const DANA = listed(31, 'Dana Brooks', {
+        homeTrack: HomeTrack.FOUNTAIN_CITY,
+        zip: '36067',
+        miles: 62,
+        helped: 1,
+        signedUp: '2026-12-28T15:00:00Z',
+      })
+      const SAM = listed(32, 'Sam Carter', {
+        homeTrack: HomeTrack.OTHER,
+        zip: '90210',
+        miles: 1814,
+        isNew: true,
+        signedUp: '2027-01-02T15:00:00Z',
+      })
+      const ROBIN = listed(33, 'Robin Ellis', { helped: 2 })
+      // By name, as the site sends them.
+      const EVERYONE = [DANA, JAMIE, ROBIN, SAM]
+      const names = () =>
+        card()
+          .getAllByRole('listitem')
+          .map((item) => item.getAttribute('aria-label'))
+      const open = () =>
+        openRaces(staffed([KIM, PAT], { volunteerList: EVERYONE }))
+
+      it('shows each one closest first, with their track, zip and races helped', async () => {
+        await open()
+        await card().findByText(W.listIntro(4))
+        expect(names()).toEqual([
+          'Jamie Reyes',
+          'Dana Brooks',
+          'Sam Carter',
+          // Signed up before it was asked: last.
+          'Robin Ellis',
+        ])
+        const jamie = within(row('Jamie Reyes'))
+        expect(jamie.getByText(W.miles(4))).toBeTruthy()
+        expect(jamie.getByText('Oak Mountain BMX')).toBeTruthy()
+        expect(jamie.getByText(W.zip('35124'))).toBeTruthy()
+        expect(jamie.getByText(W.helped(3))).toBeTruthy()
+        expect(within(row('Dana Brooks')).getByText(W.helped(1))).toBeTruthy()
+        const sam = within(row('Sam Carter'))
+        expect(sam.getByText('1,814 mi')).toBeTruthy()
+        expect(sam.getByText(W.helped(0))).toBeTruthy()
+        expect(sam.getByText(W.FAR)).toBeTruthy()
+        const robin = within(row('Robin Ellis'))
+        expect(robin.getByText(W.DISTANCE_UNKNOWN)).toBeTruthy()
+        expect(robin.getByText(W.ASKED_BEFORE)).toBeTruthy()
+        // Only those not approved yet are worth a call first.
+        expect(within(row('Dana Brooks')).queryByText(W.FAR)).toBeNull()
+      })
+
+      it('says "Hasn\'t helped yet", and counts one race as one', () => {
+        expect(W.helped(0)).toBe("Hasn't helped yet.")
+        expect(W.helped(1)).toBe('Helped at 1 race.')
+        expect(W.helped(3)).toBe('Helped at 3 races.')
+        expect(W.miles(1814)).toBe('1,814 mi')
+      })
+
+      it('warns of one not approved yet who lives over 100 miles away', async () => {
+        const near = listed(34, 'Near Newman', { isNew: true, miles: 100 })
+        const far = listed(35, 'Far Newman', { isNew: true, miles: 101 })
+        await openRaces(staffed([KIM, PAT], { volunteerList: [far, near] }))
+        await card().findByText(W.listIntro(2))
+        expect(within(row('Far Newman')).getByText(W.FAR)).toBeTruthy()
+        expect(within(row('Near Newman')).queryByText(W.FAR)).toBeNull()
+      })
+
+      it('sorts by races helped, newest sign-ups and name', async () => {
+        const user = await open()
+        const sort = await card().findByLabelText(W.SORT_BY)
+        await user.selectOptions(sort, W.SORTS.MOST_HELPED)
+        expect(names()).toEqual([
+          'Jamie Reyes',
+          'Robin Ellis',
+          'Dana Brooks',
+          'Sam Carter',
+        ])
+        await user.selectOptions(sort, W.SORTS.NEWEST)
+        // Robin joined Dec 15 (14, the track's time), Jamie Dec 4.
+        expect(names()).toEqual([
+          'Sam Carter',
+          'Dana Brooks',
+          'Robin Ellis',
+          'Jamie Reyes',
+        ])
+        await user.selectOptions(sort, W.SORTS.NAME)
+        expect(names()).toEqual([
+          'Dana Brooks',
+          'Jamie Reyes',
+          'Robin Ellis',
+          'Sam Carter',
+        ])
+      })
+
+      it('shows only those within a distance, leaving out those not known', async () => {
+        const user = await open()
+        const far = await card().findByLabelText(W.HOW_FAR)
+        await user.selectOptions(far, W.within(10))
+        expect(names()).toEqual(['Jamie Reyes'])
+        await user.selectOptions(far, W.within(50))
+        expect(names()).toEqual(['Jamie Reyes'])
+        await user.selectOptions(far, W.within(25))
+        expect(names()).toEqual(['Jamie Reyes'])
+        await user.selectOptions(far, W.ANY_DISTANCE)
+        expect(names()).toHaveLength(4)
+      })
+
+      it('shows one 30 miles away within 50, not within 25', async () => {
+        const mid = listed(38, 'Pat Morgan', { miles: 30 })
+        const user = await openRaces(
+          staffed([KIM, PAT], { volunteerList: [DANA, JAMIE, mid] }),
+        )
+        const far = await card().findByLabelText(W.HOW_FAR)
+        await user.selectOptions(far, W.within(25))
+        expect(names()).toEqual(['Jamie Reyes'])
+        await user.selectOptions(far, W.within(50))
+        expect(names()).toEqual(['Jamie Reyes', 'Pat Morgan'])
+      })
+
+      // A zip that isn't on the Census list: made up, or a PO box.
+      it('says so of a zip not on the map, apart from one never asked', async () => {
+        const odd = listed(39, 'Odd Zipp', {
+          homeTrack: HomeTrack.OTHER,
+          zip: '99999',
+        })
+        await openRaces(staffed([KIM, PAT], { volunteerList: [odd, ROBIN] }))
+        await card().findByText(W.listIntro(2))
+        expect(within(row('Odd Zipp')).getByText(W.NOT_ON_MAP)).toBeTruthy()
+        expect(within(row('Odd Zipp')).getByText(W.zip('99999'))).toBeTruthy()
+        expect(
+          within(row('Robin Ellis')).getByText(W.DISTANCE_UNKNOWN),
+        ).toBeTruthy()
+      })
+
+      it('takes in one at the edge of the distance', async () => {
+        const edge = listed(36, 'Edge Evans', { miles: 10 })
+        const past = listed(37, 'Past Evans', { miles: 11 })
+        const user = await openRaces(
+          staffed([KIM, PAT], { volunteerList: [edge, past] }),
+        )
+        await user.selectOptions(
+          await card().findByLabelText(W.HOW_FAR),
+          W.within(10),
+        )
+        expect(names()).toEqual(['Edge Evans'])
+      })
+
+      it('shows Oak Mountain families, those not approved yet, and those who never helped', async () => {
+        const user = await open()
+        await card().findByText(W.listIntro(4))
+        await user.click(card().getByRole('button', { name: W.oakMountain(1) }))
+        expect(names()).toEqual(['Jamie Reyes'])
+        await user.click(card().getByRole('button', { name: W.notApproved(1) }))
+        expect(names()).toEqual(['Sam Carter'])
+        await user.click(card().getByRole('button', { name: W.neverHelped(1) }))
+        expect(names()).toEqual(['Sam Carter'])
+        // With how far, too.
+        await user.click(card().getByRole('button', { name: W.everyone(4) }))
+        await user.selectOptions(card().getByLabelText(W.HOW_FAR), W.within(50))
+        expect(names()).toEqual(['Jamie Reyes'])
+      })
     })
 
     it('finds a number typed with the country code', async () => {

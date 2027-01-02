@@ -14,6 +14,7 @@ import {
   type CrewSeason,
   type SignUp,
 } from '../../shared/crew'
+import { HOME_TRACKS, HomeTrack } from '../../shared/homeTrack'
 import { CrewAnswer } from '../../shared/crewReminders'
 import { VOLUNTEER_KEY, isSignedUp } from '../volunteerKey'
 import { CHECK_WAIT_MS } from '../humanCheck'
@@ -54,6 +55,8 @@ const SARAH: SignUp = {
   email: 'sarah@example.com',
   likes: [Job.FINISH],
   races: ['2027-03-13'],
+  homeTrack: HomeTrack.OAK_MOUNTAIN,
+  zip: '35124',
 }
 
 let season: CrewSeason
@@ -575,6 +578,11 @@ async function join(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Last name'), 'Mitchell')
   await user.type(screen.getByLabelText(/Mobile number/), '(205) 555-0142')
   await user.type(screen.getByLabelText(/^Email/), 'sarah@example.com')
+  await user.selectOptions(
+    screen.getByLabelText(/^Home track/),
+    'Oak Mountain BMX, Pelham',
+  )
+  await user.type(screen.getByLabelText(W.ZIP), '35124')
   await user.click(screen.getByRole('button', { name: W.JOIN }))
   await screen.findByRole('heading', { name: W.PICK_TITLE })
   // What to do, said plainly (user, 2027-01-01: "it's just not clear what
@@ -618,6 +626,8 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
       email: 'sarah@example.com',
       likes: [Job.FINISH],
       races: [],
+      homeTrack: HomeTrack.OAK_MOUNTAIN,
+      zip: '35124',
       // Where it's made, for staff (user, 2027-01-01).
       inApp: false,
     })
@@ -726,6 +736,36 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     expect(march13).toHaveAttribute('aria-pressed', 'true')
   })
 
+  // To tell a volunteer from someone with no tie to the track (user,
+  // 2027-01-02).
+  it('asks a new volunteer their home track and zip', async () => {
+    render(<VolunteerPage />)
+    const track = await screen.findByLabelText(/^Home track/)
+    expect(track).toBeRequired()
+    expect(
+      within(track)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([W.PICK_HOME_TRACK, ...HOME_TRACKS.map((home) => home.name)])
+    const zip = screen.getByLabelText(W.ZIP)
+    expect(zip).toBeRequired()
+    expect(zip).toHaveAttribute('inputmode', 'numeric')
+    expect(zip).toHaveAttribute('autocomplete', 'postal-code')
+  })
+
+  it("shows a volunteer's home track and zip to change, or none yet", async () => {
+    season = { ...season, mine: SARAH }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    await user.click(
+      await screen.findByRole('button', { name: W.CHANGE_DETAILS }),
+    )
+    expect(screen.getByLabelText(/^Home track/)).toHaveValue(
+      HomeTrack.OAK_MOUNTAIN,
+    )
+    expect(screen.getByLabelText(W.ZIP)).toHaveValue('35124')
+  })
+
   it('asks nothing about showing a name, and says who sees it (user, 2026-12-31: "Quit referring to families")', async () => {
     render(<VolunteerPage />)
     await screen.findByLabelText('First name')
@@ -733,7 +773,7 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     expect(screen.queryByText(/famil/i)).toBeNull()
     expect(screen.getByText(W.WHO_SEES)).toBeInTheDocument()
     expect(W.WHO_SEES).toBe(
-      'Only track staff and race leads see your name, number and email.',
+      'Only track staff and race leads see your name, number, email and zip.',
     )
     expect(screen.getByText(W.PHONE_WHY)).toBeInTheDocument()
   })
@@ -803,7 +843,7 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     const user = userEvent.setup()
     render(<VolunteerPage />)
     const details = await screen.findByRole('region', { name: W.DETAILS })
-    expect(within(details).getByText(W.NO_EMAIL)).toBeInTheDocument()
+    expect(within(details).getByText(W.NONE_YET)).toBeInTheDocument()
     expect(within(details).getByText(W.ADD_EMAIL)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: W.PICK_RACES }))
     expect(screen.getByLabelText(/^Email/)).toHaveValue('')
@@ -819,6 +859,43 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
       email: 'sarah@example.com',
       races: ['2027-03-13'],
     })
+  })
+
+  // Those who signed up before it was asked (user, 2027-01-02).
+  it('asks a volunteer who signed up before home track was asked for it, before races', async () => {
+    season = { ...season, mine: { ...SARAH, homeTrack: null, zip: null } }
+    const user = userEvent.setup()
+    render(<VolunteerPage />)
+    const details = await screen.findByRole('region', { name: W.DETAILS })
+    expect(within(details).getByText(W.ADD_HOME)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: W.PICK_RACES }))
+    expect(screen.getByLabelText(/^Home track/)).toHaveValue('')
+    await user.selectOptions(
+      screen.getByLabelText(/^Home track/),
+      HomeTrack.FOUNTAIN_CITY,
+    )
+    await user.type(screen.getByLabelText(W.ZIP), '36067')
+    await user.click(screen.getByRole('button', { name: W.SAVE_DETAILS }))
+    expect(
+      await screen.findByRole('button', { name: /March 13/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(crewPosts().at(-1)?.body).toMatchObject({
+      homeTrack: HomeTrack.FOUNTAIN_CITY,
+      zip: '36067',
+    })
+  })
+
+  it('shows the home track and zip in your details', async () => {
+    season = { ...season, mine: SARAH }
+    render(<VolunteerPage />)
+    const details = await screen.findByRole('region', { name: W.DETAILS })
+    expect(
+      within(details).getByText(W.home('Oak Mountain BMX', '35124')),
+    ).toBeInTheDocument()
+    expect(within(details).queryByText(W.ADD_HOME)).toBeNull()
+    expect(
+      screen.getByRole('button', { name: W.CHANGE_DETAILS }),
+    ).toBeInTheDocument()
   })
 
   it('goes back to your page after "Add my email", even after heading for races first', async () => {
@@ -903,6 +980,11 @@ describe('the volunteer page: the form first, then the races (user, 2026-12-31)'
     await user.type(screen.getByLabelText('Last name'), 'Mitchell')
     await user.type(screen.getByLabelText(/Mobile number/), '555')
     await user.type(screen.getByLabelText(/^Email/), 'sarah@example.com')
+    await user.selectOptions(
+      screen.getByLabelText(/^Home track/),
+      HomeTrack.OAK_MOUNTAIN,
+    )
+    await user.type(screen.getByLabelText(W.ZIP), '35124')
     await user.click(screen.getByRole('button', { name: W.JOIN }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Give a mobile number with its area code.',
@@ -1062,13 +1144,21 @@ describe('the sign-up after a QR scan (user, 2027-01-01)', () => {
   })
   afterEach(() => stop())
 
-  // "The fields are too far apart, and so they need to be put together."
-  it('keeps the form together: each note under its box, who sees it under the button', async () => {
+  // "The fields are too far apart, and so they need to be put together";
+  // then "They need to be stacked closely" (user, 2027-01-02): each note
+  // on its label's line, above its box.
+  it('keeps the form together: each note beside its label, who sees it under the button', async () => {
     render(<VolunteerPage />)
     const phone = await screen.findByLabelText(/Mobile number/)
-    expect(follows(phone, screen.getByText(W.PHONE_WHY))).toBe(true)
+    expect(follows(screen.getByText(W.PHONE_WHY), phone)).toBe(true)
     expect(
-      follows(screen.getByLabelText(/^Email/), screen.getByText(W.EMAIL_WHY)),
+      follows(screen.getByText(W.EMAIL_WHY), screen.getByLabelText(/^Email/)),
+    ).toBe(true)
+    expect(
+      follows(
+        screen.getByText(W.HOME_TRACK_WHY),
+        screen.getByLabelText(/^Home track/),
+      ),
     ).toBe(true)
     expect(
       follows(

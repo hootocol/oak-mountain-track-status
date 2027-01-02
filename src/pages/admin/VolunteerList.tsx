@@ -8,6 +8,7 @@ import {
   type ListedVolunteer,
 } from '../../../shared/crew'
 import { CrewAnswer } from '../../../shared/crewReminders'
+import { HomeTrack } from '../../../shared/homeTrack'
 import {
   formatDayMonth,
   formatShortDate,
@@ -15,7 +16,15 @@ import {
 } from '../../../shared/trackTime'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Sheet } from '../../components/Sheet'
-import { GroupEmail, NameLine, Part, Reach, Said } from './StaffingParts'
+import {
+  GroupEmail,
+  Home,
+  Miles,
+  NameLine,
+  Part,
+  Reach,
+  Said,
+} from './StaffingParts'
 import { StaffingWords as W } from './staffingWords'
 import {
   aboutAll,
@@ -27,9 +36,55 @@ import {
 
 const JOBS = Object.keys(JOB_NAMES) as Job[]
 
-/** The list's two views: everyone, or those on no race yet. */
-const Show = { EVERYONE: 'everyone', NO_RACES: 'no-races' } as const
+/**
+ * The list's views, each a chip with its count (user, 2027-01-02: "sort/
+ * filter by volunteer stats, distance, etc").
+ */
+const Show = {
+  EVERYONE: 'everyone',
+  OAK_MOUNTAIN: 'oak-mountain',
+  NOT_APPROVED: 'not-approved',
+  NO_RACES: 'no-races',
+  NEVER_HELPED: 'never-helped',
+} as const
 type Show = (typeof Show)[keyof typeof Show]
+
+const SHOWS: readonly {
+  show: Show
+  label: (n: number) => string
+  has: (volunteer: ListedVolunteer) => boolean
+}[] = [
+  { show: Show.EVERYONE, label: W.everyone, has: () => true },
+  {
+    show: Show.OAK_MOUNTAIN,
+    label: W.oakMountain,
+    has: (v) => v.homeTrack === HomeTrack.OAK_MOUNTAIN,
+  },
+  { show: Show.NOT_APPROVED, label: W.notApproved, has: (v) => v.isNew },
+  {
+    show: Show.NO_RACES,
+    label: W.noRacesYet,
+    has: (v) => v.races.length === 0,
+  },
+  { show: Show.NEVER_HELPED, label: W.neverHelped, has: (v) => v.helped === 0 },
+]
+
+/**
+ * The list's orders; ties keep the site's, by name. Those with no miles
+ * known come last when closest is first.
+ */
+type Sort = keyof typeof W.SORTS
+const SORTS: Record<Sort, (a: ListedVolunteer, b: ListedVolunteer) => number> =
+  {
+    CLOSEST: (a, b) => (a.miles ?? Infinity) - (b.miles ?? Infinity),
+    MOST_HELPED: (a, b) => b.helped - a.helped,
+    // Full UTC instants, so in order as text.
+    NEWEST: (a, b) => b.signedUp.localeCompare(a.signedUp),
+    NAME: () => 0,
+  }
+
+/** How far, in miles, to show within; null for any distance. */
+const DISTANCES = [10, 25, 50] as const
 
 /** A volunteer found by `query`: part of their name, or of their number. */
 function matches(volunteer: ListedVolunteer, query: string) {
@@ -63,13 +118,20 @@ export function VolunteerList({ staffing }: { staffing: Staffing }) {
   const card = useRef<HTMLElement>(null)
   const [query, setQuery] = useState('')
   const [show, setShow] = useState<Show>(Show.EVERYONE)
+  const [sort, setSort] = useState<Sort>('CLOSEST')
+  const [within, setWithin] = useState<number | null>(null)
   const [openId, setOpenId] = useState<number | null>(null)
   const { loaded, error } = staffing
   const everyone = loaded?.volunteers ?? []
-  const noRaces = everyone.filter((v) => v.races.length === 0)
-  const shown = (show === Show.NO_RACES ? noRaces : everyone).filter((v) =>
-    matches(v, query),
-  )
+  const has = SHOWS.find((view) => view.show === show)!.has
+  const shown = everyone
+    .filter(
+      (v) =>
+        has(v) &&
+        (within === null || (v.miles !== null && v.miles <= within)) &&
+        matches(v, query),
+    )
+    .sort(SORTS[sort])
   // Gone from the list, as when taken off it, their sheet closes.
   const open = everyone.find((v) => v.id === openId)
   return (
@@ -104,18 +166,50 @@ export function VolunteerList({ staffing }: { staffing: Staffing }) {
                 onChange={(event) => setQuery(event.target.value)}
               />
             </label>
-            <p className="staffing__chips">
-              {[
-                [Show.EVERYONE, W.everyone(everyone.length)],
-                [Show.NO_RACES, W.noRacesYet(noRaces.length)],
-              ].map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={show === value}
-                  onClick={() => setShow(value as Show)}
+            <div className="staffing__order">
+              <label className="staffing__field">
+                {W.SORT_BY}
+                <select
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as Sort)}
                 >
-                  {label}
+                  {(Object.keys(W.SORTS) as Sort[]).map((key) => (
+                    <option key={key} value={key}>
+                      {W.SORTS[key]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="staffing__field">
+                {W.HOW_FAR}
+                <select
+                  value={within ?? ''}
+                  onChange={(event) =>
+                    setWithin(
+                      event.target.value === ''
+                        ? null
+                        : Number(event.target.value),
+                    )
+                  }
+                >
+                  <option value="">{W.ANY_DISTANCE}</option>
+                  {DISTANCES.map((miles) => (
+                    <option key={miles} value={miles}>
+                      {W.within(miles)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p className="staffing__chips">
+              {SHOWS.map((view) => (
+                <button
+                  key={view.show}
+                  type="button"
+                  aria-pressed={show === view.show}
+                  onClick={() => setShow(view.show)}
+                >
+                  {view.label(everyone.filter(view.has).length)}
                 </button>
               ))}
             </p>
@@ -127,7 +221,12 @@ export function VolunteerList({ staffing }: { staffing: Staffing }) {
                 <ul className="staffing__list">
                   {shown.map((v) => (
                     <li key={v.id} aria-label={v.name}>
-                      <NameLine name={v.name} isNew={v.isNew} />
+                      <div className="staffing__top">
+                        <NameLine name={v.name} isNew={v.isNew} />
+                        <Miles volunteer={v} />
+                      </div>
+                      <Home volunteer={v} isNew={v.isNew} />
+                      <p className="muted">{W.helped(v.helped)}</p>
                       {v.likes.length > 0 && (
                         <p className="muted">
                           {W.likes(v.likes.map((job) => JOB_NAMES[job]))}

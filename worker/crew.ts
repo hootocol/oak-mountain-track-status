@@ -22,6 +22,7 @@ import {
   isVolunteerToken,
   readDetails,
   readSignUp,
+  SignUpProblem,
   signedUpInOf,
   staffName,
   volunteerTopic,
@@ -45,6 +46,8 @@ import { dropOuts } from './dropOuts'
 import { PLACED_KIND, dropCrewAlerts } from './crewAlerts'
 import { setTopics } from './trackDays'
 import { isBrowserKey } from './webPush'
+import { milesFromTrack } from './zipPoints'
+import type { HomeTrack } from '../shared/homeTrack'
 import { todaysKey } from './routes/visits'
 import {
   Problem,
@@ -182,7 +185,7 @@ async function mine(
 } | null> {
   const row = await env.DB.prepare(
     `SELECT v.first_name, v.last_name, v.phone, v.email, v.likes,
-       ${racesOnFor('?2')} AS races, ${HAS_REMINDERS} AS reminders,
+       v.home_track, v.zip, ${racesOnFor('?2')} AS races, ${HAS_REMINDERS} AS reminders,
        (SELECT json_group_object(c.race_date, c.answer) FROM crew c
          JOIN race r ON r.race_date = c.race_date AND r.state = '${RaceState.ON}'
          WHERE c.volunteer_id = v.id AND c.race_date >= ?2
@@ -200,6 +203,8 @@ async function mine(
       email: (row.email as string | null) ?? null,
       likes: JSON.parse(row.likes as string) as Job[],
       races: JSON.parse(row.races as string) as string[],
+      homeTrack: (row.home_track as HomeTrack | null) ?? null,
+      zip: (row.zip as string | null) ?? null,
     },
     reminders: row.reminders === 1,
     answers: JSON.parse(row.answers as string) as Record<string, CrewAnswer>,
@@ -486,6 +491,14 @@ export async function crewRoute(
       .first()
     if (denied !== null) throw new Problem(403, CrewProblem.CLOSED)
   }
+  // Asked of everyone new (user, 2027-01-02); one on the list already keeps
+  // what's saved when a page sends none.
+  if (was === null && signUp.homeTrack === null) {
+    throw new Problem(400, SignUpProblem.HOME_TRACK)
+  }
+  if (was === null && signUp.zip === null) {
+    throw new Problem(400, SignUpProblem.ZIP)
+  }
   const cameFrom =
     was === null ? await letIn(request, env, sent.check, now, humanCheck) : null
   const at = now.toISOString()
@@ -530,8 +543,8 @@ export async function crewRoute(
         )
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO volunteer (token_hash, first_name, last_name, phone, show_name, likes, created_at, came_from, email, signed_up_in)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO volunteer (token_hash, first_name, last_name, phone, show_name, likes, created_at, came_from, email, signed_up_in, home_track, zip)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (token_hash) DO UPDATE SET
          -- A new name or number is a new volunteer to staff: approving
          -- someone once doesn't let them become anyone else.
@@ -544,7 +557,9 @@ export async function crewRoute(
          last_name = excluded.last_name,
          phone = excluded.phone,
          likes = excluded.likes,
-         email = excluded.email`,
+         email = excluded.email,
+         home_track = COALESCE(excluded.home_track, volunteer.home_track),
+         zip = COALESCE(excluded.zip, volunteer.zip)`,
     ).bind(
       tokenHash,
       signUp.firstName,
@@ -561,6 +576,8 @@ export async function crewRoute(
       // Where it's made, for a new sign-up only: saving again later, from
       // anywhere, leaves it as first recorded.
       signedUpInOf(sent.inApp),
+      signUp.homeTrack,
+      signUp.zip,
     ),
     // Races on from today not picked come off, of those the page had when
     // it says. Past races, and races off the schedule (postponed or
@@ -658,7 +675,8 @@ export const isVolunteerAdmin = (route: string) =>
 
 /** SQL for what staff see of volunteer `v`, with races from `?1`. */
 const staffColumns = (coming = false) => `v.id, v.first_name, v.last_name,
-  v.phone, v.created_at, v.signed_up_in, ${racesOnFor('?1', coming)} AS races`
+  v.phone, v.created_at, v.signed_up_in, v.home_track, v.zip,
+  ${racesOnFor('?1', coming)} AS races`
 
 /** What staff see of a volunteer, from a row of staffColumns. */
 const staffVolunteer = (row: Record<string, unknown>): StaffVolunteer => ({
@@ -668,6 +686,9 @@ const staffVolunteer = (row: Record<string, unknown>): StaffVolunteer => ({
   signedUp: row.created_at as string,
   signedUpIn: (row.signed_up_in as SignedUpIn | null) ?? null,
   races: JSON.parse(row.races as string) as string[],
+  homeTrack: (row.home_track as HomeTrack | null) ?? null,
+  zip: (row.zip as string | null) ?? null,
+  miles: row.zip === null ? null : milesFromTrack(row.zip as string),
 })
 
 /** New volunteers, oldest first, with what staff should look at. */
@@ -710,11 +731,15 @@ async function volunteerList(
   today: string,
 ): Promise<ListedVolunteer[]> {
   const { results } = await env.DB.prepare(
-    `SELECT ${staffColumns(true)}, v.email, v.likes, v.state
+    `SELECT ${staffColumns(true)}, v.email, v.likes, v.state,
+       (SELECT COUNT(*) FROM crew c
+         JOIN race r ON r.race_date = c.race_date AND r.state = ?3
+         WHERE c.volunteer_id = v.id AND c.race_date < ?1
+           AND c.answer IS NOT ?4) AS helped
      FROM volunteer v WHERE v.state != ?2
      ORDER BY v.first_name COLLATE NOCASE, v.last_name COLLATE NOCASE, v.id`,
   )
-    .bind(today, VolunteerState.DENIED)
+    .bind(today, VolunteerState.DENIED, RaceState.ON, CrewAnswer.NO)
     .all<Record<string, unknown>>()
   return results.map((row) => ({
     ...staffVolunteer(row),
@@ -723,6 +748,7 @@ async function volunteerList(
     email: (row.email as string | null) ?? null,
     likes: JSON.parse(row.likes as string) as Job[],
     isNew: row.state === VolunteerState.NEW,
+    helped: row.helped as number,
   }))
 }
 
@@ -836,6 +862,16 @@ export async function volunteersAdmin(
                  crew.answer, NULLIF(excluded.answer, '${CrewAnswer.NO}')
                )`,
         ).bind(other.id, ...guard.binds),
+        // Their home track and zip too, as a pair, where this one has none
+        // (it signed up before they were asked).
+        env.DB.prepare(
+          `UPDATE volunteer SET
+             home_track = COALESCE(home_track,
+               (SELECT home_track FROM volunteer WHERE id = ?1)),
+             zip = CASE WHEN home_track IS NULL
+               THEN (SELECT zip FROM volunteer WHERE id = ?1) ELSE zip END
+           WHERE id = ?2 AND ${guard.sql}`,
+        ).bind(other.id, ...guard.binds),
         ...removeVolunteer(env, other.id, guard),
       ]
     })
@@ -862,10 +898,11 @@ export async function volunteersAdmin(
       ...dropReminders(env, id),
       env.DB.prepare('DELETE FROM crew WHERE volunteer_id = ?').bind(id),
       env.DB.prepare(
-        // The name and number stay to keep them out; the email and the
-        // jobs liked keep nobody out, so they go.
+        // The name and number stay to keep them out; the email, the jobs
+        // liked, the home track and zip keep nobody out, so they go.
         `UPDATE volunteer SET state = ?, reviewed_at = ?, reviewed_by = ?,
-           email = NULL, likes = '[]' WHERE id = ?`,
+           email = NULL, likes = '[]', home_track = NULL, zip = NULL
+         WHERE id = ?`,
       ).bind(VolunteerState.DENIED, at, email, id),
     ])
   }

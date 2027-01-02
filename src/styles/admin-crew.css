@@ -408,6 +408,60 @@
   color: var(--ink);
 }
 
+/* Sort by and How far, side by side. */
+.staffing__order {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.staffing__order .staffing__field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The name, and how far they live on its right. */
+.staffing__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.staffing__miles {
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.staffing__home {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Their home track as a tag: Oak Mountain's in the site's plate colors. */
+.staffing__track {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e3e9e6;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.staffing__track[data-home='true'] {
+  background: var(--ink);
+  color: var(--plate);
+}
+
+/* Over 100 miles and not approved yet: worth a call first. */
+.staffing__far {
+  color: #9a3412;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
 .staffing .staffing__chips {
   display: flex;
   flex-wrap: wrap;

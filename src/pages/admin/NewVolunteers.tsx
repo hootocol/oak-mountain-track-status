@@ -4,6 +4,7 @@ import { formatDayMonth, formatUpdated } from '../../../shared/trackTime'
 import { api, messageOf } from '../../api'
 import { useNow } from '../../useNow'
 import { NewVolunteerWords as W } from './newVolunteerWords'
+import { Home, Miles } from './StaffingParts'
 
 /**
  * New volunteers, approved or denied after the fact (PLAN item 19): they
@@ -109,6 +110,8 @@ export function NewVolunteers({
                   {formatPhone(volunteer.phone)}
                 </a>
               </div>
+              <Miles volunteer={volunteer} />
+              <Home volunteer={volunteer} isNew />
               <p className="muted">
                 {W.signedUp(
                   formatUpdated(volunteer.signedUp, now),

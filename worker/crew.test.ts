@@ -40,6 +40,7 @@ import { toBase64Url } from '../shared/base64url'
 import { AlertTag, PushProblem, leadTopic } from '../shared/alerts'
 import { ADMIN_PATH } from '../shared/adminApp'
 import { dropOutAlert } from '../shared/adminAlerts'
+import { HomeTrack } from '../shared/homeTrack'
 
 const SITE = 'https://track.example.org'
 // Noon at the track on Wednesday, December 30, 2026.
@@ -148,6 +149,8 @@ const SARAH = {
   email: 'sarah@example.com',
   likes: [Job.FINISH],
   races: ['2027-03-06', '2027-03-13'],
+  homeTrack: HomeTrack.OAK_MOUNTAIN,
+  zip: '35124',
   check: 'turnstile-token',
 }
 
@@ -220,12 +223,73 @@ describe('signing up', () => {
       email: 'sarah@example.com',
       likes: [Job.FINISH],
       races: ['2027-03-06', '2027-03-13'],
+      homeTrack: HomeTrack.OAK_MOUNTAIN,
+      zip: '35124',
     })
     expect(reply.races[0]).toMatchObject({
       level: CrewLevel.SHORT,
       short: 2,
     })
     expect(reply.races[2].short).toBe(3)
+  })
+
+  // To tell a volunteer from someone with no tie to the track (user,
+  // 2027-01-02: "They have to select their home track"; "Add zip too").
+  it('needs a new volunteer to say their home track and zip', async () => {
+    for (const [left, problem] of [
+      ['homeTrack', SignUpProblem.HOME_TRACK],
+      ['zip', SignUpProblem.ZIP],
+    ] as const) {
+      const response = await signUp({ ...SARAH, [left]: undefined }, 1)
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: problem })
+    }
+    const { results } = await env.DB.prepare('SELECT id FROM volunteer').all()
+    expect(results).toEqual([])
+  })
+
+  it('takes both the home track and zip, or neither', async () => {
+    await signUp(SARAH, 1)
+    for (const [left, problem] of [
+      ['homeTrack', SignUpProblem.HOME_TRACK],
+      ['zip', SignUpProblem.ZIP],
+    ] as const) {
+      const response = await signUp({ ...SARAH, [left]: undefined }, 1)
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: problem })
+    }
+  })
+
+  it('keeps the home track and zip saved when a page sends none', async () => {
+    await signUp(SARAH, 1)
+    // As a page from before they were asked sends races.
+    const { mine } = await json(
+      signUp({ ...SARAH, homeTrack: undefined, zip: undefined, races: [] }, 1),
+    )
+    expect(mine).toMatchObject({
+      homeTrack: HomeTrack.OAK_MOUNTAIN,
+      zip: '35124',
+      races: [],
+    })
+    const { mine: moved } = await json(
+      signUp({ ...SARAH, homeTrack: HomeTrack.OTHER, zip: '36067' }, 1),
+    )
+    expect(moved).toMatchObject({ homeTrack: HomeTrack.OTHER, zip: '36067' })
+  })
+
+  it('has none for one who signed up before they were asked', async () => {
+    await signUp(SARAH, 1)
+    await env.DB.prepare(
+      'UPDATE volunteer SET home_track = NULL, zip = NULL',
+    ).run()
+    const { mine } = await json(rider('GET', CREW_PATH, undefined, 1))
+    expect(mine).toMatchObject({ homeTrack: null, zip: null })
+    // And races are picked all the same.
+    const picked = await signUp(
+      { ...SARAH, homeTrack: undefined, zip: undefined, races: [] },
+      1,
+    )
+    expect(picked.status).toBe(200)
   })
 
   it('knows the phone again, and shows nobody else its details', async () => {
@@ -832,6 +896,10 @@ describe('approving and denying new volunteers, after the fact', () => {
         // A page from before it was asked says neither.
         signedUpIn: null,
         races: ['2027-03-06', '2027-03-13'],
+        // Where they ride and live, where staff decide (review, 2027-01-02).
+        homeTrack: HomeTrack.OAK_MOUNTAIN,
+        zip: '35124',
+        miles: 2,
         warnings: [VolunteerWarning.SAME_PHONE],
         takesOver: [],
       },
@@ -906,11 +974,11 @@ describe('approving and denying new volunteers, after the fact', () => {
       .bind(sara)
       .first()
     expect(kept).toEqual({ n: 0 })
-    // The name and number stay, to keep them out; the email blocks
-    // nothing, so it goes.
+    // The name and number stay, to keep them out; the email, home track
+    // and zip block nothing, so they go.
     expect(
       await env.DB.prepare(
-        'SELECT first_name, phone, email, likes FROM volunteer WHERE id = ?',
+        'SELECT first_name, phone, email, likes, home_track, zip FROM volunteer WHERE id = ?',
       )
         .bind(sara)
         .first(),
@@ -919,6 +987,8 @@ describe('approving and denying new volunteers, after the fact', () => {
       phone: '2055550142',
       email: null,
       likes: '[]',
+      home_track: null,
+      zip: null,
     })
     for (const [n, number] of [
       [2, '2055550111'],
@@ -1058,6 +1128,38 @@ describe('approving and denying new volunteers, after the fact', () => {
       ).toEqual(SARAH.races)
     })
 
+    it("keeps the Safari sign-up's home track and zip when the app one has none", async () => {
+      const { safari, app } = await safariThenApp()
+      await env.DB.prepare(
+        'UPDATE volunteer SET home_track = NULL, zip = NULL WHERE id = ?',
+      )
+        .bind(app)
+        .run()
+      await env.DB.prepare(
+        "UPDATE volunteer SET home_track = 'other', zip = '36067' WHERE id = ?",
+      )
+        .bind(safari)
+        .run()
+      await staff('POST', approvePath(app), moving(safari))
+      const { mine } = await json(rider('GET', CREW_PATH, undefined, 2))
+      expect(mine).toMatchObject({ homeTrack: HomeTrack.OTHER, zip: '36067' })
+    })
+
+    it("keeps the app sign-up's own home track and zip", async () => {
+      const { safari, app } = await safariThenApp()
+      await env.DB.prepare(
+        "UPDATE volunteer SET home_track = 'other', zip = '36067' WHERE id = ?",
+      )
+        .bind(safari)
+        .run()
+      await staff('POST', approvePath(app), moving(safari))
+      const { mine } = await json(rider('GET', CREW_PATH, undefined, 2))
+      expect(mine).toMatchObject({
+        homeTrack: HomeTrack.OAK_MOUNTAIN,
+        zip: '35124',
+      })
+    })
+
     it('moves the Safari sign-up onto the app one when staff approve it', async () => {
       const { safari, app } = await safariThenApp()
       const approved = await json(
@@ -1154,6 +1256,13 @@ describe('approving and denying new volunteers, after the fact', () => {
       'moves nothing if another staff member %s the app one just before',
       async (_, state) => {
         const { safari, app } = await safariThenApp()
+        // The app one made before home track was asked: nothing of the
+        // Safari one's comes to it either.
+        await env.DB.prepare(
+          'UPDATE volunteer SET home_track = NULL, zip = NULL WHERE id = ?',
+        )
+          .bind(app)
+          .run()
         // They act between this approval's look and its move.
         const batch = env.DB.batch.bind(env.DB)
         let first = true
@@ -1186,6 +1295,13 @@ describe('approving and denying new volunteers, after the fact', () => {
             .bind(app)
             .first(),
         ).toEqual({ n: 1 })
+        expect(
+          await env.DB.prepare(
+            'SELECT home_track, zip FROM volunteer WHERE id = ?',
+          )
+            .bind(app)
+            .first(),
+        ).toEqual({ home_track: null, zip: null })
       },
     )
 
@@ -1362,6 +1478,8 @@ describe('the volunteer list (user, 2026-12-31)', () => {
         email: 'kim@example.com',
         likes: [Job.REGISTRATION, Job.GRILL],
         races: [],
+        homeTrack: HomeTrack.OTHER,
+        zip: '90210',
       },
       2,
     )
@@ -1387,6 +1505,10 @@ describe('the volunteer list (user, 2026-12-31)', () => {
         likes: [Job.REGISTRATION, Job.GRILL],
         races: [],
         isNew: true,
+        homeTrack: HomeTrack.OTHER,
+        zip: '90210',
+        miles: 1814,
+        helped: 0,
       },
       {
         id: id('Sarah Mitchell'),
@@ -1400,7 +1522,56 @@ describe('the volunteer list (user, 2026-12-31)', () => {
         likes: [Job.FINISH],
         races: ['2027-03-13'],
         isNew: false,
+        homeTrack: HomeTrack.OAK_MOUNTAIN,
+        zip: '35124',
+        miles: 2,
+        // March 6's race, over.
+        helped: 1,
       },
+    ])
+  })
+
+  // How much they've helped, to sort by (user, 2027-01-02): a past race
+  // they were on and didn't say they couldn't make, of those held.
+  it("counts today's race as coming up, not helped at yet", async () => {
+    await signUp(SARAH, 1)
+    // 8 am at the track on race day, March 6.
+    now = new Date('2027-03-06T14:00:00Z')
+    const { volunteers } = await json(staff('GET', VOLUNTEER_LIST_PATH))
+    expect(volunteers[0]).toMatchObject({
+      helped: 0,
+      races: ['2027-03-06', '2027-03-13'],
+    })
+  })
+
+  it("counts the races they've helped at, not those they couldn't make or that were called off", async () => {
+    await signUp(SARAH, 1)
+    await signUp(
+      { ...SARAH, firstName: 'Kim', phone: '2055550177', zip: '99999' },
+      2,
+    )
+    now = new Date('2027-03-03T16:00:00Z')
+    await rider(
+      'POST',
+      MY_ANSWER_PATH,
+      { date: '2027-03-06', answer: CrewAnswer.NO },
+      2,
+    )
+    await env.DB.prepare(
+      "UPDATE race SET state = 'cancelled' WHERE race_date = '2027-03-13'",
+    ).run()
+    now = new Date('2027-03-20T18:00:00Z')
+    const { volunteers } = await json(staff('GET', VOLUNTEER_LIST_PATH))
+    expect(
+      volunteers.map((v: { name: string; helped: number; miles: unknown }) => [
+        v.name,
+        v.helped,
+        v.miles,
+      ]),
+    ).toEqual([
+      // A zip that isn't on the list has no miles.
+      ['Kim Mitchell', 0, null],
+      ['Sarah Mitchell', 1, 2],
     ])
   })
 

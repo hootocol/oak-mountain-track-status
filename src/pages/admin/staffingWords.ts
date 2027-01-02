@@ -123,6 +123,35 @@ export const StaffingWords = {
   noRacesYet: (n: number) => `No races yet (${n})`,
   NONE_FOUND: 'Nobody on the list matches.',
   helpingAt: (dates: string[]) => `Helping at ${dates.join(', ')}`,
+  /**
+   * Where they ride and live, and how much they've helped, to sort and
+   * pick by (user, 2027-01-02: "Show distance on volunteer list. Need to be
+   * able to sort/filter by volunteer stats, distance, etc").
+   */
+  SORT_BY: 'Sort by',
+  SORTS: {
+    CLOSEST: 'Closest first',
+    MOST_HELPED: 'Most races helped',
+    NEWEST: 'Newest sign-ups',
+    NAME: 'Name',
+  },
+  HOW_FAR: 'How far',
+  ANY_DISTANCE: 'Any distance',
+  within: (miles: number) => `Within ${miles} miles`,
+  oakMountain: (n: number) => `Oak Mountain families (${n})`,
+  notApproved: (n: number) => `Not approved yet (${n})`,
+  neverHelped: (n: number) => `Never helped (${n})`,
+  miles: (miles: number) => `${miles.toLocaleString('en-US')} mi`,
+  DISTANCE_UNKNOWN: 'Distance not known',
+  /** A zip that isn't on the Census list: made up, or a PO box. */
+  NOT_ON_MAP: 'Zip not on the map',
+  zip: (zip: string) => `Zip ${zip}`,
+  ASKED_BEFORE: 'Signed up before home track and zip were asked.',
+  helped: (n: number) =>
+    n === 0
+      ? "Hasn't helped yet."
+      : `Helped at ${n} race${n === 1 ? '' : 's'}.`,
+  FAR: 'Lives far from the track: worth a call before you approve.',
   joined: (when: string, where: SignedUpIn | null) =>
     where === null
       ? `Joined ${when}`

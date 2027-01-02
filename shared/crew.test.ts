@@ -12,6 +12,7 @@ import {
   staffName,
 } from './crew'
 import { CrewAnswer } from './crewReminders'
+import { HomeTrack } from './homeTrack'
 
 describe('a race\'s positions, to fill one by one (user, 2026-12-31: "Fill positions instead")', () => {
   const member = (
@@ -189,10 +190,37 @@ describe('a sign-up', () => {
       email: 'sarah.mitchell@example.com',
       likes: [Job.FINISH, Job.CORNER],
       races: ['2027-03-06', '2027-03-13'],
+      homeTrack: null,
+      zip: null,
     })
     expect(read({ ...GOOD, phone: '+1 205.555.0142' })).toMatchObject({
       phone: '2055550142',
     })
+  })
+
+  // Asked of new sign-ups (user, 2027-01-02); a page that doesn't send
+  // them, as when races are picked before they were asked, keeps what's
+  // saved.
+  it('takes a home track and zip, or neither', () => {
+    expect(
+      read({ ...GOOD, homeTrack: HomeTrack.OAK_MOUNTAIN, zip: ' 35124 ' }),
+    ).toMatchObject({ homeTrack: HomeTrack.OAK_MOUNTAIN, zip: '35124' })
+    for (const none of [undefined, null, '']) {
+      expect(read({ ...GOOD, homeTrack: none, zip: none })).toMatchObject({
+        homeTrack: null,
+        zip: null,
+      })
+    }
+    expect(read({ ...GOOD, homeTrack: 'the park' })).toBe(
+      SignUpProblem.HOME_TRACK,
+    )
+    expect(read({ ...GOOD, zip: '3512' })).toBe(SignUpProblem.ZIP)
+    // One without the other is neither: each is asked for.
+    expect(read({ ...GOOD, homeTrack: HomeTrack.OTHER })).toBe(
+      SignUpProblem.ZIP,
+    )
+    expect(read({ ...GOOD, zip: '35124' })).toBe(SignUpProblem.HOME_TRACK)
+    expect(read({ ...GOOD, zip: 35124 })).toBe(SignUpProblem.ZIP)
   })
 
   it('needs a first and last name', () => {

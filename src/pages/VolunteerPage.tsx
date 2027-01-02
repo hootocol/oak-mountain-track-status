@@ -6,6 +6,7 @@ import {
   type CrewSeason,
   type Job,
 } from '../../shared/crew'
+import { HOME_TRACKS, homeTrackName, isHomeTrack } from '../../shared/homeTrack'
 import { RaceWords } from '../../shared/races'
 import { byMonth, formatTrackDate } from '../../shared/trackTime'
 import { api, messageOf } from '../api'
@@ -68,6 +69,9 @@ export function VolunteerPage() {
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [likes, setLikes] = useState<Set<Job>>(new Set())
+  // '' until picked: the select's "Pick one".
+  const [homeTrack, setHomeTrack] = useState('')
+  const [zip, setZip] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
@@ -95,6 +99,8 @@ export function VolunteerPage() {
     setPhone(formatPhone(mine.phone))
     setEmail(mine.email ?? '')
     setLikes(new Set(mine.likes))
+    setHomeTrack(mine.homeTrack ?? '')
+    setZip(mine.zip ?? '')
   }
 
   useEffect(() => {
@@ -176,6 +182,10 @@ export function VolunteerPage() {
         phone,
         email,
         likes: JOBS.filter((job) => likes.has(job)),
+        // None from one who signed up before they were asked, picking
+        // races: the site keeps what's saved.
+        homeTrack: isHomeTrack(homeTrack) ? homeTrack : null,
+        zip: zip.trim() === '' ? null : zip,
         races: season.races
           .map((race) => race.date)
           .filter((date) => races.includes(date)),
@@ -256,6 +266,8 @@ export function VolunteerPage() {
       setPhone('')
       setEmail('')
       setLikes(new Set())
+      setHomeTrack('')
+      setZip('')
       setJoined(false)
       setScreen(Screen.DETAILS)
       setSaved(W.LEFT)
@@ -447,9 +459,10 @@ export function VolunteerPage() {
     const helping = season.races.filter((race) =>
       mine.races.includes(race.date),
     )
-    // No email yet (signed up before it was asked): get it before races,
-    // since every save needs it.
-    const toPick = mine.email === null ? Screen.DETAILS : Screen.PICK
+    // No email, or no home track (signed up before they were asked): get
+    // them before races, as a sign-up now needs them.
+    const missing = mine.email === null || mine.homeTrack === null
+    const toPick = missing ? Screen.DETAILS : Screen.PICK
     return (
       <div className="volunteer">
         <Hero title={W.welcome(mine.firstName)} text={W.HOME_INTRO} />
@@ -487,14 +500,23 @@ export function VolunteerPage() {
               <dt>{W.EMAIL}</dt>
               <dd>
                 {mine.email === null ? (
-                  W.NO_EMAIL
+                  W.NONE_YET
                 ) : (
                   <EmailWords email={mine.email} />
                 )}
               </dd>
+              <dt>{W.HOME_TRACK}</dt>
+              <dd>
+                {mine.homeTrack === null || mine.zip === null
+                  ? W.NONE_YET
+                  : W.home(homeTrackName(mine.homeTrack), mine.zip)}
+              </dd>
             </dl>
             {mine.email === null && (
               <p className="volunteer__error">{W.ADD_EMAIL}</p>
+            )}
+            {mine.homeTrack === null && (
+              <p className="volunteer__error">{W.ADD_HOME}</p>
             )}
             <button
               type="button"
@@ -504,7 +526,11 @@ export function VolunteerPage() {
                 go(Screen.DETAILS)
               }}
             >
-              {mine.email === null ? W.ADD_MY_EMAIL : W.CHANGE_DETAILS}
+              {mine.email === null
+                ? W.ADD_MY_EMAIL
+                : mine.homeTrack === null
+                  ? W.ADD_MY_HOME
+                  : W.CHANGE_DETAILS}
             </button>
           </section>
           <section className="volunteer__card" aria-label={W.HELPING}>
@@ -604,10 +630,13 @@ export function VolunteerPage() {
               />
             </label>
           </div>
-          {/* Each note under its box, short, so the boxes sit together
-              (user, 2027-01-01: "the fields are too far apart"). */}
+          {/* Each note short, on its label's line, so the boxes sit close
+              (user, 2027-01-01: "the fields are too far apart"; 2027-01-02:
+              "They need to be stacked closely"). */}
           <label className="volunteer__phone">
-            {W.PHONE}
+            <span>
+              {W.PHONE} <span className="volunteer__hint">{W.PHONE_WHY}</span>
+            </span>
             <input
               type="tel"
               value={phone}
@@ -615,10 +644,11 @@ export function VolunteerPage() {
               autoComplete="tel-national"
               required
             />
-            <span className="volunteer__hint">{W.PHONE_WHY}</span>
           </label>
           <label className="volunteer__phone">
-            {W.EMAIL}
+            <span>
+              {W.EMAIL} <span className="volunteer__hint">{W.EMAIL_WHY}</span>
+            </span>
             {/* Text, not type="email": the site's check decides, where the
                 browser's refuses "josé@…". Phones still show the email
                 keyboard. */}
@@ -632,8 +662,40 @@ export function VolunteerPage() {
               autoComplete="email"
               required
             />
-            <span className="volunteer__hint">{W.EMAIL_WHY}</span>
           </label>
+          <div className="volunteer__names">
+            <label>
+              <span>
+                {W.HOME_TRACK}{' '}
+                <span className="volunteer__hint">{W.HOME_TRACK_WHY}</span>
+              </span>
+              <select
+                value={homeTrack}
+                onChange={(event) => setHomeTrack(event.target.value)}
+                required
+              >
+                <option value="" disabled>
+                  {W.PICK_HOME_TRACK}
+                </option>
+                {HOME_TRACKS.map((home) => (
+                  <option key={home.value} value={home.value}>
+                    {home.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="volunteer__zip">
+              {W.ZIP}
+              <input
+                inputMode="numeric"
+                value={zip}
+                onChange={(event) => setZip(event.target.value)}
+                autoComplete="postal-code"
+                maxLength={10}
+                required
+              />
+            </label>
+          </div>
           <fieldset className="volunteer__jobs">
             <legend>
               {W.JOBS} <span>{W.JOBS_OPTIONAL}</span>
