@@ -44,6 +44,22 @@ export const WHATS_NEW_URL = `/?${WHATS_NEW_PARAM}`
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.28.1',
+    date: '2027-01-01',
+    title: 'An easier volunteer sign-up',
+    improved: [
+      {
+        what: 'Volunteers: the sign-up form is shorter to scroll, and each race says "Tap if you can help", so picking your races is clear.',
+      },
+      {
+        what: 'Volunteers: once you sign up, the site shows you how to add it to your phone, for a reminder before each race and your races one tap away.',
+      },
+      {
+        what: "On iPhone, the steps to add the site to your Home Screen now match Safari's menu: Share, then More, then Add to Home Screen.",
+      },
+    ],
+  },
+  {
     version: '1.28.0',
     date: '2027-01-01',
     title: 'Race leads can help every volunteer',
