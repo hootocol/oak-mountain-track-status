@@ -95,6 +95,13 @@ export const WETTING_IN_SLOW: Record<Warmth, number> = {
   cold: 0.15,
 }
 /**
+ * On a day that will barely dry, rain measured nearby since 7 PM the night
+ * before makes today could go either way from this much, short of what
+ * closes it (user, 2027-01-02: 0.17 in by 11 AM on a gray, still day left
+ * the track wet, and the site said likely open).
+ */
+export const MAY_BE_WET_IN_SLOW = 0.1
+/**
  * Whether `day` will barely dry: its forecast evaporation, and never on a
  * day sunny or windy, as the operator's rule wins.
  */
@@ -189,13 +196,13 @@ export const RULES_IN_WORDS = [
   `A day is hot at ${HOT_F}°F or more, cold at ${COLD_F}°F or under, and mild between, by its high.`,
   `A day's rain counts from 7 PM the night before to 7 PM. It closes the track at ${WARMTHS.map((w) => `${WETTING_IN[w]} in on a ${w} day`).join(', ')}.`,
   `On a day the forecast shows sunny (${SUNNY_HOURS} hours of sunshine or more) or windy (a top wind of ${WINDY_MPH} mph or more), it closes the track at ${WARMTHS.map((w) => `${WETTING_IN_SUNNY_OR_WINDY[w]} in on a ${w} day`).join(', ')}.`,
-  `On a day that will barely dry (the forecast's evaporation ${SLOW_DRYING_IN} in or less: gray, still and humid) and isn't sunny or windy, it closes the track at ${WARMTHS.map((w) => `${WETTING_IN_SLOW[w]} in on a ${w} day`).join(', ')}.`,
+  `On a day that will barely dry (the forecast's evaporation ${SLOW_DRYING_IN} in or less: gray, still and humid) and isn't sunny or windy, it closes the track at ${WARMTHS.map((w) => `${WETTING_IN_SLOW[w]} in on a ${w} day`).join(', ')}, and today could go either way from ${MAY_BE_WET_IN_SLOW} in measured near the track since 7 PM the night before.`,
   `The track is a meter of the water in it, starting empty a week back (the oldest weather the site reads). Each day it keeps e^-(${DRAIN_PER_DAY} + ${PULL_PER_INCH} × the day's evaporation in inches) of the water it had (${WARMTHS.map((w) => `a typical ${w} day keeps about ${Math.round(100 * Math.exp(-(DRAIN_PER_DAY + PULL_PER_INCH * TYPICAL_EVAPORATION[w])))}%`).join(', ')}), then the day's rain goes in. Rain that has fallen counts in full. Today, its overnight rain and the rain measured nearby so far count as fallen, and enough of it closes the track at the same amounts; the rest of today's rain counts as forecast. Forecast rain counts in full at a ${FULL_RAIN_PERCENT}% chance or more, or with no chance given. Less likely rain counts by its chance (a ${FULL_RAIN_PERCENT / 2}% chance counts half), but alone it can make a day only could go either way: only rain that fell or is at least ${FULL_RAIN_PERCENT}% likely can make the meter say likely closed. A day's own forecast rain under a ${LIKELY_RAIN_PERCENT}% chance isn't in that day's own meter (its chance is said instead), only in the days after. The evaporation is the forecast's (its sun, wind, warmth and dryness in one), or when not given ${WARMTHS.map((w) => `${TYPICAL_EVAPORATION[w]} in on a ${w} day`).join(', ')}. So old rain counts for less as it ages, and more rain takes longer to dry.`,
   `Rain overnight, from 7 PM the night before to 8 AM, closes the track at the same amounts. Last night's counts as it fell; a night ahead closes it only at a ${LIKELY_RAIN_PERCENT}% chance or more (the higher of the day before's and the day's), and makes it could go either way from ${FAIR_RAIN_PERCENT}%.`,
   `A day is likely closed while the meter holds ${CLOSED_IN} in or more, could go either way from ${EITHER_WAY_IN} in (${EITHER_WAY_IN_SLOW} in on a day that will barely dry and follows a day that wasn't likely open, or has more water in it than that day (its forecast rain under a ${LIKELY_RAIN_PERCENT}% chance too), so it never reads worse as it dries), and likely open below.`,
   `A day's own forecast rain closes it at a ${LIKELY_RAIN_PERCENT}% chance or more (or with no chance given), and makes it could go either way from ${FAIR_RAIN_PERCENT}% when enough is forecast to wet the track or the amount isn't known.`,
   `When the rain for any of the last ${LONGEST_DRYING} days isn't known, a day that would be likely open could go either way instead.`,
-  `Each day is judged in this order, the first that applies deciding: overnight rain; its own rain enough to close the track, at a ${LIKELY_RAIN_PERCENT}% chance or more (likely closed); the meter; a ${FAIR_RAIN_PERCENT}% chance or more of its own rain enough to wet the track (could go either way); rain not known for any of the last ${LONGEST_DRYING} days (could go either way); and otherwise likely open.`,
+  `Each day is judged in this order, the first that applies deciding: rain measured today enough to close the track; overnight rain; its own rain enough to close the track, at a ${LIKELY_RAIN_PERCENT}% chance or more (likely closed); the meter; on a day that will barely dry, ${MAY_BE_WET_IN_SLOW} in or more of rain measured since 7 PM the night before (could go either way); a ${FAIR_RAIN_PERCENT}% chance or more of its own rain enough to wet the track (could go either way); rain not known for any of the last ${LONGEST_DRYING} days (could go either way); and otherwise likely open.`,
 ].join('\n')
 
 const warmthOf = (high: number | null): Warmth =>
@@ -465,6 +472,18 @@ function chanceOn(
       'maybe wet from rain before',
     )
   }
+  // Rain measured today short of closing it (that's said above), on a day
+  // that will barely dry: it may be wet, unless more rain says worse. Only
+  // what was measured: today's overnight hours not yet measured are still
+  // forecast (review, 2027-01-02).
+  const measuredToday = date === today ? (day.fell ?? 0) : 0
+  if (barelyDries(day) && measuredToday >= MAY_BE_WET_IN_SLOW)
+    return said(
+      OpenChance.UNSURE,
+      `${inches(measuredToday)} of rain ${fellToday !== null ? 'has fallen today' : 'overnight'}, on a ${kind}: it may be wet.`,
+      ChanceCause.RAIN,
+      `${inches(measuredToday)} of rain ${fellToday !== null ? 'today' : 'overnight'}`,
+    )
   if (
     day.chance !== null &&
     day.chance >= FAIR_RAIN_PERCENT &&

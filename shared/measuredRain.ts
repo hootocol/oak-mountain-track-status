@@ -120,7 +120,13 @@ export function forecastStamp(
 export const RAINED_LATELY_HOURS = 2
 
 /**
- * Whether rain was measured in an hour that ended in the RAINED_LATELY_HOURS
+ * An hour's rain that counts as rain measured lately: less is a trace, at
+ * a station miles away, that may not have reached the track (user,
+ * 2027-01-02).
+ */
+export const RAINED_LATELY_IN = 0.02
+/**
+ * Whether RAINED_LATELY_IN or more was measured in an hour that ended in the RAINED_LATELY_HOURS
  * before `now`, a forecast stamp (`2026-12-19T14:15`): the hour under way
  * isn't measured yet. Matched by the forecast's offset from UTC as
  * `withMeasured` matches them; a stamp that can't be read has no rain.
@@ -137,7 +143,9 @@ export function rainedLately(
     .toISOString()
     .slice(0, 16)
   return measured.time.some(
-    (t, i) => measured.inches[i] > 0 && forecastStamp(t, offsetSeconds) > since,
+    (t, i) =>
+      measured.inches[i] >= RAINED_LATELY_IN &&
+      forecastStamp(t, offsetSeconds) > since,
   )
 }
 

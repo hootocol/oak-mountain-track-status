@@ -82,6 +82,22 @@ describe('telling riders the track may be wet (user, 2027-01-02)', () => {
     expect(notice(JAN_2, FELL, {}, null)).not.toBeNull()
   })
 
+  // The afternoon of Jan 2: 0.17 in by 11 AM, the track wet and open.
+  it('is for 0.1 in or more on a day that will barely dry (user, 2027-01-02)', () => {
+    const later = { rain: 0.25, nightRain: 0.16, chance: 53, ...GRAY }
+    const rain = measured(['07:00', 0.15], ['08:00', 0.01], ['11:00', 0.01])
+    expect(notice({ ...later, fell: 0.17 }, rain)).toEqual({
+      inches: 0.17,
+      fromHour: 6,
+      barelyDries: true,
+    })
+    expect(
+      notice({ ...later, fell: 0.09 }, measured(['07:00', 0.09])),
+    ).toBeNull()
+    // A day that dries at all still takes more.
+    expect(notice({ ...later, fell: 0.17, evaporation: 0.05 }, rain)).toBeNull()
+  })
+
   it('is for an open track, practice or not, and never a closed one or race day', () => {
     const views: [TrackViewState, boolean][] = [
       [OPEN, true],

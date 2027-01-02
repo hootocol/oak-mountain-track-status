@@ -154,8 +154,9 @@ export interface Weather {
     /** Day unless Open-Meteo says it's night. */
     isDay: boolean
     /**
-     * Rain measured near the track in the two whole hours just ended (user,
-     * 2026-12-14); the hour under way isn't measured yet.
+     * 0.02 in or more measured near the track in one of the two whole hours
+     * just ended (user, 2026-12-14 and 2027-01-02: RAINED_LATELY_IN); the
+     * hour under way isn't measured yet.
      */
     rainMeasured: boolean
   }

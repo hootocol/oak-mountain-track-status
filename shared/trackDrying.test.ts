@@ -9,6 +9,7 @@ import {
   FULL_RAIN_PERCENT,
   HOT_F,
   LIKELY_RAIN_PERCENT,
+  MAY_BE_WET_IN_SLOW,
   OpenChance,
   PULL_PER_INCH,
   RULES_IN_WORDS,
@@ -261,6 +262,61 @@ describe('the chances the track is open (D32)', () => {
       expect(night(0.2, 65, { evaporation: 0.031 }).chance).toBe(
         OpenChance.LIKELY_OPEN,
       )
+    })
+
+    // Jan 2: 0.17 in by 11 AM, a gray, still day, and the track was wet
+    // (user, 2027-01-02).
+    it('says it could go either way from 0.1 in fallen', () => {
+      expect(MAY_BE_WET_IN_SLOW).toBe(0.1)
+      const todays = (over: Partial<RainDay>) =>
+        on(openChances(week({ 0: { ...SLOW, chance: 7, ...over } }), TODAY), 0)
+      expect(todays({ rain: 0.17, fell: 0.17 })).toMatchObject({
+        chance: OpenChance.UNSURE,
+        why: '0.17 in of rain has fallen today, on a mild day that will barely dry: it may be wet.',
+        cause: ChanceCause.RAIN,
+        brief: '0.17 in of rain today',
+      })
+      expect(todays({ rain: 0.1, fell: 0.1 }).chance).toBe(OpenChance.UNSURE)
+      expect(todays({ rain: 0.09, fell: 0.09 }).chance).toBe(
+        OpenChance.LIKELY_OPEN,
+      )
+      // Last night's, measured, has fallen too.
+      expect(todays({ rain: 0.12, nightRain: 0.12, fell: 0.12 })).toMatchObject(
+        {
+          chance: OpenChance.UNSURE,
+          why: '0.12 in of rain overnight, on a mild day that will barely dry: it may be wet.',
+          brief: '0.12 in of rain overnight',
+        },
+      )
+      expect(todays({ rain: 0.09, nightRain: 0.09, fell: 0.09 }).chance).toBe(
+        OpenChance.LIKELY_OPEN,
+      )
+      // Only what was measured: last night's forecast, at 3 AM or with the
+      // stations down, is only as likely as its chance (review, 2027-01-02).
+      expect(todays({ rain: 0.12, nightRain: 0.12 }).chance).toBe(
+        OpenChance.LIKELY_OPEN,
+      )
+      expect(todays({ rain: 0.12, nightRain: 0.12, fell: 0.02 }).chance).toBe(
+        OpenChance.LIKELY_OPEN,
+      )
+      // Rain in the track from before still says worse.
+      expect(
+        on(
+          openChances(
+            week({ [-1]: { rain: 1 }, 0: { ...SLOW, rain: 0.12, fell: 0.12 } }),
+            TODAY,
+          ),
+          0,
+        ).chance,
+      ).toBe(OpenChance.LIKELY_CLOSED)
+      // More rain to come still closes it.
+      expect(
+        todays({ rain: 0.6, nightRain: 0.12, fell: 0.12, chance: 80 }).chance,
+      ).toBe(OpenChance.LIKELY_CLOSED)
+      // A day that dries at all keeps the usual.
+      expect(
+        todays({ rain: 0.17, fell: 0.17, evaporation: 0.031 }).chance,
+      ).toBe(OpenChance.LIKELY_OPEN)
     })
 
     it("closes this morning's 0.21 in, as Dec 14's still goes by", () => {
@@ -954,7 +1010,13 @@ describe('the rules in plain words, for the forecast review (user, 2026-12-14)',
 
   it('says the closure on a day that will barely dry (user, 2027-01-02)', () => {
     expect(RULES_IN_WORDS).toContain(
-      `On a day that will barely dry (the forecast's evaporation ${SLOW_DRYING_IN} in or less: gray, still and humid) and isn't sunny or windy, it closes the track at ${WETTING_IN_SLOW.hot} in on a hot day, ${WETTING_IN_SLOW.mild} in on a mild day, ${WETTING_IN_SLOW.cold} in on a cold day.`,
+      `On a day that will barely dry (the forecast's evaporation ${SLOW_DRYING_IN} in or less: gray, still and humid) and isn't sunny or windy, it closes the track at ${WETTING_IN_SLOW.hot} in on a hot day, ${WETTING_IN_SLOW.mild} in on a mild day, ${WETTING_IN_SLOW.cold} in on a cold day, and today could go either way from ${MAY_BE_WET_IN_SLOW} in measured near the track since 7 PM the night before.`,
+    )
+    expect(RULES_IN_WORDS).toContain(
+      `Each day is judged in this order, the first that applies deciding: rain measured today enough to close the track; overnight rain;`,
+    )
+    expect(RULES_IN_WORDS).toContain(
+      `the meter; on a day that will barely dry, ${MAY_BE_WET_IN_SLOW} in or more of rain measured since 7 PM the night before (could go either way); a ${FAIR_RAIN_PERCENT}% chance`,
     )
   })
 })

@@ -135,6 +135,21 @@ describe("the forecast's answers on a fixed set of weather", () => {
     ['rain fallen today', 'day.date === today ? Math.min', 'false ? Math.min'],
     ['rain measured today', ', day.fell ?? 0)', ', 0)'],
     [
+      'the either-way level for rain measured on a day that barely dries',
+      /MAY_BE_WET_IN_SLOW = ([\d.]+)/,
+      (_, n) => `MAY_BE_WET_IN_SLOW = ${Number(n) + 0.01}`,
+    ],
+    [
+      'rain measured at that level',
+      'measuredToday >= MAY_BE_WET_IN_SLOW',
+      'measuredToday > MAY_BE_WET_IN_SLOW',
+    ],
+    [
+      'rain measured last night said as overnight',
+      "fellToday !== null ? 'has fallen today' : 'overnight'",
+      "'has fallen today'",
+    ],
+    [
       'enough rain measured today closing it',
       'fellToday !== null && fellToday >= wetting',
       'false',
@@ -220,13 +235,14 @@ describe("the forecast's answers on a fixed set of weather", () => {
   })
 
   /**
-   * The rules, but 0.19 in overnight on a 65°F day: unsure, not open. Open
-   * before in every sky, a day that barely dries too (user, 2027-01-02).
+   * The rules, but 0.05 in overnight on a 65°F day: unsure, not open. Open
+   * before in every sky, a day that barely dries too (user, 2027-01-02:
+   * from 0.1 in, such a day could already go either way).
    */
-  const changedAt019: Rules = (days, today) =>
+  const changedAt005: Rules = (days, today) =>
     openChances(days, today).map((chance) => {
       const day = days.find(({ date }) => date === today)
-      return day?.nightRain === 0.19 && day.high === 65
+      return day?.nightRain === 0.05 && day.high === 65
         ? { ...chance, chance: OpenChance.UNSURE }
         : chance
     })
@@ -235,7 +251,7 @@ describe("the forecast's answers on a fixed set of weather", () => {
     // As above, but only on sunny, windy days.
     const changed = (days: readonly RainDay[], today: string): DayChance[] =>
       days[0].sunHours === 9 && days[0].windMph === 20
-        ? changedAt019(days, today)
+        ? changedAt005(days, today)
         : openChances(days, today)
     const report = forecastReport(before, answersOf(changed))
     expect(report).toMatch(
@@ -243,7 +259,7 @@ describe("the forecast's answers on a fixed set of weather", () => {
     )
     expect(report.split('\n').filter((l) => l.startsWith('- '))).toEqual([
       expect.stringMatching(
-        /^- 0\.19 in overnight before today, 65°F every day, sunny and windy: today likely open → could go either way;/,
+        /^- 0\.05 in overnight before today, 65°F every day, sunny and windy: today likely open → could go either way;/,
       ),
     ])
     expect(report).toContain(
@@ -282,9 +298,9 @@ describe("the forecast's answers on a fixed set of weather", () => {
   })
 
   it('lists a case once when every sky moved it the same way', () => {
-    const report = forecastReport(before, answersOf(changedAt019))
+    const report = forecastReport(before, answersOf(changedAt005))
     expect(report).toContain(
-      '- 0.19 in overnight before today, 65°F every day, any sun or wind: today likely open → could go either way',
+      '- 0.05 in overnight before today, 65°F every day, any sun or wind: today likely open → could go either way',
     )
   })
 

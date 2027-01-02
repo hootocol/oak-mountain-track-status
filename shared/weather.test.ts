@@ -121,8 +121,9 @@ describe('the weather at the track', () => {
   })
 
   // Drops only for rain that really fell (user, 2026-12-14): the forecast's
-  // rain is a guess.
-  it('says rain was measured when a station saw it in the two hours just ended', () => {
+  // rain is a guess. And from 0.02 in an hour, not a trace at an airport
+  // miles away (user, 2027-01-02).
+  it('says rain was measured when a station saw 0.02 in or more in an hour of the two just ended', () => {
     // 2:15 pm at the track, on the offset Open-Meteo sends: the hours ending
     // 1 and 2 pm count, noon's doesn't.
     const standard = { ...reply(), utc_offset_seconds: -6 * 3600 }
@@ -130,7 +131,8 @@ describe('the weather at the track', () => {
       readWeather(weather, null, { time: [utc], inches: [inches] })!.now
         .rainMeasured
     expect(rained('2026-12-19T20:00Z', 0.02)).toBe(true)
-    expect(rained('2026-12-19T19:00Z', 0.01)).toBe(true)
+    expect(rained('2026-12-19T19:00Z', 0.02)).toBe(true)
+    expect(rained('2026-12-19T19:00Z', 0.012)).toBe(false)
     expect(rained('2026-12-19T18:00Z', 0.3)).toBe(false)
     expect(rained('2026-12-19T20:00Z', 0)).toBe(false)
     // On the hour, the hour ending two hours back is out.

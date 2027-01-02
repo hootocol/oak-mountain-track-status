@@ -189,6 +189,21 @@ export function forecastCases(): ForecastCase[] {
           `${fell} in measured nearby so far today at a 10% chance, ${at}${sky === GRAY_SKY ? ', gray and still' : ''}`,
           days(high, { 0: { rain: fell, fell, chance: 10 } }, sky),
         )
+    // From 0.1 in measured, a day that barely dries could go either way,
+    // and as last night's when that's all of it (user, 2027-01-02).
+    for (const fell of [0.09, 0.1])
+      for (const night of [false, true])
+        add(
+          CaseKind.TODAY,
+          `${fell} in measured nearby${night ? ' overnight' : ' so far today'} at a 10% chance, ${at}, gray and still`,
+          days(
+            high,
+            {
+              0: { rain: fell, fell, nightRain: night ? fell : 0, chance: 10 },
+            },
+            GRAY_SKY,
+          ),
+        )
     // A day's own doubtful rain, on top of rain the day before.
     for (const rain of [0.3, 0.6])
       for (const chance of [20, 45, 55])
