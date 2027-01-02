@@ -6,7 +6,11 @@ import {
   subscriptionProblem,
   pushAddress,
 } from '../shared/alerts'
-import { weatherAheadAlert, weatherTodayAlert } from '../shared/adminAlerts'
+import {
+  weatherAheadAlert,
+  weatherTodayAlert,
+  wetNoticeAlert,
+} from '../shared/adminAlerts'
 import { OutlookKind, outlookDays } from '../shared/outlook'
 import {
   OpenChance,
@@ -19,13 +23,20 @@ import {
   WeatherQuestion,
   type WeatherCard,
 } from '../shared/weatherCheck'
-import { TrackStatus } from '../shared/track'
+import { TrackStatus, trackView } from '../shared/track'
+import { operatorSaidAt, showsWetNotice, wetNotice } from '../shared/wetNotice'
 import { seesEverything } from '../shared/people'
-import { addDays, trackDate, trackTimeOfDay } from '../shared/trackTime'
+import {
+  addDays,
+  trackDate,
+  trackInstant,
+  trackTimeOfDay,
+} from '../shared/trackTime'
 import type { Weather } from '../shared/weather'
 import type { Env } from './api'
 import type { Staff } from './auth'
 import { adminAlert } from './alerts'
+import { readTrack } from './routes/status'
 import { isBrowserKey } from './webPush'
 
 /**
@@ -41,6 +52,13 @@ export const MORNING_ALERT_UNTIL = '12:00'
 export const AHEAD_CHECK = '12:00'
 /** One run later than this (the weather wouldn't come) alerts no one. */
 export const AHEAD_ALERT_UNTIL = '20:00'
+/**
+ * The look for rain measured after the operator last said how the track
+ * is (user, 2027-01-02): each time more is kept, from the morning check
+ * until evening practice ends; the operator is told riders are told once,
+ * and again only after they next say.
+ */
+export const WET_ALERT_UNTIL = '20:00'
 
 type GetWeather = () => Promise<Weather | null>
 
@@ -66,7 +84,30 @@ export async function latestStatus(env: Env): Promise<TrackStatus | null> {
   return row?.status ?? null
 }
 
-/** The every-minute job's part: the morning check and the look at tomorrow, when due. */
+/**
+ * Whether rain measured nearby in `today`'s track day, from 7 PM the night
+ * before, was kept after `lookedAt` (the last look; null, ever).
+ */
+async function rainKeptSince(
+  env: Env,
+  today: string,
+  lookedAt: string | null,
+): Promise<boolean> {
+  // Kept by the hour it ended, in UTC: from the hour ending 8 PM.
+  const since = `${trackInstant(addDays(today, -1), '19:00').slice(0, 13)}:00Z`
+  const row = await env.DB.prepare(
+    `SELECT 1 AS rained FROM measured_rain
+     WHERE hour > ? AND inches > 0 AND fetched_at > ? LIMIT 1`,
+  )
+    .bind(since, lookedAt ?? '')
+    .first<{ rained: number }>()
+  return row !== null
+}
+
+/**
+ * The every-minute job's part: the morning check, the look at tomorrow and
+ * the look at rain kept since the last, when due.
+ */
 export async function runTrackDays(
   env: Env,
   {
@@ -79,20 +120,62 @@ export async function runTrackDays(
   const clock = trackTimeOfDay(at)
   if (clock < MORNING_CHECK) return
   const done = await env.DB.prepare(
-    'SELECT morning_at, ahead_at FROM track_day WHERE day_date = ?',
+    `SELECT morning_at, ahead_at, wet_at, wet_looked_at
+     FROM track_day WHERE day_date = ?`,
   )
     .bind(today)
-    .first<{ morning_at: string | null; ahead_at: string | null }>()
+    .first<{
+      morning_at: string | null
+      ahead_at: string | null
+      wet_at: string | null
+      wet_looked_at: string | null
+    }>()
   const morningDue = !done?.morning_at
   const aheadDue = clock >= AHEAD_CHECK && !done?.ahead_at
-  if (!morningDue && !aheadDue) return
+  // Rain kept since the last look, then the track as riders see it, before
+  // the weather: a closed track or race day has no notice, so the weather
+  // isn't read for it (review).
+  const looking =
+    clock < WET_ALERT_UNTIL &&
+    (await rainKeptSince(env, today, done?.wet_looked_at ?? null))
+  const track = looking ? await readTrack(env, today) : null
+  const view =
+    track &&
+    trackView(
+      track.status?.status ?? null,
+      track.races,
+      today,
+      track.practice,
+      clock,
+    )
+  const saidAt = track && operatorSaidAt(track.status, track.fineAt)
+  // Told once, and again only once the operator has said since.
+  const wetDue =
+    view !== null &&
+    showsWetNotice(view) &&
+    (!done?.wet_at || (saidAt !== null && saidAt > done.wet_at))
+  const looked = looking
+    ? [
+        env.DB.prepare(
+          `INSERT INTO track_day (day_date, wet_looked_at) VALUES (?, ?)
+           ON CONFLICT (day_date) DO UPDATE
+             SET wet_looked_at = excluded.wet_looked_at`,
+        ).bind(today, at.toISOString()),
+      ]
+    : []
+  if (!morningDue && !aheadDue && !wetDue) {
+    if (looked.length > 0) await env.DB.batch(looked)
+    return
+  }
   // Not had: tried again next minute.
   const forecast = await weather()
   if (forecast === null) return
   const chances = openChances(forecast.rainDays, today)
   const todays = chances.find((c) => c.date === today)
   const tomorrows = chances.find((c) => c.date === addDays(today, 1))
-  const statements: D1PreparedStatement[] = []
+  const statements: D1PreparedStatement[] = [...looked]
+  const notice =
+    wetDue && view ? wetNotice(forecast, today, view, saidAt) : null
 
   if (morningDue) {
     const past = forecast.rainDays.filter((d) => d.date < today)
@@ -141,7 +224,10 @@ export async function runTrackDays(
       ),
     )
     const question = questionFor(todays?.chance, await latestStatus(env))
-    if (question && todays && clock < MORNING_ALERT_UNTIL) {
+    // Riders told it may be wet, the operator is told that in its place:
+    // "Close it?" alone doesn't say so (review, 2027-01-02).
+    const toldWet = notice !== null && question === WeatherQuestion.CLOSE
+    if (question && todays && clock < MORNING_ALERT_UNTIL && !toldWet) {
       statements.push(
         ...adminAlert(
           env,
@@ -195,7 +281,25 @@ export async function runTrackDays(
       )
     }
   }
-  await env.DB.batch(statements)
+  if (notice) {
+    const words = wetNoticeAlert(notice)
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO track_day (day_date, wet_at) VALUES (?, ?)
+         ON CONFLICT (day_date) DO UPDATE SET wet_at = excluded.wet_at`,
+      ).bind(today, at.toISOString()),
+      ...adminAlert(
+        env,
+        at,
+        AdminAlertTopic.WEATHER,
+        `admin-weather-${today}-wet`,
+        words.title,
+        words.body,
+      ),
+    )
+  }
+  // A look at the rain that found nothing to tell has nothing to keep.
+  if (statements.length > 0) await env.DB.batch(statements)
 }
 
 /** The weather's forecast for `date` as riders see it, or null with none. */
@@ -237,11 +341,15 @@ export async function answerWeather(
 ): Promise<WeatherAnswer | null> {
   const { answer } = input
   if (typeof answer !== 'string' || !ANSWERS.has(answer)) return null
+  // "Leave it as it is today" says the track is fine, as a status does
+  // (user, 2027-01-02): riders' "May be wet" goes for the rain before it.
+  const fineAt = answer === WeatherAnswer.FINE ? now.toISOString() : null
   await env.DB.prepare(
-    `INSERT INTO track_day (day_date, answer) VALUES (?, ?)
-     ON CONFLICT (day_date) DO UPDATE SET answer = excluded.answer`,
+    `INSERT INTO track_day (day_date, answer, fine_at) VALUES (?, ?, ?)
+     ON CONFLICT (day_date) DO UPDATE SET answer = excluded.answer,
+       fine_at = COALESCE(excluded.fine_at, fine_at)`,
   )
-    .bind(trackDate(now), answer)
+    .bind(trackDate(now), answer, fineAt)
     .run()
   return answer as WeatherAnswer
 }

@@ -39,7 +39,8 @@ export interface MeasuredRain {
   inches: number[]
 }
 
-const HOUR_MS = 3_600_000
+/** An hour, in milliseconds. */
+export const HOUR_MS = 3_600_000
 const MM_PER_INCH = 25.4
 
 /** The UTC stamp of the hour an observation ends: 12:53 is 13:00's. */

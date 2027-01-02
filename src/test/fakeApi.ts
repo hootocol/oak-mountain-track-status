@@ -137,6 +137,8 @@ export interface FakeSite {
   motoUse: MotoUse
   /** Days of the 7-day track forecast the operator set. */
   planned: PlannedDay[]
+  /** When the operator said "Leave it as it is today". */
+  fineAt: string | null
   /** How the forecast did, for the admin's Forecast tab. */
   accuracy: AccuracyReply
   failAccuracy: boolean
@@ -229,6 +231,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
     accuracy: { days: [] },
     failAccuracy: false,
     planned: [],
+    fineAt: null,
     usaBmx: null,
     trackPhotos: [],
     me: { email: 'operator@example.com', role: StaffRole.OWNER, name: null },
@@ -526,6 +529,7 @@ export function fakeSite(start: Partial<FakeSite> = {}): FakeSite {
             races: byDate().filter((r) => r.date >= today),
             practice: site.practice,
             planned: site.planned,
+            fineAt: site.fineAt,
           }
           if (site.holdTrack) await site.holdTrack
           return reply(body)

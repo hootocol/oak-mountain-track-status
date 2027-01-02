@@ -5,6 +5,7 @@ import { fakeD1 } from './testing/fakeD1'
 import { runAlerts } from './alerts'
 import { runFenceWatch } from './fence'
 import { EVERY_MINUTE_CRON } from './schedules'
+import { runTrackDays } from './trackDays'
 
 // The every-minute jobs, stood in for: only their order is tested here.
 vi.mock('./alerts', () => ({ runAlerts: vi.fn() }))
@@ -25,15 +26,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const run = async (cron: string) => {
-  worker.scheduled!(
-    { cron, scheduledTime: Date.now(), noRetry: () => {} },
-    env,
-    {
-      waitUntil: (promise: Promise<unknown>) => waited.push(promise),
-      passThroughOnException: () => {},
-    } as unknown as ExecutionContext,
-  )
+const run = async (cron: string, scheduledTime = Date.now()) => {
+  worker.scheduled!({ cron, scheduledTime, noRetry: () => {} }, env, {
+    waitUntil: (promise: Promise<unknown>) => waited.push(promise),
+    passThroughOnException: () => {},
+  } as unknown as ExecutionContext)
   await Promise.all(waited)
 }
 
@@ -68,5 +65,14 @@ describe('the every-minute run', () => {
     })
     await run(EVERY_MINUTE_CRON)
     expect(steps).toEqual(['alerts', 'fence', 'alerts'])
+  })
+
+  // A run started late in its minute still makes its quarter-hour look at
+  // the rain (review, 2027-01-02).
+  it('times the weather check by the minute the run was due', async () => {
+    const due = Date.parse('2027-01-02T13:15:00Z')
+    await run(EVERY_MINUTE_CRON, due)
+    const [[, { now }]] = vi.mocked(runTrackDays).mock.calls
+    expect(now!().getTime()).toBe(due)
   })
 })

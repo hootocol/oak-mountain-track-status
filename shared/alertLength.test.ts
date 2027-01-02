@@ -20,6 +20,7 @@ import {
   motoPersonAlert,
   motoSiteAlert,
   weatherAheadAlert,
+  wetNoticeAlert,
   weatherTodayAlert,
   dropOutAlert,
   noLeadAlert,
@@ -155,6 +156,14 @@ const ALERTS: [string, Shown][] = [
       },
       true,
     )!,
+  ],
+  [
+    'weather: riders told it may be wet',
+    wetNoticeAlert({ inches: 12.34, fromHour: 11, barelyDries: true }),
+  ],
+  [
+    'weather: riders told it may be wet overnight',
+    wetNoticeAlert({ inches: 12.34, fromHour: 23, barelyDries: true }),
   ],
   ['Blink', AdminAlertWords.BLINK],
   ['Moto: one person', motoPersonAlert(19, 20)],

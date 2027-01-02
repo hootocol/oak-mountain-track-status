@@ -1117,3 +1117,49 @@ describe('the volunteer star (user, 2026-12-31)', () => {
     ).toBeNull()
   })
 })
+
+// Rain no forecast saw, measured after the track was set open (user,
+// 2027-01-02).
+describe('saying the track may be wet', () => {
+  // 0.4 in from 6 to 7 AM at the track, in UTC.
+  const SHOWER = { time: ['2026-12-19T13:00Z'], inches: [0.4] }
+
+  it('says so when rain measured this morning may have wet the track', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-18T15:00:00Z' },
+      weather: dryWeek(),
+      measuredRain: SHOWER,
+    })
+    render(<HomePage />)
+    await statusSays('May be wet')
+    expect(await status()).toHaveTextContent(
+      'Open, but it rained this morning.',
+    )
+    expect(screen.queryByText('Come ride!')).toBeNull()
+  })
+
+  it('says Open once the operator said to leave it as it is, after the rain', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-18T15:00:00Z' },
+      fineAt: '2026-12-19T14:00:00.000Z',
+      weather: dryWeek(),
+      measuredRain: SHOWER,
+    })
+    render(<HomePage />)
+    await screen.findByText('68°')
+    await statusSays('Come ride!')
+    expect(await status()).not.toHaveTextContent('May be wet')
+  })
+
+  it('says Open once the track was set after the rain', async () => {
+    fakeSite({
+      status: { status: TrackStatus.OPEN, changedAt: '2026-12-19T14:00:00Z' },
+      weather: dryWeek(),
+      measuredRain: SHOWER,
+    })
+    render(<HomePage />)
+    await screen.findByText('68°')
+    await statusSays('Come ride!')
+    expect(await status()).not.toHaveTextContent('May be wet')
+  })
+})

@@ -71,7 +71,14 @@ export default {
         .catch((error: unknown) =>
           noteError(env, "The forecast run wasn't kept:", error),
         )
-        .then(() => runTrackDays(env, { weather: () => forecast(env) }))
+        // By the minute this run was due, so a late run still makes its
+        // quarter-hour look at the rain.
+        .then(() =>
+          runTrackDays(env, {
+            now: () => new Date(controller.scheduledTime),
+            weather: () => forecast(env),
+          }),
+        )
         .catch((error: unknown) =>
           noteError(env, 'Weather check failed:', error),
         )

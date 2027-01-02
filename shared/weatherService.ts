@@ -1,4 +1,4 @@
-import { forecastStamp, hourEnding } from './measuredRain'
+import { HOUR_MS, forecastStamp, hourEnding } from './measuredRain'
 import { readRemembered, type RememberedRun } from './rainMemory'
 
 /**
@@ -34,7 +34,6 @@ export interface WeatherServiceRun extends RememberedRun {
   updated: string
 }
 
-const HOUR_MS = 3_600_000
 const MM_PER_INCH = 25.4
 const DURATION = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?)?$/
 const RAIN = 'precipitation'

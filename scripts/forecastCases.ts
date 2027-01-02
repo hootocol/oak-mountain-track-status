@@ -63,6 +63,7 @@ const SKIES = [
   { name: 'sunny and windy', sunHours: 9, windMph: 20, evaporation: 0.12 },
 ]
 const PLAIN_SKY: Sky = { sunHours: 5, windMph: 8, evaporation: null }
+const GRAY_SKY = SKIES.find(({ name }) => name === 'gray and still')!
 type Sky = Pick<RainDay, 'sunHours' | 'windMph' | 'evaporation'>
 
 /** What each case is about, for counting what moved. */
@@ -178,6 +179,15 @@ export function forecastCases(): ForecastCase[] {
           CaseKind.TODAY,
           `${nightRain} in fallen overnight before today at a ${chance}% chance, ${at}`,
           days(high, { 0: { nightRain, rain: nightRain, chance } }),
+        )
+    // Rain measured nearby so far today counts in full too (user,
+    // 2027-01-02), on a plain day and one that barely dries.
+    for (const sky of [PLAIN_SKY, GRAY_SKY])
+      for (const fell of [0.15, 0.2, 0.3, 0.6])
+        add(
+          CaseKind.TODAY,
+          `${fell} in measured nearby so far today at a 10% chance, ${at}${sky === GRAY_SKY ? ', gray and still' : ''}`,
+          days(high, { 0: { rain: fell, fell, chance: 10 } }, sky),
         )
     // A day's own doubtful rain, on top of rain the day before.
     for (const rain of [0.3, 0.6])

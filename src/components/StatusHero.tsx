@@ -8,6 +8,7 @@ import {
   formatUpdated,
   trackDate,
 } from '../../shared/trackTime'
+import { WetNoticeWords, type WetNotice } from '../../shared/wetNotice'
 import { raceSlots } from '../raceSlots'
 import { TimeSlots } from './TimeSlots'
 
@@ -21,6 +22,8 @@ interface Props {
   checkedAt: string | null
   /** What floats beside the word once the status is in: the volunteer star. */
   beside?: ReactNode
+  /** Rain measured since the track was set open that may have wet it. */
+  wet?: WetNotice | null
 }
 
 /**
@@ -61,15 +64,47 @@ function Foot({ chip }: { chip?: string | null }) {
  * The status word, with what floats beside it (user, 2027-01-01: the star
  * takes no room of its own). After the word, so the status is heard first.
  */
-function Word({ children, beside }: { children: string; beside: ReactNode }) {
+function Word({
+  children,
+  beside,
+  className = '',
+}: {
+  children: string
+  beside: ReactNode
+  className?: string
+}) {
   return (
     <div className="hero__head">
-      <h1 id="status-word" className="hero__word">
+      <h1 id="status-word" className={`hero__word ${className}`.trim()}>
         <span className="sr-only">Track status: </span>
         {children}
       </h1>
       {beside}
     </div>
+  )
+}
+
+/**
+ * "May be wet" in place of the open word (user, 2027-01-02), then what the
+ * track is set to and the rain that fell.
+ */
+function WetWord({
+  wet,
+  label,
+  beside,
+}: {
+  wet: WetNotice
+  label: string
+  beside: ReactNode
+}) {
+  return (
+    <>
+      <Word beside={beside} className="hero__word--wet">
+        {WetNoticeWords.WORD}
+      </Word>
+      <p className="hero__why">{WetNoticeWords.why(wet, label)}</p>
+      <p className="hero__sub">{WetNoticeWords.sub(wet)}</p>
+    </>
   )
 }
 
@@ -81,6 +116,7 @@ export function StatusHero({
   now,
   checkedAt,
   beside,
+  wet = null,
 }: Props) {
   const today = trackDate(now)
   // Only a status loaded today is today's: a page left open past midnight
@@ -118,10 +154,15 @@ export function StatusHero({
 
   if (view.kind === TrackView.PRACTICE) {
     const { practice } = view
+    const word = `Practice ${practiceWhen(practice)}`
     return (
       <section className="hero" aria-labelledby="status-word">
         {day}
-        <Word beside={beside}>{`Practice ${practiceWhen(practice)}!`}</Word>
+        {wet ? (
+          <WetWord wet={wet} label={word} beside={beside} />
+        ) : (
+          <Word beside={beside}>{`${word}!`}</Word>
+        )}
         <TimeSlots
           slots={[
             { time: practice.start, what: 'Practice starts', note: '' },
@@ -154,7 +195,11 @@ export function StatusHero({
   return (
     <section className="hero" aria-labelledby="status-word">
       {day}
-      <Word beside={beside}>Open</Word>
+      {wet ? (
+        <WetWord wet={wet} label="Open" beside={beside} />
+      ) : (
+        <Word beside={beside}>Open</Word>
+      )}
       {view.kind === TrackView.NO_PRACTICE ? (
         <>
           <p className="hero__why hero__why--no-practice">
@@ -162,7 +207,7 @@ export function StatusHero({
           </p>
           <p className="hero__sub">{NO_PRACTICE_NOTE}</p>
         </>
-      ) : (
+      ) : wet ? null : (
         <>
           <p className="hero__why">Come ride!</p>
           <p className="hero__sub">It's a great day to spend at the track.</p>

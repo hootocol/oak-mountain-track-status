@@ -157,16 +157,26 @@ async function fixSent(request: Request) {
  * 7-day track forecast the operator set (D35), so they refresh with it.
  */
 export async function readTrack(env: Env, today: string) {
-  const [latest, practice, planned] = await Promise.all([
+  const [latest, practice, planned, fine] = await Promise.all([
     latestStatus(env),
     practiceOn(env, today),
     readPlanned(env, addDays(today, 1)),
+    // "Leave it" is kept on the calendar day it's said, so one said after
+    // 7 PM, for today's track day, is on yesterday's row; the later counts
+    // (review, 2027-01-02).
+    env.DB.prepare(
+      'SELECT MAX(fine_at) AS fine_at FROM track_day WHERE day_date IN (?, ?)',
+    )
+      .bind(today, addDays(today, -1))
+      .first<{ fine_at: string | null }>(),
   ])
   return {
     status: latest ? toStatusChange(latest) : null,
     races: await races(env, today),
     practice,
     planned,
+    // When the operator said "Leave it as it is today" (user, 2027-01-02).
+    fineAt: fine?.fine_at ?? null,
   }
 }
 

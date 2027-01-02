@@ -1,5 +1,11 @@
 import { TRACK_LOCATION } from './place'
-import { rainedLately, withMeasured, type MeasuredRain } from './measuredRain'
+import {
+  HOUR_MS,
+  forecastStamp,
+  rainedLately,
+  withMeasured,
+  type MeasuredRain,
+} from './measuredRain'
 import { withRemembered, type RememberedRun } from './rainMemory'
 import { TRACK_TIME_ZONE, addDays } from './trackTime'
 import {
@@ -113,6 +119,29 @@ export interface RainDay {
    * 2026-12-18); null when not given.
    */
   evaporation: number | null
+  /**
+   * Today's only: inches measured nearby so far in the track day (7 PM the
+   * day before on), the rain that has fallen (user, 2027-01-02); undefined
+   * when nothing was measured.
+   */
+  fell?: number
+}
+
+/**
+ * Rain measured nearby so far in today's track day (user, 2027-01-02: a
+ * shower no forecast saw wet the track before it opened), and each hour it
+ * fell in, in order: what fell after the operator last said is what riders
+ * are told of.
+ */
+export interface RainFell {
+  inches: number
+  /**
+   * `at` is the hour's forecast stamp (hour ending), to say it by; `began`
+   * the instant it began, as measured, to compare with when the operator
+   * said: on a day the clocks change, a stamp read back is an hour out
+   * (review, 2027-01-02).
+   */
+  hours: { at: string; began: string; inches: number }[]
 }
 
 export interface Weather {
@@ -135,6 +164,8 @@ export interface Weather {
   days: WeatherDay[]
   /** Every day in the reply, from a week back. */
   rainDays: RainDay[]
+  /** Null or left out when none was measured today. */
+  rainFell?: RainFell | null
 }
 
 const isNumber = (v: unknown): v is number =>
@@ -217,6 +248,7 @@ export function readWeather(
   const trackDay = trackDayRain(remembered, rememberedRain)
 
   const today = current.time.slice(0, 10)
+  const fell = measuredOn(today, measured, offset)
   const serviceChance = (date: string) => dayChance(serviceHours, date)
   const days: WeatherDay[] = []
   dayDates.forEach((date, i) => {
@@ -245,7 +277,9 @@ export function readWeather(
     },
     rainLast24h: rainBefore(current.time, hourly, hourlyRain),
     days: days.slice(0, FORECAST_DAYS),
+    rainFell: fell && fell.inches > 0 ? fell : null,
     rainDays: dayDates.map((date, i) => ({
+      ...(date === today && fell ? { fell: fell.inches } : {}),
       date,
       rain: trackDay.rain(date) ?? sums[i] ?? null,
       high: highs[i],
@@ -275,6 +309,38 @@ function dayChance(
     i < 23 ? hourOn(date, i + 1) : hourOn(addDays(date, 1), 0),
   ).map((hour) => at.get(hour))
   return hours.every(isNumber) ? Math.max(...hours) : null
+}
+
+/**
+ * Rain measured nearby in `date`'s track day (hours stamped 8 PM the day
+ * before through 7 PM), with the hours it fell in; null when no
+ * hour of it was measured.
+ */
+function measuredOn(
+  date: string,
+  measured: MeasuredRain | null,
+  offset: number | null,
+): RainFell | null {
+  // A date that can't be read has no track day.
+  if (!measured || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  const from = hourOn(dayBefore(date), NIGHT_HOURS_BEFORE[0])
+  const to = hourOn(date, TRACK_DAY_HOURS_OF.at(-1)!)
+  let inches = 0
+  let any = false
+  const hours: RainFell['hours'] = []
+  measured.time.forEach((t, i) => {
+    const at = forecastStamp(t, offset)
+    if (at < from || at > to) return
+    any = true
+    const rain = measured.inches[i]
+    inches += rain
+    if (rain > 0) {
+      const began = new Date(Date.parse(t) - HOUR_MS).toISOString()
+      hours.push({ at, began, inches: rain })
+    }
+  })
+  if (!any) return null
+  return { inches: Math.round(inches * 100) / 100, hours }
 }
 
 /** The hours of a night: stamped 8 PM the day before through 8 AM. */

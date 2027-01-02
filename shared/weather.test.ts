@@ -497,6 +497,87 @@ describe('the weather at the track', () => {
     expect(weather.rainLast24h).toBe(0.02)
   })
 
+  // Rain no forecast saw, measured before the track opens (user, 2027-01-02).
+  it("says the rain measured nearby so far in today's track day, and when most fell", () => {
+    // 5 PM the day before (before 7 PM: yesterday's), then 7 and 8 AM,
+    // and a dry 9 AM.
+    const measured = {
+      time: [
+        '2026-12-18T23:00Z',
+        '2026-12-19T13:00Z',
+        '2026-12-19T14:00Z',
+        '2026-12-19T15:00Z',
+      ],
+      inches: [0.5, 0.11, 0.02, 0],
+    }
+    const weather = readWeather(reply(), null, measured)!
+    expect(weather.rainFell).toEqual({
+      inches: 0.13,
+      hours: [
+        {
+          at: '2026-12-19T07:00',
+          began: '2026-12-19T12:00:00.000Z',
+          inches: 0.11,
+        },
+        {
+          at: '2026-12-19T08:00',
+          began: '2026-12-19T13:00:00.000Z',
+          inches: 0.02,
+        },
+      ],
+    })
+    const today = weather.rainDays.find((d) => d.date === '2026-12-19')!
+    expect(today.fell).toBe(0.13)
+    // Only today's day carries it.
+    expect(
+      weather.rainDays
+        .filter((d) => d.date !== '2026-12-19')
+        .every((d) => d.fell === undefined),
+    ).toBe(true)
+  })
+
+  it("counts the track day's first and last hours, not the hours either side", () => {
+    // Ending 7 and 8 PM the day before, then 7 and 8 PM on the day.
+    const measured = {
+      time: [
+        '2026-12-19T01:00Z',
+        '2026-12-19T02:00Z',
+        '2026-12-20T01:00Z',
+        '2026-12-20T02:00Z',
+      ],
+      inches: [1, 0.02, 0.03, 1],
+    }
+    expect(readWeather(reply(), null, measured)!.rainFell).toEqual({
+      inches: 0.05,
+      hours: [
+        {
+          at: '2026-12-18T20:00',
+          began: '2026-12-19T01:00:00.000Z',
+          inches: 0.02,
+        },
+        {
+          at: '2026-12-19T19:00',
+          began: '2026-12-20T00:00:00.000Z',
+          inches: 0.03,
+        },
+      ],
+    })
+  })
+
+  it('says no rain fell when none was measured, or nothing was', () => {
+    const dry = { time: ['2026-12-19T13:00Z'], inches: [0] }
+    const measuredDry = readWeather(reply(), null, dry)!
+    expect(measuredDry.rainFell).toBeNull()
+    expect(
+      measuredDry.rainDays.find((d) => d.date === '2026-12-19')!.fell,
+    ).toBe(0)
+    const none = readWeather(reply())!
+    expect(none.rainFell).toBeNull()
+    expect(none.rainDays.find((d) => d.date === '2026-12-19')!.fell).toBe(
+      undefined,
+    )
+  })
+
   it("matches measured hours by the forecast's own offset from UTC", () => {
     // A week stamped on daylight time: 1 and 2 PM are 6 and 7 PM UTC.
     const daylight = { ...reply(), utc_offset_seconds: -5 * 3600 }

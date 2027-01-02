@@ -76,3 +76,71 @@ describe("the status's day (user, 2026-12-30)", () => {
     expect(screen.getByText('Status since yesterday at 9:00 am')).toBeVisible()
   })
 })
+
+// Rain that fell after the track was set open (user, 2027-01-02: B, the
+// word itself).
+describe('saying the track may be wet', () => {
+  const WET = { inches: 0.21, fromHour: 6, barelyDries: true }
+  const practice = {
+    date: '2026-12-19',
+    start: '18:00',
+    end: '20:00',
+    isOn: true,
+  }
+  const show = (view: Parameters<typeof StatusHero>[0]['view']) =>
+    render(
+      <StatusHero
+        view={view}
+        status={STATUS}
+        error={null}
+        now={NOW}
+        checkedAt="2026-12-19T13:42:00Z"
+        wet={WET}
+      />,
+    )
+
+  it('puts "May be wet" in place of Open, and says why', () => {
+    const { container } = show({ kind: TrackView.OPEN })
+    const word = screen.getByRole('heading', { name: /^Track status:/ })
+    expect(word).toHaveTextContent('May be wet')
+    expect(word).toHaveClass('hero__word--wet')
+    expect(screen.getByText('Open, but it rained this morning.')).toBeVisible()
+    expect(
+      screen.getByText(
+        "About 0.2 in fell near the track around 6 am, and today won't dry it much. It may not be worth the trip.",
+      ),
+    ).toBeVisible()
+    expect(screen.queryByText('Come ride!')).toBeNull()
+    // When the status was set still shows.
+    expect(container.querySelector('.hero__foot')).toHaveTextContent(
+      'Status since yesterday',
+    )
+  })
+
+  it('says so on a practice day too, with the times', () => {
+    show({ kind: TrackView.PRACTICE, practice })
+    const word = screen.getByRole('heading', { name: /^Track status:/ })
+    expect(word).toHaveTextContent('May be wet')
+    expect(
+      screen.getByText('Practice tonight, but it rained this morning.'),
+    ).toBeVisible()
+    expect(screen.getByText('Practice starts')).toBeVisible()
+  })
+
+  it('says it on an open track with no practice, and that there is none', () => {
+    show({
+      kind: TrackView.NO_PRACTICE,
+      practice: { ...practice, isOn: false },
+    })
+    expect(
+      screen.getByRole('heading', { name: /^Track status:/ }),
+    ).toHaveTextContent('May be wet')
+    expect(screen.getByText('Open, but it rained this morning.')).toBeVisible()
+    expect(screen.getByText('No practice tonight.')).toBeVisible()
+  })
+
+  it("doesn't say it when the track is closed", () => {
+    show({ kind: TrackView.CLOSED, reason: TrackStatus.CLOSED_WET })
+    expect(screen.queryByText('May be wet')).toBeNull()
+  })
+})

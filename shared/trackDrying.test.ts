@@ -792,6 +792,54 @@ describe('a meter of the water in the track (user, 2026-12-18)', () => {
     ).toBe(false)
   })
 
+  // A shower no forecast saw, after 8 AM (user, 2027-01-02).
+  describe('counts the rain measured nearby today as fallen', () => {
+    const SLOW = { evaporation: SLOW_DRYING_IN }
+    const todays = (over: Partial<RainDay>) =>
+      on(openChances(week({ 0: over }), TODAY), 0)
+
+    it('closes the track for enough of it, whatever the chance was', () => {
+      const shower = { rain: 0.21, fell: 0.21, chance: 7, ...SLOW }
+      expect(todays(shower)).toMatchObject({
+        chance: OpenChance.LIKELY_CLOSED,
+        why: "0.21 in of rain has fallen today, on a mild day that will barely dry: that's enough to wet the track.",
+        cause: ChanceCause.RAIN,
+        brief: '0.21 in of rain today',
+      })
+      // Just enough is enough.
+      expect(todays({ ...shower, rain: 0.2, fell: 0.2 }).chance).toBe(
+        OpenChance.LIKELY_CLOSED,
+      )
+      // Forecast, not measured, it's only as likely as its chance.
+      expect(todays({ rain: 0.21, chance: 7, ...SLOW }).chance).toBe(
+        OpenChance.LIKELY_OPEN,
+      )
+      // And only today's has fallen.
+      expect(on(openChances(week({ 1: shower }), TODAY), 1).chance).toBe(
+        OpenChance.LIKELY_OPEN,
+      )
+    })
+
+    it('says too little of it as rain so far today', () => {
+      expect(todays({ rain: 0.1, fell: 0.1, chance: 7 }).why).toBe(
+        'Only 0.1 in of rain so far today: not enough to wet the track.',
+      )
+      // Last night's alone is still said as overnight.
+      expect(
+        todays({ rain: 0.1, nightRain: 0.1, fell: 0.1, chance: 7 }).why,
+      ).toBe('Only 0.1 in of rain overnight: not enough to wet the track.')
+    })
+
+    it('counts it for the days after', () => {
+      expect(
+        on(
+          openChances(week({ 0: { rain: 0.6, fell: 0.6, chance: 10 } }), TODAY),
+          1,
+        ).chance,
+      ).not.toBe(OpenChance.LIKELY_OPEN)
+    })
+  })
+
   it("counts the rain that's already fallen today in full, whatever its chance was", () => {
     const fell = week({ 0: { nightRain: 0.6, rain: 0.6, chance: 20 } })
     expect(on(openChances(fell, TODAY), 1).chance).not.toBe(
@@ -866,7 +914,7 @@ describe('the rules in plain words, for the forecast review (user, 2026-12-14)',
       `alone it can make a day only could go either way`,
     )
     expect(RULES_IN_WORDS).toContain(
-      'Today only its overnight rain counts as fallen',
+      'Today, its overnight rain and the rain measured nearby so far count as fallen',
     )
     expect(RULES_IN_WORDS).toContain(
       "measured at the Weather Service's stations at the Alabaster and Birmingham airports",

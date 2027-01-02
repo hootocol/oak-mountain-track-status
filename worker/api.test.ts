@@ -29,6 +29,7 @@ import { POINTS_LOOKUP } from './pointsLookup'
 import { NEAR_LOOKUP } from './racesNearLookup'
 import { fakeD1, migration } from './testing/fakeD1'
 import { ClinicProblem, newClinic } from '../shared/clinics'
+import { addDays, trackDate } from '../shared/trackTime'
 
 /** Runs the lookup Moto was offered by that name, as Claude would. */
 const lookUp = (
@@ -80,6 +81,36 @@ describe('the public track status', () => {
       races: [],
       practice: null,
       planned: [],
+      fineAt: null,
+    })
+  })
+
+  // Riders' "May be wet" goes for rain before it (user, 2027-01-02).
+  it('says when the operator said to leave the track as it is today', async () => {
+    const fine = (date: string, at: string) =>
+      env.DB.prepare('INSERT INTO track_day (day_date, fine_at) VALUES (?, ?)')
+        .bind(date, at)
+        .run()
+    await fine(trackDate(NOW), '2026-12-18T14:00:00.000Z')
+    expect(await json(call('GET', '/api/track'))).toMatchObject({
+      fineAt: '2026-12-18T14:00:00.000Z',
+    })
+  })
+
+  // Said after 7 PM, it's kept on the day before, and covers the rain
+  // after 7 PM that's today's (review, 2027-01-02).
+  it('says when the operator said so last night, too, or the later', async () => {
+    const fine = (date: string, at: string) =>
+      env.DB.prepare('INSERT INTO track_day (day_date, fine_at) VALUES (?, ?)')
+        .bind(date, at)
+        .run()
+    await fine(addDays(trackDate(NOW), -1), '2026-12-18T03:30:00.000Z')
+    expect(await json(call('GET', '/api/track'))).toMatchObject({
+      fineAt: '2026-12-18T03:30:00.000Z',
+    })
+    await fine(trackDate(NOW), '2026-12-18T14:00:00.000Z')
+    expect(await json(call('GET', '/api/track'))).toMatchObject({
+      fineAt: '2026-12-18T14:00:00.000Z',
     })
   })
 
@@ -771,6 +802,7 @@ describe('the admin API', () => {
       races: [],
       practice: null,
       planned: [],
+      fineAt: null,
     })
   })
 

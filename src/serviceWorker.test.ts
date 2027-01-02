@@ -58,7 +58,8 @@ const ALERT = {
 }
 
 describe('the service worker', () => {
-  it('shows an alert, replacing an older one about the same thing', async () => {
+  // A repeat about the same thing is a new alert (review, 2027-01-02).
+  it('shows an alert, replacing an older one about the same thing, and rings again', async () => {
     const { self, fire } = serviceWorker()
     await fire('push', { data: { json: () => ALERT } })
     expect(self.registration.showNotification).toHaveBeenCalledWith(
@@ -66,9 +67,20 @@ describe('the service worker', () => {
       {
         body: ALERT.body,
         tag: ALERT.tag,
+        renotify: true,
         icon: '/icon-192.png',
         data: { url: ALERT.url },
       },
+    )
+  })
+
+  // An empty tag is no tag: renotify with it would show nothing at all.
+  it('shows an alert with an empty tag without ringing again', async () => {
+    const { self, fire } = serviceWorker()
+    await fire('push', { data: { json: () => ({ ...ALERT, tag: '' }) } })
+    expect(self.registration.showNotification).toHaveBeenCalledWith(
+      ALERT.title,
+      expect.objectContaining({ renotify: false }),
     )
   })
 
@@ -83,7 +95,11 @@ describe('the service worker', () => {
     })
     expect(self.registration.showNotification).toHaveBeenCalledWith(
       'Oak Mountain BMX',
-      expect.objectContaining({ body: 'Check the site for the latest.' }),
+      // With no tag, as browsers refuse renotify without one.
+      expect.objectContaining({
+        body: 'Check the site for the latest.',
+        renotify: false,
+      }),
     )
   })
 

@@ -19,6 +19,7 @@ import { Path } from '../navigation'
 import { useNow } from '../useNow'
 import { useTrack } from '../useTrack'
 import { useWeather } from '../useWeather'
+import { operatorSaidAt, wetNotice } from '../../shared/wetNotice'
 
 export function HomePage() {
   // A phone that loses signal still has the last status it saw today.
@@ -36,6 +37,17 @@ export function HomePage() {
       trackTimeOfDay(now),
     )
   const { tone, rider } = heroLook(view)
+  // Rain measured since the operator last said how the track is: a status
+  // set or "Leave it as it is today" (user, 2027-01-02).
+  const wet =
+    reply && view && typeof weather === 'object'
+      ? wetNotice(
+          weather,
+          today,
+          view,
+          operatorSaidAt(reply.status ?? null, reply.fineAt ?? null),
+        )
+      : null
   const races = reply?.races ?? null
   const holiday = holidayAt(now)
 
@@ -49,6 +61,7 @@ export function HomePage() {
           now={now}
           checkedAt={reply ? checkedAt : null}
           beside={<VolunteerStar />}
+          wet={wet}
         />
         {/* After the status, so it's read first; drawn behind it all the same.
             On a holiday, the holiday's picture takes the weather picture's place

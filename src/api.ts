@@ -150,6 +150,11 @@ export interface TrackReply {
   practice: Practice | null
   /** Days of the 7-day track forecast the operator set, tomorrow on (D35). */
   planned: PlannedDay[]
+  /**
+   * When the operator said "Leave it as it is today" on the weather card
+   * (user, 2027-01-02); left out by a reply kept from before it.
+   */
+  fineAt?: string | null
 }
 
 export class ApiError extends Error {}

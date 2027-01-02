@@ -8,6 +8,7 @@ import {
 import { ChanceCause, OpenChance, type DayChance } from './trackDrying'
 import { formatShortDate } from './trackTime'
 import type { WeatherQuestion } from './weatherCheck'
+import { WetNoticeWords, type WetNotice } from './wetNotice'
 
 /** What an admin alert says; where it opens is the sender's. */
 export type AdminAlertText = Pick<Alert, 'title' | 'body'>
@@ -61,6 +62,16 @@ export function weatherAheadAlert(
     ),
   }
 }
+
+/**
+ * To the operator when riders are first told the track may be wet (user,
+ * 2027-01-02), so the gate can be locked, or the status set to take the
+ * notice down.
+ */
+export const wetNoticeAlert = (notice: WetNotice): AdminAlertText => ({
+  title: 'Riders are told the track may be wet',
+  body: `${WetNoticeWords.fell(notice)} Close it, or set it Open again.`,
+})
 
 export const motoPersonAlert = (
   mine: number,

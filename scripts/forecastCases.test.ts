@@ -133,6 +133,12 @@ describe("the forecast's answers on a fixed set of weather", () => {
       (_, n) => `FULL_RAIN_PERCENT = ${Number(n) + 20}`,
     ],
     ['rain fallen today', 'day.date === today ? Math.min', 'false ? Math.min'],
+    ['rain measured today', ', day.fell ?? 0)', ', 0)'],
+    [
+      'enough rain measured today closing it',
+      'fellToday !== null && fellToday >= wetting',
+      'false',
+    ],
     [
       "a day's own doubtful rain",
       'const ownDoubt = doubted ? likely + maybe : 0',

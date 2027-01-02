@@ -30,8 +30,11 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(alert.title, {
       body: alert.body,
-      // A newer alert about the same thing replaces the older one.
+      // A newer alert about the same thing replaces the older one, and
+      // rings as the new alert it is (review, 2027-01-02); browsers
+      // refuse renotify without a tag, and show nothing at all.
       tag: alert.tag,
+      renotify: typeof alert.tag === 'string' && alert.tag !== '',
       icon: '/icon-192.png',
       data: { url: alert.url },
     }),

@@ -310,6 +310,11 @@
   color: var(--paper);
 }
 
+/* "May be wet" (user, 2027-01-02): plate yellow, on open or practice. */
+.hero__word.hero__word--wet {
+  color: var(--plate);
+}
+
 .top--race .hero__word {
   font-size: clamp(4rem, 20vw, 6rem);
   color: var(--plate);

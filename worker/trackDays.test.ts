@@ -4,7 +4,7 @@ import { toBase64Url } from '../shared/base64url'
 import { OutlookKind, OutlookPath, PlannedForecast } from '../shared/outlook'
 import { OpenChance } from '../shared/trackDrying'
 import { TrackStatus } from '../shared/track'
-import type { RainDay, Weather } from '../shared/weather'
+import type { RainDay, RainFell, Weather } from '../shared/weather'
 import { handle, type Env } from './api'
 import { fakeD1 } from './testing/fakeD1'
 import { WeatherAnswer, WeatherQuestion } from '../shared/weatherCheck'
@@ -49,6 +49,8 @@ let env: Env
 let rain: Record<number, Partial<RainDay>>
 let fetched: number
 let weatherFails: boolean
+/** Rain measured today, as the weather gives it. */
+let fell: RainFell | null
 
 const dayFrom = (n: number) =>
   new Date(Date.parse(`${TODAY}T12:00:00Z`) + n * 86_400_000)
@@ -69,6 +71,7 @@ const weather = async (): Promise<Weather | null> => {
     },
     rainLast24h: 0,
     days: [],
+    rainFell: fell,
     rainDays: Array.from({ length: 13 }, (_, i) => ({
       date: dayFrom(i - 7),
       rain: 0,
@@ -92,6 +95,7 @@ beforeEach(() => {
   rain = {}
   fetched = 0
   weatherFails = false
+  fell = null
 })
 
 const run = (when: Date) => runTrackDays(env, { now: () => when, weather })
@@ -371,6 +375,217 @@ describe('the noon heads-up about tomorrow (D32)', () => {
     await run(at('20:00'))
     expect(await queued()).toEqual([])
     expect(await day(TODAY)).not.toBeNull()
+  })
+})
+
+// Rain measured after the track was set open, that riders are told may
+// have wet it (user, 2027-01-02): the operator hears, to lock the gate.
+describe('telling the operator riders are told the track may be wet', () => {
+  /** The showers kept so far: the hour each ended at the track, and inches. */
+  let kept: [string, number][]
+  beforeEach(() => {
+    kept = []
+  })
+  /**
+   * Rain in the hour ending `ends` at the track, kept at `keptAt` as the
+   * stations' reads keep it, and given by the weather as today's.
+   */
+  async function shower(inches = 0.4, ends = '07:00', keptAt = '07:05') {
+    const hour = at(ends).toISOString().slice(0, 13)
+    await env.DB.prepare(
+      `INSERT OR REPLACE INTO measured_rain (station, hour, inches, fetched_at)
+       VALUES ('KEET', ?, ?, ?)`,
+    )
+      .bind(`${hour}:00Z`, inches, at(keptAt).toISOString())
+      .run()
+    kept = [...kept.filter(([e]) => e !== ends), [ends, inches]]
+    const total =
+      Math.round(kept.reduce((sum, [, n]) => sum + n, 0) * 100) / 100
+    rain = { 0: { rain: total, fell: total } }
+    fell = {
+      inches: total,
+      hours: kept
+        .filter(([, n]) => n > 0)
+        .map(([e, n]) => ({
+          at: `${TODAY}T${e}`,
+          began: new Date(at(e).getTime() - 3_600_000).toISOString(),
+          inches: n,
+        })),
+    }
+  }
+  const wetAlerts = async () =>
+    (await queued()).filter((a) => a.tag === `admin-weather-${TODAY}-wet`)
+  const open = (clock: string) =>
+    call('POST', '/admin/api/status', { status: TrackStatus.OPEN }, at(clock))
+
+  it('alerts once, when the rain is kept', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await run(at('06:00'))
+    await shower()
+    await run(at('07:06'))
+    const [alert, ...more] = await wetAlerts()
+    expect(more).toEqual([])
+    expect(alert.message.title).toBe('Riders are told the track may be wet')
+    expect(alert.message.body).toBe(
+      'About 0.4 in fell near the track around 6 am. Close it, or set it Open again.',
+    )
+    expect(alert.message.url).toBe('/admin')
+    expect((await day(TODAY))?.wet_at).toBe(at('07:06').toISOString())
+    await shower(0.1, '08:00', '08:05')
+    await run(at('08:06'))
+    expect(await wetAlerts()).toHaveLength(1)
+  })
+
+  it('looks each time rain is kept, and only then', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await run(at('06:00'))
+    fetched = 0
+    await run(at('07:15'))
+    expect(fetched).toBe(0)
+    // An hour measured dry.
+    await shower(0)
+    await run(at('07:16'))
+    expect(fetched).toBe(0)
+    // Too little to tell of, but looked at once.
+    await shower(0.05, '08:00', '08:05')
+    await run(at('08:06'))
+    await run(at('08:07'))
+    expect(fetched).toBe(1)
+    await shower(0.05, '09:00', '09:05')
+    await run(at('09:06'))
+    expect(fetched).toBe(2)
+  })
+
+  // Riders aren't told on those (review): nor is the weather read.
+  it("doesn't look when the track is closed, or on race day", async () => {
+    await setStatus(TrackStatus.CLOSED_WET)
+    await run(at('06:00'))
+    await shower()
+    fetched = 0
+    await run(at('07:15'))
+    expect(fetched).toBe(0)
+    // Looked at all the same, so the track isn't read again each minute.
+    expect((await day(TODAY))?.wet_looked_at).toBe(at('07:15').toISOString())
+    await setStatus(TrackStatus.OPEN)
+    await env.DB.prepare(
+      "INSERT INTO race (race_date, practice_start, practice_end) VALUES (?, '09:00', '10:30')",
+    )
+      .bind(TODAY)
+      .run()
+    await shower(0.4, '08:00', '08:05')
+    await run(at('08:06'))
+    expect(fetched).toBe(0)
+    expect(await wetAlerts()).toEqual([])
+  })
+
+  it('counts only rain since 7 PM the night before', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await run(at('06:00'))
+    await env.DB.prepare(
+      `INSERT INTO measured_rain (station, hour, inches, fetched_at)
+       VALUES ('KEET', ?, 0.4, ?)`,
+    )
+      // 7 PM the night before, ending: yesterday's.
+      .bind('2026-12-16T01:00Z', at('07:05').toISOString())
+      .run()
+    fetched = 0
+    await run(at('07:15'))
+    expect(fetched).toBe(0)
+  })
+
+  it("doesn't once the track was set after the rain, nor for too little", async () => {
+    await run(at('06:00'))
+    await shower()
+    await open('07:10')
+    await run(at('07:15'))
+    expect(await wetAlerts()).toEqual([])
+    expect((await day(TODAY))?.wet_at).toBeNull()
+    // Too little after it, though the day's is plenty.
+    await shower(0.05, '09:00', '09:05')
+    await run(at('09:06'))
+    expect(await wetAlerts()).toEqual([])
+  })
+
+  // An hour's rain is kept when it ends, so an hour begun before the
+  // operator said may be rain they judged (review, 2027-01-02).
+  it("doesn't count an hour that began before the operator said", async () => {
+    await setStatus(TrackStatus.OPEN)
+    await run(at('06:00'))
+    await shower()
+    await run(at('07:06'))
+    await open('07:45')
+    await shower(0.4, '08:00', '08:05')
+    await run(at('08:06'))
+    expect(await wetAlerts()).toHaveLength(1)
+  })
+
+  it('doesn\'t once the operator says "Leave it as it is today" after the rain', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await run(at('06:00'))
+    await shower()
+    await call(
+      'POST',
+      '/admin/api/weather',
+      { answer: WeatherAnswer.FINE },
+      at('07:10'),
+    )
+    expect((await day(TODAY))?.fine_at).toBe(at('07:10').toISOString())
+    await run(at('07:15'))
+    expect(await wetAlerts()).toEqual([])
+    // Another answer later doesn't take it back.
+    await call(
+      'POST',
+      '/admin/api/weather',
+      { answer: WeatherAnswer.CLOSED },
+      at('07:20'),
+    )
+    expect((await day(TODAY))?.fine_at).toBe(at('07:10').toISOString())
+  })
+
+  it('alerts again for new rain after the operator set it open again', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await run(at('06:00'))
+    await shower()
+    await run(at('07:06'))
+    await open('07:40')
+    await shower(0.4, '09:00', '09:05')
+    await run(at('09:06'))
+    const alerts = await wetAlerts()
+    expect(alerts).toHaveLength(2)
+    expect(alerts[1].message.body).toBe(
+      'About 0.4 in fell near the track around 8 am. Close it, or set it Open again.',
+    )
+  })
+
+  // The alert says it all (review, 2027-01-02): "Close it?" alone doesn't
+  // say riders are told.
+  it('tells the operator in place of the morning check asking to close it', async () => {
+    await open('03:00')
+    // Kept before the morning check, as an hour ending 5 AM is.
+    await shower(0.4, '05:00', '05:05')
+    await run(at('06:00'))
+    expect((await queued()).map((a) => a.tag)).toEqual([
+      `admin-weather-${TODAY}-wet`,
+    ])
+    expect((await day(TODAY))?.wet_at).toBe(at('06:00').toISOString())
+  })
+
+  // Evening practice runs to 8 PM; the hour ending 7 PM is kept at 7.
+  it('tells the operator of rain to 7 PM, in time for evening practice', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await run(at('06:00'))
+    await shower(0.4, '19:00', '19:05')
+    await run(at('19:06'))
+    expect(await wetAlerts()).toHaveLength(1)
+  })
+
+  it('wakes no one after 8 PM', async () => {
+    await setStatus(TrackStatus.OPEN)
+    await run(at('06:00'))
+    // Kept late.
+    await shower(0.4, '19:00', '19:58')
+    await run(at('20:00'))
+    expect(await wetAlerts()).toEqual([])
   })
 })
 
